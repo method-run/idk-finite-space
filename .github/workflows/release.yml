@@ -47,7 +47,11 @@ jobs:
             echo "Version $version is already released."
           else
             echo "new=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Version $version has no tag yet, so this run releases it."
+            if [ "${{ github.event_name }}" = push ]; then
+              echo "::notice::Version $version has no tag yet, so this run releases it."
+            else
+              echo "::notice::Version $version has no tag yet. It is released when this change lands on main."
+            fi
           fi
 
   build:
