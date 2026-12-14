@@ -9,6 +9,8 @@ const OPEN_DUST_REACH := 250.0
 const MUZZLE := Vector3(0.0, -0.5, -1.5)
 ## How far a beam goes in a noodle, in short lengths.
 const BEAM_REACH := 2.5
+## How big a bot's ship is, compared with the player's ship.
+const BOT_SIZE := 2.5
 const GRID_COLOUR := Color(0.2, 1.0, 0.4)
 ## Each wall is drawn twice, once by each copy of the noodle that it touches.
 const GRID_STRENGTH := 0.18
@@ -58,7 +60,7 @@ func _ready() -> void:
 	var bot_pilot := BotPilot.new()
 	bot_pilot.target = player
 	var bot_start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
-	var bot := _add_ship(bot_start, Color(1.0, 0.25, 0.3), Color(1.0, 0.3, 0.3), bot_pilot)
+	var bot := _add_ship(bot_start, Color(1.0, 0.25, 0.3), Color(1.0, 0.3, 0.3), bot_pilot, BOT_SIZE)
 	bot.max_speed = 18.0
 	bot.max_turn_rate = 1.2
 	bot.beam_damage_per_second = 0.05
@@ -109,8 +111,9 @@ func _fire_beam(ship: Ship, delta: float) -> void:
 	beam.show_between(ship.position + ship.basis * MUZZLE, ship.position + ship.forward() * hit.distance)
 
 
-func _add_ship(at: Vector3, colour: Color, beam_colour: Color, pilot: Pilot) -> Ship:
+func _add_ship(at: Vector3, colour: Color, beam_colour: Color, pilot: Pilot, size := 1.0) -> Ship:
 	var ship := Ship.new()
+	ship.size = size
 	ship.position = at
 	ship.colour = colour
 	ship.beam_colour = beam_colour

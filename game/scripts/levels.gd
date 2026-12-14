@@ -5,10 +5,10 @@ extends RefCounted
 ## A size of 0 means the axis is open and does not loop.
 
 const ALL := [
-	{"name": "Noodle", "size": Vector3(80.0, 1500.0, 80.0), "drones": 24},
-	{"name": "Thin noodle", "size": Vector3(40.0, 1000.0, 40.0), "drones": 14},
-	{"name": "Fat noodle", "size": Vector3(160.0, 2400.0, 160.0), "drones": 40},
-	{"name": "Open space", "size": Vector3.ZERO, "drones": 8},
+	{"name": "Noodle", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10},
+	{"name": "Thin noodle", "size": Vector3(40.0, 1000.0, 40.0), "drones": 6},
+	{"name": "Fat noodle", "size": Vector3(160.0, 2400.0, 160.0), "drones": 16},
+	{"name": "Open space", "size": Vector3.ZERO, "drones": 5},
 ]
 
 static var current := 0

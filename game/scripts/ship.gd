@@ -20,8 +20,17 @@ var velocity := Vector3.ZERO
 var turn_rate := Vector3.ZERO
 
 
+## How big the ship is. 1 is the player's ship. Set it before the ship enters the world.
+var size := 1.0
+
+
 func _init() -> void:
 	radius = 2.0
+
+
+func _ready() -> void:
+	radius = 2.0 * size
+	super()
 
 
 func forward() -> Vector3:
@@ -50,7 +59,7 @@ func _respawn() -> void:
 func _build_shape(shape_material: Material) -> void:
 	var hull := MeshInstance3D.new()
 	var hull_mesh := PrismMesh.new()
-	hull_mesh.size = Vector3(1.2, 3.0, 0.6)
+	hull_mesh.size = Vector3(1.2, 3.0, 0.6) * size
 	hull.mesh = hull_mesh
 	hull.rotation.x = -PI / 2.0  # point the tip forward
 	hull.material_override = shape_material
@@ -58,8 +67,8 @@ func _build_shape(shape_material: Material) -> void:
 
 	var wings := MeshInstance3D.new()
 	var wings_mesh := BoxMesh.new()
-	wings_mesh.size = Vector3(3.6, 0.12, 1.0)
+	wings_mesh.size = Vector3(3.6, 0.12, 1.0) * size
 	wings.mesh = wings_mesh
-	wings.position.z = 0.8
+	wings.position.z = 0.8 * size
 	wings.material_override = shape_material
 	add_child(wings)
