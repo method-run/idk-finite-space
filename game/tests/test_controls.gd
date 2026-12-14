@@ -52,7 +52,8 @@ func _test_six_axes_layout() -> void:
 	_check(_does(_button(JOY_BUTTON_LEFT_SHOULDER), "fire"), "six axes: the left bumper fires, until there is a second weapon")
 	_check(not _does(_button(JOY_BUTTON_LEFT_SHOULDER), "roll_left"), "six axes: the bumpers do not roll")
 	_check(not _does(_button(JOY_BUTTON_A), "fire"), "six axes: the bottom face button is free")
-	_check(_does(_button(JOY_BUTTON_RIGHT_STICK), "curve_view"), "a right stick click changes between the curved and flat views")
+	_check(_does(_button(JOY_BUTTON_DPAD_UP), "curve_view"), "D-pad up changes between the curved and flat views")
+	_check(not _does(_button(JOY_BUTTON_RIGHT_STICK), "curve_view"), "a right stick click does not change the view")
 	_check(not _does(_stick(JOY_AXIS_TRIGGER_RIGHT, 1.0), "fire"), "six axes: the right trigger does not fire")
 
 
@@ -94,6 +95,6 @@ func _test_controller_kinds() -> void:
 func _test_help_uses_the_names_of_the_controller() -> void:
 	Controls.use_layout(Controls.Layout.SIX_AXES)
 	var help := Controls.controller_help("playstation")
-	_check(help.contains("R2 forward") and help.contains("R1 fires") and help.contains("R3 click"), "the help uses PlayStation names for a PlayStation controller")
+	_check(help.contains("R2 forward") and help.contains("R1 fires") and help.contains("D-pad up"), "the help uses PlayStation names for a PlayStation controller")
 	help = Controls.controller_help("xbox")
-	_check(help.contains("RT forward") and help.contains("RB fires") and help.contains("RS click"), "the help uses Xbox names for an Xbox controller")
+	_check(help.contains("RT forward") and help.contains("RB fires"), "the help uses Xbox names for an Xbox controller")

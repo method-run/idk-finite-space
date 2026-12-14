@@ -24,10 +24,10 @@ const STICK_DEADZONE := 0.22
 
 ## The names of the buttons on each kind of controller.
 const BUTTON_NAMES := {
-	"xbox": {"bottom": "A", "left_bumper": "LB", "right_bumper": "RB", "left_trigger": "LT", "right_trigger": "RT", "back": "View", "start": "Menu", "top": "Y", "right_stick": "RS"},
-	"playstation": {"bottom": "Cross", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "Create", "start": "Options", "top": "Triangle", "right_stick": "R3"},
-	"nintendo": {"bottom": "B", "left_bumper": "L", "right_bumper": "R", "left_trigger": "ZL", "right_trigger": "ZR", "back": "Minus", "start": "Plus", "top": "X", "right_stick": "RS"},
-	"steam_deck": {"bottom": "A", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "View", "start": "Menu", "top": "Y", "right_stick": "R3"},
+	"xbox": {"bottom": "A", "left_bumper": "LB", "right_bumper": "RB", "left_trigger": "LT", "right_trigger": "RT", "back": "View", "start": "Menu", "top": "Y"},
+	"playstation": {"bottom": "Cross", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "Create", "start": "Options", "top": "Triangle"},
+	"nintendo": {"bottom": "B", "left_bumper": "L", "right_bumper": "R", "left_trigger": "ZL", "right_trigger": "ZR", "back": "Minus", "start": "Plus", "top": "X"},
+	"steam_deck": {"bottom": "A", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "View", "start": "Menu", "top": "Y"},
 }
 
 const ACTIONS := [
@@ -95,7 +95,7 @@ static func _add_controller(chosen: Layout) -> void:
 	_add("next_layout", _button(JOY_BUTTON_BACK))
 	_add("next_level", _button(JOY_BUTTON_START))
 	_add("outside_view", _button(JOY_BUTTON_Y))
-	_add("curve_view", _button(JOY_BUTTON_RIGHT_STICK))
+	_add("curve_view", _button(JOY_BUTTON_DPAD_UP))
 
 	match chosen:
 		Layout.SIX_AXES:
@@ -152,7 +152,7 @@ static func controller_help(kind: String) -> String:
 			lines.append("  left stick moves, right stick turns, %s fires" % n["right_trigger"])
 			lines.append("  hold %s and the left stick slides up and down" % n["left_trigger"])
 			lines.append("  %s %s or D-pad left and right roll" % [n["left_bumper"], n["right_bumper"]])
-	lines.append("  %s outside view, %s click curved or flat, %s next level" % [n["top"], n["right_stick"], n["start"]])
+	lines.append("  %s outside view, D-pad up curved or flat, %s next level" % [n["top"], n["start"]])
 	return "\n".join(lines)
 
 
