@@ -2,7 +2,9 @@
 #
 # To release: in a pull request, raise config/version in game/project.godot. When the pull
 # request lands on main, this workflow sees a version that has no tag yet. It builds the game,
-# tags the commit v<version>, and makes a GitHub release with the three builds.
+# tags the commit v<version>, and makes a GitHub release with the three builds. The release is not
+# marked as a pre-release, because GitHub's "latest release" links skip pre-releases, and the
+# download page uses them. The title says "alpha" instead.
 # On other pushes to main it does nothing. A pull request that changes how the game is built
 # builds it without a release, and so does a run started by hand from the Actions tab: the
 # builds are then artifacts of the run.
@@ -121,4 +123,4 @@ jobs:
             --target "${{ github.sha }}" \
             --title "Finite Space $VERSION alpha" \
             --generate-notes \
-            --prerelease
+            --latest
