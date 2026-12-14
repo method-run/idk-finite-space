@@ -1,0 +1,133 @@
+---
+id: split-screen
+title: "4: Split screen"
+summary: Two to four players fly in one noodle, each on their own part of the screen, with their own colour, health, and kill count.
+parent: milestones
+kind: plan
+order: 4
+aliases: [couch play, "4: Split screen"]
+tags: [system/milestones/split-screen]
+---
+# Milestone 4: Split screen
+
+<!-- idk-plans:progress:start (generated) -->
+○ 0% (0/13)
+<!-- idk-plans:progress:end -->
+
+Up to four players fly in one noodle on one screen. Each player has their own part of the screen, their own view, and their own menu.
+
+## Tasks
+
+- [ ] Give each player their own view: their own camera, HUD, copies, and bend
+- [ ] Arrange the screens for 1 to 4 players, and put the minimap where the borders meet
+- [ ] Use one shot range everywhere, and stop drawing things past a draw distance
+- [ ] Let each controller drive its own ship, and let a controller press A to join
+- [ ] Have fewer drones as players join
+- [ ] Add a menu for each player: Resume, split, colour, next level, drop out, and quit
+- [ ] Give players six colours to choose from, balanced to the same lightness
+- [ ] Add health bars and kill counters
+- [ ] Respawn a destroyed player at a random place, away from other ships
+- [ ] Make the grid a faint rainbow that changes into the blue and red shift as you fly
+- [ ] Shift things bluer as they come closer and redder as they go away
+- [ ] Measure the frame rate with 1 and 4 players in every level
+- [ ] Play it with real controllers on the Mac and the Steam Deck
+
+## How it works
+
+### Screens
+
+| Players | Screens | Minimap |
+|---|---|---|
+| 1 | full screen | bottom right corner |
+| 2 | side by side, or stacked (chosen in the menu) | side by side: bottom end of the border. Stacked: right end of the border |
+| 3 | four quarters, one empty | big, in the empty quarter |
+| 4 | four quarters | at the centre, where the borders cross |
+
+The screens change at once when a player joins or drops out. With more than one player, the minimap does not turn with any player, and it shows a dot in each player's colour.
+
+Each player chooses their own view: cockpit or outside (Y), and curved or flat (D-pad up).
+
+### Players and controls
+
+- The game starts with player 1. Player 1 has the keyboard, the mouse, and the first controller that is used.
+- Another controller presses A (Cross on PlayStation) to join, up to 4 players.
+- Each controller drives only its own ship, with its own layout (Back changes it). The help shows that controller's own button names.
+- If a controller is unplugged, that player's menu opens. The player stays until they drop out or the controller comes back.
+- Each extra player removes a quarter of the level's drones: all, 3/4, 1/2, then 1/4 with 4 players. The bot stays.
+
+### The menu
+
+Start, or Esc on the keyboard, opens a menu over that player's own screen. The game does not pause. While the menu is open, the player's ship stops and does not fire, but others can still hit it.
+
+- **Resume**
+- **Split:** side by side or stacked. It changes for everyone. There is no button for it during play.
+- **Colour:** one of six. A colour that another player has is greyed out.
+- **Next level:** changes it for everyone. The players stay.
+- **Drop out:** players 2 to 4 only. The other screens grow to fill the space.
+- **Quit game**
+
+Controller mapping comes later, in the same menu.
+
+### Colours
+
+Players choose from red, green, blue, cyan, magenta, and yellow. A player who joins gets the first free colour, in the order blue, red, green, yellow, cyan, magenta.
+
+Pure blue and red look much darker than yellow, cyan, and green on a dark background. So all six have the same lightness in OKLCH, a colour system that measures lightness the way eyes see it. Blue and red get lighter. Yellow, cyan, and green get a little less vivid. Each player's shots are a lighter tint of their colour. The bot is grey-white.
+
+A player's colour shows on their ship, their shots, their minimap dot, their health bar, and the border of their screen.
+
+### Health and kills
+
+- **Your health:** a small bar in your colour, in the corner of your screen furthest from the centre of the whole screen. With 1 player, top left. Side by side: the outer top corners. Stacked: the left corners. Quarters: each quarter's outer corner.
+- **Kill count:** under your health bar. It counts ships you destroy: other players and the bot. If your own bolt destroys you, it counts as −1. Drones have their own smaller count.
+- **Hits:** when you hit a ship or a drone, a tiny bar shows under it on your screen for about 2 seconds. Only you see it.
+- **Respawn:** a destroyed player comes back after 2 seconds, at a random place away from other ships.
+
+There is no score limit or match end yet.
+
+### Range and drawing
+
+- The shot range is 200 m in every noodle. Before, it was 2.5 tube widths: 100 m in Thin, 400 m in Fat.
+- Ships, drones, bolts, and dust are full up to the shot range, fade past it, and are not drawn past a draw distance. The draw distance starts at 300 m, and is one setting to tune.
+- The game does not send what is past the draw distance to be drawn at all, so it saves work.
+- Dust draws only the 9 nearest copies of the noodle, not 25. Its far copies are tiny and dim.
+- The fade by tube widths stays. An object gets whichever fade is stronger. So the Thin noodle still draws 2 copies on each side, not 7.
+- The grid has its own large draw distance, measured on screen after the bend: full to 400 m, gone at 800 m. The whole hoop stays visible in every level.
+- The outside view shows every ship at any distance.
+
+### Blue and red shift
+
+Things that come closer look bluer, and things that go away look redder. The shift comes from the speed along the line of sight, between the thing and the viewer. The game has its own "speed of light", tuned so that a ship at full speed shows a clear shift.
+
+- The grid and dust stand still, so their shift comes from your own motion: walls ahead turn bluer and walls behind redder.
+- Bolts are fast, so incoming fire looks clearly bluer.
+- On ships, the colour shift is small, so that each player stays recognisable. They also get brighter when they come closer and dimmer when they go away.
+- At rest, the grid is a faint rainbow once around the hoop, with a slow wave of brightness along its lines. As you speed up, the rainbow fades into the blue and red shift.
+
+<details>
+<summary>How each view gets its own bend</summary>
+
+Before this milestone, the bend used one centre for the whole picture: the player's ship. Split screen needs a different centre for each screen.
+
+- Each player gets their own set of copies of the noodle, on their own render layer. Each player's camera draws only that layer. Each player also has a second layer for things that only their outside view shows.
+- Each copy knows which player it is for, from a value set once when the copy is made.
+- Each player's position, speed, and curve are global shader values, one set for each player. The shader picks the set of the copy's player.
+- So each frame, the game sets a few values for each player, not one value for each copy.
+
+The physics does not change. Only the picture is drawn once for each player.
+
+Each extra player adds a set of copies to draw. That is why the draw distance matters most with four players, and in the Fat noodle.
+
+</details>
+
+<details>
+<summary>Why these choices</summary>
+
+- **Press A to join**, not a lobby: the game has no menus before play, and a player can join at any time.
+- **Side by side by default:** each view keeps more height, which matters when you look up and down in six axes.
+- **Four quarters for 3 players:** every player gets the same size and shape of view, and the empty quarter has room for a big map.
+- **Start opens the menu:** most games use Start for this. Next level moved into the menu.
+- **One shot range:** the range is part of how the game plays, so it should not change with the size of the level. The draw distance follows from it: what you can not hit does not need to be drawn.
+- **Balanced colours:** with pure colours, a blue or red player is harder to see than a yellow one.
+
+</details>
