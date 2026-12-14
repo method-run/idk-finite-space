@@ -97,7 +97,7 @@ The long axis needs no copies, because the hoop closes on itself. For the two sh
 <details>
 <summary>Problems to solve later</summary>
 
-- **Split screen.** The bend and the curved-or-flat choice use one value for the whole picture. Couch play needs them for each player's view.
+- **Split screen.** The bend and the curved-or-flat choice use one value for the whole picture. Couch play needs them for each player's view. See [split screen](./4-split-screen.md "split-screen").
 - **Long levels.** The copies use a lot of drawing work. The fat noodle draws 25 copies of everything. A wider level needs fewer copies, or simpler far copies.
 
 </details>
