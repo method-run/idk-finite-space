@@ -81,12 +81,13 @@ static func copy_steps(reach: float) -> Array[Vector3]:
 ## The first body that a straight line hits: a ray. Each bolt asks this for the short step that it moves.
 ## When the line hits nothing, body is null and distance is max_range.
 ## The line can cross edges, so it can hit a body on the opposite side of the noodle, or a copy further out.
-static func first_hit(origin: Vector3, direction: Vector3, max_range: float, bodies: Array[Body], shooter: Body) -> Hit:
+## The line never hits ignore. Pass null to let it hit every body.
+static func first_hit(origin: Vector3, direction: Vector3, max_range: float, bodies: Array[Body], ignore: Body) -> Hit:
 	var hit := Hit.new()
 	hit.distance = max_range
 	var steps := copy_steps(max_range)
 	for body in bodies:
-		if body == shooter or not body.alive:
+		if body == ignore or not body.alive:
 			continue
 		var nearest := offset(origin, body.position)
 		for step in steps:

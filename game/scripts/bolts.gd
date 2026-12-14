@@ -10,6 +10,9 @@ const MOST_BOLTS := 512
 ## The length of one bolt, and its thickness.
 const LENGTH := 4.0
 const THICKNESS := 0.1
+## A bolt can not hit the ship that fired it until it has flown this far, so that it does not hit the ship as it leaves.
+## After that, it can: in a noodle, a bolt that goes round a short axis comes back and hits its own ship from behind.
+const SAFE_DISTANCE := 10.0
 
 
 class Bolt:
@@ -67,7 +70,8 @@ func step(delta: float, bodies: Array[Body]) -> void:
 	var flying: Array[Bolt] = []
 	for bolt in bolts:
 		var move := minf(bolt.speed * delta, bolt.range - bolt.travelled)
-		var hit := Space.first_hit(bolt.position, bolt.direction, move, bodies, bolt.shooter)
+		var ignore: Body = bolt.shooter if bolt.travelled < SAFE_DISTANCE else null
+		var hit := Space.first_hit(bolt.position, bolt.direction, move, bodies, ignore)
 		if hit.body != null:
 			var strength := Space.shot_strength(bolt.travelled + hit.distance)
 			if hit.body.take_damage(bolt.damage * strength):

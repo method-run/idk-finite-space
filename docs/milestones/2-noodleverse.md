@@ -11,7 +11,7 @@ tags: [system/milestones/looping-sandbox]
 # Milestone 2: The noodleverse
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 88% (15/17)
+◐ 94% (16/17)
 <!-- idk-plans:progress:end -->
 
 A noodle is a level with three looping axes. The two short axes go across the noodle, and the long axis goes along it.
@@ -60,7 +60,7 @@ Run `npm run game`. The game starts in the Noodle level.
 - [x] Fire a stream of bolts that fly at a fixed speed, in place of a beam that reaches its target at once
 - [x] Show a map of the whole noodle, with a dot for each ship, and no copies
 - [x] Change between the curved view and a flat view, with a smooth change from one to the other
-- [ ] Choose if a beam can hit your own ship from behind, after it goes round a short axis
+- [x] Let a bolt hit your own ship from behind, after it goes round a short axis
 
 <details>
 <summary>How it works</summary>
@@ -88,7 +88,7 @@ The long axis needs no copies, because the hoop closes on itself. For the two sh
 
 **The flat view fades along the noodle.** Without the bend, the two ends of the long axis do not meet, so the far end of the picture is a cut. The flat view fades things out before the cut, from a quarter of the way round. During the change between views, the fade moves with the bend, so the cut never shows.
 
-**Your own copies.** A shot that goes across the noodle passes copies of the ship that fired it. For now, a shot never hits the ship that fired it. That is still an open decision.
+**Your own bolts can hit you.** A bolt that goes across the noodle comes back in behind the ship that fired it, one short length later, and hits it at 40% strength. The project owner chose this so that the rule stays simple: anything that you can see, you can hit, and that includes yourself. A bolt ignores its own ship for its first 10 m, so that it does not hit the ship as it leaves. This rule is easy to change if it plays badly: see `SAFE_DISTANCE` in `game/scripts/bolts.gd`.
 
 **The bend follows the player.** The bend is centred on the player, so you are always on the middle hoop. When you fly through a wall, the hoop that was outside you becomes your hoop. This is the warp that you see as you cross a wall.
 

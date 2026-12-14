@@ -14,6 +14,8 @@ func _init() -> void:
 	_test_a_bolt_is_weaker_far_away()
 	_test_a_bolt_crosses_the_wall()
 	_test_a_bolt_stops_at_its_range()
+	_test_a_bolt_does_not_hit_its_ship_as_it_leaves()
+	_test_a_bolt_hits_its_own_ship_after_going_round()
 	Space.size = Vector3.ZERO
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
@@ -127,5 +129,34 @@ func _test_a_bolt_stops_at_its_range() -> void:
 	_check(bolts.bolts.size() == 1, "a bolt flies until its range")
 	_steps(bolts, bodies, 2)
 	_check(bolts.bolts.is_empty(), "a bolt stops at its range")
+	bolts.free()
+	ship.free()
+
+
+func _test_a_bolt_does_not_hit_its_ship_as_it_leaves() -> void:
+	Space.size = Vector3.ZERO
+	var bolts := Bolts.new()
+	var ship := _shooter()
+	var bodies: Array[Body] = [ship]
+	# Fire from just behind the ship's centre, so that the bolt starts inside the ship and flies through it.
+	bolts.fire(ship, Vector3(0.0, 0.0, 1.0))
+	_steps(bolts, bodies, 10)
+	_check(ship.health == 1.0 and bolts.bolts.size() == 1, "a bolt does not hit its own ship as it leaves")
+	bolts.free()
+	ship.free()
+
+
+func _test_a_bolt_hits_its_own_ship_after_going_round() -> void:
+	Space.size = NOODLE
+	var bolts := Bolts.new()
+	var ship := _shooter(200.0)
+	ship.damage_per_second = 1.0  # one bolt does 0.1 at full strength
+	var bodies: Array[Body] = [ship]
+	# Fire across the noodle. The bolt goes through the wall, comes back in behind the ship, and hits it.
+	bolts.fire(ship, Vector3(0.0, 0.0, -1.5))
+	_steps(bolts, bodies, 60)
+	_check(ship.health < 1.0, "a bolt that goes round a short axis hits its own ship")
+	_check(ship.health > 0.9, "it does less than full damage, because it has flown one short length")
+	_check(bolts.bolts.is_empty(), "the bolt stops when it hits")
 	bolts.free()
 	ship.free()
