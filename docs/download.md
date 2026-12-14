@@ -36,6 +36,28 @@ These links always get the newest release. Older builds and the notes for each r
 **macOS:** unzip the file, and move **Finite Space** to Applications. The app is not notarized by Apple, so the first time, macOS refuses to open it. Open **System Settings**, then **Privacy & Security**, and choose **Open Anyway** next to the message about Finite Space.
 
 <details>
+<summary>Copy test builds to your own Steam Deck</summary>
+
+For developers: one command on your computer builds the game and copies it to your Deck over Wi-Fi.
+
+Once, on the Deck, in Desktop Mode, in **Konsole**:
+
+1. Run `passwd`, and give the `deck` user a password.
+2. Run `sudo systemctl enable --now sshd` to turn on SSH.
+3. Run `ip -4 addr show wlan0`. The Deck's address is the number after `inet`.
+
+Once, on your computer:
+
+1. Run `ssh-copy-id deck@<address>`, so that copies need no password.
+2. Put the address in a file named `.deck-address` in the repository root. Git ignores it.
+
+Each time: run `npm run deck`. It builds the Linux version and copies it to `~/Games/finite-space` on the Deck. Add `finite-space.x86_64` there to Steam once, as in the steps above. After that, the same shortcut runs each new copy.
+
+The Deck must be awake and on the same network. To turn SSH off, run `sudo systemctl disable --now sshd` on the Deck.
+
+</details>
+
+<details>
 <summary>How a release is made</summary>
 
 A pull request that raises `config/version` in `game/project.godot` makes a release when it lands on `main`. The workflow in `.github/workflows/release.yml` runs the tests, builds the game for the three systems, tags the commit, and makes a GitHub release with the three builds. To build the game on your own computer, install Godot's export templates, then run `npm run build`. The builds are in `build/`.

@@ -4,3 +4,4 @@ node_modules/
 *.translation
 .DS_Store
 build/
+.deck-address

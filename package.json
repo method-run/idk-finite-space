@@ -12,7 +12,8 @@
     "test": "sh scripts/test-game.sh",
     "game": "sh scripts/godot.sh --path game",
     "build": "sh scripts/export.sh",
-    "ipad": "sh scripts/export-ipad.sh"
+    "ipad": "sh scripts/export-ipad.sh",
+    "deck": "sh scripts/deck.sh"
   },
   "devDependencies": {
     "@method-run/idk-plans": "^0.5.1"
