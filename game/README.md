@@ -18,7 +18,7 @@ The game is a Godot 4 project in this folder.
 - **To edit:** open Godot, choose Import, and pick `game/project.godot`. Press F5 in the editor to play.
 - **To test:** run `npm test` in the repository root. The tests check the flight and beam math without a window.
 
-The npm commands expect Godot at `/Applications/Godot.app`.
+The npm commands find Godot in this order: the `GODOT` environment variable, `/Applications/Godot.app`, then `godot` on the `PATH`. CI uses the variable.
 
 The game is now a test range: your ship, a bot, and target drones, in a noodle. See [milestone 2](../docs/milestones/2-noodleverse.md "looping-sandbox"). See [Controls](../docs/controls.md "controls").
 

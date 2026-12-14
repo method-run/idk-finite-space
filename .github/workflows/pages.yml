@@ -1,0 +1,49 @@
+# Build the plan site with idk-plans and publish it on GitHub Pages, after each push to main
+# and when started by hand from the Actions tab. Follows idk-plans' "Publish the site" guide:
+# check the docs first, and link code files to the exact commit that the site describes.
+#
+# Setup, once: in the repository settings, open Pages, and set Source to "GitHub Actions".
+name: Plan site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time. A newer push waits, and a deploy in progress is not cut off.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx idk-plans check --strict --quiet
+      - run: >-
+          npx idk-plans site --out _site
+          --source-url "${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

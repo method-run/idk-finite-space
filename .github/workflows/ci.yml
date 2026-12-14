@@ -1,0 +1,54 @@
+# Check each pull request, each merge queue group, and each push to main: the game's tests in
+# Godot, and the plan docs and their site. A pull request runs the checks on its own commits.
+# The merge queue runs them again on the pull request rebased onto main, so the result that
+# lands has passed too. The repository is public, so these runs are free.
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run for its older commit. Each merge queue group has
+# its own ref, so groups do not stop each other.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  game:
+    name: Game tests
+    runs-on: ubuntu-latest
+    env:
+      # Keep this the same as the Godot version in game/project.godot.
+      GODOT_VERSION: 4.8-stable
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Godot
+        working-directory: ${{ runner.temp }}
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          file="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -sSfLO "$base/$file"
+          curl -sSfLO "$base/SHA512-SUMS.txt"
+          grep " $file\$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$file"
+          echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+      - run: sh scripts/test-game.sh
+
+  plans:
+    name: Plans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx idk-plans check --strict --quiet
+      - run: npx idk-plans site --out _site
