@@ -3,6 +3,8 @@
 # check the docs first, and link code files to the exact commit that the site describes.
 #
 # Setup, once: in the repository settings, open Pages, and set Source to "GitHub Actions".
+# GitHub Pages needs a public repository, or a paid plan. Until Pages is on, the workflow still
+# builds the site and keeps it as an artifact of the run, but it does not publish it.
 name: Plan site
 
 on:
@@ -23,6 +25,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.pages.outputs.on }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -37,9 +41,20 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+      - id: pages
+        name: Check that GitHub Pages is on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" --silent 2>/dev/null; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::GitHub Pages is off for this repository, so the site is built but not published. It is an artifact of this run."
+          fi
 
   deploy:
     needs: build
+    if: needs.build.outputs.pages == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
