@@ -14,6 +14,19 @@ class Hit:
 ## The size of each axis. 0 means the axis is open and does not loop.
 static var size := Vector3.ZERO
 
+## How far a shot goes in a noodle, in metres. It is the same in every noodle, because it is part of how the game plays.
+const SHOT_RANGE := 200.0
+## A shot's strength fades over this length, as things fade over one short length: see fade().
+## At SHOT_RANGE, two and a half of these, the strength is gone.
+const SHOT_FADE_LENGTH := SHOT_RANGE / 2.5
+## Ships, drones, bolts, and dust are full up to DRAW_FROM metres away, fade, and are not drawn past DRAW_TO.
+## What you can not hit does not need to be drawn. The shader has the same values: see World.
+const DRAW_FROM := SHOT_RANGE
+const DRAW_TO := 300.0
+## The grid fades between these distances, measured in the bent picture, so that the whole hoop stays visible.
+const GRID_DRAW_FROM := 400.0
+const GRID_DRAW_TO := 800.0
+
 
 static func loops(axis: int) -> bool:
 	return size[axis] > 0.0
@@ -61,7 +74,7 @@ static func fade(short_lengths: float) -> float:
 static func shot_strength(distance: float) -> float:
 	if short_size() <= 0.0:
 		return 1.0
-	return fade(distance / short_size())
+	return fade(distance / SHOT_FADE_LENGTH)
 
 
 ## The ways to step to a copy of space within reach: back, none, or on, along each looping axis.

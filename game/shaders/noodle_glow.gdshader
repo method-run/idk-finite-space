@@ -10,6 +10,8 @@ uniform float strength = 1.0;
 // Bolts are drawn many at once. Each one has its own colour, and its custom data holds
 // its strength (r) and how far it has travelled (g). See game/scripts/bolts.gd.
 uniform bool is_bolt = false;
+// The grid: it fades far away by its own, larger distances, and it is brighter from outside, so that the whole hoop shows.
+uniform bool is_grid = false;
 
 // The distance from the player within which bolts that have travelled fade out.
 // A copy of the player's own bolt can pass right by the cockpit, and must not fill the screen.
@@ -22,12 +24,18 @@ varying float fade_near_camera;
 void vertex() {
 	tint = COLOR.rgb;
 	brightness = noodle_visibility(VERTEX);
+	if (!is_grid) {
+		brightness *= noodle_distance_fade(VERTEX);
+	}
 	fade_near_camera = 0.0;
 	if (is_bolt) {
 		brightness *= INSTANCE_CUSTOM.r;
 		fade_near_camera = INSTANCE_CUSTOM.g > NEAR_COCKPIT ? 1.0 : 0.0;
 	}
 	VERTEX = noodle_bend(VERTEX, NORMAL);
+	if (is_grid) {
+		brightness *= noodle_grid_distance_fade(VERTEX) * mix(1.0, 3.0, noodle_outside());
+	}
 }
 
 void fragment() {

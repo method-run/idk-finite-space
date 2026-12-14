@@ -40,6 +40,38 @@ noodle_player_3={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+noodle_outside_0={
+"type": "float",
+"value": 0.0
+}
+noodle_outside_1={
+"type": "float",
+"value": 0.0
+}
+noodle_outside_2={
+"type": "float",
+"value": 0.0
+}
+noodle_outside_3={
+"type": "float",
+"value": 0.0
+}
+noodle_draw_from={
+"type": "float",
+"value": 200.0
+}
+noodle_draw_to={
+"type": "float",
+"value": 300.0
+}
+noodle_grid_draw_from={
+"type": "float",
+"value": 400.0
+}
+noodle_grid_draw_to={
+"type": "float",
+"value": 800.0
+}
 noodle_size={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

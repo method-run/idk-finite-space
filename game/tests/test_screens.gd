@@ -16,6 +16,9 @@ func _init() -> void:
 	_test_minimap_places()
 	_test_each_player_has_their_own_layers()
 	_test_copies_go_on_the_player_layers()
+	_test_far_copies_are_not_drawn()
+	_test_dust_draws_fewer_copies()
+	_test_shots_reach_as_far_in_every_noodle()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -117,4 +120,52 @@ func _test_copies_go_on_the_player_layers() -> void:
 	source.free()
 	first.free()
 	third.free()
+	Space.size = Vector3.ZERO
+
+
+func _test_far_copies_are_not_drawn() -> void:
+	Space.size = Vector3(40.0, 1000.0, 40.0)  # thin: 2 copies on each side are 80 m away
+	var source := Node3D.new()
+	var hull := MeshInstance3D.new()
+	hull.mesh = BoxMesh.new()
+	source.add_child(hull)
+	root.add_child(source)
+	var images := Images.new(0)
+	root.add_child(images)
+	var entry := images.add(source, false, 60.0)
+	images.update(Vector3.ZERO)
+	var drawn := 0
+	for i in entry.copies.size():
+		if entry.copies[i].visible:
+			drawn += 1
+			_check(entry.steps[i].length() <= 60.0, "a copy within the draw distance is drawn")
+	_check(drawn == 9, "only the 9 copies within 60 m are drawn, not all 25 (drew %d)" % drawn)
+	images.only_nearest = true
+	images.update(Vector3.ZERO)
+	_check(entry.copies.filter(func(copy: Node3D) -> bool: return copy.visible).size() == 1,
+		"the outside view draws only the nearest copy")
+	source.free()
+	images.free()
+	Space.size = Vector3.ZERO
+
+
+func _test_dust_draws_fewer_copies() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var dust := MeshInstance3D.new()
+	dust.mesh = BoxMesh.new()
+	root.add_child(dust)
+	var images := Images.new(0)
+	root.add_child(images)
+	var entry := images.add(dust, false, 0.0, 1)
+	_check(entry.copies.size() == 9, "with a reach of 1, there are 9 copies, not 25")
+	dust.free()
+	images.free()
+	Space.size = Vector3.ZERO
+
+
+func _test_shots_reach_as_far_in_every_noodle() -> void:
+	for noodle in [Vector3(40.0, 1000.0, 40.0), Vector3(80.0, 1500.0, 80.0), Vector3(160.0, 2400.0, 160.0)]:
+		Space.size = noodle
+		_check(Space.shot_strength(Space.SHOT_FADE_LENGTH) == 0.4, "a shot is 40%% strong at 80 m in a noodle %d m wide" % noodle.x)
+		_check(Space.shot_strength(Space.SHOT_RANGE) == 0.0, "a shot has no strength at 200 m in a noodle %d m wide" % noodle.x)
 	Space.size = Vector3.ZERO

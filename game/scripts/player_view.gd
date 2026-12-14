@@ -48,9 +48,9 @@ func _init(for_viewer: int, for_ship: Ship) -> void:
 
 
 ## Starts to draw copies of source in this view. The view does not draw the nearest copy of its own ship
-## in the cockpit, because the camera is inside it.
-func draw(source: Node3D) -> void:
-	var entry := images.add(source, source == ship)
+## in the cockpit, because the camera is inside it. See World._draw() for draw_distance and copy_reach.
+func draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
+	var entry := images.add(source, source == ship, draw_distance, copy_reach)
 	if source == ship:
 		_own_ship_images = entry
 
@@ -80,6 +80,7 @@ func update(delta: float) -> void:
 	curve = move_toward(curve, curve_target, delta / CURVE_CHANGE_TIME)
 	RenderingServer.global_shader_parameter_set("noodle_player_%d" % viewer, ship.position)
 	RenderingServer.global_shader_parameter_set("noodle_curve_%d" % viewer, curve)
+	RenderingServer.global_shader_parameter_set("noodle_outside_%d" % viewer, 1.0 if is_outside() else 0.0)
 	images.update(ship.position)
 	_cockpit_camera.transform = Transform3D(ship.basis.orthonormalized(), ship.position)
 	if _outside_camera.current:

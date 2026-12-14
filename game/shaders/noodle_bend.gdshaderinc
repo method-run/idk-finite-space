@@ -22,8 +22,20 @@ global uniform float noodle_curve_0;
 global uniform float noodle_curve_1;
 global uniform float noodle_curve_2;
 global uniform float noodle_curve_3;
+// 1 while the player looks from outside, 0 in the cockpit.
+global uniform float noodle_outside_0;
+global uniform float noodle_outside_1;
+global uniform float noodle_outside_2;
+global uniform float noodle_outside_3;
 // The size of each looping axis. 0 means the axis is open and does not loop.
 global uniform vec3 noodle_size;
+// Ships, drones, bolts, and dust are full up to noodle_draw_from metres away, and gone at noodle_draw_to.
+// The world sets these from Space.DRAW_FROM and Space.DRAW_TO.
+global uniform float noodle_draw_from;
+global uniform float noodle_draw_to;
+// The grid fades between these distances, measured in the bent picture. From Space.GRID_DRAW_FROM and GRID_DRAW_TO.
+global uniform float noodle_grid_draw_from;
+global uniform float noodle_grid_draw_to;
 
 // The ship of the player that this copy is drawn for.
 vec3 noodle_player() {
@@ -37,6 +49,20 @@ vec3 noodle_player() {
 		return noodle_player_3;
 	}
 	return noodle_player_0;
+}
+
+// 1 while the player that this copy is drawn for looks from outside.
+float noodle_outside() {
+	if (noodle_viewer == 1) {
+		return noodle_outside_1;
+	}
+	if (noodle_viewer == 2) {
+		return noodle_outside_2;
+	}
+	if (noodle_viewer == 3) {
+		return noodle_outside_3;
+	}
+	return noodle_outside_0;
 }
 
 // The curve of the view of the player that this copy is drawn for.
@@ -122,4 +148,23 @@ float noodle_visibility(vec3 world) {
 	}
 	vec3 d = abs(world - noodle_player());
 	return noodle_fade(max(d.x / noodle_size.x, d.z / noodle_size.z)) * noodle_along_fade(world);
+}
+
+// Fades ships, drones, bolts, and dust past the shot range, so that what you can not hit is not drawn.
+// The outside view shows the whole hoop, so it does not fade them. Call it before noodle_bend.
+float noodle_distance_fade(vec3 world) {
+	if (noodle_size.y <= 0.0 || noodle_outside() > 0.5) {
+		return 1.0;
+	}
+	vec3 d = world - noodle_player();
+	d.y -= noodle_size.y * round(d.y / noodle_size.y);
+	return 1.0 - smoothstep(noodle_draw_from, noodle_draw_to, length(d));
+}
+
+// Fades the grid far away, measured in the bent picture. Call it after noodle_bend, with the bent position.
+float noodle_grid_distance_fade(vec3 bent) {
+	if (noodle_size.y <= 0.0 || noodle_outside() > 0.5) {
+		return 1.0;
+	}
+	return 1.0 - smoothstep(noodle_grid_draw_from, noodle_grid_draw_to, length(bent - noodle_player()));
 }
