@@ -17,6 +17,8 @@ The game is in early development. Each build is a test build, so expect changes 
 | Windows | [finite-space-windows.zip](https://github.com/method-run/idk-finite-space/releases/latest/download/finite-space-windows.zip) |
 | macOS | [finite-space-macos.zip](https://github.com/method-run/idk-finite-space/releases/latest/download/finite-space-macos.zip) |
 
+There is no iPad download, but you can [build the game for your own iPad](./ipad.md "ipad") on a Mac.
+
 These links always get the newest release. Older builds and the notes for each release are on the [releases page](https://github.com/method-run/idk-finite-space/releases).
 
 ## Start the game
