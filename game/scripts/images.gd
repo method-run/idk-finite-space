@@ -45,17 +45,22 @@ class Entry:
 	var source: Node3D
 	## Do not draw the copy that is nearest to the player. The player's own ship uses this in the cockpit.
 	var hide_nearest := false
+	## Do not draw a copy that is further than this from the player, in metres. 0 draws every copy.
+	## The shader fades it out before this distance. The outside view draws every copy.
+	var draw_distance := 0.0
 	var copies: Array[Node3D] = []
 	var steps: Array[Vector3] = []
 
 
 ## Starts to draw copies of the meshes of source and its children.
-func add(source: Node3D, hide_nearest := false) -> Entry:
+## copy_reach is how many copies of the noodle to draw on each side; -1 uses reach.
+func add(source: Node3D, hide_nearest := false, draw_distance := 0.0, copy_reach := -1) -> Entry:
 	var entry := Entry.new()
 	entry.source = source
 	entry.hide_nearest = hide_nearest
+	entry.draw_distance = draw_distance
 	var geometries := _geometries(source)
-	for step in _steps():
+	for step in _steps(reach if copy_reach < 0 else copy_reach):
 		var copy := Node3D.new()
 		for geometry in geometries:
 			copy.add_child(_copy_of(geometry, source))
@@ -82,13 +87,15 @@ func update(player_position: Vector3) -> void:
 				copy.visible = source_is_visible and not entry.hide_nearest
 			else:
 				copy.visible = source_is_visible and not only_nearest
+				if copy.visible and entry.draw_distance > 0.0:
+					copy.visible = (near_origin + step).distance_to(player_position) <= entry.draw_distance
 			copy.transform = Transform3D(source_transform.basis, near_origin + step)
 
 
-func _steps() -> Array[Vector3]:
+func _steps(copy_reach: int) -> Array[Vector3]:
 	var steps: Array[Vector3] = []
-	var x_reach := reach if Space.loops(0) else 0
-	var z_reach := reach if Space.loops(2) else 0
+	var x_reach := copy_reach if Space.loops(0) else 0
+	var z_reach := copy_reach if Space.loops(2) else 0
 	for x in range(-x_reach, x_reach + 1):
 		for z in range(-z_reach, z_reach + 1):
 			steps.append(Vector3(x * Space.size.x, 0.0, z * Space.size.z))

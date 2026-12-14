@@ -13,7 +13,7 @@ uniform float emission_energy = 0.0;
 varying float visibility;
 
 void vertex() {
-	visibility = noodle_visibility(VERTEX);
+	visibility = noodle_visibility(VERTEX) * noodle_distance_fade(VERTEX);
 	VERTEX = noodle_bend(VERTEX, NORMAL);
 }
 

@@ -11,7 +11,7 @@ tags: [system/milestones/split-screen]
 # Milestone 4: Split screen
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 14% (2/14)
+◐ 21% (3/14)
 <!-- idk-plans:progress:end -->
 
 Up to four players fly in one noodle on one screen. Each player has their own part of the screen, their own view, and their own menu.
@@ -20,7 +20,7 @@ Up to four players fly in one noodle on one screen. Each player has their own pa
 
 - [x] Give each player their own view: their own camera, HUD, copies, and bend
 - [x] Arrange the screens for 1 to 4 players, and put the minimap where the borders meet
-- [ ] Use one shot range everywhere, and stop drawing things past a draw distance
+- [x] Use one shot range everywhere, and stop drawing things past a draw distance
 - [ ] Let each controller drive its own ship, and let a controller press A to join
 - [ ] Have fewer drones as players join
 - [ ] Add an intro screen: pick a test level, let players join and choose their colour, then start

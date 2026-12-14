@@ -8,8 +8,6 @@ const DUST_COUNT := 3000
 const OPEN_DUST_REACH := 250.0
 ## Where bolts leave the ship, in the ship's own directions.
 const MUZZLE := Vector3(0.0, -0.5, -1.5)
-## How far a shot goes in a noodle, in short lengths.
-const SHOT_REACH := 2.5
 ## How big a bot's ship is, compared with the player's ship.
 const BOT_SIZE := 2.5
 const GRID_COLOUR := Color(0.2, 1.0, 0.4)
@@ -44,8 +42,8 @@ var side_by_side := true
 var _bolts := Bolts.new()
 var _minimap: Minimap
 var _minimap_panel := ColorRect.new()
-## Everything that every view draws copies of.
-var _drawn: Array[Node3D] = []
+## Everything that every view draws copies of, with how it is drawn: [source, draw distance, copy reach].
+var _drawn: Array = []
 var _screens := Control.new()
 var _grid_material: ShaderMaterial
 var _drones_destroyed := 0
@@ -57,6 +55,10 @@ func _ready() -> void:
 	var level := Levels.level()
 	Space.size = level["size"]
 	RenderingServer.global_shader_parameter_set("noodle_size", Space.size)
+	RenderingServer.global_shader_parameter_set("noodle_draw_from", Space.DRAW_FROM)
+	RenderingServer.global_shader_parameter_set("noodle_draw_to", Space.DRAW_TO)
+	RenderingServer.global_shader_parameter_set("noodle_grid_draw_from", Space.GRID_DRAW_FROM)
+	RenderingServer.global_shader_parameter_set("noodle_grid_draw_to", Space.GRID_DRAW_TO)
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	_random.seed = 1
 	_add_screens()
@@ -107,8 +109,8 @@ func add_player(pilot: Pilot) -> Ship:
 	view.add_child(view.images)
 	views.append(view)
 	_screens.add_child(view)
-	for source in _drawn:
-		view.draw(source)
+	for drawn in _drawn:
+		view.draw(drawn[0], drawn[1], drawn[2])
 	_arrange_screens()
 	return ship
 
@@ -143,10 +145,12 @@ func _add_screens() -> void:
 
 
 ## Starts to draw copies of source in every player's view, now and for players who join later.
-func _draw(source: Node3D) -> void:
-	_drawn.append(source)
+## A copy further than draw_distance from the player is not drawn; 0 draws every copy.
+## copy_reach is how many copies of the noodle to draw on each side; -1 draws the usual number.
+func _draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
+	_drawn.append([source, draw_distance, copy_reach])
 	for view in views:
-		view.draw(source)
+		view.draw(source, draw_distance, copy_reach)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -198,8 +202,7 @@ func _add_ship(at: Vector3, colour: Color, shot_colour: Color, pilot: Pilot, siz
 	ship.shot_colour = shot_colour
 	ship.pilot = pilot
 	if Levels.is_noodle():
-		# A shot reaches two and a half short lengths, where its strength is gone. See Space.shot_strength().
-		ship.shot_range = Space.short_size() * SHOT_REACH
+		ship.shot_range = Space.SHOT_RANGE
 		# Face along the noodle, with the middle of the hoop above.
 		ship.basis = Basis.looking_at(Vector3.UP, Vector3.LEFT)
 	ship.add_child(pilot)
@@ -213,7 +216,9 @@ func _add_ship(at: Vector3, colour: Color, shot_colour: Color, pilot: Pilot, siz
 func _add_body(body: Body) -> void:
 	add_child(body)
 	bodies.append(body)
-	_draw(body)
+	# Past the draw distance the shader has faded the body out, so its copies there are not drawn at all.
+	var draw_distance := Space.DRAW_TO + body.radius if Levels.is_noodle() else 0.0
+	_draw(body, draw_distance)
 
 
 ## A big light around a player's ship, so that the outside view can show where the player is.
@@ -231,10 +236,6 @@ func _add_beacon(ship: Ship) -> void:
 
 func _use_outside_view(view: PlayerView, outside: bool) -> void:
 	view.use_outside_view(outside)
-	if _grid_material != null:
-		# Brighter, so that the whole hoop shows from outside. The grid is shared, so the first player's view decides.
-		if view.viewer == 0:
-			_grid_material.set_shader_parameter("strength", GRID_STRENGTH * (3.0 if outside else 1.0))
 
 
 func _where_text(view: PlayerView) -> String:
@@ -281,7 +282,8 @@ func _add_dust() -> void:
 	dust.multimesh = specks
 	dust.material_override = Looks.glow(Color(0.6, 0.65, 0.75))
 	add_child(dust)
-	_draw(dust)
+	# The specks in the far copies of the noodle are tiny and dim, so dust draws only the nearest copies.
+	_draw(dust, 0.0, 1)
 
 
 ## The faint green outline of the noodle: lines along the four walls, and a ring around the noodle every few metres.
@@ -319,6 +321,7 @@ func _add_grid() -> void:
 	var grid := MeshInstance3D.new()
 	grid.mesh = mesh
 	_grid_material = Looks.glow(GRID_COLOUR, GRID_STRENGTH)
+	_grid_material.set_shader_parameter("is_grid", true)
 	grid.material_override = _grid_material
 	add_child(grid)
 	_draw(grid)

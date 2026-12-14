@@ -30,7 +30,7 @@ The copies fade with their distance from you, sideways:
 | Two noodles out | about 12%: barely visible |
 | Three noodles out and further | not visible |
 
-While you hold fire, your ship fires a stream of short bolts, 10 a second. Each bolt flies at 160 m a second. A bolt goes two and a half short lengths, and it gets weaker as it goes, by the same curve as the fade. So you can hit any copy that you can see, and the damage is in proportion to how visible the copy is. A bolt also gets fainter as it flies.
+While you hold fire, your ship fires a stream of short bolts, 10 a second. Each bolt flies at 160 m a second. A bolt goes two and a half short lengths, and it gets weaker as it goes, by the same curve as the fade. Since [split screen](./4-split-screen.md "split-screen"), the range is 200 m in every noodle: two and a half short lengths of the Noodle level. So you can hit any copy that you can see, and the damage is in proportion to how visible the copy is. A bolt also gets fainter as it flies.
 
 ## Try it
 
