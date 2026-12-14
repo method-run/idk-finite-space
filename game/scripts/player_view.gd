@@ -1,0 +1,100 @@
+class_name PlayerView
+extends SubViewportContainer
+## One player's part of the screen: their cameras, their HUD, and their own copies of everything.
+##
+## Each player's picture bends around their own ship. So each player has their own Images,
+## on their own layers, and their cameras see only those layers.
+## The world is shared: every view shows the same ships, drones, and bolts.
+
+## Seconds to change between the curved view and the flat view.
+const CURVE_CHANGE_TIME := 0.8
+
+## The player that this view is for, from 0 to 3.
+var viewer := 0
+var ship: Ship
+var images: Images
+var hud := Hud.new()
+## 1 is the curved view, 0 is the flat view. It moves toward curve_target.
+var curve := 1.0
+var curve_target := 1.0
+
+var _viewport := SubViewport.new()
+var _cockpit_camera := Camera3D.new()
+var _outside_camera := Camera3D.new()
+## The copies of this view's own ship.
+var _own_ship_images: Images.Entry
+
+
+func _init(for_viewer: int, for_ship: Ship) -> void:
+	viewer = for_viewer
+	ship = for_ship
+	images = Images.new(viewer)
+	stretch = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_viewport)
+
+	_cockpit_camera.fov = 90.0
+	_cockpit_camera.far = 4000.0
+	_cockpit_camera.cull_mask = Images.layer_of(viewer)
+	_viewport.add_child(_cockpit_camera)
+	_cockpit_camera.current = true
+
+	_outside_camera.fov = 60.0
+	_outside_camera.far = 40000.0
+	_outside_camera.cull_mask = Images.layer_of(viewer) | Images.outside_layer_of(viewer)
+	_viewport.add_child(_outside_camera)
+
+	_viewport.add_child(hud)
+
+
+## Starts to draw copies of source in this view. The view does not draw the nearest copy of its own ship
+## in the cockpit, because the camera is inside it.
+func draw(source: Node3D) -> void:
+	var entry := images.add(source, source == ship)
+	if source == ship:
+		_own_ship_images = entry
+
+
+func is_outside() -> bool:
+	return _outside_camera.current
+
+
+func use_outside_view(outside: bool) -> void:
+	_own_ship_images.hide_nearest = not outside
+	images.only_nearest = outside
+	if outside:
+		_place_outside_camera()
+		_outside_camera.current = true
+	else:
+		_cockpit_camera.current = true
+
+
+func switch_curve() -> void:
+	curve_target = 0.0 if curve_target > 0.5 else 1.0
+
+
+## Moves the copies and cameras to this view's ship, and tells the shader where it is.
+func update(delta: float) -> void:
+	if not Levels.is_noodle():
+		curve_target = 1.0
+	curve = move_toward(curve, curve_target, delta / CURVE_CHANGE_TIME)
+	RenderingServer.global_shader_parameter_set("noodle_player_%d" % viewer, ship.position)
+	RenderingServer.global_shader_parameter_set("noodle_curve_%d" % viewer, curve)
+	images.update(ship.position)
+	_cockpit_camera.transform = Transform3D(ship.basis.orthonormalized(), ship.position)
+	if _outside_camera.current:
+		_place_outside_camera()
+
+
+## In a noodle, the outside view looks at the whole hoop from above and to one side.
+## In open space, it follows behind the ship.
+func _place_outside_camera() -> void:
+	if Levels.is_noodle() and curve > 0.5:
+		var hoop_radius := Space.size.y / TAU
+		var hoop_centre := ship.position + Vector3(-hoop_radius, 0.0, 0.0)
+		_outside_camera.position = hoop_centre + Vector3(hoop_radius * 0.6, -hoop_radius * 1.6, hoop_radius * 1.9)
+		_outside_camera.look_at(hoop_centre, Vector3.RIGHT)
+	else:
+		var back := 160.0 if Levels.is_noodle() else 60.0
+		_outside_camera.position = ship.position - ship.forward() * back + ship.basis.y * back / 4.0
+		_outside_camera.look_at(ship.position, ship.basis.y)

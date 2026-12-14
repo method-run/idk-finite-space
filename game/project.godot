@@ -24,7 +24,19 @@ window/size/viewport_height=720
 
 [shader_globals]
 
-noodle_player={
+noodle_player_0={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+noodle_player_1={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+noodle_player_2={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+noodle_player_3={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
@@ -32,7 +44,19 @@ noodle_size={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
-noodle_curve={
+noodle_curve_0={
+"type": "float",
+"value": 1.0
+}
+noodle_curve_1={
+"type": "float",
+"value": 1.0
+}
+noodle_curve_2={
+"type": "float",
+"value": 1.0
+}
+noodle_curve_3={
 "type": "float",
 "value": 1.0
 }

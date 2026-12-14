@@ -1,0 +1,120 @@
+extends SceneTree
+## Checks where each player's screen and the minimap go, and that each player's copies are on their own layers.
+## Run from the repository root: npm test
+
+const WHOLE := Vector2(1280.0, 720.0)
+const SMALL_MAP := Vector2(300.0, 210.0)
+
+var _failures := 0
+
+
+func _init() -> void:
+	_test_one_player_fills_the_screen()
+	_test_two_players_side_by_side()
+	_test_two_players_stacked()
+	_test_three_and_four_players_get_quarters()
+	_test_minimap_places()
+	_test_each_player_has_their_own_layers()
+	_test_copies_go_on_the_player_layers()
+	print("%d failed" % _failures if _failures > 0 else "all passed")
+	quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_failures += 1
+		print("FAILED: " + what)
+
+
+func _test_one_player_fills_the_screen() -> void:
+	var rects := Screens.rects(1, true, WHOLE)
+	_check(rects.size() == 1 and rects[0] == Rect2(Vector2.ZERO, WHOLE), "one player gets the whole screen")
+
+
+func _test_two_players_side_by_side() -> void:
+	var rects := Screens.rects(2, true, WHOLE)
+	var cut := Screens.BORDER / 2.0
+	_check(rects[0] == Rect2(0.0, 0.0, 640.0 - cut, 720.0), "the first player gets the left half, less half the border")
+	_check(rects[1] == Rect2(640.0 + cut, 0.0, 640.0 - cut, 720.0), "the second player gets the right half, less half the border")
+
+
+func _test_two_players_stacked() -> void:
+	var rects := Screens.rects(2, false, WHOLE)
+	var cut := Screens.BORDER / 2.0
+	_check(rects[0] == Rect2(0.0, 0.0, 1280.0, 360.0 - cut), "the first player gets the top half")
+	_check(rects[1] == Rect2(0.0, 360.0 + cut, 1280.0, 360.0 - cut), "the second player gets the bottom half")
+
+
+func _test_three_and_four_players_get_quarters() -> void:
+	for count in [3, 4]:
+		var rects := Screens.rects(count, true, WHOLE)
+		_check(rects.size() == count, "%d players get %d screens" % [count, count])
+		var corners := [Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0), Vector2(1.0, 1.0)]
+		for i in count:
+			var quarter := Rect2(corners[i] * WHOLE / 2.0, WHOLE / 2.0)
+			_check(quarter.encloses(rects[i]) and rects[i].size.x > 630.0,
+				"with %d players, player %d gets quarter %d" % [count, i + 1, i + 1])
+	_check(Screens.rects(3, false, WHOLE) == Screens.rects(3, true, WHOLE), "the split choice does not change quarters")
+
+
+func _test_minimap_places() -> void:
+	var one := Screens.minimap_rect(1, true, WHOLE, SMALL_MAP)
+	_check(one.end == WHOLE - Vector2.ONE * Screens.MARGIN, "with one player, the map is in the bottom right corner")
+
+	var side := Screens.minimap_rect(2, true, WHOLE, SMALL_MAP)
+	_check(is_equal_approx(side.get_center().x, 640.0) and side.end.y == 720.0 - Screens.MARGIN,
+		"side by side, the map is at the bottom end of the border")
+
+	var stacked := Screens.minimap_rect(2, false, WHOLE, SMALL_MAP)
+	_check(is_equal_approx(stacked.get_center().y, 360.0) and stacked.end.x == 1280.0 - Screens.MARGIN,
+		"stacked, the map is at the right end of the border")
+
+	var three := Screens.minimap_rect(3, true, WHOLE, SMALL_MAP)
+	_check(Rect2(WHOLE / 2.0, WHOLE / 2.0).encloses(three) and three.size.x > SMALL_MAP.x,
+		"with three players, a big map fills the empty quarter")
+
+	var four := Screens.minimap_rect(4, true, WHOLE, SMALL_MAP)
+	_check(four.get_center() == WHOLE / 2.0 and four.size == SMALL_MAP, "with four players, the map is at the centre")
+
+
+func _test_each_player_has_their_own_layers() -> void:
+	var seen := 0
+	for viewer in Screens.MOST_PLAYERS:
+		var layers := Images.layer_of(viewer) | Images.outside_layer_of(viewer)
+		_check(seen & layers == 0, "player %d's layers are not shared with another player" % (viewer + 1))
+		seen |= layers
+	_check(Images.layer_of(0) == Images.SHARED_LAYER and Images.outside_layer_of(0) == Images.OUTSIDE_ONLY_LAYER,
+		"the first player keeps the layers of a one-player game")
+
+
+func _test_copies_go_on_the_player_layers() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var source := Node3D.new()
+	var hull := MeshInstance3D.new()
+	hull.mesh = BoxMesh.new()
+	source.add_child(hull)
+	var beacon := MeshInstance3D.new()
+	beacon.mesh = SphereMesh.new()
+	beacon.layers = Images.OUTSIDE_ONLY_LAYER
+	source.add_child(beacon)
+	root.add_child(source)
+
+	var first := Images.new(0)
+	var third := Images.new(2)
+	root.add_child(first)
+	root.add_child(third)
+	first.add(source)
+	third.add(source)  # after the first Images has taken the source's own layers away
+
+	_check(hull.layers == 0 and beacon.layers == 0, "the source does not draw itself")
+	var copy: Node3D = third.get_child(0)
+	var copied_hull: GeometryInstance3D = copy.get_child(0)
+	var copied_beacon: GeometryInstance3D = copy.get_child(1)
+	_check(copied_hull.layers == Images.layer_of(2), "the third player's copy of the hull is on their layer")
+	_check(copied_beacon.layers == Images.outside_layer_of(2), "the third player's copy of the beacon is on their outside layer")
+	_check(copied_hull.get_instance_shader_parameter("noodle_viewer") == 2, "the copy tells the shader that it is for the third player")
+	_check(third.get_child_count() == 25, "each player has 25 copies in a noodle")
+	source.free()
+	first.free()
+	third.free()
+	Space.size = Vector3.ZERO
