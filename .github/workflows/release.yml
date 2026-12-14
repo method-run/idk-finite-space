@@ -1,0 +1,120 @@
+# Build the game for Linux, Windows, and macOS, and release it on GitHub.
+#
+# To release: in a pull request, raise config/version in game/project.godot. When the pull
+# request lands on main, this workflow sees a version that has no tag yet. It builds the game,
+# tags the commit v<version>, and makes a GitHub release with the three builds.
+# On other pushes to main it does nothing. A pull request that changes how the game is built
+# builds it without a release, and so does a run started by hand from the Actions tab: the
+# builds are then artifacts of the run.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - game/export_presets.cfg
+      - game/project.godot
+      - scripts/export.sh
+      - scripts/godot.sh
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: version
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' game/project.godot)
+          [ -n "$version" ] || { echo "::error::game/project.godot has no config/version."; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "Version $version is already released."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Version $version has no tag yet, so this run releases it."
+          fi
+
+  build:
+    name: Build
+    needs: version
+    if: needs.version.outputs.new == 'true' || github.event_name != 'push'
+    runs-on: ubuntu-latest
+    env:
+      # Keep this the same as the Godot version in game/project.godot.
+      GODOT_VERSION: 4.8-stable
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cache Godot and its export templates
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-templates
+      - name: Download Godot and its export templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          editor="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          templates="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          curl -sSfLO "$base/$editor"
+          curl -sSfLO "$base/$templates"
+          curl -sSfLO "$base/SHA512-SUMS.txt"
+          grep -E " ($editor|$templates)\$" SHA512-SUMS.txt | sha512sum -c -
+          mkdir -p godot
+          unzip -q "$editor" -d godot
+          unzip -q "$templates" -d godot
+      - name: Install Godot and its export templates
+        run: |
+          godot="${{ runner.temp }}/godot"
+          version=$(cat "$godot/templates/version.txt")
+          mkdir -p ~/.local/share/godot/export_templates
+          cp -r "$godot/templates" ~/.local/share/godot/export_templates/"$version"
+          echo "GODOT=$godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+      - run: sh scripts/test-game.sh
+      - run: sh scripts/export.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: finite-space-${{ needs.version.outputs.version }}
+          path: build/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: [version, build]
+    if: needs.version.outputs.new == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: finite-space-${{ needs.version.outputs.version }}
+          path: build
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" build/*.zip \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Finite Space $VERSION" \
+            --generate-notes \
+            --prerelease

@@ -10,7 +10,8 @@
     "plans:check": "idk-plans check --strict",
     "plans:site": "idk-plans site --out _site",
     "test": "sh scripts/test-game.sh",
-    "game": "sh scripts/godot.sh --path game"
+    "game": "sh scripts/godot.sh --path game",
+    "build": "sh scripts/export.sh"
   },
   "devDependencies": {
     "@method-run/idk-plans": "^0.5.1"
