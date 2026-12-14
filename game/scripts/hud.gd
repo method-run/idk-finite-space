@@ -25,20 +25,12 @@ func _ready() -> void:
 	add_child(_status)
 
 
-func show_status(player: Ship, drones_destroyed: int, where: String) -> void:
+## Shows the player's own status. Only the first player flies with the keyboard, so only they see its help.
+func show_status(player: Ship, drones_destroyed: int, where: String, with_keyboard_help: bool) -> void:
 	var hull := "destroyed" if not player.alive else "%d%%" % roundi(player.health * 100.0)
 	var kind := Controls.connected_kind()
 	var controller := "No controller" if kind == "" else Controls.controller_help(kind)
-	_status.text = "%s\nHull %s    Drones destroyed %d\n\n%s\n%s" % [where, hull, drones_destroyed, controller, KEYBOARD_HELP]
+	var keyboard := "\n" + KEYBOARD_HELP if with_keyboard_help else ""
+	_status.text = "%s\nHull %s    Drones destroyed %d\n\n%s%s" % [where, hull, drones_destroyed, controller, keyboard]
 	_red_flash.color.a = player.hit_glow * 0.25
 
-
-## Puts the map of the noodle in the bottom right corner, on a dark panel.
-func add_minimap(minimap: Minimap) -> void:
-	var panel := ColorRect.new()
-	panel.color = Color(0.0, 0.0, 0.0, 0.45)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.size = minimap.size
-	add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 16)
-	panel.add_child(minimap)

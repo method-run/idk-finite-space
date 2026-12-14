@@ -11,19 +11,20 @@ tags: [system/milestones/split-screen]
 # Milestone 4: Split screen
 
 <!-- idk-plans:progress:start (generated) -->
-○ 0% (0/13)
+◐ 14% (2/14)
 <!-- idk-plans:progress:end -->
 
 Up to four players fly in one noodle on one screen. Each player has their own part of the screen, their own view, and their own menu.
 
 ## Tasks
 
-- [ ] Give each player their own view: their own camera, HUD, copies, and bend
-- [ ] Arrange the screens for 1 to 4 players, and put the minimap where the borders meet
+- [x] Give each player their own view: their own camera, HUD, copies, and bend
+- [x] Arrange the screens for 1 to 4 players, and put the minimap where the borders meet
 - [ ] Use one shot range everywhere, and stop drawing things past a draw distance
 - [ ] Let each controller drive its own ship, and let a controller press A to join
 - [ ] Have fewer drones as players join
-- [ ] Add a menu for each player: Resume, split, colour, next level, drop out, and quit
+- [ ] Add an intro screen: pick a test level, let players join and choose their colour, then start
+- [ ] Add a menu for each player: Resume, split, colour, next level, and quit
 - [ ] Give players six colours to choose from, balanced to the same lightness
 - [ ] Add health bars and kill counters
 - [ ] Respawn a destroyed player at a random place, away from other ships
@@ -47,12 +48,22 @@ The screens change at once when a player joins or drops out. With more than one 
 
 Each player chooses their own view: cockpit or outside (Y), and curved or flat (D-pad up).
 
+### Intro screen
+
+The game opens on an intro screen, before any level.
+
+- Pick a test level: Noodle, Thin noodle, Fat noodle, or Open space.
+- Each controller presses A to join, and picks a colour. A colour that another player has is greyed out.
+- Start begins the level with everyone who has joined.
+
+Players can still join during play, and the menu still changes the level.
+
 ### Players and controls
 
-- The game starts with player 1. Player 1 has the keyboard, the mouse, and the first controller that is used.
+- Player 1 is whoever starts the game. Player 1 has the keyboard, the mouse, and the first controller that is used.
 - Another controller presses A (Cross on PlayStation) to join, up to 4 players.
 - Each controller drives only its own ship, with its own layout (Back changes it). The help shows that controller's own button names.
-- If a controller is unplugged, that player's menu opens. The player stays until they drop out or the controller comes back.
+- If a controller is unplugged, that player's menu opens. The player stays until they quit or the controller comes back.
 - Each extra player removes a quarter of the level's drones: all, 3/4, 1/2, then 1/4 with 4 players. The bot stays.
 
 ### The menu
@@ -63,8 +74,9 @@ Start, or Esc on the keyboard, opens a menu over that player's own screen. The g
 - **Split:** side by side or stacked. It changes for everyone. There is no button for it during play.
 - **Colour:** one of six. A colour that another player has is greyed out.
 - **Next level:** changes it for everyone. The players stay.
-- **Drop out:** players 2 to 4 only. The other screens grow to fill the space.
-- **Quit game**
+- **Quit:** for player 2, 3, or 4, Quit drops that player out. The other screens grow to fill the space, and the players after them move up a number. For player 1, Quit ends the match for everyone, and the game goes back to the intro screen.
+
+The intro screen has the way to close the game.
 
 Controller mapping comes later, in the same menu.
 

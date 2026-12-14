@@ -42,12 +42,12 @@ func _init(noodle_size: Vector3) -> void:
 	_viewport.add_child(camera)
 
 
-## Puts the dot of each ship in its place. A ship that is destroyed has no dot.
-func show_ships(ships: Array[Ship], player: Ship) -> void:
+## Puts the dot of each ship in its place. Players' dots are bigger. A ship that is destroyed has no dot.
+func show_ships(ships: Array[Ship], players: Array[Ship]) -> void:
 	for ship in ships:
 		var dot: MeshInstance3D = _dots.get(ship)
 		if dot == null:
-			dot = _dot(ship.colour, 0.55 if ship == player else 0.4)
+			dot = _dot(ship.colour, 0.55 if ship in players else 0.4)
 			_dots[ship] = dot
 		dot.visible = ship.alive
 		dot.position = map_point(ship.position)

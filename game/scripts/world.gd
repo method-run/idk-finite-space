@@ -1,7 +1,8 @@
 class_name World
 extends Node3D
-## The test range: the player's ship, a bot, target drones, dust, and the grid of the noodle.
+## The test range: the players' ships, a bot, target drones, dust, and the grid of the noodle.
 ## Each step, every pilot gives a command, every body moves, every ship fires, and every bolt flies.
+## Each player has their own view, on their own part of the screen. See PlayerView and Screens.
 
 const DUST_COUNT := 3000
 const OPEN_DUST_REACH := 250.0
@@ -9,8 +10,6 @@ const OPEN_DUST_REACH := 250.0
 const MUZZLE := Vector3(0.0, -0.5, -1.5)
 ## How far a shot goes in a noodle, in short lengths.
 const SHOT_REACH := 2.5
-## Seconds to change between the curved view and the flat view.
-const CURVE_CHANGE_TIME := 0.8
 ## How big a bot's ship is, compared with the player's ship.
 const BOT_SIZE := 2.5
 const GRID_COLOUR := Color(0.2, 1.0, 0.4)
@@ -22,23 +21,32 @@ const GRID_RING_SPACING := 25.0
 const GRID_PIECE := 10.0
 ## How many lines run along each wall of the noodle.
 const GRID_LINES_PER_WALL := 4
-## The layer of things that only the outside view shows.
-const OUTSIDE_ONLY_LAYER := 2
+## Where the first player starts in a noodle: off the centre line, where the grid lines of every copy line up.
+const NOODLE_START := Vector3(7.0, 0.0, -11.0)
+## How far apart along the noodle the players start.
+const START_SPACING := 60.0
+## The size of the minimap when it is small.
+const MINIMAP_SIZE := Vector2(300.0, 210.0)
 
 var bodies: Array[Body] = []
 var ships: Array[Ship] = []
-var player: Ship
+## The players' ships, in player order.
+var players: Array[Ship] = []
+## Each player's view, in player order.
+var views: Array[PlayerView] = []
+## The first player. The keyboard and mouse fly this ship.
+var player: Ship:
+	get:
+		return players[0]
+## 2 players are side by side when this is true, and stacked when it is false.
+var side_by_side := true
 
 var _bolts := Bolts.new()
 var _minimap: Minimap
-## 1 is the curved view, 0 is the flat view. It moves toward _curve_target.
-var _curve := 1.0
-var _curve_target := 1.0
-var _hud := Hud.new()
-var _images := Images.new()
-var _player_images: Images.Entry
-var _cockpit_camera := Camera3D.new()
-var _outside_camera := Camera3D.new()
+var _minimap_panel := ColorRect.new()
+## Everything that every view draws copies of.
+var _drawn: Array[Node3D] = []
+var _screens := Control.new()
 var _grid_material: ShaderMaterial
 var _drones_destroyed := 0
 var _random := RandomNumberGenerator.new()
@@ -49,11 +57,11 @@ func _ready() -> void:
 	var level := Levels.level()
 	Space.size = level["size"]
 	RenderingServer.global_shader_parameter_set("noodle_size", Space.size)
-	RenderingServer.global_shader_parameter_set("noodle_curve", _curve)
+	RenderingServer.set_default_clear_color(Color.BLACK)
 	_random.seed = 1
-	add_child(_images)
+	_add_screens()
 	add_child(_bolts)
-	_images.add(_bolts.drawing)
+	_draw(_bolts.drawing)
 	_bolts.body_destroyed.connect(_on_body_destroyed)
 	_add_light()
 	_add_dust()
@@ -62,10 +70,7 @@ func _ready() -> void:
 	else:
 		_add_markers()
 
-	# Start off the centre line, where the grid lines of every copy of the noodle line up.
-	var player_start := Vector3(7.0, 0.0, -11.0) if Levels.is_noodle() else Vector3.ZERO
-	player = _add_ship(player_start, Color(0.3, 0.7, 1.0), Color(0.4, 1.0, 0.5), PlayerPilot.new())
-	_add_cameras()
+	add_player(PlayerPilot.new())
 
 	var bot_pilot := BotPilot.new()
 	bot_pilot.target = player
@@ -80,10 +85,68 @@ func _ready() -> void:
 		drone.position = _random_drone_position()
 		_add_body(drone)
 
-	add_child(_hud)
 	if Levels.is_noodle():
 		_minimap = Minimap.new(Space.size)
-		_hud.add_minimap(_minimap)
+		_minimap_panel.add_child(_minimap)
+	_minimap_panel.visible = _minimap != null
+	_arrange_screens()
+
+
+## Adds a player with their own ship and their own part of the screen. Returns the new ship,
+## or null when there are already Screens.MOST_PLAYERS players.
+func add_player(pilot: Pilot) -> Ship:
+	if players.size() >= Screens.MOST_PLAYERS:
+		return null
+	var number := players.size()
+	var start := Vector3(0.0, number * START_SPACING, 0.0)
+	if Levels.is_noodle():
+		start += NOODLE_START
+	var ship := _add_ship(start, Color(0.3, 0.7, 1.0), Color(0.4, 1.0, 0.5), pilot)
+	players.append(ship)
+	var view := PlayerView.new(number, ship)
+	view.add_child(view.images)
+	views.append(view)
+	_screens.add_child(view)
+	for source in _drawn:
+		view.draw(source)
+	_arrange_screens()
+	return ship
+
+
+## Puts each player's view and the minimap in their places on the screen.
+func _arrange_screens() -> void:
+	var whole := get_viewport().get_visible_rect().size
+	var rects := Screens.rects(views.size(), side_by_side, whole)
+	for i in views.size():
+		views[i].position = rects[i].position
+		views[i].size = rects[i].size
+	var place := Screens.minimap_rect(views.size(), side_by_side, whole, MINIMAP_SIZE)
+	_minimap_panel.position = place.position
+	_minimap_panel.size = place.size
+	if _minimap != null:
+		_minimap.size = place.size
+
+
+## The layer that holds every player's view, and the layer above it for the minimap.
+func _add_screens() -> void:
+	var screens_layer := CanvasLayer.new()
+	add_child(screens_layer)
+	_screens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screens_layer.add_child(_screens)
+	var map_layer := CanvasLayer.new()
+	map_layer.layer = 2
+	add_child(map_layer)
+	_minimap_panel.color = Color(0.0, 0.0, 0.0, 0.45)
+	_minimap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_layer.add_child(_minimap_panel)
+	get_viewport().size_changed.connect(_arrange_screens)
+
+
+## Starts to draw copies of source in every player's view, now and for players who join later.
+func _draw(source: Node3D) -> void:
+	_drawn.append(source)
+	for view in views:
+		view.draw(source)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -91,9 +154,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Levels.next()
 		get_tree().reload_current_scene()
 	elif event.is_action_pressed("outside_view"):
-		_use_outside_view(_cockpit_camera.current)
+		_use_outside_view(views[0], not views[0].is_outside())
 	elif event.is_action_pressed("curve_view") and Levels.is_noodle():
-		_curve_target = 0.0 if _curve_target > 0.5 else 1.0
+		views[0].switch_curve()
 
 
 func _physics_process(delta: float) -> void:
@@ -106,15 +169,11 @@ func _physics_process(delta: float) -> void:
 		_fire(ship, delta)
 	_bolts.step(delta, bodies)
 
-	_curve = move_toward(_curve, _curve_target, delta / CURVE_CHANGE_TIME)
-	RenderingServer.global_shader_parameter_set("noodle_curve", _curve)
-	RenderingServer.global_shader_parameter_set("noodle_player", player.position)
-	_images.update(player.position)
-	if _outside_camera.current:
-		_place_outside_camera()
+	for view in views:
+		view.update(delta)
+		view.hud.show_status(view.ship, _drones_destroyed, _where_text(view), view.viewer == 0)
 	if _minimap != null:
-		_minimap.show_ships(ships, player)
-	_hud.show_status(player, _drones_destroyed, _where_text())
+		_minimap.show_ships(ships, players)
 
 
 ## While the pilot holds fire, the ship fires a bolt each time it has reloaded.
@@ -144,23 +203,20 @@ func _add_ship(at: Vector3, colour: Color, shot_colour: Color, pilot: Pilot, siz
 		# Face along the noodle, with the middle of the hoop above.
 		ship.basis = Basis.looking_at(Vector3.UP, Vector3.LEFT)
 	ship.add_child(pilot)
-	var is_player := pilot is PlayerPilot
-	_add_body(ship, is_player)
+	if not pilot is BotPilot:
+		_add_beacon(ship)
+	_add_body(ship)
 	ships.append(ship)
 	return ship
 
 
-func _add_body(body: Body, is_player := false) -> void:
+func _add_body(body: Body) -> void:
 	add_child(body)
 	bodies.append(body)
-	if is_player:
-		_player_images = _images.add(body, true)
-		_add_beacon(body)  # after the copies, so that only the real ship has a beacon
-	else:
-		_images.add(body)
+	_draw(body)
 
 
-## A big light around the player's ship, so that the outside view can show where the player is.
+## A big light around a player's ship, so that the outside view can show where the player is.
 func _add_beacon(ship: Ship) -> void:
 	var beacon := MeshInstance3D.new()
 	var ball := SphereMesh.new()
@@ -168,57 +224,26 @@ func _add_beacon(ship: Ship) -> void:
 	ball.radius = size
 	ball.height = size * 2.0
 	beacon.mesh = ball
-	beacon.material_override = Looks.glow(Color(0.3, 0.7, 1.0), 0.8)
-	beacon.layers = 1 << (OUTSIDE_ONLY_LAYER - 1)
+	beacon.material_override = Looks.glow(ship.colour, 0.8)
+	beacon.layers = Images.OUTSIDE_ONLY_LAYER
 	ship.add_child(beacon)
 
 
-func _add_cameras() -> void:
-	_cockpit_camera.fov = 90.0
-	_cockpit_camera.far = 4000.0
-	_cockpit_camera.cull_mask = 1
-	player.add_child(_cockpit_camera)
-	_cockpit_camera.current = true
-
-	_outside_camera.fov = 60.0
-	_outside_camera.far = 40000.0
-	_outside_camera.cull_mask = 1 | (1 << (OUTSIDE_ONLY_LAYER - 1))
-	add_child(_outside_camera)
-
-
-func _use_outside_view(outside: bool) -> void:
-	_player_images.hide_nearest = not outside
-	_images.only_nearest = outside
+func _use_outside_view(view: PlayerView, outside: bool) -> void:
+	view.use_outside_view(outside)
 	if _grid_material != null:
-		_grid_material.set_shader_parameter("strength", GRID_STRENGTH * (3.0 if outside else 1.0))
-	if outside:
-		_place_outside_camera()
-		_outside_camera.current = true
-	else:
-		_cockpit_camera.current = true
+		# Brighter, so that the whole hoop shows from outside. The grid is shared, so the first player's view decides.
+		if view.viewer == 0:
+			_grid_material.set_shader_parameter("strength", GRID_STRENGTH * (3.0 if outside else 1.0))
 
 
-## In a noodle, the outside view looks at the whole hoop from above and to one side.
-## In open space, it follows behind the player's ship.
-func _place_outside_camera() -> void:
-	if Levels.is_noodle() and _curve > 0.5:
-		var hoop_radius := Space.size.y / TAU
-		var hoop_centre := player.position + Vector3(-hoop_radius, 0.0, 0.0)
-		_outside_camera.position = hoop_centre + Vector3(hoop_radius * 0.6, -hoop_radius * 1.6, hoop_radius * 1.9)
-		_outside_camera.look_at(hoop_centre, Vector3.RIGHT)
-	else:
-		var back := 160.0 if Levels.is_noodle() else 60.0
-		_outside_camera.position = player.position - player.forward() * back + player.basis.y * back / 4.0
-		_outside_camera.look_at(player.position, player.basis.y)
-
-
-func _where_text() -> String:
-	var view := "outside" if _outside_camera.current else "cockpit"
+func _where_text(view: PlayerView) -> String:
+	var kind := "outside" if view.is_outside() else "cockpit"
 	if Levels.is_noodle():
-		view += ", curved" if _curve_target > 0.5 else ", flat"
-	var text := "%s    View: %s" % [Levels.level()["name"], view]
+		kind += ", curved" if view.curve_target > 0.5 else ", flat"
+	var text := "%s    View: %s" % [Levels.level()["name"], kind]
 	if Levels.is_noodle():
-		var around := fposmod(player.position.y, Space.size.y) / Space.size.y
+		var around := fposmod(view.ship.position.y, Space.size.y) / Space.size.y
 		text += "    Around the hoop: %d%%" % roundi(around * 100.0)
 	return text
 
@@ -256,7 +281,7 @@ func _add_dust() -> void:
 	dust.multimesh = specks
 	dust.material_override = Looks.glow(Color(0.6, 0.65, 0.75))
 	add_child(dust)
-	_images.add(dust)
+	_draw(dust)
 
 
 ## The faint green outline of the noodle: lines along the four walls, and a ring around the noodle every few metres.
@@ -296,7 +321,7 @@ func _add_grid() -> void:
 	_grid_material = Looks.glow(GRID_COLOUR, GRID_STRENGTH)
 	grid.material_override = _grid_material
 	add_child(grid)
-	_images.add(grid)
+	_draw(grid)
 
 
 ## One line along the whole noodle, in short pieces so that it bends smoothly.
@@ -321,7 +346,7 @@ func _add_markers() -> void:
 			block.material_override = Looks.solid(colours[i] if side > 0.0 else colours[i].darkened(0.6))
 			block.position = axes[i] * side * 200.0
 			add_child(block)
-			_images.add(block)
+			_draw(block)
 
 
 func _random_drone_position() -> Vector3:
