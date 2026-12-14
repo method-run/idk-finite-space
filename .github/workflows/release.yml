@@ -119,6 +119,6 @@ jobs:
           gh release create "v$VERSION" build/*.zip \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
-            --title "Finite Space $VERSION" \
+            --title "Finite Space $VERSION alpha" \
             --generate-notes \
             --prerelease
