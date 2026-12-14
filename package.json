@@ -9,7 +9,7 @@
     "plans:fix": "idk-plans fix",
     "plans:check": "idk-plans check --strict",
     "plans:site": "idk-plans site --out _site",
-    "test": "/Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s tests/test_flight.gd && /Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s tests/test_controls.gd",
+    "test": "/Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s tests/test_flight.gd && /Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s tests/test_controls.gd && /Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s tests/test_space.gd",
     "game": "/Applications/Godot.app/Contents/MacOS/Godot --path game"
   },
   "devDependencies": {

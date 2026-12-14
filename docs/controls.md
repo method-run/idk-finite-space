@@ -39,6 +39,8 @@ This layout is like a first-person shooter. Your right thumb stays on the aim st
 
 ## In both layouts
 
+- Y (Xbox), Triangle (PlayStation), or X (Nintendo) changes between the cockpit view and the outside view.
+- Menu (Xbox), Options (PlayStation), or Plus (Nintendo) changes the level.
 - The back paddles on an Xbox Elite or DualSense Edge controller fire.
 - Push the right stick up, and the nose goes up. Set `invert_pitch` in `game/scripts/player_pilot.gd` to change this.
 
@@ -51,6 +53,9 @@ This layout is like a first-person shooter. Your right thumb stays on the aim st
 | Turn and pitch | Mouse, or the arrow keys |
 | Roll left, right | Q, E |
 | Fire | Mouse button, or F |
+| Cockpit view or outside view | Tab |
+| Next level | F2 |
+| Next controller layout | F1 |
 
 Click in the window to turn with the mouse. Press Esc to free the mouse.
 

@@ -1,0 +1,26 @@
+class_name Levels
+extends RefCounted
+## The levels. A level is the size of each looping axis.
+## x and z are the short axes, across the noodle. y is the long axis, along the noodle.
+## A size of 0 means the axis is open and does not loop.
+
+const ALL := [
+	{"name": "Noodle", "size": Vector3(80.0, 1500.0, 80.0), "drones": 24},
+	{"name": "Thin noodle", "size": Vector3(40.0, 1000.0, 40.0), "drones": 14},
+	{"name": "Fat noodle", "size": Vector3(160.0, 2400.0, 160.0), "drones": 40},
+	{"name": "Open space", "size": Vector3.ZERO, "drones": 8},
+]
+
+static var current := 0
+
+
+static func level() -> Dictionary:
+	return ALL[current]
+
+
+static func next() -> void:
+	current = (current + 1) % ALL.size()
+
+
+static func is_noodle() -> bool:
+	return level()["size"].y > 0.0

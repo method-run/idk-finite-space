@@ -15,13 +15,12 @@ var home := Vector3.ZERO
 var hit_glow := 0.0
 
 var _respawn_in := 0.0
-var _material := StandardMaterial3D.new()
+var _material := Looks.solid(Color.WHITE)
 
 
 func _ready() -> void:
 	home = position
-	_material.albedo_color = colour
-	_material.emission_enabled = true
+	_material.set_shader_parameter("albedo", colour)
 	_build_shape(_material)
 	_show_glow()
 
@@ -59,8 +58,8 @@ func _respawn() -> void:
 
 
 func _show_glow() -> void:
-	_material.emission = colour.lerp(Color.WHITE, hit_glow)
-	_material.emission_energy_multiplier = 0.2 + 2.0 * hit_glow
+	_material.set_shader_parameter("emission", colour.lerp(Color.WHITE, hit_glow))
+	_material.set_shader_parameter("emission_energy", 0.2 + 2.0 * hit_glow)
 
 
 func _build_shape(_shape_material: Material) -> void:

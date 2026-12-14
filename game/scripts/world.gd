@@ -1,13 +1,23 @@
 class_name World
 extends Node3D
-## The test range: the player's ship, a bot, target drones, and dust.
+## The test range: the player's ship, a bot, target drones, dust, and the grid of the noodle.
 ## Each step, every pilot gives a command, every body moves, and every beam fires.
 
-const DRONE_COUNT := 8
-const DUST_COUNT := 4000
-const DUST_REACH := 250.0
+const DUST_COUNT := 3000
+const OPEN_DUST_REACH := 250.0
 ## Where the beam leaves the ship, in the ship's own directions.
 const MUZZLE := Vector3(0.0, -0.5, -1.5)
+const GRID_COLOUR := Color(0.2, 1.0, 0.4)
+## Each wall is drawn twice, once by each copy of the noodle that it touches.
+const GRID_STRENGTH := 0.18
+## The distance between the rings of the grid, along the noodle.
+const GRID_RING_SPACING := 25.0
+## The length of one piece of a grid line along the noodle. Short pieces bend smoothly.
+const GRID_PIECE := 10.0
+## How many lines run along each wall of the noodle.
+const GRID_LINES_PER_WALL := 4
+## The layer of things that only the outside view shows.
+const OUTSIDE_ONLY_LAYER := 2
 
 var bodies: Array[Body] = []
 var ships: Array[Ship] = []
@@ -15,38 +25,56 @@ var player: Ship
 
 var _beams := {}
 var _hud := Hud.new()
+var _images := Images.new()
+var _player_images: Images.Entry
+var _cockpit_camera := Camera3D.new()
+var _outside_camera := Camera3D.new()
+var _grid_material: ShaderMaterial
 var _drones_destroyed := 0
 var _random := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	Controls.register()
+	var level := Levels.level()
+	Space.size = level["size"]
+	RenderingServer.global_shader_parameter_set("noodle_size", Space.size)
 	_random.seed = 1
+	add_child(_images)
 	_add_light()
 	_add_dust()
-	_add_markers()
+	if Levels.is_noodle():
+		_add_grid()
+	else:
+		_add_markers()
 
-	player = _add_ship(Vector3.ZERO, Color(0.3, 0.7, 1.0), PlayerPilot.new())
-	var camera := Camera3D.new()
-	camera.fov = 90.0
-	camera.far = 2000.0
-	player.add_child(camera)
+	# Start off the centre line, where the grid lines of every copy of the noodle line up.
+	var player_start := Vector3(7.0, 0.0, -11.0) if Levels.is_noodle() else Vector3.ZERO
+	player = _add_ship(player_start, Color(0.3, 0.7, 1.0), Color(0.4, 1.0, 0.5), PlayerPilot.new())
+	_add_cameras()
 
 	var bot_pilot := BotPilot.new()
 	bot_pilot.target = player
-	var bot := _add_ship(Vector3(30.0, 10.0, -80.0), Color(1.0, 0.25, 0.3), bot_pilot)
+	var bot_start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
+	var bot := _add_ship(bot_start, Color(1.0, 0.25, 0.3), Color(1.0, 0.3, 0.3), bot_pilot)
 	bot.max_speed = 18.0
 	bot.max_turn_rate = 1.2
 	bot.beam_damage_per_second = 0.05
-	bot.beam_colour = Color(1.0, 0.3, 0.3)
-	_beams[bot].material_override.albedo_color = bot.beam_colour
 
-	for i in DRONE_COUNT:
+	for i in level["drones"]:
 		var drone := Drone.new()
-		drone.position = _random_direction() * _random.randf_range(30.0, 120.0)
+		drone.position = _random_drone_position()
 		_add_body(drone)
 
 	add_child(_hud)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("next_level"):
+		Levels.next()
+		get_tree().reload_current_scene()
+	elif event.is_action_pressed("outside_view"):
+		_use_outside_view(_cockpit_camera.current)
 
 
 func _physics_process(delta: float) -> void:
@@ -54,9 +82,15 @@ func _physics_process(delta: float) -> void:
 		ship.command = ship.pilot.read(ship)
 	for body in bodies:
 		body.step(delta)
+		body.position = Space.wrap(body.position)
 	for ship in ships:
 		_fire_beam(ship, delta)
-	_hud.show_status(player, _drones_destroyed)
+
+	RenderingServer.global_shader_parameter_set("noodle_player", player.position)
+	_images.update(player.position)
+	if _outside_camera.current:
+		_place_outside_camera()
+	_hud.show_status(player, _drones_destroyed, _where_text())
 
 
 func _fire_beam(ship: Ship, delta: float) -> void:
@@ -72,24 +106,97 @@ func _fire_beam(ship: Ship, delta: float) -> void:
 	beam.show_between(ship.position + ship.basis * MUZZLE, ship.position + ship.forward() * hit.distance)
 
 
-func _add_ship(at: Vector3, colour: Color, pilot: Pilot) -> Ship:
+func _add_ship(at: Vector3, colour: Color, beam_colour: Color, pilot: Pilot) -> Ship:
 	var ship := Ship.new()
 	ship.position = at
 	ship.colour = colour
+	ship.beam_colour = beam_colour
 	ship.pilot = pilot
-	ship.first_person = pilot is PlayerPilot
+	if Levels.is_noodle():
+		# Shots go one short length: far enough to hit the opposite side of the noodle, and no further.
+		ship.beam_range = minf(Space.size.x, Space.size.z)
+		# Face along the noodle, with the middle of the hoop above.
+		ship.basis = Basis.looking_at(Vector3.UP, Vector3.LEFT)
 	ship.add_child(pilot)
-	_add_body(ship)
+	var is_player := pilot is PlayerPilot
+	_add_body(ship, is_player)
 	ships.append(ship)
-	var beam := Beam.new(ship.beam_colour)
+
+	var beam := Beam.new(beam_colour)
 	add_child(beam)
+	_images.add(beam)
 	_beams[ship] = beam
 	return ship
 
 
-func _add_body(body: Body) -> void:
+func _add_body(body: Body, is_player := false) -> void:
 	add_child(body)
 	bodies.append(body)
+	if is_player:
+		_player_images = _images.add(body, true)
+		_add_beacon(body)  # after the copies, so that only the real ship has a beacon
+	else:
+		_images.add(body)
+
+
+## A big light around the player's ship, so that the outside view can show where the player is.
+func _add_beacon(ship: Ship) -> void:
+	var beacon := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	var size := 6.0 if Levels.is_noodle() else 3.0
+	ball.radius = size
+	ball.height = size * 2.0
+	beacon.mesh = ball
+	beacon.material_override = Looks.glow(Color(0.3, 0.7, 1.0), 0.8)
+	beacon.layers = 1 << (OUTSIDE_ONLY_LAYER - 1)
+	ship.add_child(beacon)
+
+
+func _add_cameras() -> void:
+	_cockpit_camera.fov = 90.0
+	_cockpit_camera.far = 4000.0
+	_cockpit_camera.cull_mask = 1
+	player.add_child(_cockpit_camera)
+	_cockpit_camera.current = true
+
+	_outside_camera.fov = 60.0
+	_outside_camera.far = 40000.0
+	_outside_camera.cull_mask = 1 | (1 << (OUTSIDE_ONLY_LAYER - 1))
+	add_child(_outside_camera)
+
+
+func _use_outside_view(outside: bool) -> void:
+	_player_images.hide_nearest = not outside
+	_images.only_nearest = outside
+	if _grid_material != null:
+		_grid_material.set_shader_parameter("strength", GRID_STRENGTH * (3.0 if outside else 1.0))
+	if outside:
+		_place_outside_camera()
+		_outside_camera.current = true
+	else:
+		_cockpit_camera.current = true
+
+
+## In a noodle, the outside view looks at the whole hoop from above and to one side.
+## In open space, it follows behind the player's ship.
+func _place_outside_camera() -> void:
+	if Levels.is_noodle():
+		var hoop_radius := Space.size.y / TAU
+		var hoop_centre := player.position + Vector3(-hoop_radius, 0.0, 0.0)
+		_outside_camera.position = hoop_centre + Vector3(hoop_radius * 0.6, -hoop_radius * 1.6, hoop_radius * 1.9)
+		_outside_camera.look_at(hoop_centre, Vector3.RIGHT)
+	else:
+		_outside_camera.position = player.position - player.forward() * 60.0 + player.basis.y * 15.0
+		_outside_camera.look_at(player.position, player.basis.y)
+
+
+func _where_text() -> String:
+	var view := "outside" if _outside_camera.current else "cockpit"
+	var text := "%s    View: %s" % [Levels.level()["name"], view]
+	if Levels.is_noodle():
+		var around := fposmod(player.position.y, Space.size.y) / Space.size.y
+		text += "    Around the hoop: %d%%" % roundi(around * 100.0)
+	return text
 
 
 func _add_light() -> void:
@@ -112,28 +219,76 @@ func _add_light() -> void:
 func _add_dust() -> void:
 	var speck := BoxMesh.new()
 	speck.size = Vector3.ONE * 0.2
-	var speck_material := StandardMaterial3D.new()
-	speck_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	speck_material.albedo_color = Color(0.6, 0.65, 0.75)
-	speck.material = speck_material
 
 	var specks := MultiMesh.new()
 	specks.transform_format = MultiMesh.TRANSFORM_3D
 	specks.mesh = speck
 	specks.instance_count = DUST_COUNT
 	for i in DUST_COUNT:
-		var at := Vector3(
-			_random.randf_range(-DUST_REACH, DUST_REACH),
-			_random.randf_range(-DUST_REACH, DUST_REACH),
-			_random.randf_range(-DUST_REACH, DUST_REACH))
+		var at := _random_point(OPEN_DUST_REACH)
 		specks.set_instance_transform(i, Transform3D(Basis.IDENTITY, at))
 
 	var dust := MultiMeshInstance3D.new()
 	dust.multimesh = specks
+	var fade_start := 0.0
+	if Levels.is_noodle():
+		fade_start = minf(Space.size.x, Space.size.z) * 0.75
+	dust.material_override = Looks.glow(Color(0.6, 0.65, 0.75), 1.0, fade_start, fade_start * 2.0)
 	add_child(dust)
+	_images.add(dust)
+
+
+## The faint green outline of the noodle: lines along the four walls, and a ring around the noodle every few metres.
+func _add_grid() -> void:
+	var half := Space.size / 2.0
+	var lines := PackedVector3Array()
+
+	# Lines along the noodle. The corners are on two walls, so they are drawn once.
+	for i in GRID_LINES_PER_WALL:
+		var across := float(i) / GRID_LINES_PER_WALL
+		var x := -half.x + across * Space.size.x
+		var z := -half.z + across * Space.size.z
+		_add_long_line(lines, -half.x, z)
+		_add_long_line(lines, half.x, -z)
+		_add_long_line(lines, -x, -half.z)
+		_add_long_line(lines, x, half.z)
+
+	# Rings around the noodle, half a spacing from the start, so that the player does not start inside one.
+	var corners := [
+		Vector3(-half.x, 0.0, -half.z), Vector3(half.x, 0.0, -half.z),
+		Vector3(half.x, 0.0, half.z), Vector3(-half.x, 0.0, half.z)]
+	var y := GRID_RING_SPACING / 2.0
+	while y < Space.size.y:
+		for i in corners.size():
+			var lift := Vector3(0.0, y, 0.0)
+			lines.append_array([corners[i] + lift, corners[(i + 1) % corners.size()] + lift])
+		y += GRID_RING_SPACING
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = lines
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+
+	var grid := MeshInstance3D.new()
+	grid.mesh = mesh
+	var short := minf(Space.size.x, Space.size.z)
+	_grid_material = Looks.glow(GRID_COLOUR, GRID_STRENGTH, short * 0.5, short)
+	grid.material_override = _grid_material
+	add_child(grid)
+	_images.add(grid)
+
+
+## One line along the whole noodle, in short pieces so that it bends smoothly.
+func _add_long_line(lines: PackedVector3Array, x: float, z: float) -> void:
+	var y := 0.0
+	while y < Space.size.y:
+		lines.append_array([Vector3(x, y, z), Vector3(x, minf(y + GRID_PIECE, Space.size.y), z)])
+		y += GRID_PIECE
 
 
 ## One big block far out on each axis: red for x, green for y, blue for z. The dark block is the minus side.
+## Only open space has these. In a noodle, the grid shows where you are.
 func _add_markers() -> void:
 	var axes := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
 	var colours := [Color.RED, Color.GREEN, Color(0.2, 0.4, 1.0)]
@@ -143,11 +298,25 @@ func _add_markers() -> void:
 			var block_mesh := BoxMesh.new()
 			block_mesh.size = Vector3.ONE * 12.0
 			block.mesh = block_mesh
-			var block_material := StandardMaterial3D.new()
-			block_material.albedo_color = colours[i] if side > 0.0 else colours[i].darkened(0.6)
-			block.material_override = block_material
+			block.material_override = Looks.solid(colours[i] if side > 0.0 else colours[i].darkened(0.6))
 			block.position = axes[i] * side * 200.0
 			add_child(block)
+			_images.add(block)
+
+
+func _random_drone_position() -> Vector3:
+	if Levels.is_noodle():
+		return _random_point(0.0)
+	return _random_direction() * _random.randf_range(30.0, 120.0)
+
+
+## A random point in the noodle. In open space, a random point in a box that reaches open_reach each way.
+func _random_point(open_reach: float) -> Vector3:
+	var point := Vector3.ZERO
+	for axis in 3:
+		var half := Space.size[axis] / 2.0 if Space.loops(axis) else open_reach
+		point[axis] = _random.randf_range(-half, half)
+	return point
 
 
 func _random_direction() -> Vector3:

@@ -12,8 +12,6 @@ var turn_acceleration := 12.0
 var beam_range := 300.0
 var beam_damage_per_second := 1.0
 var beam_colour := Color(0.4, 1.0, 0.5)
-## The player looks out from inside this ship, so it has no shape on screen.
-var first_person := false
 
 var pilot: Pilot
 var command := ShipCommand.new()
@@ -50,8 +48,6 @@ func _respawn() -> void:
 
 
 func _build_shape(shape_material: Material) -> void:
-	if first_person:
-		return
 	var hull := MeshInstance3D.new()
 	var hull_mesh := PrismMesh.new()
 	hull_mesh.size = Vector3(1.2, 3.0, 0.6)

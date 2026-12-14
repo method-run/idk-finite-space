@@ -20,7 +20,7 @@ The game is a Godot 4 project in this folder.
 
 The npm commands expect Godot at `/Applications/Godot.app`.
 
-The game is now a test range: your ship, a bot, and target drones. See [Controls](../docs/controls.md "controls").
+The game is now a test range: your ship, a bot, and target drones, in a noodle. See [milestone 2](../docs/milestones/2-noodleverse.md "looping-sandbox"). See [Controls](../docs/controls.md "controls").
 
 ## The scripts
 
@@ -31,7 +31,11 @@ The game is now a test range: your ship, a bot, and target drones. See [Controls
 | `pilot.gd`, `player_pilot.gd`, `bot_pilot.gd` | A pilot tells one ship what to do. A player is a pilot, and a bot is a pilot. |
 | `controls.gd` | The two controller layouts, the keyboard and mouse controls, and the button names of each kind of controller. |
 | `body.gd`, `drone.gd` | Anything that a beam can hit, and the target drone. |
-| `space.gd` | The shape of space: distances and beam hits. Looping space changes only this file. |
+| `space.gd` | The shape of space: the edges of looping axes, distances, and beam hits. |
+| `levels.gd` | The levels, and the size of each looping axis. |
+| `images.gd` | Draws copies of each thing in the neighbour copies of the noodle. |
+| `looks.gd` | The materials. Every visible thing uses one, so that it bends with the noodle. |
+| `../shaders/` | The bend: it draws the long axis of a noodle as a hoop. |
 | `beam.gd`, `hud.gd` | The line of light, and the text on screen. |
 
 <details>

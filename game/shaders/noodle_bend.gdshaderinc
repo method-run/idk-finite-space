@@ -1,0 +1,30 @@
+// Bends the picture of looping space into a hoop.
+//
+// The game moves everything in flat space. The long axis (y) loops, so this code
+// bends that axis into a circle around the player: a straight line along y looks
+// like a curve that comes back to where it started.
+//
+// The outside of the hoop is +x. A point that is further out along +x is on a
+// bigger circle, so the next copy of the noodle along x is a bigger hoop around this one.
+//
+// World code sets these two values every frame.
+global uniform vec3 noodle_player;
+// The size of each looping axis. 0 means the axis is open and does not loop.
+global uniform vec3 noodle_size;
+
+vec3 noodle_bend(vec3 world, inout vec3 normal) {
+	float long_size = noodle_size.y;
+	if (long_size <= 0.0) {
+		return world;
+	}
+	vec3 d = world - noodle_player;
+	// Take the shortest way around the loop to this point.
+	d.y -= long_size * round(d.y / long_size);
+	float radius = long_size / TAU;
+	float angle = d.y / radius;
+	float from_centre = radius + d.x;
+	float c = cos(angle);
+	float s = sin(angle);
+	normal = vec3(normal.x * c - normal.y * s, normal.x * s + normal.y * c, normal.z);
+	return noodle_player + vec3(from_centre * c - radius, from_centre * s, d.z);
+}

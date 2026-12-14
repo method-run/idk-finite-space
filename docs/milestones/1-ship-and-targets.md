@@ -16,7 +16,7 @@ tags: [system/milestones/ship-and-targets]
 
 You fly a ship with a controller in open space. The ship moves and turns freely in every direction. You fire a straight beam at target drones and at a simple bot pilot.
 
-This milestone gives you things to look at and shoot at. Without them, you can not see what looping space does in [milestone 2](./2-looping-sandbox.md "looping-sandbox").
+This milestone gives you things to look at and shoot at. Without them, you can not see what looping space does in [milestone 2](./2-noodleverse.md "looping-sandbox").
 
 ## Tasks
 

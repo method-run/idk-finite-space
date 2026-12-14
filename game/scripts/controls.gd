@@ -23,16 +23,16 @@ const STICK_DEADZONE := 0.15
 
 ## The names of the buttons on each kind of controller.
 const BUTTON_NAMES := {
-	"xbox": {"bottom": "A", "left_bumper": "LB", "right_bumper": "RB", "left_trigger": "LT", "right_trigger": "RT", "back": "View"},
-	"playstation": {"bottom": "Cross", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "Create"},
-	"nintendo": {"bottom": "B", "left_bumper": "L", "right_bumper": "R", "left_trigger": "ZL", "right_trigger": "ZR", "back": "Minus"},
-	"steam_deck": {"bottom": "A", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "View"},
+	"xbox": {"bottom": "A", "left_bumper": "LB", "right_bumper": "RB", "left_trigger": "LT", "right_trigger": "RT", "back": "View", "start": "Menu", "top": "Y"},
+	"playstation": {"bottom": "Cross", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "Create", "start": "Options", "top": "Triangle"},
+	"nintendo": {"bottom": "B", "left_bumper": "L", "right_bumper": "R", "left_trigger": "ZL", "right_trigger": "ZR", "back": "Minus", "start": "Plus", "top": "X"},
+	"steam_deck": {"bottom": "A", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "View", "start": "Menu", "top": "Y"},
 }
 
 const ACTIONS := [
 	"forward", "back", "slide_left", "slide_right", "slide_up", "slide_down",
 	"turn_left", "turn_right", "pitch_up", "pitch_down", "roll_left", "roll_right",
-	"slide_modifier", "fire", "next_layout", "release_mouse",
+	"slide_modifier", "fire", "next_layout", "next_level", "outside_view", "release_mouse",
 ]
 
 static var layout := Layout.SIX_AXES
@@ -72,6 +72,8 @@ static func _add_keyboard_and_mouse() -> void:
 	_add("fire", _mouse(MOUSE_BUTTON_LEFT))
 	_add("fire", _key(KEY_F))
 	_add("next_layout", _key(KEY_F1))
+	_add("next_level", _key(KEY_F2))
+	_add("outside_view", _key(KEY_TAB))
 	_add("release_mouse", _key(KEY_ESCAPE))
 
 
@@ -90,6 +92,8 @@ static func _add_controller(chosen: Layout) -> void:
 	_add("fire", _button(JOY_BUTTON_PADDLE1))
 	_add("fire", _button(JOY_BUTTON_PADDLE2))
 	_add("next_layout", _button(JOY_BUTTON_BACK))
+	_add("next_level", _button(JOY_BUTTON_START))
+	_add("outside_view", _button(JOY_BUTTON_Y))
 
 	match chosen:
 		Layout.SIX_AXES:
@@ -140,6 +144,7 @@ static func controller_help(kind: String) -> String:
 			lines.append("  left stick moves, right stick turns, %s fires" % n["right_trigger"])
 			lines.append("  hold %s and the left stick slides up and down" % n["left_trigger"])
 			lines.append("  %s %s roll" % [n["left_bumper"], n["right_bumper"]])
+	lines.append("  %s outside view, %s next level" % [n["top"], n["start"]])
 	return "\n".join(lines)
 
 

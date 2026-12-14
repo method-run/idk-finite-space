@@ -11,12 +11,9 @@ func _init(colour: Color) -> void:
 	line.bottom_radius = THICKNESS
 	line.height = 1.0
 	line.radial_segments = 8
-	line.rings = 1
+	line.rings = 32  # many short pieces, so the beam can bend with the noodle
 	mesh = line
-	var light := StandardMaterial3D.new()
-	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	light.albedo_color = colour
-	material_override = light
+	material_override = Looks.glow(colour, 1.5)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
 
