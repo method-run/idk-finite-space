@@ -30,3 +30,7 @@ noodle_size={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+noodle_curve={
+"type": "float",
+"value": 1.0
+}

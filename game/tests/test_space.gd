@@ -127,11 +127,11 @@ func _test_fade_curve() -> void:
 
 func _test_beam_gets_weaker_with_distance() -> void:
 	Space.size = NOODLE
-	_check(Space.beam_strength(30.0) == 1.0, "a beam is at full strength in your own noodle")
-	_check(is_equal_approx(Space.beam_strength(80.0), 0.4), "a beam is 40% strong one short length away")
-	_check(Space.beam_strength(200.0) == 0.0, "a beam has no strength at two and a half short lengths")
+	_check(Space.shot_strength(30.0) == 1.0, "a beam is at full strength in your own noodle")
+	_check(is_equal_approx(Space.shot_strength(80.0), 0.4), "a beam is 40% strong one short length away")
+	_check(Space.shot_strength(200.0) == 0.0, "a beam has no strength at two and a half short lengths")
 	Space.size = Vector3.ZERO
-	_check(Space.beam_strength(250.0) == 1.0, "in open space a beam does not get weaker")
+	_check(Space.shot_strength(250.0) == 1.0, "in open space a beam does not get weaker")
 
 
 func _test_beam_hits_a_copy_two_noodles_out() -> void:

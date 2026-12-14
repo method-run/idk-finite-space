@@ -1,6 +1,6 @@
 class_name Space
 extends RefCounted
-## The shape of space. Code asks Space for distances, edges, and beam hits, and does not calculate them itself.
+## The shape of space. Code asks Space for distances, edges, and shot hits, and does not calculate them itself.
 ##
 ## Space is flat. An axis with a size loops: when a body leaves on one side, it comes back on the opposite side.
 ## The picture bends the long axis into a hoop (see shaders/noodle_bend.gdshaderinc), but the math here stays flat.
@@ -56,9 +56,9 @@ static func fade(short_lengths: float) -> float:
 	return maxf(lerpf(0.12, 0.0, (short_lengths - 2.0) / 0.5), 0.0)
 
 
-## How strong a beam is after it travels a distance. In open space a beam does not get weaker.
+## How strong a shot is after it travels a distance. In open space a shot does not get weaker.
 ## A ship one copy of the noodle away is about as strong a target as it is visible.
-static func beam_strength(distance: float) -> float:
+static func shot_strength(distance: float) -> float:
 	if short_size() <= 0.0:
 		return 1.0
 	return fade(distance / short_size())
@@ -78,8 +78,9 @@ static func copy_steps(reach: float) -> Array[Vector3]:
 	return steps
 
 
-## The first body that a straight beam hits. When the beam hits nothing, body is null and distance is max_range.
-## The beam can cross edges, so it can hit a body on the opposite side of the noodle, or a copy further out.
+## The first body that a straight line hits: a ray. Each bolt asks this for the short step that it moves.
+## When the line hits nothing, body is null and distance is max_range.
+## The line can cross edges, so it can hit a body on the opposite side of the noodle, or a copy further out.
 static func first_hit(origin: Vector3, direction: Vector3, max_range: float, bodies: Array[Body], shooter: Body) -> Hit:
 	var hit := Hit.new()
 	hit.distance = max_range
@@ -96,13 +97,13 @@ static func first_hit(origin: Vector3, direction: Vector3, max_range: float, bod
 	return hit
 
 
-## How far along the beam it meets a ball. INF when it misses.
+## How far along the line it meets a ball. INF when it misses.
 static func _ball_distance(to_ball: Vector3, direction: Vector3, radius: float) -> float:
-	var along_beam := to_ball.dot(direction)
-	if along_beam <= 0.0:
+	var along_line := to_ball.dot(direction)
+	if along_line <= 0.0:
 		return INF
-	var miss_squared := to_ball.length_squared() - along_beam * along_beam
+	var miss_squared := to_ball.length_squared() - along_line * along_line
 	var radius_squared := radius * radius
 	if miss_squared > radius_squared:
 		return INF
-	return maxf(along_beam - sqrt(radius_squared - miss_squared), 0.0)
+	return maxf(along_line - sqrt(radius_squared - miss_squared), 0.0)

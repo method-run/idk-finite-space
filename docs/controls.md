@@ -41,6 +41,8 @@ This layout is like a first-person shooter. Your right thumb stays on the aim st
 
 - Y (Xbox), Triangle (PlayStation), or X (Nintendo) changes between the cockpit view and the outside view.
 - Menu (Xbox), Options (PlayStation), or Plus (Nintendo) changes the level.
+- D-pad up changes between the curved view and the flat view.
+- The sticks ignore small movements, up to 22% of their travel, so that a stick that does not quite centre does not turn the ship.
 - The back paddles on an Xbox Elite or DualSense Edge controller fire.
 - Push the right stick up, and the nose goes up. Set `invert_pitch` in `game/scripts/player_pilot.gd` to change this.
 
@@ -54,6 +56,7 @@ This layout is like a first-person shooter. Your right thumb stays on the aim st
 | Roll left, right | Q, E |
 | Fire | Mouse button, or F |
 | Cockpit view or outside view | Tab |
+| Curved view or flat view | C |
 | Next level | F2 |
 | Next controller layout | F1 |
 

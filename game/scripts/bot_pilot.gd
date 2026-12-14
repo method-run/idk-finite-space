@@ -32,5 +32,5 @@ func read(ship: Ship) -> ShipCommand:
 		command.thrust.z = 1.0
 	command.thrust.x = 0.3  # circle the target slowly
 
-	command.fire = -aim.z >= aim_to_fire and distance <= ship.beam_range
+	command.fire = -aim.z >= aim_to_fire and distance <= ship.shot_range
 	return command

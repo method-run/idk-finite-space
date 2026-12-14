@@ -4,7 +4,7 @@ extends CanvasLayer
 
 const KEYBOARD_HELP := """Keyboard: W A S D move, Space up, Shift down, Q E roll
   click to turn with the mouse, click or F to fire, Esc frees the mouse
-  Tab outside view, F2 next level, F1 changes the controller layout"""
+  Tab outside view, C curved or flat view, F2 next level, F1 changes the controller layout"""
 
 var _status := Label.new()
 var _red_flash := ColorRect.new()
@@ -31,3 +31,14 @@ func show_status(player: Ship, drones_destroyed: int, where: String) -> void:
 	var controller := "No controller" if kind == "" else Controls.controller_help(kind)
 	_status.text = "%s\nHull %s    Drones destroyed %d\n\n%s\n%s" % [where, hull, drones_destroyed, controller, KEYBOARD_HELP]
 	_red_flash.color.a = player.hit_glow * 0.25
+
+
+## Puts the map of the noodle in the bottom right corner, on a dark panel.
+func add_minimap(minimap: Minimap) -> void:
+	var panel := ColorRect.new()
+	panel.color = Color(0.0, 0.0, 0.0, 0.45)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.size = minimap.size
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 16)
+	panel.add_child(minimap)

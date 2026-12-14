@@ -1,6 +1,6 @@
 class_name Body
 extends Node3D
-## Anything that a beam can hit: a ship or a target drone.
+## Anything that a shot can hit: a ship or a target drone.
 ## A body is a ball for hits. Its shape on screen can be anything.
 
 var radius := 1.5
@@ -11,7 +11,7 @@ var health := 1.0
 var alive := true
 ## Where the body starts, and where it comes back after it is destroyed.
 var home := Vector3.ZERO
-## 1.0 when a beam hits the body, then it fades to 0.0.
+## 1.0 when a shot hits the body, then it fades to 0.0.
 var hit_glow := 0.0
 
 var _respawn_in := 0.0

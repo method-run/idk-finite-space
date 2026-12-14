@@ -19,7 +19,7 @@ const LAYOUT_NAMES := {
 	Layout.SHOOTER: "Shooter",
 }
 
-const STICK_DEADZONE := 0.15
+const STICK_DEADZONE := 0.22
 
 ## The names of the buttons on each kind of controller.
 const BUTTON_NAMES := {
@@ -32,7 +32,7 @@ const BUTTON_NAMES := {
 const ACTIONS := [
 	"forward", "back", "slide_left", "slide_right", "slide_up", "slide_down",
 	"turn_left", "turn_right", "pitch_up", "pitch_down", "roll_left", "roll_right",
-	"slide_modifier", "fire", "next_layout", "next_level", "outside_view", "release_mouse",
+	"slide_modifier", "fire", "next_layout", "next_level", "outside_view", "curve_view", "release_mouse",
 ]
 
 static var layout := Layout.SIX_AXES
@@ -74,6 +74,7 @@ static func _add_keyboard_and_mouse() -> void:
 	_add("next_layout", _key(KEY_F1))
 	_add("next_level", _key(KEY_F2))
 	_add("outside_view", _key(KEY_TAB))
+	_add("curve_view", _key(KEY_C))
 	_add("release_mouse", _key(KEY_ESCAPE))
 
 
@@ -94,6 +95,7 @@ static func _add_controller(chosen: Layout) -> void:
 	_add("next_layout", _button(JOY_BUTTON_BACK))
 	_add("next_level", _button(JOY_BUTTON_START))
 	_add("outside_view", _button(JOY_BUTTON_Y))
+	_add("curve_view", _button(JOY_BUTTON_DPAD_UP))
 
 	match chosen:
 		Layout.SIX_AXES:
@@ -144,7 +146,7 @@ static func controller_help(kind: String) -> String:
 			lines.append("  left stick moves, right stick turns, %s fires" % n["right_trigger"])
 			lines.append("  hold %s and the left stick slides up and down" % n["left_trigger"])
 			lines.append("  %s %s roll" % [n["left_bumper"], n["right_bumper"]])
-	lines.append("  %s outside view, %s next level" % [n["top"], n["start"]])
+	lines.append("  %s outside view, D-pad up curved or flat, %s next level" % [n["top"], n["start"]])
 	return "\n".join(lines)
 
 

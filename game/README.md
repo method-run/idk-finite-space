@@ -36,7 +36,8 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle. 
 | `images.gd` | Draws copies of each thing in the neighbour copies of the noodle. |
 | `looks.gd` | The materials. Every visible thing uses one, so that it bends with the noodle. |
 | `../shaders/` | The bend: it draws the long axis of a noodle as a hoop. |
-| `beam.gd`, `hud.gd` | The line of light, and the text on screen. |
+| `bolts.gd` | The shots in flight: each bolt flies, crosses edges, gets weaker, and hits. |
+| `hud.gd`, `minimap.gd` | The text on screen, and the map of the whole noodle. |
 
 <details>
 <summary>Why the game is in its own folder</summary>

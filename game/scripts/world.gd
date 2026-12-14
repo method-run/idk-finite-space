@@ -1,14 +1,16 @@
 class_name World
 extends Node3D
 ## The test range: the player's ship, a bot, target drones, dust, and the grid of the noodle.
-## Each step, every pilot gives a command, every body moves, and every beam fires.
+## Each step, every pilot gives a command, every body moves, every ship fires, and every bolt flies.
 
 const DUST_COUNT := 3000
 const OPEN_DUST_REACH := 250.0
-## Where the beam leaves the ship, in the ship's own directions.
+## Where bolts leave the ship, in the ship's own directions.
 const MUZZLE := Vector3(0.0, -0.5, -1.5)
-## How far a beam goes in a noodle, in short lengths.
-const BEAM_REACH := 2.5
+## How far a shot goes in a noodle, in short lengths.
+const SHOT_REACH := 2.5
+## Seconds to change between the curved view and the flat view.
+const CURVE_CHANGE_TIME := 0.8
 ## How big a bot's ship is, compared with the player's ship.
 const BOT_SIZE := 2.5
 const GRID_COLOUR := Color(0.2, 1.0, 0.4)
@@ -27,7 +29,11 @@ var bodies: Array[Body] = []
 var ships: Array[Ship] = []
 var player: Ship
 
-var _beams := {}
+var _bolts := Bolts.new()
+var _minimap: Minimap
+## 1 is the curved view, 0 is the flat view. It moves toward _curve_target.
+var _curve := 1.0
+var _curve_target := 1.0
 var _hud := Hud.new()
 var _images := Images.new()
 var _player_images: Images.Entry
@@ -43,8 +49,12 @@ func _ready() -> void:
 	var level := Levels.level()
 	Space.size = level["size"]
 	RenderingServer.global_shader_parameter_set("noodle_size", Space.size)
+	RenderingServer.global_shader_parameter_set("noodle_curve", _curve)
 	_random.seed = 1
 	add_child(_images)
+	add_child(_bolts)
+	_images.add(_bolts.drawing)
+	_bolts.body_destroyed.connect(_on_body_destroyed)
 	_add_light()
 	_add_dust()
 	if Levels.is_noodle():
@@ -63,7 +73,7 @@ func _ready() -> void:
 	var bot := _add_ship(bot_start, Color(1.0, 0.25, 0.3), Color(1.0, 0.3, 0.3), bot_pilot, BOT_SIZE)
 	bot.max_speed = 18.0
 	bot.max_turn_rate = 1.2
-	bot.beam_damage_per_second = 0.05
+	bot.damage_per_second = 0.05
 
 	for i in level["drones"]:
 		var drone := Drone.new()
@@ -71,6 +81,9 @@ func _ready() -> void:
 		_add_body(drone)
 
 	add_child(_hud)
+	if Levels.is_noodle():
+		_minimap = Minimap.new(Space.size)
+		_hud.add_minimap(_minimap)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -79,6 +92,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().reload_current_scene()
 	elif event.is_action_pressed("outside_view"):
 		_use_outside_view(_cockpit_camera.current)
+	elif event.is_action_pressed("curve_view") and Levels.is_noodle():
+		_curve_target = 0.0 if _curve_target > 0.5 else 1.0
 
 
 func _physics_process(delta: float) -> void:
@@ -88,50 +103,50 @@ func _physics_process(delta: float) -> void:
 		body.step(delta)
 		body.position = Space.wrap(body.position)
 	for ship in ships:
-		_fire_beam(ship, delta)
+		_fire(ship, delta)
+	_bolts.step(delta, bodies)
 
+	_curve = move_toward(_curve, _curve_target, delta / CURVE_CHANGE_TIME)
+	RenderingServer.global_shader_parameter_set("noodle_curve", _curve)
 	RenderingServer.global_shader_parameter_set("noodle_player", player.position)
 	_images.update(player.position)
 	if _outside_camera.current:
 		_place_outside_camera()
+	if _minimap != null:
+		_minimap.show_ships(ships, player)
 	_hud.show_status(player, _drones_destroyed, _where_text())
 
 
-func _fire_beam(ship: Ship, delta: float) -> void:
-	var beam: Beam = _beams[ship]
-	if not (ship.alive and ship.command.fire):
-		beam.visible = false
+## While the pilot holds fire, the ship fires a bolt each time it has reloaded.
+func _fire(ship: Ship, delta: float) -> void:
+	ship.reload = maxf(ship.reload - delta, 0.0)
+	if not (ship.alive and ship.command.fire) or ship.reload > 0.0:
 		return
-	var hit := Space.first_hit(ship.position, ship.forward(), ship.beam_range, bodies, ship)
-	if hit.body != null:
-		var strength := Space.beam_strength(hit.distance)
-		var destroyed := hit.body.take_damage(ship.beam_damage_per_second * strength * delta)
-		if destroyed and ship == player and hit.body is Drone:
-			_drones_destroyed += 1
-	beam.show_between(ship.position + ship.basis * MUZZLE, ship.position + ship.forward() * hit.distance)
+	_bolts.fire(ship, ship.position + ship.basis * MUZZLE * ship.size)
+	ship.reload = 1.0 / ship.fire_rate
 
 
-func _add_ship(at: Vector3, colour: Color, beam_colour: Color, pilot: Pilot, size := 1.0) -> Ship:
+func _on_body_destroyed(shooter: Ship, body: Body) -> void:
+	if shooter == player and body is Drone:
+		_drones_destroyed += 1
+
+
+func _add_ship(at: Vector3, colour: Color, shot_colour: Color, pilot: Pilot, size := 1.0) -> Ship:
 	var ship := Ship.new()
 	ship.size = size
 	ship.position = at
 	ship.colour = colour
-	ship.beam_colour = beam_colour
+	ship.shot_colour = shot_colour
 	ship.pilot = pilot
 	if Levels.is_noodle():
-		# The beam reaches two and a half short lengths, where its strength is gone. See Space.beam_strength().
-		ship.beam_range = Space.short_size() * BEAM_REACH
+		# A shot reaches two and a half short lengths, where its strength is gone. See Space.shot_strength().
+		ship.shot_range = Space.short_size() * SHOT_REACH
 		# Face along the noodle, with the middle of the hoop above.
 		ship.basis = Basis.looking_at(Vector3.UP, Vector3.LEFT)
 	ship.add_child(pilot)
 	var is_player := pilot is PlayerPilot
 	_add_body(ship, is_player)
 	ships.append(ship)
-
-	var beam := Beam.new(beam_colour)
-	add_child(beam)
-	_images.add(beam)
-	_beams[ship] = beam
 	return ship
 
 
@@ -186,18 +201,21 @@ func _use_outside_view(outside: bool) -> void:
 ## In a noodle, the outside view looks at the whole hoop from above and to one side.
 ## In open space, it follows behind the player's ship.
 func _place_outside_camera() -> void:
-	if Levels.is_noodle():
+	if Levels.is_noodle() and _curve > 0.5:
 		var hoop_radius := Space.size.y / TAU
 		var hoop_centre := player.position + Vector3(-hoop_radius, 0.0, 0.0)
 		_outside_camera.position = hoop_centre + Vector3(hoop_radius * 0.6, -hoop_radius * 1.6, hoop_radius * 1.9)
 		_outside_camera.look_at(hoop_centre, Vector3.RIGHT)
 	else:
-		_outside_camera.position = player.position - player.forward() * 60.0 + player.basis.y * 15.0
+		var back := 160.0 if Levels.is_noodle() else 60.0
+		_outside_camera.position = player.position - player.forward() * back + player.basis.y * back / 4.0
 		_outside_camera.look_at(player.position, player.basis.y)
 
 
 func _where_text() -> String:
 	var view := "outside" if _outside_camera.current else "cockpit"
+	if Levels.is_noodle():
+		view += ", curved" if _curve_target > 0.5 else ", flat"
 	var text := "%s    View: %s" % [Levels.level()["name"], view]
 	if Levels.is_noodle():
 		var around := fposmod(player.position.y, Space.size.y) / Space.size.y

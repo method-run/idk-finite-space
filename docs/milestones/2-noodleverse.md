@@ -11,7 +11,7 @@ tags: [system/milestones/looping-sandbox]
 # Milestone 2: The noodleverse
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 85% (12/14)
+◐ 88% (15/17)
 <!-- idk-plans:progress:end -->
 
 A noodle is a level with three looping axes. The two short axes go across the noodle, and the long axis goes along it.
@@ -30,7 +30,7 @@ The copies fade with their distance from you, sideways:
 | Two noodles out | about 12%: barely visible |
 | Three noodles out and further | not visible |
 
-Your beam goes two and a half short lengths, and it gets weaker as it goes, by the same curve. So you can hit any copy that you can see, and the damage is in proportion to how visible the copy is. The beam also gets fainter along its length.
+While you hold fire, your ship fires a stream of short bolts, 10 a second. Each bolt flies at 160 m a second. A bolt goes two and a half short lengths, and it gets weaker as it goes, by the same curve as the fade. So you can hit any copy that you can see, and the damage is in proportion to how visible the copy is. A bolt also gets fainter as it flies.
 
 ## Try it
 
@@ -38,6 +38,8 @@ Run `npm run game`. The game starts in the Noodle level.
 
 - **F2** or **Menu** changes the level: Noodle, Thin noodle, Fat noodle, and Open space.
 - **Tab** or **Y** changes to the outside view. It shows your whole noodle as a hoop, with your ship as a cyan light. You can still fly.
+- **C** or **D-pad up** changes between the curved view and the flat view. In the flat view, the noodle is a straight tunnel that fades into the distance. The space is the same, so only the ghostly copies beside you show that it loops.
+- The **map** in the bottom right corner shows your noodle as a hoop, with a dot for each ship. When a ship crosses a wall, its dot jumps to the opposite wall.
 - Look up, toward the middle of the hoop, to see the noodle curve over you. Look down, toward the outside, to see the next hoop out.
 
 ## Tasks
@@ -54,7 +56,10 @@ Run `npm run game`. The game starts in the Noodle level.
 - [ ] Fly across a wall and along the hoop, and say if the picture feels right
 - [x] Fade the copies of ships and drones: ghostly one noodle out, barely visible two out, and gone from three out
 - [x] Make the beam go two and a half short lengths, and make it weaker with distance by the same curve as the fade
-- [x] Fade copies of beams near the cockpit, so that a copy of your own beam does not fill the screen
+- [x] Fade copies of shots near the cockpit, so that a copy of your own shot does not fill the screen
+- [x] Fire a stream of bolts that fly at a fixed speed, in place of a beam that reaches its target at once
+- [x] Show a map of the whole noodle, with a dot for each ship, and no copies
+- [x] Change between the curved view and a flat view, with a smooth change from one to the other
 - [ ] Choose if a beam can hit your own ship from behind, after it goes round a short axis
 
 <details>
@@ -75,11 +80,15 @@ The long axis needs no copies, because the hoop closes on itself. For the two sh
 
 **Flat physics, bent picture.** Looping space is flat: a straight line stays straight, and it comes back to where it started. You can not build a flat looping space in our three-dimensional world without stretching it, so any picture of it is a choice. The hoop is the picture that the project owner asked for. Near the player, the bend changes almost nothing, so aim and distances look right. Far away, the picture stretches: the copies on the outer hoops look longer than they are.
 
-**One curve for sight and damage.** The fade of the copies and the strength of the beam use the same curve, `Space.fade()` in the game code and `noodle_fade()` in the shader. So a target is as hard to hit as it is to see. Change both together.
+**One curve for sight and damage.** The fade of the copies and the strength of a shot use the same curve, `Space.fade()` in the game code and `noodle_fade()` in the shader. So a target is as hard to hit as it is to see. Change both together.
 
-**Two and a half lengths.** At two and a half short lengths, the curve reaches zero, so the beam ends there. That is long enough to see the beam curve along the hoop, and to hit ghostly ships one and two noodles out.
+**Two and a half lengths.** At two and a half short lengths, the curve reaches zero, so a shot ends there. That is long enough to see a stream of bolts curve along the hoop, and to hit ghostly ships one and two noodles out.
 
-**Your own copies.** A beam that goes across the noodle passes copies of the ship that fired it. For now, a beam never hits the ship that fired it. That is still an open decision.
+**Bolts, not a beam.** A bolt takes time to reach its target, so a shot feels like a thing that flies. Each bolt checks for a hit along the short step that it moves in each frame, so a fast bolt can not jump past a target.
+
+**The flat view fades along the noodle.** Without the bend, the two ends of the long axis do not meet, so the far end of the picture is a cut. The flat view fades things out before the cut, from a quarter of the way round. During the change between views, the fade moves with the bend, so the cut never shows.
+
+**Your own copies.** A shot that goes across the noodle passes copies of the ship that fired it. For now, a shot never hits the ship that fired it. That is still an open decision.
 
 **The bend follows the player.** The bend is centred on the player, so you are always on the middle hoop. When you fly through a wall, the hoop that was outside you becomes your hoop. This is the warp that you see as you cross a wall.
 
@@ -88,7 +97,7 @@ The long axis needs no copies, because the hoop closes on itself. For the two sh
 <details>
 <summary>Problems to solve later</summary>
 
-- **Split screen.** The bend uses one player position for the whole picture. Couch play needs one bend for each player's view.
+- **Split screen.** The bend and the curved-or-flat choice use one value for the whole picture. Couch play needs them for each player's view.
 - **Long levels.** The copies use a lot of drawing work. The fat noodle draws 25 copies of everything. A wider level needs fewer copies, or simpler far copies.
 
 </details>

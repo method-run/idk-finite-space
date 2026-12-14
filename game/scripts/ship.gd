@@ -9,9 +9,17 @@ var acceleration := 60.0
 ## Radians per second.
 var max_turn_rate := 2.5
 var turn_acceleration := 12.0
-var beam_range := 300.0
-var beam_damage_per_second := 1.0
-var beam_colour := Color(0.4, 1.0, 0.5)
+## How far a shot goes.
+var shot_range := 300.0
+## Bolts per second while the pilot holds fire.
+var fire_rate := 10.0
+## Metres per second.
+var shot_speed := 160.0
+## The damage that a full second of fire does at full strength. 1.0 destroys a body.
+var damage_per_second := 1.0
+var shot_colour := Color(0.4, 1.0, 0.5)
+## Seconds until the ship can fire its next bolt.
+var reload := 0.0
 
 var pilot: Pilot
 var command := ShipCommand.new()

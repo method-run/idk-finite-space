@@ -21,8 +21,8 @@ static func glow(colour: Color, strength := 1.0) -> ShaderMaterial:
 	return material
 
 
-## A beam gets weaker along its length, as Space.beam_strength() says.
-static func beam(colour: Color, strength := 1.0) -> ShaderMaterial:
-	var material := glow(colour, strength)
-	material.set_shader_parameter("is_beam", true)
+## Bolts take their colour from the drawing, and their strength from its custom data. See Bolts.
+static func bolts(strength := 1.0) -> ShaderMaterial:
+	var material := glow(Color.WHITE, strength)
+	material.set_shader_parameter("is_bolt", true)
 	return material
