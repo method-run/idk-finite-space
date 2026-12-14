@@ -14,16 +14,17 @@ A controller has two layouts. Press View (Xbox), Create (PlayStation), or Minus 
 
 ## Six axes
 
-Every motion has its own input. This is the default layout.
+Every motion has its own input, and both thumbs stay on the sticks. This is the default layout.
 
 | Action | Xbox | PlayStation |
 |---|---|---|
 | Slide up, down, left, right | Left stick | Left stick |
 | Turn and pitch | Right stick | Right stick |
-| Roll left, right | LB, RB | L1, R1 |
 | Forward | RT | R2 |
 | Back | LT | L2 |
-| Fire | A | Cross |
+| Fire | RB | R1 |
+| Fire (later: second weapon) | LB | L1 |
+| Roll left, right | D-pad left, right | D-pad left, right |
 
 ## Shooter
 
@@ -34,14 +35,14 @@ This layout is like a first-person shooter. Your right thumb stays on the aim st
 | Move forward, back, left, right | Left stick | Left stick |
 | Slide up and down | Hold LT, and push the left stick up or down | Hold L2, and push the left stick up or down |
 | Turn and pitch | Right stick | Right stick |
-| Roll left, right | LB, RB | L1, R1 |
+| Roll left, right | LB, RB, or D-pad left, right | L1, R1, or D-pad left, right |
 | Fire | RT, or A | R2, or Cross |
 
 ## In both layouts
 
 - Y (Xbox), Triangle (PlayStation), or X (Nintendo) changes between the cockpit view and the outside view.
 - Menu (Xbox), Options (PlayStation), or Plus (Nintendo) changes the level.
-- D-pad up changes between the curved view and the flat view.
+- A click of the right stick changes between the curved view and the flat view.
 - The sticks ignore small movements, up to 22% of their travel, so that a stick that does not quite centre does not turn the ship.
 - The back paddles on an Xbox Elite or DualSense Edge controller fire.
 - Push the right stick up, and the nose goes up. Set `invert_pitch` in `game/scripts/player_pilot.gd` to change this.
@@ -76,7 +77,7 @@ Godot knows most controllers from a shared list of controller mappings. A contro
 <details>
 <summary>Why it works this way</summary>
 
-**Six axes** is the layout that the project owner asked for. Each of the six motions has its own input, and the analog triggers give a variable speed forward and back. Its weak point: the right thumb leaves the aim stick to press the fire button.
+**Six axes** started as the layout that the project owner asked for: each of the six motions has its own input, and the analog triggers give a variable speed forward and back. At first it fired with the bottom face button, so the right thumb left the aim stick to fire. Now the bumpers fire and the D-pad rolls. Weapons on the index fingers, with both thumbs on the sticks, is what players of Overload describe for its gamepad default. Roll moved to the D-pad, not slide, because slide is the main way to dodge: it must be analog and always under the thumb. The cost is that you can not roll and slide at the same time.
 
 **Shooter** fixes that weak point. The right trigger fires, so you aim and fire at the same time. To fit six motions on fewer inputs, it uses a "slide modifier", as the Descent games do on the keyboard: hold the left trigger, and the left stick slides up and down instead of forward and back.
 

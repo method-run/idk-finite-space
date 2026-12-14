@@ -7,7 +7,8 @@ extends RefCounted
 ## Only the names on screen change: "A" on Xbox is "Cross" on PlayStation.
 
 enum Layout {
-	## Every axis on its own input. Sticks slide and turn, bumpers roll, triggers move forward and back.
+	## Every axis on its own input. Sticks slide and turn, triggers move forward and back, the D-pad rolls,
+	## and the bumpers fire, so both thumbs stay on the sticks.
 	SIX_AXES,
 	## Like a first-person shooter. The right trigger fires.
 	## Hold the left trigger, and the left stick slides up and down instead of forward and back.
@@ -23,10 +24,10 @@ const STICK_DEADZONE := 0.22
 
 ## The names of the buttons on each kind of controller.
 const BUTTON_NAMES := {
-	"xbox": {"bottom": "A", "left_bumper": "LB", "right_bumper": "RB", "left_trigger": "LT", "right_trigger": "RT", "back": "View", "start": "Menu", "top": "Y"},
-	"playstation": {"bottom": "Cross", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "Create", "start": "Options", "top": "Triangle"},
-	"nintendo": {"bottom": "B", "left_bumper": "L", "right_bumper": "R", "left_trigger": "ZL", "right_trigger": "ZR", "back": "Minus", "start": "Plus", "top": "X"},
-	"steam_deck": {"bottom": "A", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "View", "start": "Menu", "top": "Y"},
+	"xbox": {"bottom": "A", "left_bumper": "LB", "right_bumper": "RB", "left_trigger": "LT", "right_trigger": "RT", "back": "View", "start": "Menu", "top": "Y", "right_stick": "RS"},
+	"playstation": {"bottom": "Cross", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "Create", "start": "Options", "top": "Triangle", "right_stick": "R3"},
+	"nintendo": {"bottom": "B", "left_bumper": "L", "right_bumper": "R", "left_trigger": "ZL", "right_trigger": "ZR", "back": "Minus", "start": "Plus", "top": "X", "right_stick": "RS"},
+	"steam_deck": {"bottom": "A", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "View", "start": "Menu", "top": "Y", "right_stick": "R3"},
 }
 
 const ACTIONS := [
@@ -84,18 +85,17 @@ static func _add_controller(chosen: Layout) -> void:
 	_add("turn_right", _stick(JOY_AXIS_RIGHT_X, 1.0))
 	_add("pitch_up", _stick(JOY_AXIS_RIGHT_Y, -1.0))
 	_add("pitch_down", _stick(JOY_AXIS_RIGHT_Y, 1.0))
-	_add("roll_left", _button(JOY_BUTTON_LEFT_SHOULDER))
-	_add("roll_right", _button(JOY_BUTTON_RIGHT_SHOULDER))
+	_add("roll_left", _button(JOY_BUTTON_DPAD_LEFT))
+	_add("roll_right", _button(JOY_BUTTON_DPAD_RIGHT))
 	_add("slide_left", _stick(JOY_AXIS_LEFT_X, -1.0))
 	_add("slide_right", _stick(JOY_AXIS_LEFT_X, 1.0))
-	_add("fire", _button(JOY_BUTTON_A))
 	# The back buttons on Xbox Elite, DualSense Edge, and similar controllers.
 	_add("fire", _button(JOY_BUTTON_PADDLE1))
 	_add("fire", _button(JOY_BUTTON_PADDLE2))
 	_add("next_layout", _button(JOY_BUTTON_BACK))
 	_add("next_level", _button(JOY_BUTTON_START))
 	_add("outside_view", _button(JOY_BUTTON_Y))
-	_add("curve_view", _button(JOY_BUTTON_DPAD_UP))
+	_add("curve_view", _button(JOY_BUTTON_RIGHT_STICK))
 
 	match chosen:
 		Layout.SIX_AXES:
@@ -103,7 +103,13 @@ static func _add_controller(chosen: Layout) -> void:
 			_add("slide_down", _stick(JOY_AXIS_LEFT_Y, 1.0))
 			_add("forward", _stick(JOY_AXIS_TRIGGER_RIGHT, 1.0))
 			_add("back", _stick(JOY_AXIS_TRIGGER_LEFT, 1.0))
+			# The right bumper is the primary weapon. The left bumper is for a secondary weapon; until there is one, it fires the primary.
+			_add("fire", _button(JOY_BUTTON_RIGHT_SHOULDER))
+			_add("fire", _button(JOY_BUTTON_LEFT_SHOULDER))
 		Layout.SHOOTER:
+			_add("roll_left", _button(JOY_BUTTON_LEFT_SHOULDER))
+			_add("roll_right", _button(JOY_BUTTON_RIGHT_SHOULDER))
+			_add("fire", _button(JOY_BUTTON_A))
 			_add("forward", _stick(JOY_AXIS_LEFT_Y, -1.0))
 			_add("back", _stick(JOY_AXIS_LEFT_Y, 1.0))
 			_add("slide_modifier", _stick(JOY_AXIS_TRIGGER_LEFT, 1.0))
@@ -140,13 +146,13 @@ static func controller_help(kind: String) -> String:
 	match layout:
 		Layout.SIX_AXES:
 			lines.append("  left stick slides, right stick turns")
-			lines.append("  %s forward, %s back, %s %s roll" % [n["right_trigger"], n["left_trigger"], n["left_bumper"], n["right_bumper"]])
-			lines.append("  %s fires" % n["bottom"])
+			lines.append("  %s forward, %s back, D-pad left and right roll" % [n["right_trigger"], n["left_trigger"]])
+			lines.append("  %s fires, %s fires (later: second weapon)" % [n["right_bumper"], n["left_bumper"]])
 		Layout.SHOOTER:
 			lines.append("  left stick moves, right stick turns, %s fires" % n["right_trigger"])
 			lines.append("  hold %s and the left stick slides up and down" % n["left_trigger"])
-			lines.append("  %s %s roll" % [n["left_bumper"], n["right_bumper"]])
-	lines.append("  %s outside view, D-pad up curved or flat, %s next level" % [n["top"], n["start"]])
+			lines.append("  %s %s or D-pad left and right roll" % [n["left_bumper"], n["right_bumper"]])
+	lines.append("  %s outside view, %s click curved or flat, %s next level" % [n["top"], n["right_stick"], n["start"]])
 	return "\n".join(lines)
 
 
