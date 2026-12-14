@@ -13,7 +13,7 @@ func _init(colour: Color) -> void:
 	line.radial_segments = 8
 	line.rings = 32  # many short pieces, so the beam can bend with the noodle
 	mesh = line
-	material_override = Looks.glow(colour, 1.5)
+	material_override = Looks.beam(colour, 1.5)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
 

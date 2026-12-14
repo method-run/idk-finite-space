@@ -7,6 +7,8 @@ const DUST_COUNT := 3000
 const OPEN_DUST_REACH := 250.0
 ## Where the beam leaves the ship, in the ship's own directions.
 const MUZZLE := Vector3(0.0, -0.5, -1.5)
+## How far a beam goes in a noodle, in short lengths.
+const BEAM_REACH := 2.5
 const GRID_COLOUR := Color(0.2, 1.0, 0.4)
 ## Each wall is drawn twice, once by each copy of the noodle that it touches.
 const GRID_STRENGTH := 0.18
@@ -100,7 +102,8 @@ func _fire_beam(ship: Ship, delta: float) -> void:
 		return
 	var hit := Space.first_hit(ship.position, ship.forward(), ship.beam_range, bodies, ship)
 	if hit.body != null:
-		var destroyed := hit.body.take_damage(ship.beam_damage_per_second * delta)
+		var strength := Space.beam_strength(hit.distance)
+		var destroyed := hit.body.take_damage(ship.beam_damage_per_second * strength * delta)
 		if destroyed and ship == player and hit.body is Drone:
 			_drones_destroyed += 1
 	beam.show_between(ship.position + ship.basis * MUZZLE, ship.position + ship.forward() * hit.distance)
@@ -113,8 +116,8 @@ func _add_ship(at: Vector3, colour: Color, beam_colour: Color, pilot: Pilot) -> 
 	ship.beam_colour = beam_colour
 	ship.pilot = pilot
 	if Levels.is_noodle():
-		# Shots go one short length: far enough to hit the opposite side of the noodle, and no further.
-		ship.beam_range = minf(Space.size.x, Space.size.z)
+		# The beam reaches two and a half short lengths, where its strength is gone. See Space.beam_strength().
+		ship.beam_range = Space.short_size() * BEAM_REACH
 		# Face along the noodle, with the middle of the hoop above.
 		ship.basis = Basis.looking_at(Vector3.UP, Vector3.LEFT)
 	ship.add_child(pilot)
@@ -230,10 +233,7 @@ func _add_dust() -> void:
 
 	var dust := MultiMeshInstance3D.new()
 	dust.multimesh = specks
-	var fade_start := 0.0
-	if Levels.is_noodle():
-		fade_start = minf(Space.size.x, Space.size.z) * 0.75
-	dust.material_override = Looks.glow(Color(0.6, 0.65, 0.75), 1.0, fade_start, fade_start * 2.0)
+	dust.material_override = Looks.glow(Color(0.6, 0.65, 0.75))
 	add_child(dust)
 	_images.add(dust)
 
@@ -272,8 +272,7 @@ func _add_grid() -> void:
 
 	var grid := MeshInstance3D.new()
 	grid.mesh = mesh
-	var short := minf(Space.size.x, Space.size.z)
-	_grid_material = Looks.glow(GRID_COLOUR, GRID_STRENGTH, short * 0.5, short)
+	_grid_material = Looks.glow(GRID_COLOUR, GRID_STRENGTH)
 	grid.material_override = _grid_material
 	add_child(grid)
 	_images.add(grid)

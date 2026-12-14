@@ -1,4 +1,4 @@
-// Bends the picture of looping space into a hoop.
+// Bends the picture of looping space into a hoop, and fades the far copies of the noodle.
 //
 // The game moves everything in flat space. The long axis (y) loops, so this code
 // bends that axis into a circle around the player: a straight line along y looks
@@ -27,4 +27,37 @@ vec3 noodle_bend(vec3 world, inout vec3 normal) {
 	float s = sin(angle);
 	normal = vec3(normal.x * c - normal.y * s, normal.x * s + normal.y * c, normal.z);
 	return noodle_player + vec3(from_centre * c - radius, from_centre * s, d.z);
+}
+
+// How strong something is at a distance, in short lengths of the noodle.
+// The same curve is Space.fade() in game/scripts/space.gd. Change both together.
+float noodle_fade(float short_lengths) {
+	if (short_lengths <= 0.5) {
+		return 1.0;
+	}
+	if (short_lengths <= 1.0) {
+		return mix(1.0, 0.4, (short_lengths - 0.5) / 0.5);
+	}
+	if (short_lengths <= 2.0) {
+		return mix(0.4, 0.12, short_lengths - 1.0);
+	}
+	return max(mix(0.12, 0.0, (short_lengths - 2.0) / 0.5), 0.0);
+}
+
+// The shortest looping axis, or 0 in open space.
+float noodle_short_size() {
+	if (noodle_size.x <= 0.0 || noodle_size.z <= 0.0) {
+		return 0.0;
+	}
+	return min(noodle_size.x, noodle_size.z);
+}
+
+// How visible a point is: full in the player's own copy of the noodle, fainter in each copy further out sideways.
+// Call it before noodle_bend, with the flat position.
+float noodle_visibility(vec3 world) {
+	if (noodle_short_size() <= 0.0) {
+		return 1.0;
+	}
+	vec3 d = abs(world - noodle_player);
+	return noodle_fade(max(d.x / noodle_size.x, d.z / noodle_size.z));
 }

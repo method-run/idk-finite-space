@@ -1,7 +1,7 @@
 # Finite Space
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 66% (18/27) · 8 deferred
+◐ 75% (21/28) · 8 deferred
 <!-- idk-plans:progress:end -->
 
 Finite Space is a free, open-source space shooter. You fly a ship that moves and turns freely in every direction, in space that loops back on itself.
@@ -15,6 +15,6 @@ Fly far enough along one direction and you return to where you started. Some dir
 
 <!-- idk-plans:children:start (generated) -->
 - [The game](./game/README.md "game"): The Godot project. It holds the ship, the weapons, the pilots, and the levels.
-- [Milestones](./docs/milestones/README.md "milestones"): The steps that we build the game in. Each milestone ends with something that you can fly and test. ◐ 65% (17/26) · 8 deferred
+- [Milestones](./docs/milestones/README.md "milestones"): The steps that we build the game in. Each milestone ends with something that you can fly and test. ◐ 74% (20/27) · 8 deferred
 - [Why Godot](./docs/engine-choice.md "engine-choice"): The game uses Godot 4 with GDScript. Godot is open source, it exports to every target platform, and custom shaders are easy to write. ● 100% (1/1)
 <!-- idk-plans:children:end -->

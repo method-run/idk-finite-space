@@ -16,6 +16,9 @@ func _init() -> void:
 	_test_beam_stops_after_one_short_length()
 	_test_beam_hits_along_the_noodle_across_the_edge()
 	_test_bot_takes_the_shortest_way()
+	_test_fade_curve()
+	_test_beam_gets_weaker_with_distance()
+	_test_beam_hits_a_copy_two_noodles_out()
 	Space.size = Vector3.ZERO
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
@@ -106,3 +109,43 @@ func _test_bot_takes_the_shortest_way() -> void:
 	target.free()
 	pilot.free()
 	bot.free()
+
+
+func _test_fade_curve() -> void:
+	_check(Space.fade(0.0) == 1.0 and Space.fade(0.5) == 1.0, "things in your own noodle are fully visible")
+	_check(is_equal_approx(Space.fade(1.0), 0.4), "the first copy out is 40% visible")
+	_check(is_equal_approx(Space.fade(2.0), 0.12), "the second copy out is 12% visible")
+	_check(Space.fade(2.5) == 0.0 and Space.fade(3.0) == 0.0, "the third copy out and beyond are invisible")
+	var smooth := true
+	var last := 1.0
+	for i in 60:
+		var now := Space.fade(i * 0.05)
+		smooth = smooth and now <= last and last - now < 0.07
+		last = now
+	_check(smooth, "the fade gets weaker smoothly, with no jumps")
+
+
+func _test_beam_gets_weaker_with_distance() -> void:
+	Space.size = NOODLE
+	_check(Space.beam_strength(30.0) == 1.0, "a beam is at full strength in your own noodle")
+	_check(is_equal_approx(Space.beam_strength(80.0), 0.4), "a beam is 40% strong one short length away")
+	_check(Space.beam_strength(200.0) == 0.0, "a beam has no strength at two and a half short lengths")
+	Space.size = Vector3.ZERO
+	_check(Space.beam_strength(250.0) == 1.0, "in open space a beam does not get weaker")
+
+
+func _test_beam_hits_a_copy_two_noodles_out() -> void:
+	Space.size = NOODLE
+	var shooter := Ship.new()
+	var target := _drone_at(Vector3.ZERO)
+	var bodies: Array[Body] = [shooter, target]
+	# Fire from the target's own place, at a slant across the noodle.
+	# The beam misses the copies one noodle out, and meets the copy at x = 160, z = 80.
+	var slant := Vector3(160.0, 0.0, 80.0)
+	var hit := Space.first_hit(Vector3.ZERO, slant.normalized(), 200.0, bodies, shooter)
+	_check(hit.body == target, "a beam hits a copy of a target two noodles out")
+	_check(is_equal_approx(hit.distance, slant.length() - target.radius), "the beam stops at the surface of that copy")
+	hit = Space.first_hit(Vector3(0.0, 0.0, 10.0), Vector3.BACK, 200.0, bodies, shooter)
+	_check(hit.body == target and is_equal_approx(hit.distance, 70.0 - target.radius), "a beam that starts past a target hits its copy one noodle out")
+	shooter.free()
+	target.free()

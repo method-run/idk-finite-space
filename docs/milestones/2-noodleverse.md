@@ -11,7 +11,7 @@ tags: [system/milestones/looping-sandbox]
 # Milestone 2: The noodleverse
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 69% (9/13)
+◐ 85% (12/14)
 <!-- idk-plans:progress:end -->
 
 A noodle is a level with three looping axes. The two short axes go across the noodle, and the long axis goes along it.
@@ -19,9 +19,18 @@ A noodle is a level with three looping axes. The two short axes go across the no
 - **Along the noodle**, you fly all the way round a hoop and come back to where you started.
 - **Across the noodle**, you fly through a wall and come in again through the opposite wall.
 
-A faint green grid shows the walls. Because each short axis loops, the space past a wall is the same noodle again. So you see copies of the noodle, side by side and stacked, and copies of every ship and drone in them. The far copies are fainter.
+A faint green grid shows the walls. Because each short axis loops, the space past a wall is the same noodle again. So you see copies of the noodle, side by side and stacked, and copies of every ship and drone in them.
 
-Your beam goes one short length. That is far enough to shoot through a wall and hit a target on the opposite side, and no further.
+The copies fade with their distance from you, sideways:
+
+| Copy | Visible |
+|---|---|
+| Your own noodle | 100% |
+| One noodle out | about 40%: ghostly |
+| Two noodles out | about 12%: barely visible |
+| Three noodles out and further | not visible |
+
+Your beam goes two and a half short lengths, and it gets weaker as it goes, by the same curve. So you can hit any copy that you can see, and the damage is in proportion to how visible the copy is. The beam also gets fainter along its length.
 
 ## Try it
 
@@ -43,9 +52,10 @@ Run `npm run game`. The game starts in the Noodle level.
 - [x] Bend the long axis into a hoop, so that the noodle and the beam curve into the distance
 - [x] Show the whole noodle from outside, as a hoop
 - [ ] Fly across a wall and along the hoop, and say if the picture feels right
-- [ ] Choose the range of the beam along the noodle: one short length, or longer
+- [x] Fade the copies of ships and drones: ghostly one noodle out, barely visible two out, and gone from three out
+- [x] Make the beam go two and a half short lengths, and make it weaker with distance by the same curve as the fade
+- [x] Fade copies of beams near the cockpit, so that a copy of your own beam does not fill the screen
 - [ ] Choose if a beam can hit your own ship from behind, after it goes round a short axis
-- [ ] Make the copies of drones easier to tell apart from the real drones, or decide that they should look the same
 
 <details>
 <summary>How it works</summary>
@@ -56,7 +66,7 @@ The picture is bent; the physics is not. A shader (`game/shaders/noodle_bend.gds
 
 The outside of the hoop is the +x direction. A copy of the noodle further out along x is on a bigger circle, and a copy further in is on a smaller one.
 
-The long axis needs no copies, because the hoop closes on itself. For the two short axes, `game/scripts/images.gd` draws each thing again in the neighbour copies, two copies out on each side. It puts the copies around the player every frame.
+The long axis needs no copies, because the hoop closes on itself. For the two short axes, `game/scripts/images.gd` draws each thing again in the neighbour copies, two copies out on each side. It puts the copies around the player every frame. The shaders fade each point by its sideways distance from the player, so the fade is smooth and nothing jumps when a copy changes noodle.
 
 </details>
 
@@ -65,7 +75,11 @@ The long axis needs no copies, because the hoop closes on itself. For the two sh
 
 **Flat physics, bent picture.** Looping space is flat: a straight line stays straight, and it comes back to where it started. You can not build a flat looping space in our three-dimensional world without stretching it, so any picture of it is a choice. The hoop is the picture that the project owner asked for. Near the player, the bend changes almost nothing, so aim and distances look right. Far away, the picture stretches: the copies on the outer hoops look longer than they are.
 
-**One beam length.** A beam that goes one short length can reach any point on the opposite side of the noodle, but it can not go round and come back. A longer beam would hit its own copies and the shooter's own ship.
+**One curve for sight and damage.** The fade of the copies and the strength of the beam use the same curve, `Space.fade()` in the game code and `noodle_fade()` in the shader. So a target is as hard to hit as it is to see. Change both together.
+
+**Two and a half lengths.** At two and a half short lengths, the curve reaches zero, so the beam ends there. That is long enough to see the beam curve along the hoop, and to hit ghostly ships one and two noodles out.
+
+**Your own copies.** A beam that goes across the noodle passes copies of the ship that fired it. For now, a beam never hits the ship that fired it. That is still an open decision.
 
 **The bend follows the player.** The bend is centred on the player, so you are always on the middle hoop. When you fly through a wall, the hoop that was outside you becomes your hoop. This is the warp that you see as you cross a wall.
 

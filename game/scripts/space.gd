@@ -36,26 +36,54 @@ static func wrap(point: Vector3) -> Vector3:
 	return point
 
 
-## The ways to step to a neighbour copy of space: one step back, none, or one step on along each looping axis.
-static func neighbour_steps() -> Array[Vector3]:
+## The size of the shortest looping axis, or 0 in open space.
+static func short_size() -> float:
+	if not (loops(0) and loops(2)):
+		return 0.0
+	return minf(size.x, size.z)
+
+
+## How strong something is at a distance, in short lengths of the noodle.
+## Full to half a length, 40% at one length, 12% at two, and nothing from two and a half.
+## The same curve is noodle_fade() in game/shaders/noodle_bend.gdshaderinc. Change both together.
+static func fade(short_lengths: float) -> float:
+	if short_lengths <= 0.5:
+		return 1.0
+	if short_lengths <= 1.0:
+		return lerpf(1.0, 0.4, (short_lengths - 0.5) / 0.5)
+	if short_lengths <= 2.0:
+		return lerpf(0.4, 0.12, short_lengths - 1.0)
+	return maxf(lerpf(0.12, 0.0, (short_lengths - 2.0) / 0.5), 0.0)
+
+
+## How strong a beam is after it travels a distance. In open space a beam does not get weaker.
+## A ship one copy of the noodle away is about as strong a target as it is visible.
+static func beam_strength(distance: float) -> float:
+	if short_size() <= 0.0:
+		return 1.0
+	return fade(distance / short_size())
+
+
+## The ways to step to a copy of space within reach: back, none, or on, along each looping axis.
+static func copy_steps(reach: float) -> Array[Vector3]:
 	var steps: Array[Vector3] = []
-	var x_steps := [-1, 0, 1] if loops(0) else [0]
-	var y_steps := [-1, 0, 1] if loops(1) else [0]
-	var z_steps := [-1, 0, 1] if loops(2) else [0]
-	for x in x_steps:
-		for y in y_steps:
-			for z in z_steps:
+	var counts := Vector3i.ZERO
+	for axis in 3:
+		if loops(axis):
+			counts[axis] = ceili(reach / size[axis])
+	for x in range(-counts.x, counts.x + 1):
+		for y in range(-counts.y, counts.y + 1):
+			for z in range(-counts.z, counts.z + 1):
 				steps.append(Vector3(x * size.x, y * size.y, z * size.z))
 	return steps
 
 
 ## The first body that a straight beam hits. When the beam hits nothing, body is null and distance is max_range.
-## The beam can cross edges, so it can hit a body on the opposite side of the noodle.
-## This is correct while max_range is not more than the size of the shortest looping axis.
+## The beam can cross edges, so it can hit a body on the opposite side of the noodle, or a copy further out.
 static func first_hit(origin: Vector3, direction: Vector3, max_range: float, bodies: Array[Body], shooter: Body) -> Hit:
 	var hit := Hit.new()
 	hit.distance = max_range
-	var steps := neighbour_steps()
+	var steps := copy_steps(max_range)
 	for body in bodies:
 		if body == shooter or not body.alive:
 			continue
