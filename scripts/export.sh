@@ -1,0 +1,31 @@
+#!/bin/sh
+# Exports the game for Linux, Windows, and macOS, and zips each build in build/:
+# finite-space-linux.zip, finite-space-windows.zip, and finite-space-macos.zip.
+# The names have no version, so that a link to the newest release always works.
+# Needs Godot's export templates for the same Godot version.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(dirname "$here")
+build="$root/build"
+rm -rf "$build"
+mkdir -p "$build/linux" "$build/windows" "$build/macos"
+
+export_preset() {
+	echo "== $1"
+	sh "$here/godot.sh" --headless --path "$root/game" --export-release "$1" "$2" 2>&1 \
+		| grep -vE "Case mismatch|open_internal" || true
+	[ -e "$2" ] || { echo "The $1 export made no file at $2." >&2; exit 1; }
+}
+
+sh "$here/godot.sh" --headless --path "$root/game" --import >/dev/null 2>&1 || true
+export_preset Linux "$build/linux/finite-space.x86_64"
+export_preset Windows "$build/windows/finite-space.exe"
+export_preset macOS "$build/macos/finite-space.zip"
+
+cp "$root/LICENSE" "$root/LICENSING.md" "$build/linux/"
+cp "$root/LICENSE" "$root/LICENSING.md" "$build/windows/"
+(cd "$build/linux" && zip -qr "$build/finite-space-linux.zip" .)
+(cd "$build/windows" && zip -qr "$build/finite-space-windows.zip" .)
+# Godot already zips the macOS app.
+mv "$build/macos/finite-space.zip" "$build/finite-space-macos.zip"
+ls -l "$build"/*.zip
