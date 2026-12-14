@@ -1,0 +1,18 @@
+{
+  "name": "finite-space",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A six-degrees-of-freedom space shooter in looping space. The game is a Godot project in game/. This package only builds the plan site.",
+  "license": "MIT",
+  "scripts": {
+    "plans": "idk-plans serve",
+    "plans:fix": "idk-plans fix",
+    "plans:check": "idk-plans check --strict",
+    "plans:site": "idk-plans site --out _site",
+    "test": "/Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s tests/test_flight.gd && /Applications/Godot.app/Contents/MacOS/Godot --headless --path game -s tests/test_controls.gd",
+    "game": "/Applications/Godot.app/Contents/MacOS/Godot --path game"
+  },
+  "devDependencies": {
+    "@method-run/idk-plans": "^0.5.1"
+  }
+}

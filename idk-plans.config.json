@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/@method-run/idk-plans/schema/config.schema.json",
+  "root": {
+    "file": "README.md",
+    "id": "finite-space"
+  },
+  "trees": {
+    "system": {
+      "title": "System",
+      "primary": true
+    }
+  }
+}

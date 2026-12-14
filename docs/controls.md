@@ -1,0 +1,77 @@
+---
+id: controls
+title: Controls
+summary: How you fly with a controller, or with a keyboard and mouse. A controller has two layouts, and the View button changes between them.
+parent: game
+kind: reference
+code:
+  - game/scripts/controls.gd
+tags: [system/game/controls]
+---
+# Controls
+
+A controller has two layouts. Press View (Xbox), Create (PlayStation), or Minus (Nintendo) to change the layout. On the keyboard, press F1. The screen shows the current layout, with the button names of your controller.
+
+## Six axes
+
+Every motion has its own input. This is the default layout.
+
+| Action | Xbox | PlayStation |
+|---|---|---|
+| Slide up, down, left, right | Left stick | Left stick |
+| Turn and pitch | Right stick | Right stick |
+| Roll left, right | LB, RB | L1, R1 |
+| Forward | RT | R2 |
+| Back | LT | L2 |
+| Fire | A | Cross |
+
+## Shooter
+
+This layout is like a first-person shooter. Your right thumb stays on the aim stick when you fire.
+
+| Action | Xbox | PlayStation |
+|---|---|---|
+| Move forward, back, left, right | Left stick | Left stick |
+| Slide up and down | Hold LT, and push the left stick up or down | Hold L2, and push the left stick up or down |
+| Turn and pitch | Right stick | Right stick |
+| Roll left, right | LB, RB | L1, R1 |
+| Fire | RT, or A | R2, or Cross |
+
+## In both layouts
+
+- The back paddles on an Xbox Elite or DualSense Edge controller fire.
+- Push the right stick up, and the nose goes up. Set `invert_pitch` in `game/scripts/player_pilot.gd` to change this.
+
+## Keyboard and mouse
+
+| Action | Keys |
+|---|---|
+| Move forward, back, left, right | W, S, A, D |
+| Slide up, down | Space, Shift |
+| Turn and pitch | Mouse, or the arrow keys |
+| Roll left, right | Q, E |
+| Fire | Mouse button, or F |
+
+Click in the window to turn with the mouse. Press Esc to free the mouse.
+
+<details>
+<summary>How it works</summary>
+
+Godot reads every controller by button position, not by button name. The bottom face button is A on Xbox, Cross on PlayStation, and B on Nintendo. So one layout works on every controller, and only the names on screen change.
+
+The game reads the name that the controller reports, such as "DualSense Wireless Controller", to choose the button names. A controller of an unknown kind gets Xbox names.
+
+Godot knows most controllers from a shared list of controller mappings. A controller that is not on the list can have its buttons in the wrong places. Steam Input fixes this for games that start from Steam, and it lets each player change any binding.
+
+</details>
+
+<details>
+<summary>Why it works this way</summary>
+
+**Six axes** is the layout that the project owner asked for. Each of the six motions has its own input, and the analog triggers give a variable speed forward and back. Its weak point: the right thumb leaves the aim stick to press the fire button.
+
+**Shooter** fixes that weak point. The right trigger fires, so you aim and fire at the same time. To fit six motions on fewer inputs, it uses a "slide modifier", as the Descent games do on the keyboard: hold the left trigger, and the left stick slides up and down instead of forward and back.
+
+Players of Descent and Overload with gamepads use both styles. The search found no published default gamepad layout for Overload or Descent 3, so these layouts do not copy one.
+
+</details>

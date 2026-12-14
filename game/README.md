@@ -1,0 +1,42 @@
+---
+id: game
+title: The game
+summary: The Godot project. It holds the ship, the weapons, the pilots, and the levels.
+parent: finite-space
+kind: system
+code:
+  - game/
+order: 1
+aliases: [The game]
+tags: [system/game]
+---
+# The game
+
+The game is a Godot 4 project in this folder.
+
+- **To play:** run `npm run game` in the repository root.
+- **To edit:** open Godot, choose Import, and pick `game/project.godot`. Press F5 in the editor to play.
+- **To test:** run `npm test` in the repository root. The tests check the flight and beam math without a window.
+
+The npm commands expect Godot at `/Applications/Godot.app`.
+
+The game is now a test range: your ship, a bot, and target drones. See [Controls](../docs/controls.md "controls").
+
+## The scripts
+
+| File in `scripts/` | What it holds |
+|---|---|
+| `world.gd` | The test range. Each step, every pilot gives a command, every body moves, and every beam fires. |
+| `ship.gd` | How a ship moves and turns. |
+| `pilot.gd`, `player_pilot.gd`, `bot_pilot.gd` | A pilot tells one ship what to do. A player is a pilot, and a bot is a pilot. |
+| `controls.gd` | The two controller layouts, the keyboard and mouse controls, and the button names of each kind of controller. |
+| `body.gd`, `drone.gd` | Anything that a beam can hit, and the target drone. |
+| `space.gd` | The shape of space: distances and beam hits. Looping space changes only this file. |
+| `beam.gd`, `hud.gd` | The line of light, and the text on screen. |
+
+<details>
+<summary>Why the game is in its own folder</summary>
+
+Godot scans every file in its project folder. The plan site needs `node_modules/` in the repository root, and Godot must not scan that folder. So the Godot project starts one level down.
+
+</details>

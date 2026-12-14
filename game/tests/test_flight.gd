@@ -1,0 +1,107 @@
+extends SceneTree
+## Checks the flight and beam math without a window.
+## Run from the repository root: npm test
+
+const STEP := 1.0 / 60.0
+
+var _failures := 0
+
+
+func _init() -> void:
+	_test_ship_flies_forward_and_stops()
+	_test_ship_turns()
+	_test_beam_hits_the_nearest_body_in_front()
+	_test_bot_turns_toward_its_target()
+	print("%d failed" % _failures if _failures > 0 else "all passed")
+	quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_failures += 1
+		print("FAILED: " + what)
+
+
+func _steps(ship: Ship, count: int) -> void:
+	for i in count:
+		if ship.pilot != null:
+			ship.command = ship.pilot.read(ship)
+		ship.step(STEP)
+
+
+func _test_ship_flies_forward_and_stops() -> void:
+	var ship := Ship.new()
+	ship.command.thrust = Vector3(0.0, 0.0, -1.0)
+	_steps(ship, 60)
+	_check(ship.position.z < -10.0, "forward thrust moves the ship forward")
+	_check(is_equal_approx(ship.velocity.length(), ship.max_speed), "the ship reaches its top speed")
+	_check(absf(ship.position.x) < 0.001 and absf(ship.position.y) < 0.001, "forward thrust does not move the ship sideways")
+	ship.command.thrust = Vector3.ZERO
+	_steps(ship, 60)
+	_check(ship.velocity.length() < 0.001, "the ship stops after the pilot lets go")
+	ship.free()
+
+
+func _test_ship_turns() -> void:
+	var ship := Ship.new()
+	ship.command.turn = Vector3(0.0, 1.0, 0.0)
+	_steps(ship, 20)
+	_check(ship.forward().x < -0.1, "a turn-left command points the nose left")
+	ship.free()
+
+	ship = Ship.new()
+	ship.command.turn = Vector3(1.0, 0.0, 0.0)
+	_steps(ship, 20)
+	_check(ship.forward().y > 0.1, "a pitch-up command points the nose up")
+	ship.free()
+
+	ship = Ship.new()
+	ship.command.turn = Vector3(0.0, 0.0, 1.0)
+	_steps(ship, 20)
+	_check(ship.basis.x.y > 0.1, "a roll-left command lifts the right wing")
+	_check(ship.forward().is_equal_approx(Vector3.FORWARD), "a roll does not move the nose")
+	ship.free()
+
+
+func _test_beam_hits_the_nearest_body_in_front() -> void:
+	var shooter := Ship.new()
+	var near := Drone.new()
+	near.position = Vector3(0.5, 0.0, -50.0)
+	var far := Drone.new()
+	far.position = Vector3(0.0, 0.0, -90.0)
+	var behind := Drone.new()
+	behind.position = Vector3(0.0, 0.0, 20.0)
+	var beside := Drone.new()
+	beside.position = Vector3(10.0, 0.0, -30.0)
+	var bodies: Array[Body] = [shooter, far, behind, beside, near]
+
+	var hit := Space.first_hit(Vector3.ZERO, Vector3.FORWARD, 300.0, bodies, shooter)
+	_check(hit.body == near, "the beam hits the nearest body in front")
+	var surface := 50.0 - sqrt(near.radius * near.radius - 0.25)
+	_check(is_equal_approx(hit.distance, surface), "the beam stops at the surface of the body")
+
+	hit = Space.first_hit(Vector3.ZERO, Vector3.FORWARD, 40.0, bodies, shooter)
+	_check(hit.body == null and hit.distance == 40.0, "the beam stops at its range")
+
+	near.take_damage(2.0)
+	hit = Space.first_hit(Vector3.ZERO, Vector3.FORWARD, 300.0, bodies, shooter)
+	_check(hit.body == far, "the beam passes a destroyed body")
+	for body in bodies:
+		body.free()
+
+
+func _test_bot_turns_toward_its_target() -> void:
+	var target := Drone.new()
+	target.position = Vector3(60.0, 20.0, 30.0)  # right, up, and behind
+	var bot := Ship.new()
+	var pilot := BotPilot.new()
+	pilot.target = target
+	pilot.keep_distance = 1000.0  # stay in place, only turn
+	bot.pilot = pilot
+	_steps(bot, 240)
+	var to_target := (target.position - bot.position).normalized()
+	_check(bot.forward().dot(to_target) > 0.99, "the bot points at its target")
+	_check(bot.pilot.read(bot).fire, "the bot fires when it points at its target")
+	target.free()
+	pilot.free()
+	bot.free()

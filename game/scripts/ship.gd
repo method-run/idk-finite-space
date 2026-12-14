@@ -1,0 +1,69 @@
+class_name Ship
+extends Body
+## A ship that moves and turns freely in every direction.
+## The ship does not use Godot physics. This code moves it, one step at a time.
+
+var max_speed := 30.0
+## How fast the ship reaches the speed that the pilot asks for. A high value stops the ship quickly.
+var acceleration := 60.0
+## Radians per second.
+var max_turn_rate := 2.5
+var turn_acceleration := 12.0
+var beam_range := 300.0
+var beam_damage_per_second := 1.0
+var beam_colour := Color(0.4, 1.0, 0.5)
+## The player looks out from inside this ship, so it has no shape on screen.
+var first_person := false
+
+var pilot: Pilot
+var command := ShipCommand.new()
+var velocity := Vector3.ZERO
+## How fast the ship turns around its own x, y, and z axes.
+var turn_rate := Vector3.ZERO
+
+
+func _init() -> void:
+	radius = 2.0
+
+
+func forward() -> Vector3:
+	return -basis.z
+
+
+func _move(delta: float) -> void:
+	var wanted_velocity: Vector3 = basis * (command.thrust * max_speed)
+	velocity = velocity.move_toward(wanted_velocity, acceleration * delta)
+	position += velocity * delta
+
+	turn_rate = turn_rate.move_toward(command.turn * max_turn_rate, turn_acceleration * delta)
+	var turned: Basis = basis \
+		* Basis(Vector3.RIGHT, turn_rate.x * delta) \
+		* Basis(Vector3.UP, turn_rate.y * delta) \
+		* Basis(Vector3.BACK, turn_rate.z * delta)
+	basis = turned.orthonormalized()
+
+
+func _respawn() -> void:
+	super()
+	velocity = Vector3.ZERO
+	turn_rate = Vector3.ZERO
+
+
+func _build_shape(shape_material: Material) -> void:
+	if first_person:
+		return
+	var hull := MeshInstance3D.new()
+	var hull_mesh := PrismMesh.new()
+	hull_mesh.size = Vector3(1.2, 3.0, 0.6)
+	hull.mesh = hull_mesh
+	hull.rotation.x = -PI / 2.0  # point the tip forward
+	hull.material_override = shape_material
+	add_child(hull)
+
+	var wings := MeshInstance3D.new()
+	var wings_mesh := BoxMesh.new()
+	wings_mesh.size = Vector3(3.6, 0.12, 1.0)
+	wings.mesh = wings_mesh
+	wings.position.z = 0.8
+	wings.material_override = shape_material
+	add_child(wings)

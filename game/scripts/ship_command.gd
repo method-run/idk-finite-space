@@ -1,0 +1,9 @@
+class_name ShipCommand
+extends RefCounted
+## What a pilot asks a ship to do in one step.
+
+## Each axis is -1 to 1, in the ship's own directions: x is right, y is up, z is back.
+var thrust := Vector3.ZERO
+## Each axis is -1 to 1: x pitches the nose up, y turns left, z rolls left.
+var turn := Vector3.ZERO
+var fire := false
