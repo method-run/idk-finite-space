@@ -15,6 +15,8 @@ extends SceneTree
 ## 18 has the first player fire with 10% power, so that the laser sputters.
 ## 17 faces the first player toward a hue wall 30 m ahead, with a drone beside the way that bursts 8 frames before
 ## the screenshot.
+## 19 flies the first player toward a hue wall, firing, in one of the views that D-pad up goes through: the
+## seventh argument is how many times to press it, from 0 to 3.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
@@ -115,6 +117,17 @@ func _process(_delta: float) -> bool:
 			_demo()
 		if _view_option == 17:
 			_hue_wall_scene()
+		if _view_option == 19 and not _world.players[0].pilot is ForwardPilot:
+			var first: Ship = _world.players[0]
+			var pilot := ForwardPilot.new()
+			pilot.fire = true
+			first.pilot = pilot
+			first.add_child(pilot)
+			first.basis = Basis.looking_at(Vector3.UP, Vector3.BACK)
+			first.position = Vector3(8.0, Space.size.y / 4.0 - 100.0, -8.0)
+			for i in _burst_frame:
+				_world.views[0].next_view()
+			_world.views[0].curve = _world.views[0].curve_target
 		if _view_option == 18:
 			# The first player fires with 10% power: the laser sputters.
 			var first: Ship = _world.players[0]

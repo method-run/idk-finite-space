@@ -10,7 +10,7 @@ tags: [system/milestones]
 # Milestones
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 85% (65/76) · 8 deferred
+◐ 86% (68/79) · 7 deferred
 <!-- idk-plans:progress:end -->
 
 We build the game in small steps. Each milestone ends with something that you can fly and test.
@@ -22,8 +22,8 @@ We build the game in small steps. Each milestone ends with something that you ca
 - [4: Split screen](./4-split-screen.md "split-screen"): Two to four players fly in one noodle, each on their own part of the screen, with their own colour, health, and kill count. ◐ 92% (13/14)
 - [5: Sound](./5-sound.md "sound"): Sound effects for shots, explosions, engines, joining, and the menus. 3D sound with one player, and glowing screen edges that show where sounds come from in split screen. ◐ 88% (8/9)
 - [6: Afterburner](./6-afterburner.md "afterburner"): Short bursts of speed, limited by a slim stamina bar. ◐ 75% (3/4)
-- [7: Weapons and shields](./7-weapons-and-shields.md "weapons-and-shields"): One pool of power for the shield, the laser, and the afterburner. The shield is in front of the ship when it does not fire. The afterburner moves the shield to the back and leaves a ribbon of light that ships crash into. ◐ 92% (13/14)
+- [7: Weapons and shields](./7-weapons-and-shields.md "weapons-and-shields"): One pool of power for the shield, the laser, and the afterburner. The shield is in front of the ship when it does not fire. The afterburner moves the shield to the back and leaves a ribbon of light that ships crash into. ◐ 93% (15/16)
 - [8: Black holes and portals](./8-black-holes-and-portals.md "black-holes-and-portals"): Black holes that pull on ships and shots, and portals that join two places in a level. The design comes later. ○ 0% (0/1) · 3 deferred
 - [9: Structures](./9-structures.md "structures"): More structures in the levels. The design comes later. ○ 0% (0/1)
-- [Later](./later.md "later"): Ideas for after the looping sandbox. They have no order and no design yet. · no tasks · 5 deferred
+- [Later](./later.md "later"): Ideas for after the looping sandbox. They have no order and no design yet. ● 100% (1/1) · 4 deferred
 <!-- idk-plans:children:end -->

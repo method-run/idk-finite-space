@@ -7,7 +7,7 @@ extends CanvasLayer
 
 const KEYBOARD_HELP := """Keyboard: W A S D move, Space up, Shift down, Q E roll
   click to turn with the mouse, click or F to fire, right-click or Ctrl for the afterburner, Z X colour
-  Tab outside view, C curved or flat view, F1 changes the controller layout, Esc menu"""
+  C changes the view, F1 changes the controller layout, Esc menu"""
 
 const MARGIN := 16.0
 const HEALTH_SIZE := Vector2(180.0, 10.0)
@@ -45,9 +45,9 @@ func _ready() -> void:
 
 	_crosshair.text = "+"
 	add_child(_crosshair)
-	_crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	add_child(reticle)
-	reticle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	# show_aim() moves the power ring and the crosshair onto the line that shots fly, every step.
+	_place_reticle(_screen_middle())
 
 	_corner.add_theme_constant_override("separation", 4)
 	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -137,6 +137,39 @@ func show_hit_bars(delta: float, camera: Camera3D, centre: Vector3, curve: float
 		bar.visible = true
 	for i in range(shown, _hit_bars.size()):
 		_hit_bars[i].visible = false
+
+
+## Puts the power ring and the crosshair on the line that shots fly, Reticle.AIM_DISTANCES[0] metres out, and the
+## further rings on the same line further out. The line is bent like everything else, so in the curved view the
+## rings show how shots curve. In the cockpit view, the power ring is in the middle of the screen.
+## shown is false in the outside view, where the rings stay in the middle.
+func show_aim(camera: Camera3D, ship: Ship, curve: float, shown: bool, tracking := false) -> void:
+	reticle.ring_scale = Reticle.TRACKING_RING_SCALE if tracking else 1.0
+	if not shown or camera == null:
+		_place_reticle(_screen_middle())
+		reticle.aim_offsets = []
+		return
+	var points: Array = []
+	for distance in Reticle.AIM_DISTANCES:
+		var at := Space.bend(ship.position + ship.forward() * distance, ship.position, curve)
+		points.append(null if camera.is_position_behind(at) else camera.unproject_position(at))
+	var near: Variant = points[0]
+	_place_reticle(near if near != null else _screen_middle())
+	var offsets: Array = []
+	for i in range(1, points.size()):
+		offsets.append(null if points[i] == null else points[i] - reticle.position)
+	reticle.aim_offsets = offsets
+	reticle.queue_redraw()
+
+
+func _screen_middle() -> Vector2:
+	return get_viewport().get_visible_rect().size / 2.0
+
+
+## Puts the power ring and the crosshair with their middles at a point on the screen.
+func _place_reticle(at: Vector2) -> void:
+	reticle.position = at
+	_crosshair.position = at - _crosshair.size / 2.0
 
 
 func _hit_bar(index: int) -> ColorRect:

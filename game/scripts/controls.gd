@@ -37,7 +37,7 @@ const BUTTON_NAMES := {
 const ACTIONS := [
 	"forward", "back", "slide_left", "slide_right", "slide_up", "slide_down",
 	"turn_left", "turn_right", "pitch_up", "pitch_down", "roll_left", "roll_right",
-	"slide_modifier", "fire", "afterburner", "hue_left", "hue_right", "next_layout", "next_level", "outside_view", "curve_view",
+	"slide_modifier", "fire", "afterburner", "hue_left", "hue_right", "next_layout", "next_level", "next_view",
 	# The menus. "menu" opens and closes each player's menu.
 	"menu", "menu_up", "menu_down", "menu_left", "menu_right", "menu_accept", "menu_back",
 ]
@@ -136,8 +136,7 @@ static func _add_keyboard_and_mouse() -> void:
 	_add("hue_right", _key(KEY_X))
 	_add("next_layout", _key(KEY_F1))
 	_add("next_level", _key(KEY_F2))
-	_add("outside_view", _key(KEY_TAB))
-	_add("curve_view", _key(KEY_C))
+	_add("next_view", _key(KEY_C))
 	_add("menu", _key(KEY_ESCAPE))
 	_add("menu_up", _key(KEY_UP))
 	_add("menu_up", _key(KEY_W))
@@ -170,8 +169,7 @@ static func _add_controller(chosen: Layout) -> void:
 	_add("next_layout", _button(JOY_BUTTON_BACK))
 	# Click the left stick, as to sprint in many shooters.
 	_add("afterburner", _button(JOY_BUTTON_LEFT_STICK))
-	_add("outside_view", _button(JOY_BUTTON_Y))
-	_add("curve_view", _button(JOY_BUTTON_DPAD_UP))
+	_add("next_view", _button(JOY_BUTTON_DPAD_UP))
 	# D-pad left and right sweep the colour of the ship's energy around the colour wheel.
 	_add("hue_left", _button(JOY_BUTTON_DPAD_LEFT))
 	_add("hue_right", _button(JOY_BUTTON_DPAD_RIGHT))
@@ -241,7 +239,7 @@ static func controller_help(kind: String, chosen: Layout = layout) -> String:
 			lines.append("  %s %s or %s %s roll" % [n["left_bumper"], n["right_bumper"], n["left"], n["right"]])
 	lines.append("  click the left stick for the afterburner")
 	lines.append("  D-pad left and right change the colour of your energy")
-	lines.append("  %s outside view, D-pad up curved or flat, %s menu" % [n["top"], n["start"]])
+	lines.append("  D-pad up changes the view, %s menu" % n["start"])
 	return "\n".join(lines)
 
 

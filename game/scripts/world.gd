@@ -190,11 +190,13 @@ func _add_view(number: int, ship: Ship) -> PlayerView:
 	return view
 
 
-## Makes every view again, for the players as they are numbered now. Each player keeps their curved or flat view.
+## Makes every view again, for the players as they are numbered now. Each player keeps their view.
 func _rebuild_views() -> void:
 	var curves := {}
+	var tracking := {}
 	for view in views:
 		curves[view.ship] = view.curve_target
+		tracking[view.ship] = view.tracking
 		_screens.remove_child(view)
 		view.queue_free()
 	views.clear()
@@ -202,6 +204,7 @@ func _rebuild_views() -> void:
 		var view := _add_view(i, players[i])
 		view.curve_target = curves.get(players[i], 1.0)
 		view.curve = view.curve_target
+		view.use_tracking(tracking.get(players[i], false))
 	_arrange_screens()
 
 
@@ -304,10 +307,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_menu(view)
 	elif event.is_action_pressed("next_level"):
 		_next_level()
-	elif event.is_action_pressed("outside_view"):
-		_use_outside_view(view, not view.is_outside())
-	elif event.is_action_pressed("curve_view") and Levels.is_noodle():
-		view.switch_curve()
+	elif event.is_action_pressed("next_view"):
+		view.next_view()
 	elif event.is_action_pressed("next_layout"):
 		var pilot := view.ship.pilot as PlayerPilot
 		if pilot != null:
@@ -344,6 +345,7 @@ func _physics_process(delta: float) -> void:
 		view.update(delta)
 		view.hud.show_status(view.ship, _seat_of(view.ship), _where_text(view))
 		view.hud.show_hit_bars(delta, view.camera(), view.ship.position, view.curve)
+		view.hud.show_aim(view.camera(), view.ship, view.curve, not view.is_outside(), view.tracking)
 		var pilot := view.ship.pilot as PlayerPilot
 		if pilot != null:
 			pilot.menu_open = view.menu.is_open
@@ -568,7 +570,7 @@ func _use_outside_view(view: PlayerView, outside: bool) -> void:
 
 
 func _where_text(view: PlayerView) -> String:
-	var kind := "outside" if view.is_outside() else "cockpit"
+	var kind := "outside" if view.is_outside() else ("tracking" if view.tracking else "cockpit")
 	if Levels.is_noodle():
 		kind += ", curved" if view.curve_target > 0.5 else ", flat"
 	var text := "%s    View: %s" % [Levels.level()["name"], kind]
