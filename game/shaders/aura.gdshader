@@ -7,8 +7,8 @@ render_mode blend_add, unshaded;
 
 const int MOST_BLOBS = 16;
 
-// For each blob: x and y are its centre in pixels, z its radius in pixels, and w a number of its own,
-// so that each blob wobbles in its own way.
+// For each blob: x and y are its centre in pixels, z how deep it reaches into the screen, and w how wide it is
+// along the edge, both as radii in pixels. A blob is an oval along the edge that it is on.
 uniform vec4 blob_places[MOST_BLOBS];
 // For each blob: its colour, as bright as the sound is loud.
 uniform vec3 blob_colours[MOST_BLOBS];
@@ -29,10 +29,13 @@ void fragment() {
 	for (int i = 0; i < blob_count; i++) {
 		vec4 place = blob_places[i];
 		vec2 d = p - place.xy;
-		float angle = atan(d.y, d.x);
-		float seed = place.w;
+		// A blob outside the left or right edge lies along it, up and down. Others lie along the top or bottom.
+		bool on_side = place.x < 0.0 || place.x > size_px.x;
+		vec2 oval = on_side ? vec2(d.x / place.z, d.y / place.w) : vec2(d.x / place.w, d.y / place.z);
+		float angle = atan(oval.y, oval.x);
+		float seed = float(i) * 1.7;
 		float wobble = 1.0 + 0.16 * sin(3.0 * angle + TIME * 1.3 + seed) + 0.09 * sin(5.0 * angle - TIME * 0.9 + seed * 2.3);
-		float r = length(d) / (place.z * wobble);
+		float r = length(oval) / wobble;
 		float blob = exp(-2.5 * r * r) * (1.0 - smoothstep(0.8, 1.0, r));
 		// The ring reaches in as far as the blob does, and wobbles along the edges.
 		float reach = place.z * 0.7 * (1.0 + 0.2 * sin(4.0 * around + TIME * 1.1 + seed) + 0.1 * sin(9.0 * around - TIME * 0.7));
