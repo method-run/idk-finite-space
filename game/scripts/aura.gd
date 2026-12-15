@@ -1,6 +1,6 @@
 class_name Aura
 extends ColorRect
-## In split screen, shows where sounds come from: a wobbly glow on the edges of a player's screen that face
+## Shows where sounds come from: a wobbly glow on the edges of a player's screen that face
 ## the sound. Each kind of sound has its own colour (see Sounds.COLOURS), the glow is as strong as the sound is
 ## loud, and the colours of several sounds add together. The glow fades out when the sound stops.
 

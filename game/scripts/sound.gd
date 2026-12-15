@@ -7,8 +7,9 @@ extends Node
 ## A sound in a match belongs to the player nearest to it. It is quieter the further it is, and higher or lower
 ## with the blue and red shift: things coming closer sound higher, things going away lower.
 ## - With one player, sounds are 3D: each comes from where the player sees its source, through the bend.
-## - With more players, sounds are not panned. Instead, the edges of the nearest player's screen that face the
-##   sound glow in the sound's colour (see Aura). A player's own shots and engine do not glow.
+## - With more players, sounds are not panned, as the players share the speakers.
+## - Either way, the edges of the nearest player's screen that face the sound glow in the sound's colour
+##   (see Aura). A player's own shots and engine do not glow.
 ##
 ## The jsfxr sounds have their settings in sounds/sfxr, to open in jsfxr and change. The join and engine
 ## sounds are made by tools/make_sounds.gd, in three versions each: change the number below to hear another.
@@ -30,7 +31,7 @@ const VOLUMES := {
 	"begin": -4.0,
 	"click": -8.0,
 	"join": -6.0,
-	"engine": -12.0,
+	"engine": -4.0,
 }
 ## The colour of each sound's glow in split screen: the more dangerous, the redder.
 const COLOURS := {
@@ -52,12 +53,13 @@ const NEAR := 20.0
 ## How many sounds can play at once, in split screen.
 const MOST_AT_ONCE := 48
 ## How loud an engine is with no thrust, from 0 to 1. Thrust makes it louder, up to 1.
-const ENGINE_IDLE := 0.35
-## A player's own engine is quieter, as it is always there.
-const OWN_ENGINE := 0.5
-## The pitch of an engine at rest, and how much higher it is at full speed.
-const ENGINE_PITCH := 0.85
-const ENGINE_PITCH_AT_SPEED := 0.35
+const ENGINE_IDLE := 0.3
+## A player's own engine is a little quieter, as it is always there.
+const OWN_ENGINE := 0.7
+## The pitch of an engine at rest, and how much higher it is at full speed. The hum is at 55 Hz, too low for
+## laptop and Steam Deck speakers, so it plays about an octave higher: 100 Hz at rest, 150 Hz at full speed.
+const ENGINE_PITCH := 1.8
+const ENGINE_PITCH_AT_SPEED := 0.9
 
 var _player := AudioStreamPlayer.new()
 var _playback: AudioStreamPlaybackPolyphonic
@@ -66,10 +68,15 @@ var _engines := {}
 ## True while the engines play in 3D, for one player.
 var _engines_in_3d := false
 var _engine_stream: AudioStreamWAV
+## The mixer channel that every engine plays on, so that the engines can be measured and mixed together.
+const ENGINE_BUS := &"Engines"
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, ENGINE_BUS)
+	AudioServer.set_bus_send(AudioServer.bus_count - 1, &"Master")
 	var stream := AudioStreamPolyphonic.new()
 	stream.polyphony = MOST_AT_ONCE
 	_player.stream = stream
@@ -109,8 +116,8 @@ static func play_at(sound: String, point: Vector3, velocity: Vector3, views: Arr
 	var view: PlayerView = views[heard["screen"]]
 	if views.size() == 1:
 		board._play_3d(sound, Space.bend(point, view.ship.position, view.curve), heard)
-		return
-	play(sound, heard["volume_db"], heard["pitch"])
+	else:
+		play(sound, heard["volume_db"], heard["pitch"])
 	if sound in COLOURS and source != view.ship:
 		view.hud.aura.flash(COLOURS[sound], direction_on_screen(view, point), heard["loudness"] * FLASHES[sound])
 
@@ -211,7 +218,7 @@ func _update_engines(ships: Array, views: Array, delta: float) -> void:
 		var view: PlayerView = views[heard["screen"]]
 		if in_3d:
 			engine.global_position = Space.bend(ship.position, view.ship.position, view.curve)
-		elif ship != view.ship:
+		if ship != view.ship:
 			view.hud.aura.hold(COLOURS["engine"], direction_on_screen(view, ship.position), heard["loudness"] * level, delta)
 
 
@@ -223,6 +230,7 @@ func _start_engine(in_3d: bool) -> Node:
 		engine = AudioStreamPlayer.new()
 		engine.stream = _engine_stream
 	engine.volume_db = -80.0
+	engine.bus = ENGINE_BUS
 	add_child(engine)
 	engine.play()
 	return engine

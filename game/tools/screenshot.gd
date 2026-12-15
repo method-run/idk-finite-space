@@ -67,6 +67,9 @@ func _process(_delta: float) -> bool:
 			var ship: Ship = _world.players[0]
 			ship.pilot = ForwardPilot.new()
 			ship.add_child(ship.pilot)
+		if _frames % 30 == 0:
+			var engines := AudioServer.get_bus_index(Sounds.ENGINE_BUS)
+			print("engines %.1f dB, everything %.1f dB" % [AudioServer.get_bus_peak_volume_left_db(engines, 0), AudioServer.get_bus_peak_volume_left_db(0, 0)])
 		if _view_option == 6:
 			for i in _world.views.size():
 				var aura: Aura = _world.views[i].hud.aura
