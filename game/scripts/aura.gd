@@ -17,7 +17,7 @@ const FADE := 5.0
 ## How deep a blob is, as a radius in pixels, for a quiet sound and for a loud one. A blob is an oval along
 ## the edge: as wide as it is deep for a source far away, and up to WIDEST times as wide for a near one.
 ## So a quiet engine close by makes a long, shallow arc, and a loud explosion far away a round, deep blob.
-const SMALLEST := 22.0
+const SMALLEST := 34.0
 const BIGGEST := 80.0
 const WIDEST := 4.0
 ## A source nearer than CLOSE metres makes the widest blob. From there, blobs get narrower, down to round
@@ -26,6 +26,10 @@ const CLOSE := 10.0
 const FAR := 150.0
 ## How far outside the screen a blob's centre is, as a part of how deep it is. Only the rest of it shows.
 const OUTSIDE := 0.3
+## How bright a blob is: a weak blob is shallow, but still at least this bright, so that it shows.
+## Only a blob that fades out, weaker than FADES_BELOW, gets dimmer, down to nothing.
+const DIMMEST := 0.6
+const FADES_BELOW := 0.12
 ## A blob weaker than this is gone.
 const GONE := 0.01
 ## As many as the shader draws.
@@ -97,7 +101,7 @@ func _process(delta: float) -> void:
 		var at := edge_point(blob["direction"], size, oval.y * OUTSIDE)
 		var colour: Color = blob["colour"]
 		places.append(Vector4(at.x, at.y, oval.y, oval.x))
-		colours.append(Vector3(colour.r, colour.g, colour.b) * strength)
+		colours.append(Vector3(colour.r, colour.g, colour.b) * brightness(strength))
 		rings.append(ring_share(blob["direction"]))
 	var count := places.size()
 	places.resize(MOST_BLOBS)
@@ -152,3 +156,8 @@ static func blob_size(distance: float, strength: float) -> Vector2:
 	var deep := lerpf(SMALLEST, BIGGEST, clampf(strength, 0.0, 1.0))
 	var close := 1.0 - smoothstep(CLOSE, FAR, distance)
 	return Vector2(deep * lerpf(1.0, WIDEST, close), deep)
+
+
+## How bright a blob of this strength is, from 0 to 1. See DIMMEST.
+static func brightness(strength: float) -> float:
+	return clampf(strength / FADES_BELOW, 0.0, 1.0) * lerpf(DIMMEST, 1.0, clampf(strength, 0.0, 1.0))
