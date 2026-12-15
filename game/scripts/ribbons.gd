@@ -1,0 +1,319 @@
+class_name Ribbons
+extends Node3D
+## The ribbons of light that ships leave behind them while their afterburner burns, as light cycles leave walls.
+## A ribbon lies flat in the plane of the ship's wings. It leaves the ship as wide as its wings, and fans out to
+## twice that.
+## When the afterburner stops, the ribbon fades away from its tip toward the ship, as fast as it was laid down.
+## Ships crash into ribbons, their own too. An opaque ribbon stops a ship and does a lot of damage. A faded one
+## lets it through, slows it less, and does less damage. Ribbons stop bolts, and push drones aside.
+
+## A ribbon destroyed a ship. The ribbon's ship counts as the shooter.
+signal body_destroyed(shooter: Ship, body: Body)
+## A ship crashed into a ribbon.
+signal ship_crashed(owner: Ship, ship: Ship)
+
+## How often a ribbon gets a new point, in seconds.
+const LAY_EVERY := 0.05
+## A ship's wingspan, for a ship of size 1. See Ship._build().
+const WINGSPAN := 3.6
+## How long a part of a ribbon takes to fan out to twice the wingspan, in seconds.
+const FAN_TIME := 1.0
+## How far behind the ship's centre a ribbon leaves it, for a ship of size 1.
+const TAIL := 1.6
+## After the afterburner stops, the ribbon stays whole this long, then fades from its tip. Each part fades over
+## this time, so the eroding end is soft.
+const FADE_TIME := 0.4
+## A part of a ribbon this bright, or brighter, can not be passed.
+const OPAQUE := 0.95
+## The damage that crashing into an opaque ribbon does. Full health is 1.
+const CRASH_DAMAGE := 0.5
+## The share of its speed that a ship loses when it goes through a faded ribbon, times how bright it is.
+const SLOWING := 0.7
+## A ship does not crash into the part of its own ribbon that it laid in this many seconds before now.
+const OWN_SAFE_TIME := 0.4
+## A crash counts once, until the ship has been clear of that ribbon this long.
+const CRASH_AGAIN_AFTER := 0.3
+## How thick a ribbon looks, so that it shows when it is seen edge on. Each long edge has a strip this wide
+## that stands across the ribbon. It is only for the picture: crashes use the flat ribbon.
+const THICKNESS := 0.6
+## Parts fainter than this do nothing.
+const FAINTEST := 0.05
+## Points are checked in groups of this many: a group far from a body is skipped.
+const GROUP := 8
+
+
+class Strand:
+	var ship: Ship
+	## The middle of the ribbon at each point. The points run on from the first without wrapping, so that the
+	## ribbon is drawn in one piece; the neighbour noodles draw its copies.
+	var points: Array[Vector3] = []
+	## The way of the ship's wings at each point.
+	var sides: Array[Vector3] = []
+	## When each point was laid.
+	var laid: Array[float] = []
+	## When the first point was laid. It stays when that point fades out.
+	var started := 0.0
+	## When the afterburner stopped. INF while it burns.
+	var stopped := INF
+	var colour := Color.WHITE
+
+
+var strands: Array[Strand] = []
+## Draws every ribbon. Images draws copies of it in the neighbour noodles.
+var drawing := MeshInstance3D.new()
+## The time now, in seconds since the ribbons started.
+var time := 0.0
+
+var _mesh := ArrayMesh.new()
+## The strand each ship is laying now, by ship.
+var _laying := {}
+var _since_laid := {}
+## When each ship last touched each strand, by "ship id:strand id".
+var _touched := {}
+
+
+func _init() -> void:
+	drawing.mesh = _mesh
+	drawing.material_override = Looks.glow(Color.WHITE, 0.45)
+	add_child(drawing)
+
+
+## Lays, fades, and draws the ribbons, and crashes bodies into them.
+func step(delta: float, ships: Array[Ship], bodies: Array[Body]) -> void:
+	time += delta
+	for ship in ships:
+		_lay(ship, delta)
+	_fade()
+	for body in bodies:
+		if body.alive:
+			_crash(body)
+	_draw()
+
+
+## Takes away a ship's ribbons, when the ship leaves the game.
+func forget(ship: Ship) -> void:
+	strands = strands.filter(func(strand: Strand) -> bool: return strand.ship != ship)
+	_laying.erase(ship)
+
+
+## How bright a point of a strand is now, from 0 to 1.
+func brightness(strand: Strand, index: int) -> float:
+	if strand.stopped == INF:
+		return 1.0
+	var gone_at := strand.stopped + FADE_TIME + (strand.laid[index] - strand.started)
+	return clampf((gone_at - time) / FADE_TIME, 0.0, 1.0)
+
+
+## Half the width of a strand at a point now.
+func half_width(strand: Strand, index: int) -> float:
+	var fanned := clampf((time - strand.laid[index]) / FAN_TIME, 0.0, 1.0)
+	return WINGSPAN * strand.ship.size / 2.0 * (1.0 + fanned)
+
+
+## How far along a line a bolt meets a ribbon. INF when it meets none.
+func first_hit(origin: Vector3, direction: Vector3, max_range: float) -> float:
+	var nearest := INF
+	var end := direction * max_range
+	for strand in strands:
+		for start in range(0, strand.points.size() - 1, GROUP):
+			if not _near_group(strand, start, origin, max_range):
+				continue
+			for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
+				if (brightness(strand, i) + brightness(strand, i + 1)) / 2.0 < FAINTEST:
+					continue
+				var corners := _corners(strand, i, origin)
+				for triangle in [[0, 1, 2], [2, 1, 3]]:
+					var meets: Variant = Geometry3D.segment_intersects_triangle(Vector3.ZERO, end, corners[triangle[0]], corners[triangle[1]], corners[triangle[2]])
+					if meets != null:
+						nearest = minf(nearest, (meets as Vector3).length())
+	return nearest
+
+
+func _lay(ship: Ship, delta: float) -> void:
+	var burning := ship.alive and ship.boosting
+	var strand: Strand = _laying.get(ship)
+	if not burning:
+		if strand != null:
+			strand.stopped = time
+			_laying.erase(ship)
+		return
+	if strand == null:
+		strand = Strand.new()
+		strand.ship = ship
+		strand.colour = Palette.shots(ship.colour)
+		strand.started = time
+		strands.append(strand)
+		_laying[ship] = strand
+		_since_laid[ship] = LAY_EVERY
+	_since_laid[ship] += delta
+	if _since_laid[ship] < LAY_EVERY:
+		return
+	_since_laid[ship] = 0.0
+	var tail := ship.position + ship.basis.z * TAIL * ship.size
+	if strand.points.is_empty():
+		strand.points.append(tail)
+	else:
+		var last := strand.points[-1]
+		strand.points.append(last + Space.offset(last, tail))
+	strand.sides.append(ship.basis.x)
+	strand.laid.append(time)
+
+
+## Takes away the points that have faded out, and the strands that have none left.
+func _fade() -> void:
+	var left: Array[Strand] = []
+	for strand in strands:
+		while strand.points.size() > 1 and brightness(strand, 0) <= 0.0 and brightness(strand, 1) <= 0.0:
+			strand.points.pop_front()
+			strand.sides.pop_front()
+			strand.laid.pop_front()
+		var gone := strand.stopped != INF and (strand.points.size() < 2 or brightness(strand, strand.points.size() - 1) <= 0.0)
+		if not gone:
+			left.append(strand)
+	strands = left
+
+
+## The four corners of the part of a strand from point i to i + 1, from a point near it, in its nearest copy:
+## the near left, near right, far left, and far right.
+func _corners(strand: Strand, i: int, from: Vector3) -> Array[Vector3]:
+	var near := Space.offset(from, strand.points[i])
+	var far := near + (strand.points[i + 1] - strand.points[i])
+	var near_side := strand.sides[i] * half_width(strand, i)
+	var far_side := strand.sides[i + 1] * half_width(strand, i + 1)
+	return [near - near_side, near + near_side, far - far_side, far + far_side]
+
+
+## True when a group of points of a strand may be within reach of a point.
+func _near_group(strand: Strand, start: int, point: Vector3, reach: float) -> bool:
+	var last := mini(start + GROUP, strand.points.size() - 1)
+	var middle := strand.points[(start + last) / 2]
+	var spread := 0.0
+	for i in range(start, last + 1):
+		spread = maxf(spread, (strand.points[i] - middle).length())
+	var widest := WINGSPAN * strand.ship.size
+	return Space.offset(middle, point).length() <= spread + widest + reach
+
+
+## Crashes a body into each ribbon it touches, at the nearest point of that ribbon.
+func _crash(body: Body) -> void:
+	for strand in strands:
+		var own := strand.ship == body
+		var nearest := Vector3.INF
+		var facing := Vector3.ZERO
+		var nearest_bright := 0.0
+		for start in range(0, strand.points.size() - 1, GROUP):
+			if not _near_group(strand, start, body.position, body.radius):
+				continue
+			for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
+				if own and _laying.get(body) == strand and time - strand.laid[i] < OWN_SAFE_TIME:
+					continue
+				var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
+				if bright < FAINTEST:
+					continue
+				var corners := _corners(strand, i, body.position)
+				for triangle in [[0, 1, 2], [2, 1, 3]]:
+					var closest := _closest_on_triangle(Vector3.ZERO, corners[triangle[0]], corners[triangle[1]], corners[triangle[2]])
+					if closest.length() < body.radius and closest.length() < nearest.length():
+						nearest = closest
+						facing = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
+						nearest_bright = bright
+		if nearest != Vector3.INF:
+			_strike(body, strand, nearest, facing, nearest_bright)
+			if not body.alive:
+				return
+
+
+## A body touches a ribbon. to_ribbon is the way from the body to the nearest point of the ribbon, and facing is
+## the ribbon's face there.
+func _strike(body: Body, strand: Strand, to_ribbon: Vector3, facing: Vector3, bright: float) -> void:
+	var away := -facing if facing.dot(to_ribbon) > 0.0 else facing
+	if to_ribbon.length() < 0.001:
+		away = facing
+	var key := "%d:%d" % [body.get_instance_id(), strand.get_instance_id()]
+	var first_touch: bool = time - _touched.get(key, -INF) > CRASH_AGAIN_AFTER
+	_touched[key] = time
+	if not body is Ship:
+		# A drone is pushed aside, out of the ribbon.
+		var push := away * (body.radius - to_ribbon.length())
+		body.home += push
+		body.position = Space.wrap(body.position + push)
+		return
+	var ship := body as Ship
+	if bright >= OPAQUE:
+		# The ribbon can not be passed: the ship is pushed out of it, and loses its speed into it.
+		ship.position = Space.wrap(ship.position + away * (ship.radius - to_ribbon.length()))
+		var into := ship.velocity.dot(-away)
+		if into > 0.0:
+			ship.velocity += away * into
+	elif first_touch:
+		ship.velocity *= 1.0 - SLOWING * bright
+	if not first_touch:
+		return
+	ship_crashed.emit(strand.ship, ship)
+	if ship.shield_blocks(to_ribbon):
+		return
+	if ship.take_damage(CRASH_DAMAGE * bright):
+		body_destroyed.emit(strand.ship, ship)
+
+
+## The point of a triangle nearest to p. From Ericson, Real-Time Collision Detection, 5.1.5.
+static func _closest_on_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
+	var ab := b - a
+	var ac := c - a
+	var ap := p - a
+	var d1 := ab.dot(ap)
+	var d2 := ac.dot(ap)
+	if d1 <= 0.0 and d2 <= 0.0:
+		return a
+	var bp := p - b
+	var d3 := ab.dot(bp)
+	var d4 := ac.dot(bp)
+	if d3 >= 0.0 and d4 <= d3:
+		return b
+	var vc := d1 * d4 - d3 * d2
+	if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0:
+		return a + ab * (d1 / (d1 - d3))
+	var cp := p - c
+	var d5 := ab.dot(cp)
+	var d6 := ac.dot(cp)
+	if d6 >= 0.0 and d5 <= d6:
+		return c
+	var vb := d5 * d2 - d1 * d6
+	if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0:
+		return a + ac * (d2 / (d2 - d6))
+	var va := d3 * d6 - d5 * d4
+	if va <= 0.0 and (d4 - d3) >= 0.0 and (d5 - d6) >= 0.0:
+		return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)))
+	var denominator := 1.0 / (va + vb + vc)
+	return a + ab * (vb * denominator) + ac * (vc * denominator)
+
+
+## Builds the mesh of every ribbon again. Each point's colour is the ribbon's colour times how bright it is.
+func _draw() -> void:
+	_mesh.clear_surfaces()
+	var triangles := PackedVector3Array()
+	var colours := PackedColorArray()
+	for strand in strands:
+		for i in strand.points.size() - 1:
+			var corners := _corners(strand, i, strand.points[i])
+			var near := strand.colour * brightness(strand, i)
+			var far := strand.colour * brightness(strand, i + 1)
+			for corner in [0, 1, 2, 2, 1, 3]:
+				triangles.append(corners[corner] + strand.points[i])
+				colours.append(near if corner < 2 else far)
+			# The strips along the two long edges, across the ribbon.
+			var across := (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized() * THICKNESS / 2.0
+			for edge in [[0, 2], [1, 3]]:
+				var a := corners[edge[0]] + strand.points[i]
+				var b := corners[edge[1]] + strand.points[i]
+				for point in [a - across, a + across, b - across, b - across, a + across, b + across]:
+					triangles.append(point)
+				for shade in [near, near, far, far, near, far]:
+					colours.append(shade)
+	if triangles.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = triangles
+	arrays[Mesh.ARRAY_COLOR] = colours
+	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

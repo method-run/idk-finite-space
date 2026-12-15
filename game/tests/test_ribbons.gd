@@ -1,0 +1,306 @@
+extends SceneTree
+## Checks the ribbons that the afterburner leaves: how they are laid, fade, and stop ships, bolts, and drones.
+## Run from the repository root: npm test
+
+const STEP := 1.0 / 60.0
+
+var _failures := 0
+
+
+func _init() -> void:
+	Space.size = Vector3.ZERO
+	_test_a_ribbon_trails_the_ship_and_fans_out()
+	_test_stamina_limits_the_ribbon()
+	_test_a_ribbon_fades_from_its_tip()
+	_test_tapping_lays_a_dashed_line()
+	_test_rolling_lays_a_helix()
+	_test_an_opaque_ribbon_stops_a_ship()
+	_test_the_shield_blocks_a_ribbons_damage()
+	_test_a_faded_ribbon_slows_a_ship_less()
+	_test_a_ship_does_not_crash_into_its_fresh_ribbon()
+	_test_ribbons_stop_bolts()
+	_test_ribbons_push_drones_aside()
+	_test_a_ship_circling_crosses_the_other_ships_ribbon()
+	Space.size = Vector3.ZERO
+	print("%d failed" % _failures if _failures > 0 else "all passed")
+	quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_failures += 1
+		print("FAILED: " + what)
+
+
+## Steps ships and ribbons together, as the world does.
+func _steps(ribbons: Ribbons, ships: Array[Ship], count: int, bodies: Array[Body] = []) -> void:
+	var all: Array[Body] = []
+	all.append_array(ships)
+	all.append_array(bodies)
+	for i in count:
+		for ship in ships:
+			ship.step(STEP)
+		ribbons.step(STEP, ships, all)
+
+
+func _burner(boost := true) -> Ship:
+	var ship := Ship.new()
+	ship.command.thrust = Vector3(0.0, 0.0, -1.0)
+	ship.command.boost = boost
+	return ship
+
+
+## A ship with no shield: it fires all the time.
+func _unshielded(ship: Ship) -> void:
+	ship.bolts_in_flight = 1000
+	ship.update_shield()
+
+
+func _test_a_ribbon_trails_the_ship_and_fans_out() -> void:
+	var ribbons := Ribbons.new()
+	var ship := _burner()
+	_steps(ribbons, [ship], 90)
+	_check(ribbons.strands.size() == 1, "burning lays one ribbon")
+	var strand: Ribbons.Strand = ribbons.strands[0]
+	_check(strand.points.size() >= 25, "the ribbon has a point every 0.05 seconds")
+	var newest := strand.points[-1]
+	_check(newest.distance_to(ship.position) < 8.0 and (newest - ship.position).dot(ship.forward()) < 0.0, "the ribbon leaves the ship just behind it")
+	_check((strand.points[0] - ship.position).dot(ship.forward()) < -30.0, "the ribbon trails far behind the ship")
+	_check(is_equal_approx(ribbons.half_width(strand, strand.points.size() - 1), Ribbons.WINGSPAN / 2.0 * (1.0 + 0.05 / Ribbons.FAN_TIME)) or ribbons.half_width(strand, strand.points.size() - 1) < Ribbons.WINGSPAN * 0.6, "at the ship, the ribbon is as wide as the wings")
+	_check(is_equal_approx(ribbons.half_width(strand, 0), Ribbons.WINGSPAN), "a second back, the ribbon is twice as wide as the wings")
+	_check(absf(strand.sides[0].dot(Vector3.RIGHT)) > 0.99, "the ribbon lies flat in the plane of the wings")
+	ship.free()
+	ribbons.free()
+
+
+func _test_stamina_limits_the_ribbon() -> void:
+	var ribbons := Ribbons.new()
+	var ship := _burner()
+	_steps(ribbons, [ship], 300)
+	var strand: Ribbons.Strand = ribbons.strands[0]
+	var laying := strand.laid[-1] - strand.laid[0]
+	_check(laying <= ship.stamina_burn_time + 0.1, "a ribbon is no longer than one full stamina lays")
+	_check(strand.stopped != INF, "when the stamina runs out, the ribbon stops")
+	ship.free()
+	ribbons.free()
+
+
+func _test_a_ribbon_fades_from_its_tip() -> void:
+	var ribbons := Ribbons.new()
+	var ship := _burner()
+	_steps(ribbons, [ship], 60)
+	ship.command.boost = false
+	_steps(ribbons, [ship], 1)
+	var strand: Ribbons.Strand = ribbons.strands[0]
+	var points := strand.points.size()
+	var tip := strand.points[0]
+	_steps(ribbons, [ship], int(Ribbons.FADE_TIME * 60.0) - 2)
+	_check(strand.points.size() == points and ribbons.brightness(strand, points - 1) == 1.0, "for a moment after the afterburner stops, the ribbon stays whole")
+	_steps(ribbons, [ship], 30)
+	_check(strand.points[0] != tip and strand.points.size() < points, "then the tip goes first")
+	var first := ribbons.brightness(strand, 0)
+	var last := ribbons.brightness(strand, strand.points.size() - 1)
+	_check(first < last and last == 1.0, "the ribbon fades toward its tip, and is bright near the ship")
+	var middle := ribbons.brightness(strand, mini(3, strand.points.size() - 1))
+	_check(middle > first and middle < 1.0 or strand.points.size() <= 4, "the fading end is soft, not cut off")
+	_steps(ribbons, [ship], 90)
+	_check(ribbons.strands.is_empty(), "the ribbon fades as fast as it was laid, then is gone")
+	ship.free()
+	ribbons.free()
+
+
+func _test_tapping_lays_a_dashed_line() -> void:
+	var ribbons := Ribbons.new()
+	var ship := _burner(false)
+	var most := 0
+	for tap in 3:
+		ship.command.boost = true
+		_steps(ribbons, [ship], 10)
+		most = maxi(most, ribbons.strands.size())
+		ship.command.boost = false
+		_steps(ribbons, [ship], 5)
+	_check(most == 3, "tapping the afterburner lays a dashed line")
+	ship.free()
+	ribbons.free()
+
+
+func _test_rolling_lays_a_helix() -> void:
+	var ribbons := Ribbons.new()
+	var ship := _burner()
+	ship.command.turn = Vector3(0.0, 0.0, 1.0)
+	_steps(ribbons, [ship], 90)
+	var strand: Ribbons.Strand = ribbons.strands[0]
+	var turned := 0.0
+	for i in strand.sides.size() - 1:
+		turned += strand.sides[i].angle_to(strand.sides[i + 1])
+	_check(rad_to_deg(turned) > 90.0, "a ship that rolls while it burns lays a twisted ribbon, a helix")
+	ship.free()
+	ribbons.free()
+
+
+## A wall of ribbon across the way of a ship: one ship burns along x, then a second flies into it along z.
+func _wall(ribbons: Ribbons) -> Ship:
+	var layer := _burner()
+	layer.basis = Basis.looking_at(Vector3.RIGHT, Vector3.BACK)  # wings upright, so the ribbon stands as a wall
+	layer.position = Vector3(-30.0, 0.0, 0.0)
+	_steps(ribbons, [layer], 60)
+	layer.command.boost = false
+	layer.position = Vector3(0.0, 400.0, 0.0)  # out of the way
+	layer.velocity = Vector3.ZERO
+	layer.command.thrust = Vector3.ZERO
+	return layer
+
+
+func _flier(towards_wall_from: float) -> Ship:
+	var ship := Ship.new()
+	ship.position = Vector3(towards_wall_from, 0.0, 15.0)
+	ship.basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)  # toward -z, through the wall at z = 0
+	ship.velocity = Vector3.FORWARD * 30.0
+	ship.command.thrust = Vector3(0.0, 0.0, -1.0)
+	return ship
+
+
+func _test_an_opaque_ribbon_stops_a_ship() -> void:
+	var ribbons := Ribbons.new()
+	var layer := _wall(ribbons)
+	var ship := _flier(-10.0)
+	ship.basis = Basis.looking_at(Vector3.FORWARD + Vector3.RIGHT * 3.0, Vector3.UP)  # side on: the shield misses
+	ship.velocity = Vector3.FORWARD * 30.0
+	_unshielded(ship)
+	var crashes := []
+	ribbons.ship_crashed.connect(func(_owner: Ship, crashed: Ship) -> void: crashes.append(crashed))
+	ribbons.strands[0].stopped = INF  # still burning: opaque
+	for i in 60:
+		ship.velocity = Vector3.FORWARD * 30.0
+		ship.position += ship.velocity * STEP
+		ribbons.step(STEP, [], [ship])
+	_check(ship.position.z > 0.0, "an opaque ribbon can not be passed")
+	_check(crashes.size() == 1, "a ship that stays against a ribbon crashes once")
+	_check(is_equal_approx(ship.health, 1.0 - Ribbons.CRASH_DAMAGE), "an opaque ribbon does a lot of damage")
+	layer.free()
+	ship.free()
+	ribbons.free()
+
+
+func _test_the_shield_blocks_a_ribbons_damage() -> void:
+	var ribbons := Ribbons.new()
+	var layer := _wall(ribbons)
+	ribbons.strands[0].stopped = INF
+	var ship := _flier(-10.0)
+	ship.update_shield()
+	for i in 60:
+		ship.velocity = Vector3.FORWARD * 30.0
+		ship.position += ship.velocity * STEP
+		ribbons.step(STEP, [], [ship])
+	_check(ship.position.z > 0.0 and ship.health == 1.0, "nose first with a full shield, the ribbon stops the ship and does no damage")
+	layer.free()
+	ship.free()
+	ribbons.free()
+
+
+func _test_a_faded_ribbon_slows_a_ship_less() -> void:
+	var ribbons := Ribbons.new()
+	var layer := _wall(ribbons)
+	var strand: Ribbons.Strand = ribbons.strands[0]
+	strand.stopped = ribbons.time
+	# Wait until the tip has started to fade, and point 4 of what is left is about half bright.
+	while strand.points.size() < 6 or ribbons.brightness(strand, 4) > 0.6:
+		ribbons.step(STEP, [], [])
+	var ship := _flier(strand.points[4].x)
+	ship.position.z = 2.5  # right next to the ribbon, so that it meets it before it fades more
+	ship.basis = Basis.looking_at(Vector3.FORWARD + Vector3.RIGHT * 3.0, Vector3.UP)
+	_unshielded(ship)
+	for i in 60:
+		ship.position += ship.velocity * STEP
+		ribbons.step(STEP, [], [ship])
+	_check(ship.position.z < -5.0, "a faded ribbon lets a ship through")
+	_check(ship.velocity.length() < 30.0 and ship.velocity.length() > 30.0 * (1.0 - Ribbons.SLOWING), "a faded ribbon slows a ship less than an opaque one")
+	_check(ship.health < 1.0 and ship.health > 1.0 - Ribbons.CRASH_DAMAGE, "a faded ribbon does less damage")
+	layer.free()
+	ship.free()
+	ribbons.free()
+
+
+func _test_a_ship_does_not_crash_into_its_fresh_ribbon() -> void:
+	var ribbons := Ribbons.new()
+	var ship := _burner()
+	var crashes := []
+	ribbons.ship_crashed.connect(func(_owner: Ship, crashed: Ship) -> void: crashes.append(crashed))
+	_steps(ribbons, [ship], 120)
+	_check(crashes.is_empty() and ship.health == 1.0, "a ship that burns straight on does not crash into its own ribbon")
+	# Then it turns back, and flies into its own ribbon side on.
+	var strand: Ribbons.Strand = ribbons.strands[0]
+	ship.command.boost = false
+	_unshielded(ship)
+	strand.stopped = INF
+	ship.position = strand.points[10] + Vector3(0.0, 0.0, 0.0) + Vector3.RIGHT * 10.0
+	ship.basis = Basis.looking_at(Vector3.LEFT, Vector3.UP)
+	for i in 40:
+		ship.velocity = Vector3.LEFT * 30.0
+		ship.position += ship.velocity * STEP
+		ribbons.step(STEP, [], [ship])
+	_check(crashes.size() == 1, "a ship crashes into its own older ribbon")
+	ship.free()
+	ribbons.free()
+
+
+func _test_ribbons_stop_bolts() -> void:
+	var ribbons := Ribbons.new()
+	var layer := _wall(ribbons)
+	ribbons.strands[0].stopped = INF
+	var target := Ship.new()
+	target.position = Vector3(-10.0, 0.0, -20.0)
+	_unshielded(target)
+	var shooter := Ship.new()
+	shooter.position = Vector3(-10.0, 0.0, 20.0)
+	shooter.basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)
+	_check(ribbons.first_hit(shooter.position, Vector3.FORWARD, 100.0) < 25.0, "a line through a ribbon meets it")
+	var bolts := Bolts.new()
+	bolts.fire(shooter, shooter.position)
+	var bodies: Array[Body] = [target]
+	for i in 30:
+		bolts.step(STEP, bodies, ribbons)
+	_check(target.health == 1.0 and bolts.bolts.is_empty(), "a ribbon stops a bolt before it reaches the ship behind it")
+	for ship in [layer, target, shooter]:
+		ship.free()
+	bolts.free()
+	ribbons.free()
+
+
+func _test_ribbons_push_drones_aside() -> void:
+	var ribbons := Ribbons.new()
+	var layer := _wall(ribbons)
+	ribbons.strands[0].stopped = INF
+	var drone := Drone.new()
+	drone.home = Vector3(-10.0, 0.0, 1.0)
+	drone.position = drone.home
+	drone.wander = 0.0
+	ribbons.step(STEP, [], [drone])
+	_check(absf(drone.position.z) >= drone.radius - 0.01 and drone.health == 1.0, "a ribbon pushes a drone aside, and does not hurt it")
+	_check(drone.home.z > 1.0, "the drone stays pushed aside")
+	layer.free()
+	drone.free()
+	ribbons.free()
+
+
+## Two ships circle each other at 18 m, in a noodle. The first burns its afterburner all the way round. The
+## second flies where the first was half a lap before, so it crosses the first ship's ribbon.
+func _test_a_ship_circling_crosses_the_other_ships_ribbon() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var ribbons := Ribbons.new()
+	var a := Ship.new()
+	var b := Ship.new()
+	var crashes := []
+	ribbons.ship_crashed.connect(func(owner: Ship, crashed: Ship) -> void: crashes.append([owner, crashed]))
+	var steps := int(Circling.LAP_TIME * 60.0)
+	for step in steps:
+		Circling.place(a, b, Vector3.ZERO, Basis.IDENTITY, float(step) / steps)
+		a.boosting = step < int(a.stamina_burn_time * 60.0)  # as long as one full stamina lasts
+		b.health = 1.0
+		ribbons.step(STEP, [a, b], [a, b])
+	var b_crossed := crashes.any(func(crash: Array) -> bool: return crash[0] == a and crash[1] == b)
+	_check(b_crossed, "circling at 18 m, a ship crosses the ribbon of the ship that burns")
+	a.free()
+	b.free()
+	ribbons.free()
+	Space.size = Vector3.ZERO

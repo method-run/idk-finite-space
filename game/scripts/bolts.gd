@@ -76,12 +76,15 @@ func forget(ship: Ship) -> void:
 	bolts = bolts.filter(func(bolt: Bolt) -> bool: return bolt.shooter != ship)
 
 
-func step(delta: float, bodies: Array[Body]) -> void:
+## Ribbons, if given, stop bolts.
+func step(delta: float, bodies: Array[Body], ribbons: Ribbons = null) -> void:
 	var flying: Array[Bolt] = []
 	for bolt in bolts:
 		var move := minf(bolt.speed * delta, bolt.range - bolt.travelled)
 		var ignore: Body = bolt.shooter if bolt.travelled < SAFE_DISTANCE else null
 		var hit := Space.first_hit(bolt.position, bolt.direction, move, bodies, ignore)
+		if ribbons != null and ribbons.first_hit(bolt.position, bolt.direction, hit.distance) < hit.distance:
+			continue  # a ribbon stops the bolt
 		if hit.body is Ship and hit.body.shield_blocks(-bolt.direction):
 			shield_blocked.emit(bolt.shooter, hit.body)
 			continue

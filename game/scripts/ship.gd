@@ -42,7 +42,7 @@ var _flame_material: ShaderMaterial
 ## As it drains, it shrinks: its half angle is SHIELD_ANGLE times its charge.
 const SHIELD_ANGLE := deg_to_rad(60.0)
 ## How far from the ship's centre the shell of the shield is, for a ship of size 1.
-const SHIELD_RADIUS := 2.6
+const SHIELD_RADIUS := 2.0
 ## How many of this ship's bolts are in flight. The world counts them each step.
 var bolts_in_flight := 0
 ## The shield's charge, from 0 to 1.
@@ -202,7 +202,7 @@ func _draw_shield() -> void:
 			var on_shell := Vector3(sin(theta) * cos(phi), sin(theta) * sin(phi), -cos(theta) * wanted.y)
 			points.append(on_shell * SHIELD_RADIUS * size)
 			# Faint in the middle, and brighter toward the rim, as a bubble.
-			var shade := 0.15 + 0.85 * pow(float(ring) / rings, 2.0)
+			var shade := 0.02 + 0.98 * pow(float(ring) / rings, 4.0)
 			shades.append(Color(shade, shade, shade))
 	var triangles := PackedVector3Array()
 	var colours := PackedColorArray()
@@ -263,7 +263,7 @@ func _build_shape(shape_material: Material) -> void:
 
 	# The shield's shell. Its mesh is built by _draw_shield(), in the ship's own space.
 	_shield_shape.mesh = _shield_mesh
-	_shield_material = Looks.glow(Palette.shots(colour), 0.45)
+	_shield_material = Looks.glow(Palette.shots(colour), 0.3)
 	_shield_shape.material_override = _shield_material
 	add_child(_shield_shape)
 	_draw_shield()

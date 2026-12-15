@@ -7,7 +7,7 @@ extends SceneTree
 ## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the start screen's credits,
 ## 4 shows the first player as having hit every drone, half its health gone. 5 flies the first player forward at full speed. 7 does it with the afterburner, 8 shows that from outside,
 ## and 9 shows it from a second player just behind. 10 puts the bot beside the first player, and prints the
-## aura's blobs. 11 has the first two players circle each other at 18 m. 12 and 13 explode a drone
+## aura's blobs. 11 has the first two players circle each other at 18 m; 14 does the same, with player 2 on the afterburner. 12 and 13 explode a drone
 ## 8 m behind the first player, or to their right, 0.2 seconds before the screenshot.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
@@ -94,7 +94,7 @@ func _process(_delta: float) -> bool:
 			# The same, 8 m to the first player's right.
 			var first: Ship = _world.players[0]
 			Sounds.play_at("drone_explosion", first.position + first.basis.x * 8.0, Vector3.ZERO, _world.views)
-		if _view_option == 11 and _world.players.size() > 1:
+		if _view_option in [11, 14] and _world.players.size() > 1:
 			# The first two players circle each other at 18 m (see tests/circling.gd), both flying forward.
 			# The bot goes far away, so that every blob comes from the other player.
 			var first: Ship = _world.players[0]
@@ -109,6 +109,7 @@ func _process(_delta: float) -> bool:
 			for ship: Ship in [first, second]:
 				if not ship.pilot is ForwardPilot:
 					ship.pilot = ForwardPilot.new()
+					ship.pilot.boost = _view_option == 14 and ship == second
 					ship.add_child(ship.pilot)
 			Circling.place(first, second, _circle_centre, _circle_plane, _elapsed / (60.0 * Circling.LAP_TIME))
 			if _elapsed % 20 == 0:

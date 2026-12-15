@@ -51,6 +51,7 @@ var side_by_side: bool:
 		Seat.side_by_side = value
 
 var _bolts := Bolts.new()
+var _ribbons := Ribbons.new()
 var _minimap: Minimap
 var _minimap_panel := ColorRect.new()
 ## Everything that every view draws copies of, with how it is drawn: [source, draw distance, copy reach].
@@ -81,6 +82,9 @@ func _ready() -> void:
 	_add_screens()
 	add_child(_bolts)
 	_draw(_bolts.drawing)
+	add_child(_ribbons)
+	_draw(_ribbons.drawing)
+	_ribbons.body_destroyed.connect(_on_body_destroyed)
 	_bolts.body_destroyed.connect(_on_body_destroyed)
 	_bolts.body_hit.connect(_on_body_hit)
 	_add_light()
@@ -150,6 +154,7 @@ func drop_out(number: int) -> void:
 	bodies.erase(ship)
 	_drawn = _drawn.filter(func(drawn: Array) -> bool: return drawn[0] != ship)
 	_bolts.forget(ship)
+	_ribbons.forget(ship)
 	if _minimap != null:
 		_minimap.forget(ship)
 	ship.queue_free()
@@ -309,9 +314,10 @@ func _physics_process(delta: float) -> void:
 		if body.motion.length() > MOST_MOTION:
 			body.motion = Vector3.ZERO
 		body.show_motion()
+	_ribbons.step(delta, ships, bodies)
 	for ship in ships:
 		_fire(ship, delta)
-	_bolts.step(delta, bodies)
+	_bolts.step(delta, bodies, _ribbons)
 	var in_flight := _bolts.in_flight()
 	for ship in ships:
 		ship.bolts_in_flight = in_flight.get(ship, 0)
