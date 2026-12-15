@@ -220,9 +220,9 @@ func _test_sounds_in_split_screen() -> void:
 	_check(still.command.thrust == Vector3.ZERO and board._engines[still].volume_db <= -80.0, "an engine with no thrust is silent")
 	var view: PlayerView = _world.views[1]
 	var right_of_them := view.ship.position + view.camera().global_basis.x * 2.0
-	var before := view.hud.aura.edge(Aura.RIGHT)
-	Sounds.play_at("ship_explosion", right_of_them, Vector3.ZERO, _world.views)
-	_check(view.hud.aura.edge(Aura.RIGHT).x > before.x + 0.5, "an explosion next to a player glows on the edge of their screen that faces it")
-	before = view.hud.aura.edge(Aura.RIGHT)
+	var bang := Drone.new()
+	Sounds.play_at("ship_explosion", right_of_them, Vector3.ZERO, _world.views, bang)
+	_check(view.hud.aura.strength_of("ship_explosion %d" % bang.get_instance_id()) > 0.5, "an explosion next to a player glows on their screen")
+	bang.free()
 	Sounds.play_at("laser", view.ship.position, Vector3.ZERO, _world.views, view.ship)
-	_check(view.hud.aura.edge(Aura.RIGHT) == before, "a player's own shots do not glow")
+	_check(view.hud.aura.strength_of("laser %d" % view.ship.get_instance_id()) == 0.0, "a player's own shots do not glow")

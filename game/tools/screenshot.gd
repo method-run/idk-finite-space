@@ -74,9 +74,10 @@ func _process(_delta: float) -> bool:
 			for i in _world.views.size():
 				var aura: Aura = _world.views[i].hud.aura
 				var loud := 0.4 + 0.2 * i
-				aura.hold(Sounds.COLOURS["laser"], Vector3(1.0, 0.0, 0.0), loud, 1.0 / 60.0)
-				aura.hold(Sounds.COLOURS["ship_explosion"], Vector3(0.0, 1.0, 0.0), loud, 1.0 / 60.0)
-				aura.hold(Sounds.COLOURS["engine"], Vector3(-1.0, -0.3, 0.0), loud, 1.0 / 60.0)
+				aura.hold("laser", Sounds.COLOURS["laser"], Vector3(1.0, 0.2, 0.0), loud, 1.0 / 60.0)
+				aura.hold("explosion", Sounds.COLOURS["ship_explosion"], Vector3(0.6, 1.0, 0.0), loud, 1.0 / 60.0)
+				aura.hold("engine", Sounds.COLOURS["engine"], Vector3(-1.0, -0.3, 0.0), loud, 1.0 / 60.0)
+				aura.hold("engine 2", Sounds.COLOURS["engine"], Vector3(0.0, 0.0, 1.0), loud * 0.6, 1.0 / 60.0)
 		if _view_option == 4 and _frames == 20:
 			for body: Body in _world.bodies:
 				if body is Drone and body.alive:

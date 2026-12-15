@@ -122,7 +122,8 @@ static func play_at(sound: String, point: Vector3, velocity: Vector3, views: Arr
 	else:
 		play(sound, heard["volume_db"], heard["pitch"])
 	if sound in COLOURS and source != view.ship:
-		view.hud.aura.flash(COLOURS[sound], direction_on_screen(view, point), heard["loudness"] * FLASHES[sound])
+		var key := "%s %d" % [sound, source.get_instance_id() if source != null else randi()]
+		view.hud.aura.flash(key, COLOURS[sound], direction_on_screen(view, point), heard["loudness"] * FLASHES[sound])
 
 
 ## Keeps each ship's engine humming: louder with thrust, higher with speed, and with the blue and red shift.
@@ -225,7 +226,8 @@ func _update_engines(ships: Array, views: Array, delta: float) -> void:
 		if in_3d:
 			engine.global_position = Space.bend(ship.position, view.ship.position, view.curve)
 		if ship != view.ship:
-			view.hud.aura.hold(COLOURS["engine"], direction_on_screen(view, ship.position), heard["loudness"] * level, delta)
+			var key := "engine %d" % ship.get_instance_id()
+			view.hud.aura.hold(key, COLOURS["engine"], direction_on_screen(view, ship.position), heard["loudness"] * level, delta)
 
 
 func _start_engine(in_3d: bool) -> Node:
