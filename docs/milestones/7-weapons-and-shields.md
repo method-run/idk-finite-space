@@ -30,7 +30,7 @@ aliases: ["7: Weapons and shields"]
 - [x] Give drones colours that sweep slowly, a Geiger counter's ticks as ships come near, a burst of shards, few hit points, and bumps that bounce ships
 - [x] Add two hue walls across the noodle, with holes, to test ribbons of a colour
 - [x] Replace the outside view with a tracking view, above and behind the ship, and let D-pad up go through the curved and flat, cockpit and tracking views
-- [x] Show the line that shots fly as three rings: the power ring 5 m out, and two thinner rings 10 m and 20 m out
+- [x] Show where shots go: a dot where a full-range shot ends; in the flat view the power ring around it; in the curved view the power ring 15 m out and a thinner ring 60 m out
 - [ ] Play it, and tune it
 
 ## How it works
@@ -113,9 +113,12 @@ While the afterburner has spent power, the laser's range and the shield's streng
 ### Views
 
 - D-pad up, or C, goes through four views in turn: curved from the cockpit, curved tracking, flat tracking, and flat from the cockpit. In open space, it changes between the cockpit and tracking views.
-- The tracking view's camera is 8 m behind the ship and 3.5 m above it, and looks at a point 25 m ahead of the ship. So the ship shows low in the picture.
+- The tracking view's camera is 4.5 m behind the ship and 1.6 m above it, and looks the way the ship faces. So the ship shows low in the picture, close up.
 - The outside view that showed the whole hoop is gone from the controls. The Y button and Tab no longer do anything. The screenshot tool still uses it.
-- Three rings show the line that shots fly: the power ring 5 m out, and thinner rings 10 m and 20 m out, smaller further out. The line bends like everything else, so in the curved view the rings show how shots curve. In the cockpit view, the power ring is in the middle of the screen. In the tracking view, the rings are smaller, so that they do not overlap.
+- A dot in the ship's colour marks where a shot at full range ends. It replaces the old "+" crosshair.
+- In the flat view, shots fly straight, so the power ring sits around the dot.
+- In the curved view, the power ring sits 15 m out on the line that shots fly, and a thinner ring 60 m out. The line bends like everything else, so the two rings and the dot show how shots curve, and the dot is off centre.
+- In the tracking view, the rings are smaller, so that they do not overlap.
 
 ## Decisions
 

@@ -1,14 +1,15 @@
 class_name Reticle
 extends Control
-## The power ring around the crosshair. The ship has one pool of power. The ring shows where it is, clockwise
+## The power ring. The ship has one pool of power. The ring shows where it is, clockwise
 ## from the top:
 ## - spent by the afterburner: the empty part, faint grey, or red while the afterburner is out of power;
 ## - borrowed by the bolts in flight: the colour of the ship's shots, dim;
 ## - left for the shield: the colour of the ship's shots.
 ## As power goes, the empty part grows clockwise from the top.
 ##
-## Two thinner rings sit further out along the line that shots fly, so the player sees that line bend in the
-## curved view. See Hud.show_aim().
+## A dot marks where a shot at full range ends, in the colour of the ship's shots. In the curved view, a thinner
+## ring sits further out along the line that shots fly, so the player sees that line bend, and the dot is off
+## centre. In the flat view, shots fly straight, so the power ring sits around the dot. See Hud.show_aim().
 
 const RADIUS := 24.0
 const WIDTH := 3.0
@@ -16,12 +17,14 @@ const EMPTY := Color(0.65, 0.68, 0.75, 0.22)
 const EXHAUSTED := Color(1.0, 0.3, 0.25, 0.45)
 const BORROWED_DIM := 0.35
 ## How far out the shot line's rings are, in metres from the ship, nearest first. The first is the power ring.
-const AIM_DISTANCES: Array[float] = [5.0, 10.0, 20.0]
+const AIM_DISTANCES: Array[float] = [15.0, 60.0]
 ## The radius of each of the shot line's rings, in pixels. They get smaller further out, as if seen in depth.
-const AIM_RADII: Array[float] = [RADIUS, 16.0, 11.0]
+const AIM_RADII: Array[float] = [RADIUS, 14.0]
 const AIM_WIDTH := 2.0
 ## How bright the further rings are, from 0 to 1.
 const AIM_DIM := 0.7
+## The radius of the dot where a shot ends, in pixels.
+const DOT_RADIUS := 3.0
 
 ## From 0 to 1.
 var power := 1.0
@@ -36,6 +39,10 @@ var sputter := 0.0
 ## Where the further rings are on screen, from the power ring, in pixels; or null for a ring that is behind
 ## the camera.
 var aim_offsets: Array = []
+## How much the further rings show, from 0 in the flat view to 1 in the curved view.
+var aim_shown := 1.0
+## Where a shot at full range ends on screen, from the power ring, in pixels; or null when it is behind the camera.
+var dot_offset: Variant = null
 ## How big the rings are, as a part of their size in the cockpit. In the tracking view, the shot line runs away
 ## from the camera, so the rings come close together on screen, and they are smaller so that they do not overlap.
 var ring_scale := 1.0
@@ -59,8 +66,10 @@ func show_ship(ship: Ship) -> void:
 
 func _draw() -> void:
 	for i in aim_offsets.size():
-		if aim_offsets[i] != null:
-			draw_arc(aim_offsets[i], AIM_RADII[i + 1] * ring_scale, 0.0, TAU, 48, Color(shield_colour, AIM_DIM), AIM_WIDTH, true)
+		if aim_offsets[i] != null and aim_shown > 0.01:
+			draw_arc(aim_offsets[i], AIM_RADII[i + 1] * ring_scale, 0.0, TAU, 48, Color(shield_colour, AIM_DIM * aim_shown), AIM_WIDTH, true)
+	if dot_offset != null:
+		draw_circle(dot_offset, DOT_RADIUS, shield_colour, true, -1.0, true)
 	if sputter > 0.0:
 		# A soft glow: rings that fade out from the middle.
 		for i in 6:

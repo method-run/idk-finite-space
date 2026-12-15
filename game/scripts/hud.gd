@@ -1,6 +1,6 @@
 class_name Hud
 extends CanvasLayer
-## One player's HUD: the crosshair, a red flash when they are hit, and in the outer corner of their screen,
+## One player's HUD: the power ring and the aim marks, a red flash when they are hit, and in the outer corner of their screen,
 ## their health bar, their kills, and a short status. The controls help is in the player's menu.
 ##
 ## When the player hits a ship or a drone, a tiny health bar shows under it on this player's screen for a moment.
@@ -22,10 +22,8 @@ const BAR_BACK := Color(0.0, 0.0, 0.0, 0.55)
 var aura := Aura.new()
 var _red_flash := ColorRect.new()
 var _corner := VBoxContainer.new()
-## The rings around the crosshair: the shield, and the afterburner's power.
+## The power ring, the further rings, and the dot where a shot ends.
 var reticle := Reticle.new()
-## The crosshair, in the colour of the ship's energy, so that the player always sees that colour.
-var _crosshair := Label.new()
 var _health_back := ColorRect.new()
 var _health_fill := ColorRect.new()
 var _counts := Label.new()
@@ -43,10 +41,8 @@ func _ready() -> void:
 	_red_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_red_flash)
 
-	_crosshair.text = "+"
-	add_child(_crosshair)
 	add_child(reticle)
-	# show_aim() moves the power ring and the crosshair onto the line that shots fly, every step.
+	# show_aim() moves the power ring onto the line that shots fly, every step.
 	_place_reticle(_screen_middle())
 
 	_corner.add_theme_constant_override("separation", 4)
@@ -89,7 +85,6 @@ func show_status(player: Ship, seat: Seat, where: String) -> void:
 	_health_fill.color = colour
 	_health_fill.size = Vector2(HEALTH_SIZE.x * clampf(player.health, 0.0, 1.0) if player.alive else 0.0, HEALTH_SIZE.y)
 	reticle.show_ship(player)
-	_crosshair.add_theme_color_override("font_color", player.shot_colour)
 	reticle.visible = player.alive
 	_counts.add_theme_color_override("font_color", colour)
 	_counts.text = "Kills %d    Drones %d" % [seat.kills, seat.drones]
@@ -139,26 +134,37 @@ func show_hit_bars(delta: float, camera: Camera3D, centre: Vector3, curve: float
 		_hit_bars[i].visible = false
 
 
-## Puts the power ring and the crosshair on the line that shots fly, Reticle.AIM_DISTANCES[0] metres out, and the
-## further rings on the same line further out. The line is bent like everything else, so in the curved view the
-## rings show how shots curve. In the cockpit view, the power ring is in the middle of the screen.
-## shown is false in the outside view, where the rings stay in the middle.
+## Shows the dot where a shot at full range ends. In the curved view, it puts the power ring on the line that shots
+## fly, Reticle.AIM_DISTANCES[0] metres out, and a thinner ring further out. The line is bent like everything else,
+## so the rings and the dot show how shots curve. In the flat view, the power ring goes around the dot, and the
+## thinner ring fades out.
+## shown is false in the outside view, where the power ring stays in the middle.
 func show_aim(camera: Camera3D, ship: Ship, curve: float, shown: bool, tracking := false) -> void:
 	reticle.ring_scale = Reticle.TRACKING_RING_SCALE if tracking else 1.0
 	if not shown or camera == null:
 		_place_reticle(_screen_middle())
 		reticle.aim_offsets = []
+		reticle.dot_offset = null
 		return
 	var points: Array = []
-	for distance in Reticle.AIM_DISTANCES:
+	var distances: Array[float] = Reticle.AIM_DISTANCES.duplicate()
+	distances.append(ship.shot_range)
+	for distance in distances:
 		var at := Space.bend(ship.position + ship.forward() * distance, ship.position, curve)
 		points.append(null if camera.is_position_behind(at) else camera.unproject_position(at))
+	var end: Variant = points.pop_back()
 	var near: Variant = points[0]
-	_place_reticle(near if near != null else _screen_middle())
+	var ring_at: Vector2 = near if near != null else _screen_middle()
+	# In the flat view, shots fly straight, so the power ring goes around the dot.
+	if end != null:
+		ring_at = (end as Vector2).lerp(ring_at, curve)
+	_place_reticle(ring_at)
 	var offsets: Array = []
 	for i in range(1, points.size()):
 		offsets.append(null if points[i] == null else points[i] - reticle.position)
 	reticle.aim_offsets = offsets
+	reticle.aim_shown = curve
+	reticle.dot_offset = null if end == null else end - reticle.position
 	reticle.queue_redraw()
 
 
@@ -166,10 +172,9 @@ func _screen_middle() -> Vector2:
 	return get_viewport().get_visible_rect().size / 2.0
 
 
-## Puts the power ring and the crosshair with their middles at a point on the screen.
+## Puts the power ring with its middle at a point on the screen.
 func _place_reticle(at: Vector2) -> void:
 	reticle.position = at
-	_crosshair.position = at - _crosshair.size / 2.0
 
 
 func _hit_bar(index: int) -> ColorRect:
