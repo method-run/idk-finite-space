@@ -33,9 +33,9 @@ aliases: ["5: Sound"]
 - **Engines:** each ship hums while it thrusts. The hum is as loud as the thrust, and silent with no thrust. It fades in and out in a fifth of a second. Speed makes it higher. Your own engine is a little quieter. The hum plays higher than how it was made, from about 70 Hz at rest to 105 Hz at full speed, as laptop and Steam Deck speakers barely play lower notes.
 - **One player:** sounds are 3D. Each comes from where you see its source, through the bend.
 - **Split screen:** sounds are not panned, as several players share the speakers.
-- **The glow:** with one player and in split screen, the edges of your screen that face a sound glow in its colour:
+- **The glow:** with one player and in split screen, a blob of light intrudes from outside the edge of your screen, toward each sound. It sits where the line from the centre of your screen toward the sound leaves the screen. A sound straight ahead or behind shows at the bottom middle. Each kind of sound has a colour:
   - shots red, as the most dangerous
   - explosions orange
   - engines purple
-  
-  The glow is as strong as the sound is loud. The colours of several sounds add together. The glow wobbles, and never reaches more than 36 pixels into the screen. Your own shots and engine do not glow.
+
+  A blob is as big and bright as its sound is loud, and reaches at most about 55 pixels into the screen. Its outline wobbles. The colours of blobs that overlap add together. The sounds of one source share a blob, so a ship that fires makes one red blob, not one for each bolt. Your own shots and engine do not glow.
