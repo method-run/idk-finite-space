@@ -68,7 +68,7 @@ func _set_up() -> void:
 	_subject.velocity = Vector3.ZERO
 	# The ship on show wears the first player's colours, not the bot's grey.
 	_subject.set_colour(_holder.colour)
-	_subject.shot_colour = _holder.shot_colour
+	_subject.set_hue(_holder.hue)
 	var pilot := ScriptPilot.new()
 	pilot.steer = _steer
 	_subject.pilot = pilot
