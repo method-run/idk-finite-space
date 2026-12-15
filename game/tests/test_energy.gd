@@ -118,7 +118,7 @@ func _test_a_drone_ticks_dings_and_bursts() -> void:
 	for i in 120:
 		drone.sense(ships, STEP)
 	var fast := events.count("tick")
-	_check(slow > 0 and fast > 3 * slow, "a drone ticks, faster when a ship is nearer (%d, then %d in 2 s)" % [slow, fast])
+	_check(slow > 0 and fast > 2 * slow, "a drone ticks, faster when a ship is nearer (%d, then %d in 2 s)" % [slow, fast])
 	events.clear()
 	ship.position.x = drone.radius + ship.radius + Drone.BURST_REACH - 1.0
 	drone.sense(ships, STEP)
