@@ -26,6 +26,10 @@ const DRAW_TO := 300.0
 ## The grid fades between these distances, measured in the bent picture, so that the whole hoop stays visible.
 const GRID_DRAW_FROM := 400.0
 const GRID_DRAW_TO := 800.0
+## The game's own "speed of light", in metres a second, for the blue and red shift. A speed of this much toward
+## or away from a player gives the full shift. A ship at full speed, 30 m a second, gives a clear shift,
+## and a bolt, at 160 m a second, the full shift.
+const LIGHT_SPEED := 40.0
 
 
 static func loops(axis: int) -> bool:
@@ -134,3 +138,13 @@ static func bend(point: Vector3, centre: Vector3, curve: float) -> Vector3:
 	var angle := d.y / radius
 	var from_centre := radius + d.x
 	return centre + Vector3(from_centre * cos(angle) - radius, from_centre * sin(angle), d.z)
+
+
+## The blue and red shift of a point that moves at velocity, seen from a viewer at viewer_position that moves at
+## viewer_velocity: -1 is the full blue shift (coming closer fast), 1 the full red shift (going away fast), 0 none.
+## The same as noodle_shift() in shaders/noodle_bend.gdshaderinc: change both together.
+static func shift(point: Vector3, velocity: Vector3, viewer_position: Vector3, viewer_velocity: Vector3) -> float:
+	var d := offset(viewer_position, point)
+	if d.length() < 0.01:
+		return 0.0
+	return clampf((velocity - viewer_velocity).dot(d.normalized()) / LIGHT_SPEED, -1.0, 1.0)

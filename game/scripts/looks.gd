@@ -22,7 +22,8 @@ static func glow(colour: Color, strength := 1.0) -> ShaderMaterial:
 
 
 ## Bolts take their colour from the drawing, and their strength from its custom data. See Bolts.
-static func bolts(strength := 1.0) -> ShaderMaterial:
+static func bolts(strength := 1.0, speed := 0.0) -> ShaderMaterial:
 	var material := glow(Color.WHITE, strength)
 	material.set_shader_parameter("is_bolt", true)
+	material.set_shader_parameter("bolt_speed", speed)
 	return material

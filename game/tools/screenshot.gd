@@ -5,7 +5,7 @@ extends SceneTree
 ## Run from the repository root:
 ##   sh scripts/godot.sh --path game -s tools/screenshot.gd -- <file.png> [players] [stacked] [level] [frames] [outside]
 ## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the start screen's credits,
-## 4 shows the first player as having hit every drone, half its health gone.
+## 4 shows the first player as having hit every drone, half its health gone. 5 flies the first player forward at full speed.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
@@ -17,6 +17,16 @@ var _view_option := 0
 var _world: World
 var _intro: Intro
 var _last_second: Array[int] = []
+
+
+## Flies forward at full speed.
+class ForwardPilot:
+	extends Pilot
+
+	func read(_ship: Ship) -> ShipCommand:
+		var command := ShipCommand.new()
+		command.thrust.z = -1.0
+		return command
 
 
 func _init() -> void:
@@ -51,6 +61,10 @@ func _process(_delta: float) -> bool:
 			_world._use_outside_view(_world.views[0], true)
 		if _view_option == 2 and not _world.views[0].menu.is_open:
 			_world._open_menu(_world.views[0])
+		if _view_option == 5 and not _world.players[0].pilot is ForwardPilot:
+			var ship: Ship = _world.players[0]
+			ship.pilot = ForwardPilot.new()
+			ship.add_child(ship.pilot)
 		if _view_option == 4 and _frames == 20:
 			for body: Body in _world.bodies:
 				if body is Drone and body.alive:

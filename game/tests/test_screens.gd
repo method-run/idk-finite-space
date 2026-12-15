@@ -21,6 +21,7 @@ func _init() -> void:
 	_test_shots_reach_as_far_in_every_noodle()
 	_test_health_bars_go_in_the_outer_corners()
 	_test_the_bend_matches_the_shader()
+	_test_the_shift()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -193,4 +194,19 @@ func _test_the_bend_matches_the_shader() -> void:
 	var halfway := Space.bend(centre + Vector3(0.0, 750.0, 0.0), centre, 1.0)
 	var radius := 1500.0 / TAU
 	_check(halfway.is_equal_approx(centre + Vector3(-2.0 * radius, 0.0, 0.0)), "halfway round the hoop is across it, toward -x")
+	Space.size = Vector3.ZERO
+
+
+func _test_the_shift() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var ahead := Vector3(0.0, 50.0, 0.0)
+	var flying := Vector3(0.0, 30.0, 0.0)
+	_check(Space.shift(ahead, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO) == 0.0, "nothing moves: no shift")
+	_check(Space.shift(ahead, Vector3.ZERO, Vector3.ZERO, flying) < 0.0, "flying toward a still wall shifts it blue")
+	_check(Space.shift(-ahead, Vector3.ZERO, Vector3.ZERO, flying) > 0.0, "a still wall behind you shifts red")
+	_check(Space.shift(ahead, Vector3(0.0, 160.0, 0.0), Vector3.ZERO, Vector3.ZERO) == 1.0, "a bolt flying away from you has the full red shift")
+	_check(Space.shift(ahead, Vector3(0.0, -160.0, 0.0), Vector3.ZERO, Vector3.ZERO) == -1.0, "a bolt coming at you has the full blue shift")
+	_check(Space.shift(Vector3(50.0, 0.0, 0.0), Vector3.ZERO, Vector3.ZERO, flying) == 0.0, "a wall to the side does not shift")
+	var across := Space.shift(Vector3(0.0, 1450.0, 0.0), Vector3.ZERO, Vector3.ZERO, flying)
+	_check(across > 0.0, "a wall just behind you, across the end of the loop, is behind you")
 	Space.size = Vector3.ZERO

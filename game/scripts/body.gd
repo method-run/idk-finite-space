@@ -14,6 +14,8 @@ var alive := true
 var retired := false
 ## Where the body starts, and where it comes back after it is destroyed.
 var home := Vector3.ZERO
+## How fast the body moved in the last step, in metres a second. The world works it out.
+var motion := Vector3.ZERO
 ## 1.0 when a shot hits the body, then it fades to 0.0.
 var hit_glow := 0.0
 
@@ -42,6 +44,11 @@ func take_damage(amount: float) -> bool:
 	visible = false
 	_respawn_in = respawn_delay
 	return true
+
+
+## Tells the shader how fast the body moves, for the blue and red shift.
+func show_motion() -> void:
+	_material.set_shader_parameter("velocity", motion)
 
 
 ## Changes the body's colour, also after it is in the world.

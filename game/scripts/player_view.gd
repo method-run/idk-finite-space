@@ -88,6 +88,7 @@ func update(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("noodle_player_%d" % viewer, ship.position)
 	RenderingServer.global_shader_parameter_set("noodle_curve_%d" % viewer, curve)
 	RenderingServer.global_shader_parameter_set("noodle_outside_%d" % viewer, 1.0 if is_outside() else 0.0)
+	RenderingServer.global_shader_parameter_set("noodle_velocity_%d" % viewer, ship.velocity)
 	images.update(ship.position)
 	_cockpit_camera.transform = Transform3D(ship.basis.orthonormalized(), ship.position)
 	if _outside_camera.current:

@@ -27,6 +27,14 @@ global uniform float noodle_outside_0;
 global uniform float noodle_outside_1;
 global uniform float noodle_outside_2;
 global uniform float noodle_outside_3;
+// How fast each player's ship moves, for the blue and red shift.
+global uniform vec3 noodle_velocity_0;
+global uniform vec3 noodle_velocity_1;
+global uniform vec3 noodle_velocity_2;
+global uniform vec3 noodle_velocity_3;
+// The game's own "speed of light", in metres a second: a speed toward or away from the viewer
+// of this much gives the full blue or red shift. From Space.LIGHT_SPEED.
+global uniform float noodle_light_speed;
 // The size of each looping axis. 0 means the axis is open and does not loop.
 global uniform vec3 noodle_size;
 // Ships, drones, bolts, and dust are full up to noodle_draw_from metres away, and gone at noodle_draw_to.
@@ -49,6 +57,20 @@ vec3 noodle_player() {
 		return noodle_player_3;
 	}
 	return noodle_player_0;
+}
+
+// How fast the ship of the player that this copy is drawn for moves.
+vec3 noodle_viewer_velocity() {
+	if (noodle_viewer == 1) {
+		return noodle_velocity_1;
+	}
+	if (noodle_viewer == 2) {
+		return noodle_velocity_2;
+	}
+	if (noodle_viewer == 3) {
+		return noodle_velocity_3;
+	}
+	return noodle_velocity_0;
 }
 
 // 1 while the player that this copy is drawn for looks from outside.
@@ -167,4 +189,38 @@ float noodle_grid_distance_fade(vec3 bent) {
 		return 1.0;
 	}
 	return 1.0 - smoothstep(noodle_grid_draw_from, noodle_grid_draw_to, length(bent - noodle_player()));
+}
+
+// The blue and red shift of a point that moves at velocity, seen from the player's ship:
+// -1 is the full blue shift (coming closer fast), 1 the full red shift (going away fast), 0 none.
+// The same as Space.shift() in game/scripts/space.gd: change both together. Call it before noodle_bend.
+float noodle_shift(vec3 world, vec3 velocity) {
+	vec3 d = world - noodle_player();
+	if (noodle_size.y > 0.0) {
+		d.y -= noodle_size.y * round(d.y / noodle_size.y);
+	}
+	float distance = length(d);
+	if (distance < 0.01 || noodle_light_speed <= 0.0) {
+		return 0.0;
+	}
+	return clamp(dot(velocity - noodle_viewer_velocity(), d / distance) / noodle_light_speed, -1.0, 1.0);
+}
+
+// The colour that a shift tints toward: blue for coming closer, red for going away, white for none.
+vec3 noodle_shift_tint(float shift) {
+	if (shift < 0.0) {
+		return mix(vec3(1.0), vec3(0.2, 0.45, 1.0), -shift);
+	}
+	return mix(vec3(1.0), vec3(1.0, 0.25, 0.15), shift);
+}
+
+// Things coming closer look brighter, and things going away dimmer, as real light does.
+float noodle_beaming(float shift) {
+	return clamp(1.0 - 0.45 * shift, 0.5, 1.5);
+}
+
+// A rainbow colour, with hue from 0 to 1 once around.
+vec3 noodle_rainbow(float hue) {
+	vec3 k = vec3(0.0, 2.0 / 3.0, 1.0 / 3.0);
+	return clamp(abs(fract(hue + k) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
 }

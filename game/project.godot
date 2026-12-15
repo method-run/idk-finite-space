@@ -72,6 +72,26 @@ noodle_grid_draw_to={
 "type": "float",
 "value": 800.0
 }
+noodle_velocity_0={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+noodle_velocity_1={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+noodle_velocity_2={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+noodle_velocity_3={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+noodle_light_speed={
+"type": "float",
+"value": 40.0
+}
 noodle_size={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
