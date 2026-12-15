@@ -228,6 +228,10 @@ func _test_a_ship_does_not_crash_into_its_fresh_ribbon() -> void:
 	ribbons.ship_crashed.connect(func(_owner: Ship, crashed: Ship) -> void: crashes.append(crashed))
 	_steps(ribbons, [ship], 120)
 	_check(crashes.is_empty() and ship.health == 1.0, "a ship that burns straight on does not crash into its own ribbon")
+	# It lets go of the afterburner and flies on: it is still on the part it has just laid.
+	ship.command.boost = false
+	_steps(ribbons, [ship], 60)
+	_check(crashes.is_empty() and ship.health == 1.0, "a ship that lets go of the afterburner does not crash into the ribbon just behind it")
 	# Then it turns back, and flies into its own ribbon side on.
 	var strand: Ribbons.Strand = ribbons.strands[0]
 	ship.command.boost = false

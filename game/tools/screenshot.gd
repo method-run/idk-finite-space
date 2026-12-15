@@ -8,7 +8,9 @@ extends SceneTree
 ## 4 shows the first player as having hit every drone, half its health gone. 5 flies the first player forward at full speed. 7 does it with the afterburner, 8 shows that from outside,
 ## and 9 shows it from a second player just behind. 10 puts the bot beside the first player, and prints the
 ## aura's blobs. 11 has the first two players circle each other at 18 m; 14 does the same, with player 2 on the afterburner.
-## 15 has player 1 burn for 40 steps, then fly on and fire. 12 and 13 explode a drone
+## 15 has player 1 burn for 40 steps, then fly on and fire.
+## 16 is a demo for 4 players: 1 and 2 circle at 18 m and fire bursts at each other, 3 burns the afterburner above
+## them, flying toward the fight, and 4 flies beside 3 to watch its wall. 12 and 13 explode a drone
 ## 8 m behind the first player, or to their right, 0.2 seconds before the screenshot.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
@@ -100,6 +102,8 @@ func _process(_delta: float) -> bool:
 			# The same, 8 m to the first player's right.
 			var first: Ship = _world.players[0]
 			Sounds.play_at("drone_explosion", first.position + first.basis.x * 8.0, Vector3.ZERO, _world.views)
+		if _view_option == 16 and _world.players.size() >= 4:
+			_demo()
 		if _view_option in [11, 14] and _world.players.size() > 1:
 			# The first two players circle each other at 18 m (see tests/circling.gd), both flying forward.
 			# The bot goes far away, so that every blob comes from the other player.
@@ -170,3 +174,30 @@ func _process(_delta: float) -> bool:
 	root.get_texture().get_image().save_png(_file)
 	print("saved %s, %d frames in the last second" % [_file, _last_second.size()])
 	return true
+
+
+## The demo for 4 players. See option 16 at the top.
+func _demo() -> void:
+	var players := _world.players
+	var first: Ship = players[0]
+	if _circle_plane == Basis():
+		_circle_plane = first.basis
+		_circle_centre = first.position
+		for ship in players:
+			ship.pilot = ForwardPilot.new()
+			ship.add_child(ship.pilot)
+		# Player 3 starts above and behind the circle, flying toward it, and player 4 beside it and a little behind, looking the same way.
+		players[2].basis = _circle_plane
+		players[2].position = _circle_centre + _circle_plane.y * 22.0 + _circle_plane.z * 70.0
+		players[2].pilot.boost = true
+		players[3].basis = _circle_plane
+		players[3].position = players[2].position - _circle_plane.x * 14.0 + _circle_plane.y * 2.0 + _circle_plane.z * 4.0
+		for ship in players:
+			ship.velocity = ship.forward() * 20.0
+	for ship in _world.ships:
+		if not ship in players:
+			ship.position = _circle_centre + Vector3(0.0, Space.size.y / 2.0, 0.0)
+	Circling.place(players[0], players[1], _circle_centre, _circle_plane, _elapsed / (60.0 * Circling.LAP_TIME))
+	# Bursts of fire, in turn.
+	players[0].pilot.fire = (_elapsed / 18) % 2 == 0
+	players[1].pilot.fire = (_elapsed / 18) % 2 == 1
