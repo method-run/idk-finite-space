@@ -7,7 +7,8 @@ extends SceneTree
 ## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the start screen's credits,
 ## 4 shows the first player as having hit every drone, half its health gone. 5 flies the first player forward at full speed. 7 does it with the afterburner, 8 shows that from outside,
 ## and 9 shows it from a second player just behind. 10 puts the bot beside the first player, and prints the
-## aura's blobs. 11 has the first two players circle each other at 18 m.
+## aura's blobs. 11 has the first two players circle each other at 18 m. 12 and 13 explode a drone
+## 8 m behind the first player, or to their right, 0.2 seconds before the screenshot.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
@@ -85,6 +86,14 @@ func _process(_delta: float) -> bool:
 				var aura: Aura = _world.views[0].hud.aura
 				for key in aura._blobs:
 					print("blob %s: strength %.2f, direction %s" % [key, aura._blobs[key]["strength"], aura._blobs[key]["direction"]])
+		if _view_option == 12 and _frames == 12:
+			# A drone explodes 8 m behind the first player, 0.2 seconds before the screenshot.
+			var first: Ship = _world.players[0]
+			Sounds.play_at("drone_explosion", first.position - first.forward() * 8.0, Vector3.ZERO, _world.views)
+		if _view_option == 13 and _frames == 12:
+			# The same, 8 m to the first player's right.
+			var first: Ship = _world.players[0]
+			Sounds.play_at("drone_explosion", first.position + first.basis.x * 8.0, Vector3.ZERO, _world.views)
 		if _view_option == 11 and _world.players.size() > 1:
 			# The first two players circle each other at 18 m (see tests/circling.gd), both flying forward.
 			# The bot goes far away, so that every blob comes from the other player.

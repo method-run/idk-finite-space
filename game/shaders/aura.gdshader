@@ -15,7 +15,7 @@ uniform vec3 blob_colours[MOST_BLOBS];
 // For each blob: how much of it glows all around the screen, from 0 to 1, as for a sound straight behind.
 uniform float blob_rings[MOST_BLOBS];
 // How bright the glow all around is, next to a blob of the same sound: it spreads over every edge.
-const float RING_BRIGHTNESS = 0.6;
+const float RING_BRIGHTNESS = 0.85;
 uniform int blob_count = 0;
 // The size of the screen, in pixels.
 uniform vec2 size_px = vec2(640.0, 360.0);

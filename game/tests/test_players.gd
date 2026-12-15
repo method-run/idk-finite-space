@@ -37,6 +37,8 @@ func _run() -> void:
 	_test_the_menu_changes_the_split_for_everyone()
 	_test_sounds_in_split_screen()
 	_test_two_ships_circling_close()
+	_test_a_drone_shot_through_the_loop_explodes_behind()
+	_test_a_drone_just_ahead_explodes_on_screen()
 	_test_engine_auras_are_shallow()
 	await _test_a_player_drops_out()
 	_test_the_credits_have_the_godot_notice()
@@ -289,3 +291,84 @@ func _test_two_ships_circling_close() -> void:
 	_check(is_equal_approx(Sounds.engine_effort(b), Sounds.TURN_EFFORT), "turning alone makes the engine hum, softer than thrust")
 	b.command.turn = Vector3.ZERO
 	_check(Sounds.engine_effort(b) == 0.0, "an engine with no thrust and no turning is silent")
+
+
+## A player floats just in front of a drone, facing away from it, and shoots the drone's next copy, one loop of
+## the noodle ahead. The bolt flies through the loop and hits the drone, which is just behind the player.
+## Its explosion is heard, and glows all around the player's screen.
+func _test_a_drone_shot_through_the_loop_explodes_behind() -> void:
+	var board := root.get_node("Sound") as Sounds
+	var watcher: PlayerView = _world.views[0]
+	var a := watcher.ship
+	var drone: Drone = null
+	for body in _world.bodies:
+		if body is Drone and body.alive:
+			drone = body
+			break
+	# Everything else goes halfway around the hoop, out of the way of the bolt.
+	for body in _world.bodies:
+		if body != a and body != drone:
+			body.position = a.position + Vector3(0.0, Space.size.y / 2.0, 0.0)
+			if body is Drone:
+				body.home = body.position
+	a.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)  # forward along the short x axis, which loops
+	a.velocity = Vector3.ZERO
+	drone.home = a.position - Vector3.RIGHT * 8.0
+	drone.wander = 0.0
+	drone.position = drone.home
+	drone.health = 0.01
+	board.played.clear()
+	_world._bolts.fire(a, a.position + a.forward() * 3.0)
+	for frame in 60:
+		_world._bolts.step(1.0 / 60.0, _world.bodies)
+		if not drone.alive:
+			break
+	_check(not drone.alive, "a bolt through the loop destroys the drone just behind the player")
+	_check("drone_explosion" in board.played, "the drone's explosion is heard")
+	watcher.update(1.0 / 60.0)
+	watcher.hud.aura._process(1.0 / 60.0)
+	var key := "drone_explosion %d" % drone.get_instance_id()
+	_check(watcher.hud.aura.is_drawn(key), "the drone's explosion glows on the player's screen")
+	var seen := Sounds.direction_on_screen(watcher, drone.position)
+	_check(Aura.ring_share(seen) > 0.9, "the explosion just behind the player glows all around the screen")
+	for frame in 30:
+		watcher.hud.aura._process(1.0 / 60.0)
+	_check(watcher.hud.aura.is_drawn(key) and Aura.brightness(watcher.hud.aura.strength_of(key)) > 0.5, "half a second later, the explosion still glows clearly")
+
+
+## A player floats just behind a drone, facing it, and shoots at its next copy, one loop ahead. The bolt hits
+## the drone itself first, just ahead: every copy is the same drone, so the far copy vanishes too. The explosion
+## is heard. It is on screen, so it makes no glow. With one player, the sound plays in 3D.
+func _test_a_drone_just_ahead_explodes_on_screen() -> void:
+	var board := root.get_node("Sound") as Sounds
+	var watcher: PlayerView = _world.views[0]
+	var a := watcher.ship
+	var drone: Drone = null
+	for body in _world.bodies:
+		if body is Drone and body.alive:
+			drone = body
+			break
+	for body in _world.bodies:
+		if body != a and body != drone:
+			body.position = a.position + Vector3(0.0, Space.size.y / 2.0, 0.0)
+			if body is Drone:
+				body.home = body.position
+	a.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
+	drone.home = a.position + Vector3.RIGHT * 12.0
+	drone.wander = 0.0
+	drone.position = drone.home
+	drone.health = 0.01
+	board.played.clear()
+	_world._bolts.fire(a, a.position + a.forward() * 3.0)
+	for frame in 30:
+		_world._bolts.step(1.0 / 60.0, _world.bodies)
+		if not drone.alive:
+			break
+	_check(not drone.alive, "a bolt at the drone's next copy hits the drone itself, just ahead")
+	_check("drone_explosion" in board.played, "the drone just ahead is heard exploding")
+	watcher.update(1.0 / 60.0)
+	watcher.hud.aura._process(1.0 / 60.0)
+	_check(not watcher.hud.aura.is_drawn("drone_explosion %d" % drone.get_instance_id()), "an explosion on screen makes no glow")
+	board.played.clear()
+	Sounds.play_at("drone_explosion", drone.position, Vector3.ZERO, [watcher], drone)
+	_check(board.played == ["drone_explosion"], "with one player, an explosion plays in 3D")

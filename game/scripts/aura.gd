@@ -65,11 +65,13 @@ func _init() -> void:
 
 ## Adds to the blob of a short sound, as a shot or an explosion. direction is where the sound is, seen from
 ## the player's camera: x to the right, y up, and z behind. strength is from 0 to 1.
-func flash(key: String, colour: Color, direction: Vector3, strength: float) -> void:
+## fade is how fast the blob fades, each second: an explosion's lingers.
+func flash(key: String, colour: Color, direction: Vector3, strength: float, fade := FADE) -> void:
 	var blob: Dictionary = _blobs.get(key, {"strength": 0.0, "key": key})
 	blob["direction"] = direction
 	blob["colour"] = colour
 	blob["strength"] = blob["strength"] + strength
+	blob["fade"] = fade
 	_blobs[key] = blob
 
 
@@ -89,9 +91,8 @@ func strength_of(key: String) -> float:
 
 
 func _process(delta: float) -> void:
-	var fade := exp(-FADE * delta)
 	for key in _blobs.keys():
-		_blobs[key]["strength"] *= fade
+		_blobs[key]["strength"] *= exp(-_blobs[key]["fade"] * delta)
 		if _blobs[key]["strength"] < GONE:
 			_blobs.erase(key)
 	var strongest := _blobs.values()
