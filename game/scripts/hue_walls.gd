@@ -10,12 +10,14 @@ extends Node3D
 ## A wall hurt a ship. No one counts as its shooter.
 signal body_destroyed(shooter: Ship, body: Body)
 
-## How big a hole is: wide enough for several ships side by side.
-const HOLE_RADIUS := 9.0
+## How big a hole is: wide enough for many ships side by side. Two holes this big fit in a wall of the
+## Noodle, 80 m across, with 16 m of wall between them.
+const HOLE_RADIUS := 20.0
 ## How finely a wall is cut into squares to draw it, in metres.
 const CELL := 1.0
-## How bright the sheet is, against the rims of its holes.
-const FILL := 0.22
+## How bright the sheet is, against the rims of its holes, and how opaque: it hides most of what is behind it.
+const FILL := 0.45
+const FILL_OPACITY := 0.9
 ## How wide the bright rim around a hole is, in metres, and how many pieces make its circle.
 const RIM := 1.6
 const RIM_SEGMENTS := 48
@@ -43,7 +45,7 @@ var _time := 0.0
 
 
 func _init() -> void:
-	drawing.material_override = Looks.glow(Color.WHITE, 0.5)
+	drawing.material_override = Looks.wall()
 	add_child(drawing)
 
 
@@ -124,11 +126,13 @@ func _build() -> void:
 				var b := Vector3(x + CELL, wall.y, z)
 				var c := Vector3(x, wall.y, z + CELL)
 				var d := Vector3(x + CELL, wall.y, z + CELL)
+				# The squares stay back from the rim, so that their steps do not show over it. A ring of the
+				# sheet's colour fills the gap.
 				var open := false
 				for corner: Vector3 in [a, b, c, d]:
-					open = open or wall.in_hole(corner.x, corner.z)
+					open = open or _near_hole(wall, corner, HOLE_RADIUS + RIM)
 				if not open:
-					_add_quad(points, shades, a, b, c, d, colour * FILL)
+					_add_quad(points, shades, a, b, c, d, Color(colour * FILL, FILL_OPACITY))
 				z += CELL
 			x += CELL
 		for hole in wall.holes:
@@ -141,6 +145,10 @@ func _build() -> void:
 				var outer_from := centre + (HOLE_RADIUS + RIM) * Vector3(cos(from), 0.0, sin(from))
 				var outer_to := centre + (HOLE_RADIUS + RIM) * Vector3(cos(to), 0.0, sin(to))
 				_add_quad(points, shades, inner_from, inner_to, outer_from, outer_to, colour)
+				var apron := HOLE_RADIUS + RIM + CELL * 1.5
+				var apron_from := centre + apron * Vector3(cos(from), 0.0, sin(from))
+				var apron_to := centre + apron * Vector3(cos(to), 0.0, sin(to))
+				_add_quad(points, shades, outer_from, outer_to, apron_from, apron_to, Color(colour * FILL, FILL_OPACITY))
 	var mesh := ArrayMesh.new()
 	if not points.is_empty():
 		var arrays := []
@@ -149,6 +157,14 @@ func _build() -> void:
 		arrays[Mesh.ARRAY_COLOR] = shades
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	drawing.mesh = mesh
+
+
+## True when a point of a wall is within reach of the middle of one of its holes.
+func _near_hole(wall: Wall, point: Vector3, reach: float) -> bool:
+	for hole in wall.holes:
+		if Space.offset(Vector3(hole.x, 0.0, hole.y), Vector3(point.x, 0.0, point.z)).length() < reach:
+			return true
+	return false
 
 
 func _add_quad(points: PackedVector3Array, shades: PackedColorArray, a: Vector3, b: Vector3, c: Vector3, d: Vector3, shade: Color) -> void:

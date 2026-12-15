@@ -91,7 +91,7 @@ While the afterburner has spent power, the laser's range and the shield's streng
 
 ### Hue walls, for testing
 
-- Two walls of light cross the noodle, a quarter of the way around the hoop each way: one red, one of the opposite colour. Each has three round holes, 18 m across.
+- Two walls of light cross the noodle, a quarter of the way around the hoop each way: one red, one of the opposite colour. Each has two round holes, 40 m across, on a diagonal. The wall is opaque paint, not light: it hides most of what is behind it.
 - A hue wall works as an opaque ribbon of its colour.
 
 ## Decisions
