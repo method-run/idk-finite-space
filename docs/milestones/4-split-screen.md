@@ -28,7 +28,7 @@ Up to four players fly in one noodle on one screen. Each player has their own pa
 - [x] Give players six colours to choose from, balanced to the same lightness
 - [x] Add health bars and kill counters
 - [x] Respawn a destroyed player at a random place, away from other ships
-- [x] Make the grid a faint rainbow that changes into the blue and red shift as you fly
+- [x] Make the grid a faint rainbow, with the blue and red shift over it as you fly
 - [x] Shift things bluer as they come closer and redder as they go away
 - [x] Measure the frame rate with 1 and 4 players in every level
 - [ ] Play it with real controllers on the Mac and the Steam Deck
@@ -121,8 +121,8 @@ Things that come closer look bluer, and things that go away look redder. The shi
 
 - The grid and dust stand still, so their shift comes from your own motion: walls ahead turn bluer and walls behind redder.
 - Bolts are fast, so incoming fire looks clearly bluer.
-- On ships, the colour shift is small, so that each player stays recognisable. They also get brighter when they come closer and dimmer when they go away.
-- At rest, the grid is a faint rainbow once around the hoop, always in motion: its colours slide around the hoop, one full cycle every 20 seconds, and a slow wave of brightness runs along its lines. As you speed up, the rainbow fades into the blue and red shift.
+- The shift is a tint laid over each thing's own colour, and keeps its brightness. On ships, drones, and the bot it covers 70% of the colour at the full shift, so that each player stays recognisable. They also get brighter when they come closer and dimmer when they go away.
+- At rest, the grid is a faint rainbow once around the hoop, always in motion: its colours slide around the hoop, one full cycle every 10 seconds, and a slow wave of brightness runs along its lines. The blue and red shift lies over the rainbow, and the rainbow shows through.
 
 <details>
 <summary>How each view gets its own bend</summary>

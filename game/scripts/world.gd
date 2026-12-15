@@ -274,7 +274,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var view := views[number]
 	if view.menu.is_open:
-		if view.menu.handle(event):
+		if view.menu.handle(event) and is_inside_tree():
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("menu"):
@@ -426,12 +426,14 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 			if pilot != null:
 				pilot.next_layout()
 		"next_level":
-			_next_level()
+			_next_level.call_deferred()  # after the button press is fully handled, as for "quit"
 		"quit":
+			# Wait until the button press is fully handled: ending the match frees the world, and dropping out frees
+			# this menu, which are both still in use. Doing it at once crashed the game on the Steam Deck.
 			if number == 0:
-				end_match()
+				end_match.call_deferred()
 			else:
-				drop_out(number)
+				drop_out.call_deferred(number)
 
 
 func _next_level() -> void:

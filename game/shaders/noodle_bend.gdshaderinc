@@ -206,12 +206,14 @@ float noodle_shift(vec3 world, vec3 velocity) {
 	return clamp(dot(velocity - noodle_viewer_velocity(), d / distance) / noodle_light_speed, -1.0, 1.0);
 }
 
-// The colour that a shift tints toward: blue for coming closer, red for going away, white for none.
-vec3 noodle_shift_tint(float shift) {
-	if (shift < 0.0) {
-		return mix(vec3(1.0), vec3(0.2, 0.45, 1.0), -shift);
-	}
-	return mix(vec3(1.0), vec3(1.0, 0.25, 0.15), shift);
+// Lays the shift's colour over a thing's own colour: blue for coming closer, red for going away.
+// The blue or red keeps the brightness of the colour under it. strength is how much of the colour the full shift
+// covers: 1 covers it all, and less lets the colour under it show through.
+vec3 noodle_shift_over(vec3 colour, float shift, float strength) {
+	vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+	vec3 hue = shift < 0.0 ? vec3(0.2, 0.45, 1.0) : vec3(1.0, 0.25, 0.15);
+	vec3 shifted = hue * dot(colour, luma) / dot(hue, luma);
+	return mix(colour, shifted, strength * abs(shift));
 }
 
 // Things coming closer look brighter, and things going away dimmer, as real light does.
