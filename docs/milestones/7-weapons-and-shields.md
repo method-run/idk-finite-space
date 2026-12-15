@@ -11,7 +11,7 @@ aliases: ["7: Weapons and shields"]
 # Milestone 7: Weapons and shields
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 92% (13/14)
+◐ 93% (15/16)
 <!-- idk-plans:progress:end -->
 
 ## Tasks
@@ -29,6 +29,8 @@ aliases: ["7: Weapons and shields"]
 - [x] Give energy colours: each ship's bolts, shield, flame, and ribbon have one hue, which the pilot sweeps with the D-pad, and shields and ribbons block light by how close its colour is
 - [x] Give drones colours that sweep slowly, a Geiger counter's ticks as ships come near, a burst of shards, few hit points, and bumps that bounce ships
 - [x] Add two hue walls across the noodle, with holes, to test ribbons of a colour
+- [x] Replace the outside view with a tracking view, above and behind the ship, and let D-pad up go through the curved and flat, cockpit and tracking views
+- [x] Show the line that shots fly as three rings: the power ring 5 m out, and two thinner rings 10 m and 20 m out
 - [ ] Play it, and tune it
 
 ## How it works
@@ -107,6 +109,13 @@ While the afterburner has spent power, the laser's range and the shield's streng
 - The wall is opaque paint, not light: it hides what is behind it. A bright rim marks each open edge.
 - The minimap shows each wall as a panel of its colour.
 - A hue wall works as an opaque ribbon of its colour.
+
+### Views
+
+- D-pad up, or C, goes through four views in turn: curved from the cockpit, curved tracking, flat tracking, and flat from the cockpit. In open space, it changes between the cockpit and tracking views.
+- The tracking view's camera is 8 m behind the ship and 3.5 m above it, and looks at a point 25 m ahead of the ship. So the ship shows low in the picture.
+- The outside view that showed the whole hoop is gone from the controls. The Y button and Tab no longer do anything. The screenshot tool still uses it.
+- Three rings show the line that shots fly: the power ring 5 m out, and thinner rings 10 m and 20 m out, smaller further out. The line bends like everything else, so in the curved view the rings show how shots curve. In the cockpit view, the power ring is in the middle of the screen. In the tracking view, the rings are smaller, so that they do not overlap.
 
 ## Decisions
 

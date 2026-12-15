@@ -88,9 +88,11 @@ func _test_a_to_join() -> void:
 
 func _test_each_controller_drives_its_own_player() -> void:
 	_check(_world.player_of_device(5) == 0 and _world.player_of_device(7) == 1, "each controller belongs to one player")
-	_press(7, JOY_BUTTON_Y)
-	_check(_world.views[1].is_outside() and not _world.views[0].is_outside(), "Y on player 2's controller changes only player 2's view")
-	_press(7, JOY_BUTTON_Y)
+	_press(7, JOY_BUTTON_DPAD_UP)
+	_check(_world.views[1].tracking and not _world.views[0].tracking, "D-pad up on player 2's controller changes only player 2's view")
+	for i in PlayerView.VIEWS.size() - 1:
+		_press(7, JOY_BUTTON_DPAD_UP)
+	_check(not _world.views[1].tracking and _world.views[1].curve_target == 1.0, "D-pad up four times comes back to the first view")
 	_press(5, JOY_BUTTON_BACK)
 	_check(_pilot(0).layout != _pilot(1).layout, "Back on player 1's controller changes only player 1's layout")
 

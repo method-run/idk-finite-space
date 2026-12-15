@@ -40,9 +40,8 @@ This layout is like a first-person shooter. Your right thumb stays on the aim st
 
 ## In both layouts
 
-- Y (Xbox), Triangle (PlayStation), or X (Nintendo) changes between the cockpit view and the outside view.
 - Menu (Xbox), Options (PlayStation), or Plus (Nintendo) changes the level.
-- D-pad up changes between the curved view and the flat view.
+- D-pad up changes the view. It goes through four views in turn: curved from the cockpit, curved from behind the ship, flat from behind the ship, and flat from the cockpit. In open space, it changes between the cockpit and behind the ship.
 - D-pad left and right sweep the colour of your energy around the colour wheel: once around in 2 seconds.
 - The sticks ignore small movements, up to 22% of their travel, so that a stick that does not quite centre does not turn the ship.
 - The back paddles on an Xbox Elite or DualSense Edge controller fire.
@@ -57,8 +56,7 @@ This layout is like a first-person shooter. Your right thumb stays on the aim st
 | Turn and pitch | Mouse, or the arrow keys |
 | Roll left, right | Q, E |
 | Fire | Mouse button, or F |
-| Cockpit view or outside view | Tab |
-| Curved view or flat view | C |
+| Change the view, as D-pad up | C |
 | Colour of your energy | Z, X |
 | Next level | F2 |
 | Next controller layout | F1 |

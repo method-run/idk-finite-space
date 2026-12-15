@@ -15,6 +15,20 @@ const COCKPIT_FOV := 90.0
 ## How far the cockpit view shakes while the afterburner spools up, in radians.
 const RUMBLE_SHAKE := 0.004
 const AFTERBURNER_FOV := 12.0
+## The tracking view: the camera follows this far behind the ship and this far above it, in metres, times the
+## ship's size. It looks at a point AIM_AHEAD metres in front of the ship, so the ship sits low in the picture and
+## the aim rings run out ahead of it.
+const TRACKING_BACK := 8.0
+const TRACKING_ABOVE := 3.5
+const TRACKING_AIM_AHEAD := 25.0
+## The views that D-pad up goes through, in order: curved or flat, and cockpit or tracking.
+## In open space there is no curve, so only the cockpit and tracking views take turns.
+const VIEWS := [
+	{"curved": true, "tracking": false},
+	{"curved": true, "tracking": true},
+	{"curved": false, "tracking": true},
+	{"curved": false, "tracking": false},
+]
 
 var viewer := 0
 var ship: Ship
@@ -24,6 +38,8 @@ var menu := PlayerMenu.new()
 ## 1 is the curved view, 0 is the flat view. It moves toward curve_target.
 var curve := 1.0
 var curve_target := 1.0
+## True in the tracking view: the camera follows above and behind the ship, which shows.
+var tracking := false
 
 var _viewport := SubViewport.new()
 var _cockpit_camera := Camera3D.new()
@@ -61,6 +77,7 @@ func draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
 	var entry := images.add(source, source == ship, draw_distance, copy_reach)
 	if source == ship:
 		_own_ship_images = entry
+		entry.hide_nearest = not tracking
 
 
 ## The camera that draws this view now.
@@ -78,7 +95,7 @@ func is_outside() -> bool:
 
 
 func use_outside_view(outside: bool) -> void:
-	_own_ship_images.hide_nearest = not outside
+	_own_ship_images.hide_nearest = not outside and not tracking
 	images.only_nearest = outside
 	if outside:
 		_place_outside_camera()
@@ -89,6 +106,29 @@ func use_outside_view(outside: bool) -> void:
 
 func switch_curve() -> void:
 	curve_target = 0.0 if curve_target > 0.5 else 1.0
+
+
+## Goes to the next view in VIEWS. From the outside view, goes back to the cockpit first.
+func next_view() -> void:
+	if is_outside():
+		use_outside_view(false)
+	if not Levels.is_noodle():
+		use_tracking(not tracking)
+		return
+	var now := 0
+	for i in VIEWS.size():
+		if VIEWS[i]["curved"] == (curve_target > 0.5) and VIEWS[i]["tracking"] == tracking:
+			now = i
+	var next: Dictionary = VIEWS[(now + 1) % VIEWS.size()]
+	curve_target = 1.0 if next["curved"] else 0.0
+	use_tracking(next["tracking"])
+
+
+## Puts the cockpit camera above and behind the ship, or back inside it.
+func use_tracking(on: bool) -> void:
+	tracking = on
+	if _own_ship_images != null and not is_outside():
+		_own_ship_images.hide_nearest = not on
 
 
 ## Moves the copies and cameras to this view's ship, and tells the shader where it is.
@@ -103,7 +143,12 @@ func update(delta: float) -> void:
 	images.update(ship.position)
 	# The view shakes a little while the afterburner spools up.
 	var shake := Basis.from_euler(Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * RUMBLE_SHAKE * ship.rumble)
-	_cockpit_camera.transform = Transform3D(ship.basis.orthonormalized() * shake, ship.position)
+	var facing := ship.basis.orthonormalized()
+	_cockpit_camera.transform = Transform3D(facing * shake, ship.position)
+	if tracking:
+		var eye := ship.position + (facing.z * TRACKING_BACK + facing.y * TRACKING_ABOVE) * ship.size
+		_cockpit_camera.transform = Transform3D(facing, eye).looking_at(ship.position - facing.z * TRACKING_AIM_AHEAD, facing.y)
+		_cockpit_camera.basis *= shake
 	# The view widens while the afterburner burns, for a feel of speed.
 	_cockpit_camera.fov = COCKPIT_FOV + AFTERBURNER_FOV * ship.flame
 	hud.aura.fov = camera().fov
