@@ -36,8 +36,8 @@ const VOLUMES := {
 	"join": -6.0,
 	"engine": -4.0,
 	"afterburner": -6.0,
-	"tick": -10.0,
-	"ding": -6.0,
+	"tick": -2.0,
+	"ding": -3.0,
 }
 ## The colour of each sound's glow in split screen: the more dangerous, the redder.
 const COLOURS := {
@@ -45,6 +45,8 @@ const COLOURS := {
 	"ship_explosion": Color(1.0, 0.5, 0.08),
 	"drone_explosion": Color(1.0, 0.5, 0.08),
 	"engine": Color(0.6, 0.2, 1.0),
+	"tick": Color(1.0, 0.85, 0.15),
+	"ding": Color(1.0, 0.35, 0.05),
 }
 ## How strong each sound's glow is, from 0 to 1, for a sound close by: how deep its blob reaches into the screen.
 ## The louder the sound, the deeper. An engine is quiet, so its blob stays shallow even close by, but a near
@@ -55,12 +57,18 @@ const AURA_STRENGTHS := {
 	"ship_explosion": 1.0,
 	"drone_explosion": 0.8,
 	"engine": 0.3,
+	"tick": 0.15,
+	"ding": 1.0,
 }
 ## How fast each sound's blob fades, each second. An explosion's lingers for about a second, so that it shows.
+## A drone's ticks pulse: each one fades fast, but fast ticks run together into a steady glow.
+## A ding lingers until the drone bursts, half a second later.
 ## Others fade as fast as the aura's own FADE.
 const AURA_FADES := {
 	"ship_explosion": 1.8,
 	"drone_explosion": 2.2,
+	"tick": 8.0,
+	"ding": 1.5,
 }
 ## How far the pitch changes at the full blue or red shift, in octaves.
 const DOPPLER_OCTAVES := 0.5
