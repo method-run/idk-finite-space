@@ -5,6 +5,9 @@ extends ColorRect
 ## Each kind of sound has its own colour (see Sounds.COLOURS). A blob is as big and bright as its sound is loud,
 ## and the colours of blobs that overlap add together. A blob fades when its sound stops.
 ##
+## A sound that the player can see on screen makes no blob: its blob shows only as the sound reaches the edge
+## of the screen and goes past it. A sound straight behind glows evenly all around the screen instead.
+##
 ## Each blob has a key, as "laser" and a ship, so that the sounds of one source share one blob: the bolts of a
 ## ship that fires make one blob that stays lit, not ten.
 
@@ -20,6 +23,17 @@ const OUTSIDE := 0.3
 const GONE := 0.01
 ## As many as the shader draws.
 const MOST_BLOBS := 16
+## A sound ahead starts to glow when it is this far toward the edge of the screen, from 0 at the centre to 1 at
+## the edge, and glows fully when it is this far past the edge.
+const SHOW_FROM := 0.9
+const SHOW_FULLY_AT := 1.15
+## A sound glows all around the screen when it is this much behind, from 0 to the side to 1 straight behind.
+## It starts to spread at RING_FROM.
+const RING_FROM := 0.7
+const RING_FULLY_AT := 0.97
+
+## The camera's field of view, up and down, in degrees. The player's view keeps it up to date.
+var fov := 90.0
 
 ## The blobs, by key. Each one has: "direction", where its sound is seen from the camera; "colour"; and
 ## "strength", from 0 up.
@@ -65,16 +79,24 @@ func _process(delta: float) -> void:
 	strongest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["strength"] > b["strength"])
 	var places := PackedVector4Array()
 	var colours := PackedVector3Array()
+	var rings := PackedFloat32Array()
+	var aspect := size.x / maxf(size.y, 1.0)
 	for blob: Dictionary in strongest.slice(0, MOST_BLOBS):
-		var strength := clampf(blob["strength"], 0.0, 1.0)
+		var shown := off_screen_share(blob["direction"], fov, aspect)
+		if shown <= 0.0:
+			continue
+		var strength := clampf(blob["strength"], 0.0, 1.0) * shown
 		var radius := lerpf(SMALLEST, BIGGEST, strength)
 		var at := edge_point(blob["direction"], size, radius * OUTSIDE)
 		var colour: Color = blob["colour"]
 		places.append(Vector4(at.x, at.y, radius, float(places.size()) * 1.7))
 		colours.append(Vector3(colour.r, colour.g, colour.b) * strength)
+		rings.append(ring_share(blob["direction"]))
 	var count := places.size()
 	places.resize(MOST_BLOBS)
 	colours.resize(MOST_BLOBS)
+	rings.resize(MOST_BLOBS)
+	_material.set_shader_parameter("blob_rings", rings)
 	_material.set_shader_parameter("blob_places", places)
 	_material.set_shader_parameter("blob_colours", colours)
 	_material.set_shader_parameter("blob_count", count)
@@ -97,3 +119,21 @@ static func edge_point(direction: Vector3, screen_size: Vector2, out := 0.0) -> 
 	else:
 		at.y += signf(across.y) * out
 	return at
+
+
+## How much a sound in direction glows, from 0 to 1, for a camera with this field of view (up and down, in degrees)
+## and aspect (width over height). 0 while the sound is well inside the screen, 1 once it is past the edge,
+## and 1 for a sound behind.
+static func off_screen_share(direction: Vector3, view_fov: float, aspect: float) -> float:
+	var ahead := -direction.z
+	if ahead <= 0.0:
+		return 1.0
+	var half_height := tan(deg_to_rad(view_fov) / 2.0)
+	var on_screen := Vector2(direction.x / (ahead * half_height * aspect), direction.y / (ahead * half_height))
+	return smoothstep(SHOW_FROM, SHOW_FULLY_AT, maxf(absf(on_screen.x), absf(on_screen.y)))
+
+
+## How much of a sound in direction glows all around the screen, from 0 to 1: 1 for a sound straight behind.
+static func ring_share(direction: Vector3) -> float:
+	var behind := direction.z / maxf(direction.length(), 0.001)
+	return smoothstep(RING_FROM, RING_FULLY_AT, behind)

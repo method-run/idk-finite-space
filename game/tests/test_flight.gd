@@ -9,6 +9,7 @@ var _failures := 0
 
 func _init() -> void:
 	_test_ship_flies_forward_and_stops()
+	_test_the_afterburner()
 	_test_ship_turns()
 	_test_beam_hits_the_nearest_body_in_front()
 	_test_bot_turns_toward_its_target()
@@ -107,3 +108,22 @@ func _test_bot_turns_toward_its_target() -> void:
 	target.free()
 	pilot.free()
 	bot.free()
+
+
+func _test_the_afterburner() -> void:
+	var ship := Ship.new()
+	ship.command.thrust = Vector3(0.0, 0.0, -1.0)
+	ship.command.boost = true
+	_steps(ship, 60)
+	_check(ship.velocity.length() > ship.max_speed * 1.5, "the afterburner pushes the ship past its top speed")
+	_check(ship.stamina < 0.7 and ship.stamina > 0.5, "the afterburner burns stamina")
+	_steps(ship, 120)
+	_check(ship.exhausted and not ship.boosting, "the afterburner stops when the stamina runs out")
+	_check(ship.velocity.length() <= ship.max_speed * ship.boost_speed, "the ship is never faster than the afterburner's speed")
+	_steps(ship, 60)
+	_check(not ship.boosting, "after it runs out, the afterburner waits for some stamina")
+	ship.command.boost = false
+	_steps(ship, 120)
+	_check(not ship.exhausted and ship.stamina > ship.stamina_after_empty, "stamina refills after the afterburner stops")
+	_check(absf(ship.velocity.length() - ship.max_speed) < 0.01, "after the afterburner, the ship slows back to its top speed")
+	ship.free()

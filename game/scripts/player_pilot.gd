@@ -75,4 +75,5 @@ static func command_from(strength: Callable, invert := false) -> ShipCommand:
 		up = -up
 	command.turn = Vector3(clampf(up, -1.0, 1.0), clampf(-right, -1.0, 1.0), clampf(-roll_right, -1.0, 1.0))
 	command.fire = strength.call("fire") > 0.0
+	command.boost = strength.call("afterburner") > 0.0
 	return command

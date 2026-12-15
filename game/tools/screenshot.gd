@@ -5,7 +5,8 @@ extends SceneTree
 ## Run from the repository root:
 ##   sh scripts/godot.sh --path game -s tools/screenshot.gd -- <file.png> [players] [stacked] [level] [frames] [outside]
 ## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the start screen's credits,
-## 4 shows the first player as having hit every drone, half its health gone. 5 flies the first player forward at full speed.
+## 4 shows the first player as having hit every drone, half its health gone. 5 flies the first player forward at full speed. 7 does it with the afterburner, 8 shows that from outside,
+## and 9 shows it from a second player just behind.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
@@ -25,9 +26,12 @@ var _last_second: Array[int] = []
 class ForwardPilot:
 	extends Pilot
 
+	var boost := false
+
 	func read(_ship: Ship) -> ShipCommand:
 		var command := ShipCommand.new()
 		command.thrust.z = -1.0
+		command.boost = boost
 		return command
 
 
@@ -59,13 +63,23 @@ func _process(_delta: float) -> bool:
 		# The world is ready only once the tree runs, so the players join on the first frame.
 		while _world.players.size() < _players:
 			_world.add_player(Seat.join(-1), Pilot.new())
+		if _view_option == 8 and not _world.views[0].is_outside():
+			_world._use_outside_view(_world.views[0], true)
 		if _view_option == 1 and not _world.views[0].is_outside():
 			_world._use_outside_view(_world.views[0], true)
 		if _view_option == 2 and not _world.views[0].menu.is_open:
 			_world._open_menu(_world.views[0])
-		if _view_option == 5 and not _world.players[0].pilot is ForwardPilot:
+		if _view_option == 9 and _world.players.size() > 1:
+			# The second player sits just behind the first and looks the same way, to watch the flame.
+			var first: Ship = _world.players[0]
+			var second: Ship = _world.players[1]
+			second.basis = first.basis
+			second.position = first.position + first.basis.z * 9.0 + first.basis.y * 1.5
+			second.velocity = first.velocity
+		if _view_option in [5, 7, 8, 9] and not _world.players[0].pilot is ForwardPilot:
 			var ship: Ship = _world.players[0]
 			ship.pilot = ForwardPilot.new()
+			ship.pilot.boost = _view_option != 5
 			ship.add_child(ship.pilot)
 		if _frames % 30 == 0:
 			var engines := AudioServer.get_bus_index(Sounds.ENGINE_BUS)

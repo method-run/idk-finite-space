@@ -22,6 +22,7 @@ const SOUNDS := {
 	"click": preload("res://sounds/click.wav"),
 	"join": preload("res://sounds/join_3.wav"),
 	"engine": preload("res://sounds/engine_1.wav"),
+	"afterburner": preload("res://sounds/afterburner.wav"),
 }
 ## How loud each sound is, in decibels. Ships fire 10 bolts a second, so the laser is quiet.
 const VOLUMES := {
@@ -32,6 +33,7 @@ const VOLUMES := {
 	"click": -8.0,
 	"join": -6.0,
 	"engine": -4.0,
+	"afterburner": -6.0,
 }
 ## The colour of each sound's glow in split screen: the more dangerous, the redder.
 const COLOURS := {
@@ -52,6 +54,8 @@ const DOPPLER_OCTAVES := 0.5
 const NEAR := 20.0
 ## How many sounds can play at once, in split screen.
 const MOST_AT_ONCE := 48
+## How much louder an engine is while its afterburner burns, in decibels.
+const AFTERBURNER_LOUDER := 4.0
 ## How fast an engine fades in and out when thrust starts and stops, in full volumes a second.
 ## With no thrust, the engine is silent.
 const ENGINE_FADE := 5.0
@@ -211,6 +215,8 @@ func _update_engines(ships: Array, views: Array, delta: float) -> void:
 			_engines[ship] = _start_engine(in_3d)
 		var engine: Node = _engines[ship]
 		var thrust := clampf(ship.command.thrust.length(), 0.0, 1.0) if ship.alive else 0.0
+		if ship.boosting:
+			thrust = 1.0
 		var level: float = move_toward(_engine_levels.get(ship, 0.0), thrust, ENGINE_FADE * delta)
 		_engine_levels[ship] = level
 		var heard := hearing(ship.position, ship.velocity, listeners)
@@ -219,8 +225,8 @@ func _update_engines(ships: Array, views: Array, delta: float) -> void:
 			continue
 		if ship in listeners:
 			level *= OWN_ENGINE
-		engine.volume_db = VOLUMES["engine"] + heard["volume_db"] + linear_to_db(level)
-		var speed := ship.velocity.length() / maxf(ship.max_speed, 0.001)
+		engine.volume_db = VOLUMES["engine"] + heard["volume_db"] + linear_to_db(level) + AFTERBURNER_LOUDER * ship.flame
+		var speed := minf(ship.velocity.length() / maxf(ship.max_speed, 0.001), ship.boost_speed)
 		engine.pitch_scale = maxf((ENGINE_PITCH + ENGINE_PITCH_AT_SPEED * speed) * heard["pitch"], 0.1)
 		var view: PlayerView = views[heard["screen"]]
 		if in_3d:
