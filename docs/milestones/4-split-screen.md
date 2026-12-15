@@ -23,7 +23,7 @@ Up to four players fly in one noodle on one screen. Each player has their own pa
 - [x] Use one shot range everywhere, and stop drawing things past a draw distance
 - [x] Let each controller drive its own ship, and let a controller press A to join
 - [x] Have fewer drones as players join
-- [x] Add an intro screen: pick a test level, let players join and choose their colour, then start
+- [x] Add an start screen: pick a test level, let players join and choose their colour, then start
 - [x] Add a menu for each player: Resume, split, colour, next level, and quit
 - [x] Give players six colours to choose from, balanced to the same lightness
 - [x] Add health bars and kill counters
@@ -48,9 +48,9 @@ The screens change at once when a player joins or drops out. With more than one 
 
 Each player chooses their own view: cockpit or outside (Y), and curved or flat (D-pad up).
 
-### Intro screen
+### Start screen
 
-The game opens on an intro screen, before any level.
+The game opens on an start screen, before any level.
 
 - Pick a test level: Noodle, Thin noodle, Fat noodle, or Open space.
 - **Credits and licences:** the game's licences, Godot's licence notice, and the licences of the libraries inside Godot. Godot's licence asks every game to include its notice. Every build also has them in its `licenses` folder.
@@ -77,9 +77,9 @@ Start, or Esc on the keyboard, opens a menu over that player's own screen. The g
 - **Split:** side by side or stacked. It changes for everyone. There is no button for it during play.
 - **Colour:** one of six. A colour that another player has is greyed out.
 - **Next level:** changes it for everyone. The players stay.
-- **Quit:** for player 2, 3, or 4, Quit drops that player out. The other screens grow to fill the space, and the players after them move up a number. For player 1, Quit ends the match for everyone, and the game goes back to the intro screen.
+- **Quit:** for player 2, 3, or 4, Quit drops that player out. The other screens grow to fill the space, and the players after them move up a number. For player 1, Quit ends the match for everyone, and the game goes back to the start screen.
 
-The intro screen has the way to close the game.
+The start screen has the way to close the game.
 
 Controller mapping comes later, in the same menu.
 
@@ -97,7 +97,7 @@ A player's colour shows on their ship, their shots, their minimap dot, their hea
 - **Kill count:** under your health bar. It counts ships you destroy: other players and the bot. If your own bolt destroys you, it counts as −1. Drones have their own smaller count.
 - **Hits:** when you hit a ship or a drone, a tiny bar shows under it on your screen for about 2 seconds. Only you see it.
 - **Respawn:** a destroyed ship comes back after 2 seconds. Of 24 random places in the level, it takes the one furthest from the other ships. The bot comes back this way too.
-- **Scores** last through level changes, and start again from 0 when a match begins on the intro screen.
+- **Scores** last through level changes, and start again from 0 when a match begins on the start screen.
 
 There is no score limit or match end yet.
 

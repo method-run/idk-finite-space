@@ -149,7 +149,7 @@ func drop_out(number: int) -> void:
 	_retire_drones()
 
 
-## Player 1 ends the match for everyone, and the game goes back to the intro screen. The players stay joined.
+## Player 1 ends the match for everyone, and the game goes back to the start screen. The players stay joined.
 func end_match() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file("res://intro.tscn")
@@ -384,7 +384,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"colour": "Colour: %s" % Palette.NAMES[seat.colour],
 		"layout": "Controller layout: %s" % Controls.LAYOUT_NAMES[seat.layout],
 		"next_level": "Next level (for everyone)",
-		"quit": "End the match (for everyone)" if view.viewer == 0 else "Drop out",
+		"quit": "End the match (back to the start screen)" if view.viewer == 0 else "Drop out",
 	}
 	view.menu.show_items("Player %d" % (view.viewer + 1), texts, _help_text(seat))
 

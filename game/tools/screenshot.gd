@@ -4,9 +4,9 @@ extends SceneTree
 ##
 ## Run from the repository root:
 ##   sh scripts/godot.sh --path game -s tools/screenshot.gd -- <file.png> [players] [stacked] [level] [frames] [outside]
-## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the intro's credits,
+## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the start screen's credits,
 ## 4 shows the first player as having hit every drone, half its health gone.
-## players: 1 to 4, or 0 for the intro screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
+## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
 var _file := ""
