@@ -16,17 +16,17 @@ var acceleration := 40.0
 ## It is much lower than acceleration, so that the ship drifts for a moment after the pilot lets go.
 var coast_slowing := 10.0
 ## The afterburner: while the pilot holds it, the ship pushes forward up to this many times its top speed.
-## It burns stamina. When the pilot lets go, the ship's momentum carries the extra speed for a moment.
+## It burns power. When the pilot lets go, the ship's momentum carries the extra speed for a moment.
 var boost_speed := 2.0
 var boost_acceleration := 90.0
-## Stamina, from 0 to 1. A full bar burns for stamina_burn_time seconds, and refills in stamina_refill_time
-## seconds, from stamina_refill_delay seconds after the afterburner stops.
-var stamina := 1.0
-var stamina_burn_time := 2.5
-var stamina_refill_time := 4.0
-var stamina_refill_delay := 0.75
+## The ship's power that the afterburner has not spent, from 0 to 1. A full burn spends it in power_burn_time
+## seconds. It refills in power_refill_time seconds, from power_refill_delay seconds after the afterburner stops.
+var power := 1.0
+var power_burn_time := 2.5
+var power_refill_time := 4.0
+var power_refill_delay := 0.75
 ## After the bar runs empty, the afterburner cannot burn again until the bar is this full.
-var stamina_after_empty := 0.25
+var power_after_empty := 0.25
 ## True while the afterburner burns.
 var boosting := false
 ## True from when the bar runs empty until it is full enough to burn again.
@@ -37,8 +37,8 @@ var _since_boost := 0.0
 var _flame_material: ShaderMaterial
 
 ## The shield: a cap of light over the front third of the ship, or over the back while the afterburner burns.
-## It blocks all damage that strikes it. The ship has one pool of power: the stamina. The afterburner spends it,
-## and the bolts in flight borrow it until they expire. The shield is the power that is left.
+## It blocks all damage that strikes it. The ship has one pool of power. The afterburner spends it, and the
+## bolts in flight borrow it until they expire. The shield is the power that is neither spent nor borrowed.
 ## As it drains, it shrinks: its half angle is SHIELD_ANGLE times its charge.
 const SHIELD_ANGLE := deg_to_rad(60.0)
 ## How far from the ship's centre the shell of the shield is, for a ship of size 1.
@@ -115,21 +115,21 @@ func _move(delta: float) -> void:
 	basis = turned.orthonormalized()
 
 
-## Burns or refills the afterburner's stamina, and lights the flame.
+## Burns or refills the afterburner's power, and lights the flame.
 func _burn(delta: float) -> void:
 	var was_boosting := boosting
-	if exhausted and stamina >= stamina_after_empty:
+	if exhausted and power >= power_after_empty:
 		exhausted = false
-	boosting = command.boost and alive and not exhausted and stamina > 0.0
+	boosting = command.boost and alive and not exhausted and power > 0.0
 	if boosting:
-		stamina = maxf(stamina - delta / stamina_burn_time, 0.0)
+		power = maxf(power - delta / power_burn_time, 0.0)
 		_since_boost = 0.0
-		if stamina <= 0.0:
+		if power <= 0.0:
 			exhausted = true
 	else:
 		_since_boost += delta
-		if _since_boost >= stamina_refill_delay:
-			stamina = minf(stamina + delta / stamina_refill_time, 1.0)
+		if _since_boost >= power_refill_delay:
+			power = minf(power + delta / power_refill_time, 1.0)
 	if boosting and not was_boosting:
 		afterburner_lit.emit()
 	flame = move_toward(flame, 1.0 if boosting else 0.0, delta * 6.0)
@@ -147,9 +147,10 @@ func set_colour(new_colour: Color) -> void:
 		_shield_material.set_shader_parameter("colour", Palette.shots(new_colour))
 
 
-## How far the laser reaches now: its full range times the stamina. With no stamina, it does not fire.
+## How far the laser reaches now: its full range times the power not spent. Borrowed power does not count, so
+## holding fire never shortens it. With no power, the laser does not fire.
 func laser_range() -> float:
-	return shot_range * stamina
+	return shot_range * power
 
 
 ## How many bolts are in flight when the laser fires without a stop: its full power.
@@ -157,11 +158,11 @@ func full_laser_in_flight() -> float:
 	return fire_rate * shot_range / shot_speed
 
 
-## Works out the shield's charge, the power that is left: the stamina less what the bolts in flight borrow.
-## Holding fire takes it to nothing, at any stamina, as the laser reaches only as far as the stamina allows.
+## Works out the shield's charge: the power less what the bolts in flight borrow.
+## Holding fire takes it to nothing at any power, as the laser reaches only as far as the power allows.
 func update_shield() -> void:
 	laser_share = clampf(bolts_in_flight / full_laser_in_flight(), 0.0, 1.0)
-	shield = clampf(stamina - laser_share, 0.0, 1.0) if alive else 0.0
+	shield = clampf(power - laser_share, 0.0, 1.0) if alive else 0.0
 	_draw_shield()
 
 
@@ -227,7 +228,7 @@ func _respawn() -> void:
 	super()
 	velocity = Vector3.ZERO
 	turn_rate = Vector3.ZERO
-	stamina = 1.0
+	power = 1.0
 	boosting = false
 	exhausted = false
 	flame = 0.0

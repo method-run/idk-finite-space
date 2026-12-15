@@ -344,7 +344,7 @@ func _fire(ship: Ship, delta: float) -> void:
 	if not (ship.alive and ship.command.fire) or ship.reload > 0.0:
 		return
 	if ship.laser_range() < 1.0:
-		return  # with no stamina, there is no laser
+		return  # with no power, there is no laser
 	_bolts.fire(ship, ship.position + ship.basis * MUZZLE * ship.size)
 	Sounds.play_at("laser", ship.position, ship.velocity, views, ship)
 	ship.reload = 1.0 / ship.fire_rate
