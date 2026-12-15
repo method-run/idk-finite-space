@@ -66,6 +66,11 @@ func fire(ship: Ship, from: Vector3) -> void:
 	bolts.append(bolt)
 
 
+## Takes away the bolts that ship fired, when the ship leaves the game.
+func forget(ship: Ship) -> void:
+	bolts = bolts.filter(func(bolt: Bolt) -> bool: return bolt.shooter != ship)
+
+
 func step(delta: float, bodies: Array[Body]) -> void:
 	var flying: Array[Bolt] = []
 	for bolt in bolts:

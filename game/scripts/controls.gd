@@ -37,7 +37,9 @@ const BUTTON_NAMES := {
 const ACTIONS := [
 	"forward", "back", "slide_left", "slide_right", "slide_up", "slide_down",
 	"turn_left", "turn_right", "pitch_up", "pitch_down", "roll_left", "roll_right",
-	"slide_modifier", "fire", "next_layout", "next_level", "outside_view", "curve_view", "release_mouse",
+	"slide_modifier", "fire", "next_layout", "next_level", "outside_view", "curve_view",
+	# The menus. "menu" opens and closes each player's menu.
+	"menu", "menu_up", "menu_down", "menu_left", "menu_right", "menu_accept", "menu_back",
 ]
 
 ## The layout that new players start with.
@@ -132,7 +134,19 @@ static func _add_keyboard_and_mouse() -> void:
 	_add("next_level", _key(KEY_F2))
 	_add("outside_view", _key(KEY_TAB))
 	_add("curve_view", _key(KEY_C))
-	_add("release_mouse", _key(KEY_ESCAPE))
+	_add("menu", _key(KEY_ESCAPE))
+	_add("menu_up", _key(KEY_UP))
+	_add("menu_up", _key(KEY_W))
+	_add("menu_down", _key(KEY_DOWN))
+	_add("menu_down", _key(KEY_S))
+	_add("menu_left", _key(KEY_LEFT))
+	_add("menu_left", _key(KEY_A))
+	_add("menu_right", _key(KEY_RIGHT))
+	_add("menu_right", _key(KEY_D))
+	_add("menu_accept", _key(KEY_ENTER))
+	_add("menu_accept", _key(KEY_KP_ENTER))
+	_add("menu_accept", _key(KEY_SPACE))
+	_add("menu_back", _key(KEY_BACKSPACE))
 
 
 static func _add_controller(chosen: Layout) -> void:
@@ -149,9 +163,16 @@ static func _add_controller(chosen: Layout) -> void:
 	_add("fire", _button(JOY_BUTTON_PADDLE1))
 	_add("fire", _button(JOY_BUTTON_PADDLE2))
 	_add("next_layout", _button(JOY_BUTTON_BACK))
-	_add("next_level", _button(JOY_BUTTON_START))
 	_add("outside_view", _button(JOY_BUTTON_Y))
 	_add("curve_view", _button(JOY_BUTTON_DPAD_UP))
+	# The menus. While a player's menu is open, the D-pad moves in it, and does not fly the ship.
+	_add("menu", _button(JOY_BUTTON_START))
+	_add("menu_up", _button(JOY_BUTTON_DPAD_UP))
+	_add("menu_down", _button(JOY_BUTTON_DPAD_DOWN))
+	_add("menu_left", _button(JOY_BUTTON_DPAD_LEFT))
+	_add("menu_right", _button(JOY_BUTTON_DPAD_RIGHT))
+	_add("menu_accept", _button(JOY_BUTTON_A))
+	_add("menu_back", _button(JOY_BUTTON_B))
 
 	match chosen:
 		Layout.SIX_AXES:
@@ -208,7 +229,7 @@ static func controller_help(kind: String, chosen: Layout = layout) -> String:
 			lines.append("  left stick moves, right stick turns, %s fires" % n["right_trigger"])
 			lines.append("  hold %s and the left stick slides up and down" % n["left_trigger"])
 			lines.append("  %s %s or D-pad left and right roll" % [n["left_bumper"], n["right_bumper"]])
-	lines.append("  %s outside view, D-pad up curved or flat, %s next level" % [n["top"], n["start"]])
+	lines.append("  %s outside view, D-pad up curved or flat, %s menu" % [n["top"], n["start"]])
 	return "\n".join(lines)
 
 

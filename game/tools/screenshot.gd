@@ -4,14 +4,17 @@ extends SceneTree
 ##
 ## Run from the repository root:
 ##   sh scripts/godot.sh --path game -s tools/screenshot.gd -- <file.png> [players] [stacked] [level] [frames] [outside]
-## outside: 1 shows the first player's outside view. players: 1 to 4. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
+## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the intro's credits.
+## players: 1 to 4, or 0 for the intro screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
 var _file := ""
 var _frames := 90
 var _players := 1
 var _outside := false
+var _view_option := 0
 var _world: World
+var _intro: Intro
 var _last_second: Array[int] = []
 
 
@@ -22,20 +25,31 @@ func _init() -> void:
 	var stacked := args.size() > 2 and args[2] == "1"
 	Levels.current = int(args[3]) if args.size() > 3 else 0
 	_frames = int(args[4]) if args.size() > 4 else 90
-	_outside = args.size() > 5 and args[5] == "1"
+	_outside = args.size() > 5 and args[5] != "0"
+	_view_option = int(args[5]) if args.size() > 5 else 0
 	root.size = Vector2i(1280, 720)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	_world = load("res://main.tscn").instantiate()
-	_world.side_by_side = not stacked
+	Seat.side_by_side = not stacked
+	if _players == 0:
+		_intro = load("res://intro.tscn").instantiate()
+		root.add_child(_intro)
+		return
+	_world = load("res://world.tscn").instantiate()
 	root.add_child(_world)
 
 
 func _process(_delta: float) -> bool:
-	# The world is ready only once the tree runs, so the players join on the first frame.
-	while _world.players.size() < _players:
-		_world.add_player(Pilot.new())
-	if _outside and not _world.views[0].is_outside():
-		_world._use_outside_view(_world.views[0], true)
+	if _intro != null:
+		if _view_option == 3:
+			_intro._credits.visible = true
+	else:
+		# The world is ready only once the tree runs, so the players join on the first frame.
+		while _world.players.size() < _players:
+			_world.add_player(Seat.join(-1), Pilot.new())
+		if _view_option == 1 and not _world.views[0].is_outside():
+			_world._use_outside_view(_world.views[0], true)
+		if _view_option == 2 and not _world.views[0].menu.is_open:
+			_world._open_menu(_world.views[0])
 	var now := Time.get_ticks_msec()
 	_last_second.append(now)
 	while _last_second[0] < now - 1000:

@@ -11,7 +11,7 @@ tags: [system/milestones/split-screen]
 # Milestone 4: Split screen
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 35% (5/14)
+◐ 57% (8/14)
 <!-- idk-plans:progress:end -->
 
 Up to four players fly in one noodle on one screen. Each player has their own part of the screen, their own view, and their own menu.
@@ -23,9 +23,9 @@ Up to four players fly in one noodle on one screen. Each player has their own pa
 - [x] Use one shot range everywhere, and stop drawing things past a draw distance
 - [x] Let each controller drive its own ship, and let a controller press A to join
 - [x] Have fewer drones as players join
-- [ ] Add an intro screen: pick a test level, let players join and choose their colour, then start
-- [ ] Add a menu for each player: Resume, split, colour, next level, and quit
-- [ ] Give players six colours to choose from, balanced to the same lightness
+- [x] Add an intro screen: pick a test level, let players join and choose their colour, then start
+- [x] Add a menu for each player: Resume, split, colour, next level, and quit
+- [x] Give players six colours to choose from, balanced to the same lightness
 - [ ] Add health bars and kill counters
 - [ ] Respawn a destroyed player at a random place, away from other ships
 - [ ] Make the grid a faint rainbow that changes into the blue and red shift as you fly
@@ -53,6 +53,8 @@ Each player chooses their own view: cockpit or outside (Y), and curved or flat (
 The game opens on an intro screen, before any level.
 
 - Pick a test level: Noodle, Thin noodle, Fat noodle, or Open space.
+- **Credits and licences:** the game's licences, Godot's licence notice, and the licences of the libraries inside Godot. Godot's licence asks every game to include its notice. Every build also has them in its `licenses` folder.
+- **Quit the game.**
 - Each controller presses A to join, and picks a colour. A colour that another player has is greyed out.
 - Start begins the level with everyone who has joined.
 
@@ -71,6 +73,7 @@ Players can still join during play, and the menu still changes the level.
 Start, or Esc on the keyboard, opens a menu over that player's own screen. The game does not pause. While the menu is open, the player's ship stops and does not fire, but others can still hit it.
 
 - **Resume**
+- **Controls help** for that player's own controller, and the keyboard for player 1, below the items. The screen during play shows only the player's status and how to open the menu.
 - **Split:** side by side or stacked. It changes for everyone. There is no button for it during play.
 - **Colour:** one of six. A colour that another player has is greyed out.
 - **Next level:** changes it for everyone. The players stay.
@@ -82,7 +85,7 @@ Controller mapping comes later, in the same menu.
 
 ### Colours
 
-Players choose from red, green, blue, cyan, magenta, and yellow. A player who joins gets the first free colour, in the order blue, red, green, yellow, cyan, magenta.
+Players choose from red, green, blue, cyan, magenta, and yellow. Yellow is a little lighter than the other five, because a yellow as dark as them looks olive. A player who joins gets the first free colour, in the order blue, red, green, yellow, cyan, magenta.
 
 Pure blue and red look much darker than yellow, cyan, and green on a dark background. So all six have the same lightness in OKLCH, a colour system that measures lightness the way eyes see it. Blue and red get lighter. Yellow, cyan, and green get a little less vivid. Each player's shots are a lighter tint of their colour. The bot is grey-white.
 
