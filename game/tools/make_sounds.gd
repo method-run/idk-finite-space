@@ -25,13 +25,15 @@ func _init() -> void:
 	quit()
 
 
-## A drone's tick, as a Geiger counter's: a short dry click of noise.
+## A drone's tick, as a Geiger counter's: a sharp click of noise with a short, bright knock under it,
+## so that it cuts through the engines.
 func _tick() -> PackedFloat32Array:
-	var out := _silence(0.012)
+	var out := _silence(0.03)
 	var noise := RandomNumberGenerator.new()
 	noise.seed = 3  # the same click every time
 	for i in out.size():
-		out[i] = noise.randf_range(-1.0, 1.0) * exp(-float(i) / RATE / 0.002)
+		var t := float(i) / RATE
+		out[i] = noise.randf_range(-1.0, 1.0) * exp(-t / 0.003) + 0.8 * sin(TAU * 2400.0 * t) * exp(-t / 0.006)
 	return out
 
 

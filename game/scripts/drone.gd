@@ -20,9 +20,9 @@ const HUE_TIME := 40.0
 ## Shots do this many times the damage to a drone that they do to a ship.
 const FRAGILE := 5.0
 ## A drone starts to tick when a ship is this far from its surface, in metres.
-const TICK_REACH := 30.0
+const TICK_REACH := 60.0
 ## The slowest and fastest ticks a second: at TICK_REACH, and at BURST_REACH.
-const SLOWEST_TICKS := 1.5
+const SLOWEST_TICKS := 3.0
 const FASTEST_TICKS := 14.0
 ## A drone dings when a ship is this far from its surface, or nearer.
 const BURST_REACH := 8.0
