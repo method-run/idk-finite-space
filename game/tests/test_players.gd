@@ -36,6 +36,7 @@ func _run() -> void:
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
 	_test_sounds_in_split_screen()
+	_test_engine_auras_are_shallow()
 	await _test_a_player_drops_out()
 	_test_the_credits_have_the_godot_notice()
 	_test_kills_count_ships()
@@ -226,3 +227,8 @@ func _test_sounds_in_split_screen() -> void:
 	bang.free()
 	Sounds.play_at("laser", view.ship.position, Vector3.ZERO, _world.views, view.ship)
 	_check(view.hud.aura.strength_of("laser %d" % view.ship.get_instance_id()) == 0.0, "a player's own shots do not glow")
+
+
+func _test_engine_auras_are_shallow() -> void:
+	_check(Sounds.AURA_STRENGTHS["engine"] < Sounds.AURA_STRENGTHS["laser"] * 2.0, "an engine's blob is shallower than a ship that fires on")
+	_check(Sounds.AURA_STRENGTHS["engine"] < Sounds.AURA_STRENGTHS["ship_explosion"], "an engine's blob is shallower than an explosion's")
