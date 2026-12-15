@@ -122,7 +122,7 @@ Things that come closer look bluer, and things that go away look redder. The shi
 - The grid and dust stand still, so their shift comes from your own motion: walls ahead turn bluer and walls behind redder.
 - Bolts are fast, so incoming fire looks clearly bluer.
 - On ships, the colour shift is small, so that each player stays recognisable. They also get brighter when they come closer and dimmer when they go away.
-- At rest, the grid is a faint rainbow once around the hoop, with a slow wave of brightness along its lines. As you speed up, the rainbow fades into the blue and red shift.
+- At rest, the grid is a faint rainbow once around the hoop, always in motion: its colours slide around the hoop, one full cycle every 20 seconds, and a slow wave of brightness runs along its lines. As you speed up, the rainbow fades into the blue and red shift.
 
 <details>
 <summary>How each view gets its own bend</summary>
