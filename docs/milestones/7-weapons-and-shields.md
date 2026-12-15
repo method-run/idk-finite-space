@@ -11,7 +11,7 @@ aliases: ["7: Weapons and shields"]
 # Milestone 7: Weapons and shields
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 60% (6/10)
+◐ 90% (9/10)
 <!-- idk-plans:progress:end -->
 
 ## Tasks
@@ -20,9 +20,9 @@ aliases: ["7: Weapons and shields"]
 - [x] Show the shield and the stamina to the pilot as rings around the crosshair, and remove the stamina bar
 - [x] Take the power of bolts in flight from the shield, and give it back as they expire
 - [x] Move the shield to the back of the ship while the afterburner burns
-- [ ] Leave a ribbon of light behind the ship while the afterburner burns
-- [ ] Fade the ribbon from its tip toward the ship after the afterburner stops
-- [ ] Crash ships into ribbons: an opaque ribbon stops a ship and does a lot of damage, and a faded one less
+- [x] Leave a ribbon of light behind the ship while the afterburner burns
+- [x] Fade the ribbon from its tip toward the ship after the afterburner stops
+- [x] Crash ships into ribbons: an opaque ribbon stops a ship and does a lot of damage, and a faded one less
 - [x] Reduce the laser's range and the shield's strength while stamina is not full
 - [x] Answer the open questions
 - [ ] Play it, and tune it
@@ -80,4 +80,5 @@ While the stamina is not full, the laser's range and the shield's strength are s
 
 - **The shield's charge** is the stamina times the share of the laser's power that is not in flight. The laser's full power in flight is the number of bolts in flight when it fires without a stop: its fire rate times how long a bolt flies.
 - **Blocking:** a bolt that strikes a ship from inside the shield's cone does no damage. The cone points forward, or back while the afterburner burns. Its half angle is 60 degrees for a full shield, and shrinks with the charge.
+- **The ribbon's look:** it is flat, but a strip stands across each long edge, so that a ribbon seen edge on still shows as a band.
 - **The ribbon** is a strip of light, laid down each step from the ship's wing tips. It keeps how bright each part of it is. Ships, drones, and bolts check it each step.
