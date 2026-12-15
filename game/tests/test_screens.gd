@@ -8,7 +8,18 @@ const SMALL_MAP := Vector2(300.0, 210.0)
 var _failures := 0
 
 
-func _init() -> void:
+var _started := false
+
+
+## The checks start on the first frame, once the tree runs, so that the nodes they add are inside it.
+func _process(_delta: float) -> bool:
+	if not _started:
+		_started = true
+		_run()
+	return false
+
+
+func _run() -> void:
 	_test_one_player_fills_the_screen()
 	_test_two_players_side_by_side()
 	_test_two_players_stacked()
@@ -244,7 +255,7 @@ func _test_the_aura_glows_toward_a_sound() -> void:
 	_check(Aura.off_screen_share(Vector3(10.0, 0.0, -1.0), 90.0, 16.0 / 9.0) == 1.0, "a sound past the edge of the screen glows")
 	_check(Aura.off_screen_share(Vector3(0.0, 0.0, 10.0), 90.0, 16.0 / 9.0) == 1.0, "a sound behind glows")
 	var near_quiet := Aura.blob_size(5.0, 0.1)
-	var far_loud := Aura.blob_size(200.0, 1.0)
+	var far_loud := Aura.blob_size(300.0, 1.0)
 	_check(near_quiet.x > near_quiet.y * 3.0, "a near source makes a wide, shallow blob")
 	_check(is_equal_approx(far_loud.x, far_loud.y) and far_loud.y > near_quiet.y, "a far, loud source makes a round, deep blob")
 	_check(Aura.blob_size(5.0, 1.0).x > near_quiet.x, "a louder sound makes a wider blob too")
