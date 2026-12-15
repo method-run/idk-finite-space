@@ -4,22 +4,16 @@ title: Later
 summary: Ideas for after the looping sandbox. They have no order and no design yet.
 parent: milestones
 kind: reference
-order: 9
+order: 10
 tags: [system/milestones/later]
 ---
 # Later
 
 <!-- idk-plans:progress:start (generated) -->
-· no tasks · 7 deferred
+· no tasks · 4 deferred
 <!-- idk-plans:progress:end -->
 
-These ideas come after the looping sandbox. They have no order and no design yet.
-
-## Space
-
-- [>] Wormholes that join two places in a level
-- [>] Gravity that bends the path of ships and shots
-- [>] Shots that curve
+These ideas come after the looping sandbox. They have no order and no design yet. Wormholes, gravity, and curving shots moved to [Black holes and portals](./8-black-holes-and-portals.md).
 
 ## Colour
 
