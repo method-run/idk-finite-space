@@ -12,6 +12,8 @@ const CURVE_CHANGE_TIME := 0.8
 ## The player that this view is for, from 0 to 3.
 ## The cockpit camera's field of view, in degrees, and how much wider it is while the afterburner burns.
 const COCKPIT_FOV := 90.0
+## How far the cockpit view shakes while the afterburner spools up, in radians.
+const RUMBLE_SHAKE := 0.004
 const AFTERBURNER_FOV := 12.0
 
 var viewer := 0
@@ -99,7 +101,9 @@ func update(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("noodle_outside_%d" % viewer, 1.0 if is_outside() else 0.0)
 	RenderingServer.global_shader_parameter_set("noodle_velocity_%d" % viewer, ship.velocity)
 	images.update(ship.position)
-	_cockpit_camera.transform = Transform3D(ship.basis.orthonormalized(), ship.position)
+	# The view shakes a little while the afterburner spools up.
+	var shake := Basis.from_euler(Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * RUMBLE_SHAKE * ship.rumble)
+	_cockpit_camera.transform = Transform3D(ship.basis.orthonormalized() * shake, ship.position)
 	# The view widens while the afterburner burns, for a feel of speed.
 	_cockpit_camera.fov = COCKPIT_FOV + AFTERBURNER_FOV * ship.flame
 	hud.aura.fov = camera().fov
