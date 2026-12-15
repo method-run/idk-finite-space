@@ -52,6 +52,12 @@ const AURA_STRENGTHS := {
 	"drone_explosion": 0.8,
 	"engine": 0.3,
 }
+## How fast each sound's blob fades, each second. An explosion's lingers for about a second, so that it shows.
+## Others fade as fast as the aura's own FADE.
+const AURA_FADES := {
+	"ship_explosion": 1.8,
+	"drone_explosion": 2.2,
+}
 ## How far the pitch changes at the full blue or red shift, in octaves.
 const DOPPLER_OCTAVES := 0.5
 ## A sound nearer than this to its player plays at full volume. It fades out to the draw distance.
@@ -81,6 +87,8 @@ var _engine_levels := {}
 ## True while the engines play in 3D, for one player.
 var _engines_in_3d := false
 var _engine_stream: AudioStreamWAV
+## The names of the last sounds played, newest last, for the tests.
+var played: Array[String] = []
 ## The mixer channel that every engine plays on, so that the engines can be measured and mixed together.
 const ENGINE_BUS := &"Engines"
 
@@ -114,6 +122,7 @@ static func _board() -> Sounds:
 static func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
 	var board := _board()
 	if board != null and board._playback != null:
+		board._note(sound)
 		board._playback.play_stream(SOUNDS[sound], 0.0, VOLUMES[sound] + volume_db, pitch)
 
 
@@ -150,7 +159,7 @@ static func _show_aura(key: String, sound: String, point: Vector3, velocity: Vec
 		if delta > 0.0:
 			view.hud.aura.hold(key, COLOURS[sound], direction, heard["loudness"] * strength, delta)
 		else:
-			view.hud.aura.flash(key, COLOURS[sound], direction, heard["loudness"] * strength)
+			view.hud.aura.flash(key, COLOURS[sound], direction, heard["loudness"] * strength, AURA_FADES.get(sound, Aura.FADE))
 
 
 ## Keeps each ship's engine humming: louder with thrust, higher with speed, and with the blue and red shift.
@@ -202,7 +211,14 @@ static func _ships_of(views: Array) -> Array:
 	return views.map(func(view: PlayerView) -> Ship: return view.ship)
 
 
+func _note(sound: String) -> void:
+	played.append(sound)
+	if played.size() > 32:
+		played.pop_front()
+
+
 func _play_3d(sound: String, at: Vector3, heard: Dictionary) -> void:
+	_note(sound)
 	var player := _player_3d(SOUNDS[sound])
 	player.volume_db = VOLUMES[sound] + heard["volume_db"]
 	player.pitch_scale = heard["pitch"]
