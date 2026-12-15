@@ -150,6 +150,10 @@ func _test_the_shield() -> void:
 	ship.update_shield()
 	_check(ship.shield == 0.5, "with half the stamina, the shield is half")
 	_check(is_equal_approx(ship.laser_range(), ship.shot_range * 0.5), "with half the stamina, the laser reaches half as far")
+	ship.bolts_in_flight = int(ship.full_laser_in_flight() / 2.0)
+	ship.update_shield()
+	_check(ship.shield < 0.05, "with half the stamina, half the laser's power in flight leaves no shield: one pool of power")
+	ship.bolts_in_flight = 0
 	ship.stamina = 1.0
 	ship.command.boost = true
 	_steps(ship, 1)

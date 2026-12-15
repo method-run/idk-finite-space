@@ -37,8 +37,8 @@ var _since_boost := 0.0
 var _flame_material: ShaderMaterial
 
 ## The shield: a cap of light over the front third of the ship, or over the back while the afterburner burns.
-## It blocks all damage that strikes it. Its charge, from 0 to 1, is the stamina times the share of the laser's
-## power that is not in flight: firing takes power from it, and it comes back as the bolts expire.
+## It blocks all damage that strikes it. The ship has one pool of power: the stamina. The afterburner spends it,
+## and the bolts in flight borrow it until they expire. The shield is the power that is left.
 ## As it drains, it shrinks: its half angle is SHIELD_ANGLE times its charge.
 const SHIELD_ANGLE := deg_to_rad(60.0)
 ## How far from the ship's centre the shell of the shield is, for a ship of size 1.
@@ -47,6 +47,8 @@ const SHIELD_RADIUS := 2.0
 var bolts_in_flight := 0
 ## The shield's charge, from 0 to 1.
 var shield := 1.0
+## The share of the full power that the bolts in flight borrow, from 0 to 1.
+var laser_share := 0.0
 var _shield_shape := MeshInstance3D.new()
 var _shield_mesh := ArrayMesh.new()
 var _shield_material: ShaderMaterial
@@ -155,10 +157,11 @@ func full_laser_in_flight() -> float:
 	return fire_rate * shot_range / shot_speed
 
 
-## Works out the shield's charge from the stamina and the bolts in flight, and draws it.
+## Works out the shield's charge, the power that is left: the stamina less what the bolts in flight borrow.
+## Holding fire takes it to nothing, at any stamina, as the laser reaches only as far as the stamina allows.
 func update_shield() -> void:
-	var in_flight := clampf(bolts_in_flight / full_laser_in_flight(), 0.0, 1.0)
-	shield = stamina * (1.0 - in_flight) if alive else 0.0
+	laser_share = clampf(bolts_in_flight / full_laser_in_flight(), 0.0, 1.0)
+	shield = clampf(stamina - laser_share, 0.0, 1.0) if alive else 0.0
 	_draw_shield()
 
 

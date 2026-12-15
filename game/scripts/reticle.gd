@@ -1,20 +1,22 @@
 class_name Reticle
 extends Control
-## The rings around the crosshair: the shield outside, and the stamina inside.
-## Each ring is always there as a faint grey circle. Over it, the charge shows in colour, and drains clockwise
-## from the top.
+## The power ring around the crosshair. The ship has one pool of power. The ring shows where it is, clockwise
+## from the top:
+## - spent by the afterburner: the empty part, faint grey, or red while the afterburner is out of stamina;
+## - borrowed by the bolts in flight: the colour of the ship's shots, dim;
+## - left for the shield: the colour of the ship's shots.
+## As power goes, the empty part grows clockwise from the top.
 
-const SHIELD_RADIUS := 26.0
-const STAMINA_RADIUS := 19.0
-const SHIELD_WIDTH := 3.0
-const STAMINA_WIDTH := 2.0
+const RADIUS := 24.0
+const WIDTH := 3.0
 const EMPTY := Color(0.65, 0.68, 0.75, 0.22)
-const STAMINA_COLOUR := Color(0.8, 0.9, 1.0, 0.85)
-const STAMINA_OUT := Color(1.0, 0.3, 0.25, 0.85)
+const EXHAUSTED := Color(1.0, 0.3, 0.25, 0.45)
+const BORROWED_DIM := 0.35
 
 ## From 0 to 1.
-var shield := 1.0
 var stamina := 1.0
+var laser_share := 0.0
+var shield := 1.0
 ## The colour of the ship's shots: the shield's colour.
 var shield_colour := Color.WHITE
 ## True while the afterburner is out of stamina and cannot burn again yet.
@@ -27,23 +29,26 @@ func _init() -> void:
 
 
 func show_ship(ship: Ship) -> void:
-	shield = ship.shield
 	stamina = ship.stamina
+	laser_share = ship.laser_share
+	shield = ship.shield
 	shield_colour = ship.shot_colour
 	exhausted = ship.exhausted
 	queue_redraw()
 
 
 func _draw() -> void:
-	_ring(SHIELD_RADIUS, SHIELD_WIDTH, shield, shield_colour)
-	_ring(STAMINA_RADIUS, STAMINA_WIDTH, stamina, STAMINA_OUT if exhausted else STAMINA_COLOUR)
+	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 64, EXHAUSTED if exhausted else EMPTY, WIDTH, true)
+	var borrowed := minf(laser_share, stamina)
+	var dim := Color(shield_colour, shield_colour.a * BORROWED_DIM)
+	# The ring ends at the top, after a full turn. The shield is the last part, and the borrowed part is before it.
+	_part(1.0 - shield - borrowed, 1.0 - shield, dim)
+	_part(1.0 - shield, 1.0, shield_colour)
 
 
-## A faint full circle, and over it the charge, from the top clockwise to where it ends. As the charge drains,
-## the empty part grows clockwise from the top.
-func _ring(radius: float, width: float, charge: float, colour: Color) -> void:
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, EMPTY, width, true)
-	if charge <= 0.005:
+## Draws the part of the ring from one share of a turn to another, clockwise from the top.
+func _part(from: float, to: float, colour: Color) -> void:
+	if to - from <= 0.005:
 		return
 	var top := -PI / 2.0  # on screen, angles go clockwise
-	draw_arc(Vector2.ZERO, radius, top + (1.0 - charge) * TAU, top + TAU, maxi(4, int(64 * charge)), colour, width, true)
+	draw_arc(Vector2.ZERO, RADIUS, top + from * TAU, top + to * TAU, maxi(4, int(64 * (to - from))), colour, WIDTH, true)
