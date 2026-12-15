@@ -11,7 +11,7 @@ aliases: ["5: Sound"]
 # Milestone 5: Sound
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 87% (7/8)
+◐ 88% (8/9)
 <!-- idk-plans:progress:end -->
 
 ## Tasks
@@ -23,6 +23,7 @@ aliases: ["5: Sound"]
 - [x] Play 3D sound with one player
 - [x] Show where sounds come from, with a glow on the screen's edges, with one player and in split screen
 - [x] Choose the join sound and the engine hum from the three versions of each: join 3, the rising sweep, and engine 1, the soft low hum
+- [x] Test two ships circling each other at about 18 m, where a ship takes up a tenth of the view
 - [ ] Play it, and tune the volumes and the glow
 
 ## How it works
@@ -30,10 +31,10 @@ aliases: ["5: Sound"]
 - **The sounds:** shots, explosions, Begin, and the menu clicks are made in jsfxr. Their jsfxr settings are in `game/sounds/sfxr`, to open in jsfxr and change. The join sounds and the engine hums are made by `game/tools/make_sounds.gd`.
 - **Who hears a sound:** the player nearest to it. A sound is at full volume within 20 m, and fades out to the draw distance, 300 m.
 - **Pitch:** a sound coming closer is higher, and going away lower, up to half an octave at the full shift. The shift is the same as the blue and red shift that you see.
-- **Engines:** each ship hums while it thrusts. The hum is as loud as the thrust, and silent with no thrust. It fades in and out in a fifth of a second. Speed makes it higher. Your own engine is a little quieter. The hum plays higher than how it was made, from about 70 Hz at rest to 105 Hz at full speed, as laptop and Steam Deck speakers barely play lower notes.
+- **Engines:** each ship hums while it thrusts or turns. The hum is as loud as the thrust, softer for turning, pitching, and rolling (up to 40% of full thrust), and silent when the ship does neither. It fades in and out in a fifth of a second. Speed makes it higher. Your own engine is a little quieter. The hum plays higher than how it was made, from about 70 Hz at rest to 105 Hz at full speed, as laptop and Steam Deck speakers barely play lower notes.
 - **One player:** sounds are 3D. Each comes from where you see its source, through the bend.
 - **Split screen:** sounds are not panned, as several players share the speakers.
-- **The glow:** with one player and in split screen, a blob of light intrudes from outside the edge of your screen, toward each sound. It sits where the line from the centre of your screen toward the sound leaves the screen. A sound straight ahead or behind shows at the bottom middle. Each kind of sound has a colour:
+- **The glow:** with one player and in split screen, a blob of light intrudes from outside the edge of your screen, toward each sound near you. Every player sees the sounds near them, also the shots and engines of other players. It sits where the line from the centre of your screen toward the sound leaves the screen. A sound straight ahead or behind shows at the bottom middle. Each kind of sound has a colour:
   - shots red, as the most dangerous
   - explosions orange
   - engines purple

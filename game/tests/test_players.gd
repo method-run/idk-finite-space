@@ -36,6 +36,7 @@ func _run() -> void:
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
 	_test_sounds_in_split_screen()
+	_test_two_ships_circling_close()
 	_test_engine_auras_are_shallow()
 	await _test_a_player_drops_out()
 	_test_the_credits_have_the_godot_notice()
@@ -232,3 +233,55 @@ func _test_sounds_in_split_screen() -> void:
 func _test_engine_auras_are_shallow() -> void:
 	_check(Sounds.AURA_STRENGTHS["engine"] < Sounds.AURA_STRENGTHS["laser"] * 2.0, "an engine's blob is shallower than a ship that fires on")
 	_check(Sounds.AURA_STRENGTHS["engine"] < Sounds.AURA_STRENGTHS["ship_explosion"], "an engine's blob is shallower than an explosion's")
+
+
+## Two players circle each other at about 18 m, where a ship takes up a tenth of the view: the range where
+## players meet. At every step of a lap, the other ship's engine is heard, and its blob shows exactly when it is
+## off the first player's screen. Turning alone makes the engine hum too.
+func _test_two_ships_circling_close() -> void:
+	const DISTANCE := 18.0
+	const STEPS := 48
+	var board := root.get_node("Sound") as Sounds
+	var watcher: PlayerView = _world.views[0]
+	var a := watcher.ship
+	var b: Ship = _world.views[1].ship
+	for i in range(2, _world.views.size()):
+		_world.views[i].ship.position = a.position + Vector3(0.0, 700.0, 0.0)  # out of the way
+	var key := "engine %d" % b.get_instance_id()
+	var heard_every_step := true
+	var glows_off_screen := true
+	var dark_on_screen := true
+	var on_screen_steps := 0
+	var off_screen_steps := 0
+	for step in STEPS:
+		var angle := TAU * step / STEPS
+		# b goes around a, and a turns slowly the other way, as when two players chase each other.
+		a.basis = Basis(Vector3.UP, -angle * 0.5)
+		var around := a.basis * Vector3(sin(angle), 0.0, -cos(angle))
+		b.position = a.position + around * DISTANCE
+		b.basis = Basis.looking_at(a.basis * Vector3(cos(angle), 0.0, sin(angle)), Vector3.UP)
+		b.velocity = b.basis * Vector3(0.0, 0.0, -15.0)
+		b.command.thrust = Vector3(0.0, 0.0, -1.0)
+		a.command.turn = Vector3.ZERO
+		for frame in 12:
+			watcher.update(1.0 / 60.0)
+			Sounds.update_engines(_world.ships, _world.views, 1.0 / 60.0)
+			watcher.hud.aura._process(1.0 / 60.0)
+		heard_every_step = heard_every_step and board._engines[b].volume_db > -20.0
+		var direction := Sounds.direction_on_screen(watcher, b.position)
+		var shown := Aura.off_screen_share(direction, watcher.camera().fov, watcher.hud.aura.size.aspect())
+		if shown >= 1.0:
+			off_screen_steps += 1
+			glows_off_screen = glows_off_screen and watcher.hud.aura.strength_of(key) > 0.1
+		elif shown <= 0.0:
+			on_screen_steps += 1
+			dark_on_screen = dark_on_screen and not watcher.hud.aura.is_drawn(key)
+	_check(on_screen_steps > 0 and off_screen_steps > 0, "circling, the other ship is on screen for part of the lap and off it for the rest")
+	_check(heard_every_step, "circling at 18 m, the other ship's engine is clearly heard all the way around")
+	_check(glows_off_screen, "circling at 18 m, the other ship's engine glows whenever it is off screen")
+	_check(dark_on_screen, "circling at 18 m, the other ship's engine does not glow while it is on screen")
+	b.command.thrust = Vector3.ZERO
+	b.command.turn = Vector3(0.0, 1.0, 0.0)
+	_check(is_equal_approx(Sounds.engine_effort(b), Sounds.TURN_EFFORT), "turning alone makes the engine hum, softer than thrust")
+	b.command.turn = Vector3.ZERO
+	_check(Sounds.engine_effort(b) == 0.0, "an engine with no thrust and no turning is silent")
