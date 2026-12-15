@@ -7,7 +7,7 @@ extends SceneTree
 ## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the start screen's credits,
 ## 4 shows the first player as having hit every drone, half its health gone. 5 flies the first player forward at full speed. 7 does it with the afterburner, 8 shows that from outside,
 ## and 9 shows it from a second player just behind. 10 puts the bot beside the first player, and prints the
-## aura's blobs. 11 has the second player circle the first at 18 m.
+## aura's blobs. 11 has the first two players circle each other at 18 m.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
@@ -17,6 +17,9 @@ var _file := ""
 var _frames := 90
 ## How many frames have passed.
 var _elapsed := 0
+## The circle that option 11 flies, set on its first frame.
+var _circle_plane := Basis()
+var _circle_centre := Vector3.ZERO
 var _players := 1
 var _outside := false
 var _view_option := 0
@@ -83,18 +86,31 @@ func _process(_delta: float) -> bool:
 				for key in aura._blobs:
 					print("blob %s: strength %.2f, direction %s" % [key, aura._blobs[key]["strength"], aura._blobs[key]["direction"]])
 		if _view_option == 11 and _world.players.size() > 1:
-			# The second player circles the first at 18 m, where a ship takes up a tenth of the view, and thrusts.
-			# The first turns slowly the other way. A lap takes 4 seconds.
+			# The first two players circle each other at 18 m (see tests/circling.gd), both flying forward.
+			# The bot goes far away, so that every blob comes from the other player.
 			var first: Ship = _world.players[0]
 			var second: Ship = _world.players[1]
-			var angle := TAU * _elapsed / 240.0
-			first.basis = Basis(Vector3.UP, -angle * 0.5)
-			second.position = first.position + first.basis * Vector3(sin(angle), 0.0, -cos(angle)) * 18.0
-			second.basis = Basis.looking_at(first.basis * Vector3(cos(angle), 0.0, sin(angle)), Vector3.UP)
-			second.velocity = second.basis * Vector3(0.0, 0.0, -15.0)
-			if not second.pilot is ForwardPilot:
-				second.pilot = ForwardPilot.new()
-				second.add_child(second.pilot)
+			if _circle_plane == Basis():
+				_circle_plane = first.basis
+				_circle_centre = first.position
+			for ship in _world.ships:
+				if not ship in _world.players:
+					# Halfway around the hoop: the short axes loop every 80 m, so only the long one gets it far away.
+					ship.position = first.position + Vector3(0.0, Space.size.y / 2.0, 0.0)
+			for ship: Ship in [first, second]:
+				if not ship.pilot is ForwardPilot:
+					ship.pilot = ForwardPilot.new()
+					ship.add_child(ship.pilot)
+			Circling.place(first, second, _circle_centre, _circle_plane, _elapsed / (60.0 * Circling.LAP_TIME))
+			if _elapsed % 20 == 0:
+				var view: PlayerView = _world.views[0]
+				var aura: Aura = view.hud.aura
+				var key := "engine %d" % second.get_instance_id()
+				var seen := Sounds.direction_on_screen(view, second.position)
+				var shown := Aura.off_screen_share(seen, view.camera().fov, aura.size.aspect())
+				print("lap %3d%%: player 2 from player 1's cockpit %s, glow %.2f, blob at %s" % [
+					roundi(100.0 * _elapsed / (60.0 * Circling.LAP_TIME)) % 100, seen.normalized(), aura.strength_of(key) * shown,
+					Aura.edge_point(seen, aura.size) if shown > 0.0 else "none (on screen)"])
 		if _view_option == 9 and _world.players.size() > 1:
 			# The second player sits just behind the first and looks the same way, to watch the flame.
 			var first: Ship = _world.players[0]
