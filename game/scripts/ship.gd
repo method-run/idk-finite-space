@@ -7,11 +7,15 @@ extends Body
 const SHOT_SPEED := 160.0
 
 var max_speed := 30.0
-## How fast the ship reaches the speed that the pilot asks for. A high value stops the ship quickly.
-var acceleration := 60.0
+## How fast the ship reaches the speed that the pilot asks for, in metres a second, each second.
+## Lower is more momentum: the ship takes longer to speed up and to change direction.
+var acceleration := 40.0
+## How fast the ship slows down while it coasts, with no thrust, in metres a second, each second.
+## It is much lower than acceleration, so that the ship drifts for a moment after the pilot lets go.
+var coast_slowing := 10.0
 ## Radians per second.
 var max_turn_rate := 2.5
-var turn_acceleration := 12.0
+var turn_acceleration := 9.0
 ## How far a shot goes.
 var shot_range := 300.0
 ## Bolts per second while the pilot holds fire.
@@ -51,8 +55,11 @@ func forward() -> Vector3:
 
 
 func _move(delta: float) -> void:
-	var wanted_velocity: Vector3 = basis * (command.thrust * max_speed)
-	velocity = velocity.move_toward(wanted_velocity, acceleration * delta)
+	if command.thrust.length() < 0.01:
+		velocity = velocity.move_toward(Vector3.ZERO, coast_slowing * delta)
+	else:
+		var wanted_velocity: Vector3 = basis * (command.thrust * max_speed)
+		velocity = velocity.move_toward(wanted_velocity, acceleration * delta)
 	position += velocity * delta
 
 	turn_rate = turn_rate.move_toward(command.turn * max_turn_rate, turn_acceleration * delta)

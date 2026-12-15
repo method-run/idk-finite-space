@@ -30,7 +30,7 @@ aliases: ["5: Sound"]
 - **The sounds:** shots, explosions, Begin, and the menu clicks are made in jsfxr. Their jsfxr settings are in `game/sounds/sfxr`, to open in jsfxr and change. The join sounds and the engine hums are made by `game/tools/make_sounds.gd`.
 - **Who hears a sound:** the player nearest to it. A sound is at full volume within 20 m, and fades out to the draw distance, 300 m.
 - **Pitch:** a sound coming closer is higher, and going away lower, up to half an octave at the full shift. The shift is the same as the blue and red shift that you see.
-- **Engines:** each ship hums all the time. Thrust makes the hum louder, and speed makes it higher. Your own engine is a little quieter. The hum plays about an octave above how it was made, from 100 Hz at rest to 150 Hz at full speed, as laptop and Steam Deck speakers barely play lower notes.
+- **Engines:** each ship hums while it thrusts. The hum is as loud as the thrust, and silent with no thrust. It fades in and out in a fifth of a second. Speed makes it higher. Your own engine is a little quieter. The hum plays higher than how it was made, from about 70 Hz at rest to 105 Hz at full speed, as laptop and Steam Deck speakers barely play lower notes.
 - **One player:** sounds are 3D. Each comes from where you see its source, through the bend.
 - **Split screen:** sounds are not panned, as several players share the speakers.
 - **The glow:** with one player and in split screen, the edges of your screen that face a sound glow in its colour:
