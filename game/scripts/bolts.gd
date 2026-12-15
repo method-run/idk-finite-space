@@ -5,15 +5,14 @@ extends Node3D
 ## and gets weaker with the distance it travels (see Space.shot_strength()).
 ## Each bolt has the colour of its ship's energy. A shield blocks the share of it that its colour blocks (see
 ## Energy), and so does a ribbon, which lets the rest of the bolt go on.
-## A drone that bursts throws shards: short, weak bolts of its colour that no ship fired.
+## A drone that bursts throws shards: the triangles of its skin, which fly out, spin, and fade. Each hits as a weak
+## bolt of the drone's colour that no ship fired.
 
 signal body_destroyed(shooter: Ship, body: Body)
 ## A bolt hit a body, and did not destroy it, or did.
 signal body_hit(shooter: Ship, body: Body)
 ## A ship's shield blocked some or all of a bolt.
 signal shield_blocked(shooter: Ship, ship: Ship)
-## How short the bolt is that a drone's shard makes.
-const SHARD_LENGTH := 1.2
 ## A bolt with less than this share of its power left after a ribbon stops there.
 const SPENT := 0.05
 
@@ -40,8 +39,13 @@ class Bolt:
 	var power := 1.0
 	## The ribbons that it has gone through, so that each takes its share once.
 	var passed: Array = []
-	## True for a drone's shard: it is short, and fades out over its own short range.
+	## True for a drone's shard: it fades out over its own short range, and is drawn as a spinning triangle.
 	var shard := false
+	## A shard's triangle, from the canonical triangle (see _init()), and where its corner is from its middle.
+	var piece := Basis()
+	var piece_corner := Vector3.ZERO
+	var spin_axis := Vector3.UP
+	var spin_speed := 0.0
 
 	## How strong the bolt is now, from 0 to 1, from how far it has gone.
 	func strength(at_distance: float) -> float:
@@ -54,7 +58,11 @@ var bolts: Array[Bolt] = []
 ## Draws every bolt. Images draws copies of it in the neighbour noodles.
 var drawing := MultiMeshInstance3D.new()
 
+## Draws the shards.
+var shard_drawing := MultiMeshInstance3D.new()
+
 var _multimesh := MultiMesh.new()
+var _shards := MultiMesh.new()
 
 
 func _init() -> void:
@@ -74,6 +82,22 @@ func _init() -> void:
 	# Every ship fires at the same speed for now, so one speed for the shift is enough.
 	drawing.material_override = Looks.bolts(1.5, Ship.SHOT_SPEED)
 	add_child(drawing)
+	# The canonical triangle, with corners at x, z, and the origin. A shard's piece basis maps it onto the shard.
+	var triangle := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.RIGHT, Vector3.BACK, Vector3.ZERO])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
+	triangle.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_shards.transform_format = MultiMesh.TRANSFORM_3D
+	_shards.use_colors = true
+	_shards.use_custom_data = true
+	_shards.mesh = triangle
+	_shards.instance_count = MOST_BOLTS
+	_shards.visible_instance_count = 0
+	shard_drawing.multimesh = _shards
+	shard_drawing.material_override = Looks.bolts(1.2, 0.0)
+	add_child(shard_drawing)
 
 
 ## Fires one bolt from a point, in the direction that the ship points.
@@ -92,20 +116,27 @@ func fire(ship: Ship, from: Vector3) -> void:
 	bolts.append(bolt)
 
 
-## Throws shards from a point in every way: count of them, of a hue, each flying at speed to reach range, and
-## doing damage at full strength.
-func spray(from: Vector3, hue: float, count: int, speed: float, reach: float, damage: float) -> void:
-	for i in count:
+## Throws the shards of a burst: pieces is a list of triangles, each [a, b, c] from the middle of the burst, as
+## Drone.pieces() gives them. Each flies out from the middle, spinning, at speed, to reach, doing damage at full
+## strength.
+func spray(from: Vector3, hue: float, pieces: Array, speed: float, reach: float, damage: float) -> void:
+	for corners: Array in pieces:
 		if bolts.size() >= MOST_BOLTS:
 			return
+		var a: Vector3 = corners[0]
+		var b: Vector3 = corners[1]
+		var c: Vector3 = corners[2]
+		var middle := (a + b + c) / 3.0
 		var bolt := Bolt.new()
 		bolt.shard = true
-		bolt.position = Space.wrap(from)
-		# Evenly around a ball, from a spiral, so that no way is empty.
-		var height := 1.0 - 2.0 * (i + 0.5) / count
-		var around := i * PI * (3.0 - sqrt(5.0))
-		bolt.direction = Vector3(cos(around) * sqrt(1.0 - height * height), height, sin(around) * sqrt(1.0 - height * height))
-		bolt.speed = speed
+		bolt.position = Space.wrap(from + middle)
+		var out := middle.normalized() if middle.length() > 0.001 else Vector3.UP
+		bolt.direction = (out + 0.15 * Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))).normalized()
+		bolt.piece = Basis(a - c, out * 0.1, b - c)
+		bolt.piece_corner = c - middle
+		bolt.spin_axis = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
+		bolt.spin_speed = randf_range(4.0, 12.0)
+		bolt.speed = speed * randf_range(0.8, 1.2)
 		bolt.range = reach
 		bolt.damage = damage
 		bolt.hue = hue
@@ -160,10 +191,16 @@ func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
 
 ## Puts each bolt in the drawing. The custom data carries its strength and how far it has travelled, for the shader.
 func _draw() -> void:
-	_multimesh.visible_instance_count = bolts.size()
-	for i in bolts.size():
-		var bolt := bolts[i]
-		var length := minf(SHARD_LENGTH if bolt.shard else LENGTH, bolt.travelled + 0.01)
+	var count := 0
+	var shards := 0
+	for bolt in bolts:
+		if bolt.shard:
+			_draw_shard(bolt, shards)
+			shards += 1
+			continue
+		var i := count
+		count += 1
+		var length := minf(LENGTH, bolt.travelled + 0.01)
 		var along := bolt.direction * length
 		var side := bolt.direction.cross(Vector3.UP)
 		if side.length_squared() < 0.0001:
@@ -173,6 +210,16 @@ func _draw() -> void:
 		_multimesh.set_instance_transform(i, Transform3D(basis, bolt.position - along / 2.0))
 		_multimesh.set_instance_color(i, bolt.colour)
 		_multimesh.set_instance_custom_data(i, Color(bolt.strength(bolt.travelled), bolt.travelled, 0.0, 0.0))
+	_multimesh.visible_instance_count = count
+	_shards.visible_instance_count = shards
+
+
+## Draws a shard as its triangle, turned by how long it has spun.
+func _draw_shard(bolt: Bolt, i: int) -> void:
+	var turn := Basis(bolt.spin_axis, bolt.spin_speed * bolt.travelled / maxf(bolt.speed, 0.001))
+	_shards.set_instance_transform(i, Transform3D(turn * bolt.piece, bolt.position + turn * bolt.piece_corner))
+	_shards.set_instance_color(i, bolt.colour)
+	_shards.set_instance_custom_data(i, Color(bolt.strength(bolt.travelled), bolt.travelled, 0.0, 0.0))
 
 
 ## How many bolts each ship has in flight, by ship.

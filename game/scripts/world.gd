@@ -83,6 +83,7 @@ func _ready() -> void:
 	_add_screens()
 	add_child(_bolts)
 	_draw(_bolts.drawing)
+	_draw(_bolts.shard_drawing)
 	add_child(_ribbons)
 	_draw(_ribbons.drawing)
 	_ribbons.body_destroyed.connect(_on_body_destroyed)
@@ -380,7 +381,7 @@ func _on_body_destroyed(shooter: Ship, body: Body) -> void:
 ## A drone bursts: it throws shards of its colour, and sounds.
 func _on_drone_burst(drone: Drone) -> void:
 	Sounds.play_at("drone_explosion", drone.position, drone.motion, views, drone)
-	_bolts.spray(drone.position, drone.hue, Drone.SHARDS, Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
+	_bolts.spray(drone.position, drone.hue, drone.pieces(), Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
 
 
 ## Two hue walls across the noodle, for testing how ships and bolts meet energy of a colour. Each has two big
