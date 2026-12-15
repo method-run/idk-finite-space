@@ -321,7 +321,7 @@ func _physics_process(delta: float) -> void:
 	var in_flight := _bolts.in_flight()
 	for ship in ships:
 		ship.bolts_in_flight = in_flight.get(ship, 0)
-		ship.update_shield(delta)
+		ship.update_shield()
 	Sounds.update_engines(ships, views, delta)
 
 	for view in views:

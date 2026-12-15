@@ -3,6 +3,8 @@ extends SceneTree
 ## Run from the repository root: npm test
 
 const STEP := 1.0 / 60.0
+## About how many steps the afterburner takes to spool up, while the shield flows to the back.
+const SPOOL := 20
 
 var _failures := 0
 
@@ -59,7 +61,7 @@ func _unshielded(ship: Ship) -> void:
 func _test_a_ribbon_trails_the_ship_and_fans_out() -> void:
 	var ribbons := Ribbons.new()
 	var ship := _burner()
-	_steps(ribbons, [ship], 90)
+	_steps(ribbons, [ship], 90 + SPOOL)
 	_check(ribbons.strands.size() == 1, "burning lays one ribbon")
 	var strand: Ribbons.Strand = ribbons.strands[0]
 	_check(strand.points.size() >= 25, "the ribbon has a point every 0.05 seconds")
@@ -91,7 +93,7 @@ func _test_power_limits_the_ribbon() -> void:
 func _test_a_ribbon_fades_from_its_tip() -> void:
 	var ribbons := Ribbons.new()
 	var ship := _burner()
-	_steps(ribbons, [ship], 60)
+	_steps(ribbons, [ship], 60 + SPOOL)
 	ship.command.boost = false
 	_steps(ribbons, [ship], 1)
 	var strand: Ribbons.Strand = ribbons.strands[0]
@@ -115,14 +117,16 @@ func _test_a_ribbon_fades_from_its_tip() -> void:
 func _test_tapping_lays_a_dashed_line() -> void:
 	var ribbons := Ribbons.new()
 	var ship := _burner(false)
-	var most := 0
+	var laid := {}
 	for tap in 3:
 		ship.command.boost = true
-		_steps(ribbons, [ship], 10)
-		most = maxi(most, ribbons.strands.size())
+		for i in 10 + SPOOL:
+			_steps(ribbons, [ship], 1)
+			for strand in ribbons.strands:
+				laid[strand] = true
 		ship.command.boost = false
 		_steps(ribbons, [ship], 5)
-	_check(most == 3, "tapping the afterburner lays a dashed line")
+	_check(laid.size() == 3, "tapping the afterburner lays a dashed line")
 	ship.free()
 	ribbons.free()
 

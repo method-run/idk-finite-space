@@ -298,6 +298,8 @@ static func engine_effort(ship: Ship) -> float:
 		return 0.0
 	if ship.boosting:
 		return 1.0
+	if ship.spooling:
+		return 0.8  # the engine rumbles as the afterburner spools up
 	var thrust := clampf(ship.command.thrust.length(), 0.0, 1.0)
 	var turning := clampf(ship.command.turn.length(), 0.0, 1.0) * TURN_EFFORT
 	return maxf(thrust, turning)

@@ -29,6 +29,11 @@ var power_refill_delay := 0.75
 var power_after_empty := 0.25
 ## True while the afterburner burns.
 var boosting := false
+## True while the pilot wants the afterburner, and the shield is still on its way to the back. The burn starts
+## only once the shield is all the way back. Meanwhile the ship rumbles.
+var spooling := false
+## How hard the ship rumbles, from 0 to 1.
+var rumble := 0.0
 ## True from when the bar runs empty until it is full enough to burn again.
 var exhausted := false
 ## How bright the afterburner's flame is, from 0 to 1. It follows boosting, with a short fade.
@@ -58,7 +63,10 @@ var laser_share := 0.0
 var _shield_shape := MeshInstance3D.new()
 var _shield_mesh := ArrayMesh.new()
 var _shield_material: ShaderMaterial
-## How fast the shield's leading edge and its following edge move when it flows, in radians a second.
+## How fast the shield's leading edge and its following edge move when it flows, in radians a second: toward
+## the back, more slowly, as the afterburner spools up, and toward the front.
+const SHIELD_AFT_LEAD_SPEED := PI / 0.3
+const SHIELD_AFT_FOLLOW_SPEED := PI / 0.45
 const SHIELD_LEAD_SPEED := PI / 0.2
 const SHIELD_FOLLOW_SPEED := PI / 0.35
 ## The bands of light on the shield: how many to a radian, and how fast they flow, in radians a second.
@@ -111,6 +119,7 @@ func forward() -> Vector3:
 
 func _move(delta: float) -> void:
 	_burn(delta)
+	_flow_shield(delta)
 	if boosting:
 		var wanted_boost := basis * Vector3(command.thrust.x * max_speed, command.thrust.y * max_speed, -max_speed * boost_speed)
 		velocity = velocity.move_toward(wanted_boost, boost_acceleration * delta)
@@ -134,7 +143,12 @@ func _burn(delta: float) -> void:
 	var was_boosting := boosting
 	if exhausted and power >= power_after_empty:
 		exhausted = false
-	boosting = command.boost and alive and not exhausted and power > 0.0
+	var wanted := command.boost and alive and not exhausted and power > 0.0
+	# The burn starts once the shield is all the way back, and goes on as long as the pilot wants it.
+	boosting = wanted and (was_boosting or _shield_at_back())
+	spooling = wanted and not boosting
+	rumble = 1.0 if spooling else move_toward(rumble, 0.0, delta * 8.0)
+	_material.set_shader_parameter("rumble", rumble)
 	if boosting:
 		power = maxf(power - delta / power_burn_time, 0.0)
 		_since_boost = 0.0
@@ -172,15 +186,18 @@ func full_laser_in_flight() -> float:
 	return fire_rate * shot_range / shot_speed
 
 
-## Works out the shield's charge: the power less what the bolts in flight borrow.
+## Works out the shield's charge: the power less what the bolts in flight borrow, and draws it.
 ## Holding fire takes it to nothing at any power, as the laser reaches only as far as the power allows.
-## Then the shield flows toward where it belongs, for delta seconds, and is drawn. With no delta, it is there at
-## once.
-func update_shield(delta := 0.0) -> void:
+## The shield flows between the front and the back as the ship steps.
+func update_shield() -> void:
 	laser_share = clampf(bolts_in_flight / full_laser_in_flight(), 0.0, 1.0)
 	shield = clampf(power - laser_share, 0.0, 1.0) if alive else 0.0
-	_flow_shield(delta)
 	_draw_shield()
+
+
+## True when the shield is all the way at the back.
+func _shield_at_back() -> bool:
+	return shield_back >= PI - 0.001 and shield_front >= PI - shield_angle() - 0.001
 
 
 ## The shield's reach now, from the nose or the tail, in radians.
@@ -202,17 +219,16 @@ func shield_blocks(from_direction: Vector3) -> bool:
 ## at rest.
 func _flow_shield(delta: float) -> void:
 	var reach := shield_angle()
-	var wanted_front := PI - reach if boosting else 0.0
-	var wanted_back := PI if boosting else reach
-	if delta <= 0.0:
-		shield_front = wanted_front
-		shield_back = wanted_back
-		return
+	var back := boosting or spooling
+	var wanted_front := PI - reach if back else 0.0
+	var wanted_back := PI if back else reach
 	var aft := wanted_back > shield_back or wanted_front > shield_front
-	shield_back = move_toward(shield_back, wanted_back, (SHIELD_LEAD_SPEED if aft else SHIELD_FOLLOW_SPEED) * delta)
-	shield_front = move_toward(shield_front, wanted_front, (SHIELD_FOLLOW_SPEED if aft else SHIELD_LEAD_SPEED) * delta)
+	var lead := SHIELD_AFT_LEAD_SPEED if back else SHIELD_LEAD_SPEED
+	var follow := SHIELD_AFT_FOLLOW_SPEED if back else SHIELD_FOLLOW_SPEED
+	shield_back = move_toward(shield_back, wanted_back, (lead if aft else follow) * delta)
+	shield_front = move_toward(shield_front, wanted_front, (follow if aft else lead) * delta)
 	var flow := 0.15
-	if boosting:
+	if boosting or spooling:
 		flow = 1.0
 	elif command.fire:
 		flow = -1.0
@@ -231,7 +247,7 @@ func _draw_shield() -> void:
 	var points := PackedVector3Array()
 	var shades := PackedColorArray()
 	# The bands show strongly while the field pours into the laser or the ribbon, and faintly at rest.
-	var flowing := 0.3 if boosting or command.fire else 0.08
+	var flowing := 0.3 if boosting or spooling or command.fire else 0.08
 	for ring in rings + 1:
 		var along := float(ring) / rings
 		var theta := shield_front + width * along

@@ -116,6 +116,15 @@ func _test_the_afterburner() -> void:
 	var ship := Ship.new()
 	ship.command.thrust = Vector3(0.0, 0.0, -1.0)
 	ship.command.boost = true
+	_steps(ship, 6)
+	_check(ship.spooling and not ship.boosting and ship.power == 1.0, "at first the afterburner spools up: it does not burn yet")
+	_check(ship.rumble == 1.0, "the ship rumbles while the afterburner spools up")
+	var spool_steps := 6
+	while not ship.boosting and spool_steps < 60:
+		_steps(ship, 1)
+		spool_steps += 1
+	_check(ship.boosting and ship.shield_back == PI, "the afterburner burns once the shield is all the way back")
+	_check(spool_steps > 15 and spool_steps < 30, "spooling up takes about a third of a second")
 	_steps(ship, 60)
 	_check(ship.velocity.length() > ship.max_speed * 1.5, "the afterburner pushes the ship past its top speed")
 	_check(ship.power < 0.7 and ship.power > 0.5, "the afterburner burns power")
@@ -131,6 +140,14 @@ func _test_the_afterburner() -> void:
 	ship.free()
 
 
+## Steps a ship until its shield has flowed to where it belongs.
+func _settle(ship: Ship) -> void:
+	for i in 60:
+		ship.update_shield()
+		ship.step(STEP)
+	ship.update_shield()
+
+
 func _test_the_shield() -> void:
 	var ship := Ship.new()
 	ship.update_shield()
@@ -140,7 +157,7 @@ func _test_the_shield() -> void:
 	_check(not ship.shield_blocks(ship.forward().rotated(Vector3.UP, deg_to_rad(70.0))), "a full shield covers only the front third")
 	_check(not ship.shield_blocks(-ship.forward()), "the forward shield does not block a shot from behind")
 	ship.bolts_in_flight = int(ship.full_laser_in_flight() / 2.0)
-	ship.update_shield()
+	_settle(ship)
 	_check(absf(ship.shield - 0.5) < 0.05, "with half the laser's power in flight, the shield is half")
 	_check(not ship.shield_blocks(ship.forward().rotated(Vector3.UP, deg_to_rad(40.0))), "a half shield is smaller")
 	ship.bolts_in_flight = 100
@@ -157,8 +174,7 @@ func _test_the_shield() -> void:
 	ship.bolts_in_flight = 0
 	ship.power = 1.0
 	ship.command.boost = true
-	_steps(ship, 1)
-	ship.update_shield()
+	_settle(ship)
 	_check(ship.shield_blocks(-ship.forward()) and not ship.shield_blocks(ship.forward()), "while the afterburner burns, the shield is at the back")
 	ship.free()
 
@@ -171,22 +187,22 @@ func _test_the_shield_flows() -> void:
 	ship.command.boost = true
 	for i in 6:
 		ship.step(STEP)
-		ship.update_shield(STEP)
+		ship.update_shield()
 	_check(ship.shield_back - Ship.SHIELD_ANGLE > ship.shield_front, "flowing back, the back edge leads and the front edge follows")
 	_check(ship.shield_front < PI / 2.0 and ship.shield_back > PI / 2.0, "on its way back, the shield stretches along the sides")
 	_check(ship.shield_blocks(ship.basis.x), "on its way back, the shield blocks a shot from the side")
 	for i in 30:
 		ship.step(STEP)
-		ship.update_shield(STEP)
+		ship.update_shield()
 	_check(is_equal_approx(ship.shield_back, PI) and ship.shield_blocks(-ship.forward()) and not ship.shield_blocks(ship.forward()), "after half a second of burning, the shield is at the back")
 	_check(not ship.shield_blocks(ship.basis.x), "once at the back, the shield no longer covers the sides")
 	ship.command.boost = false
 	for i in 6:
 		ship.step(STEP)
-		ship.update_shield(STEP)
+		ship.update_shield()
 	_check(ship.shield_front < PI - ship.shield_angle() - 0.3, "flowing forward, the front edge leads")
 	for i in 30:
 		ship.step(STEP)
-		ship.update_shield(STEP)
+		ship.update_shield()
 	_check(ship.shield_front == 0.0 and ship.shield_blocks(ship.forward()), "after the burn, the shield flows back to the front")
 	ship.free()

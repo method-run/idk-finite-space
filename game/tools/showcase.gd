@@ -83,6 +83,9 @@ func _set_up() -> void:
 	var view: PlayerView = _world.views[0]
 	view.curve_target = 0.0
 	view.curve = 0.0
+	# The clip ignores keys and the mouse, so that a key pressed in its window, such as Esc, does not open the menu.
+	_world.set_process_unhandled_input(false)
+	_world.set_process_input(false)
 
 
 ## What the ship on show does, second by second.
@@ -123,6 +126,9 @@ func _steer(_ship: Ship) -> ShipCommand:
 func _hold_camera() -> void:
 	var view: PlayerView = _world.views[0]
 	view.hud.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if view.menu.is_open:
+		view.menu.close()
 	_world._minimap_panel.visible = false
 	var place: Vector3
 	var target: Vector3
