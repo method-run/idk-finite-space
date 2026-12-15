@@ -33,6 +33,13 @@ ssh $ssh_options "$target" "mkdir -p ~/$folder" || {
 	echo "Can not reach the Deck at $deck. Is it awake, on the same Wi-Fi, with SSH on?" >&2
 	exit 1
 }
-scp $ssh_options -q -r "$out"/* "$target:~/$folder/"
-ssh $ssh_options "$target" "ls -l ~/$folder"
-echo "Done. Start Finite Space from Game Mode."
+# Linux does not let a program be overwritten while it runs. So the game goes to a new name first,
+# then takes the place of the old one: that works while the old one runs, and the next start uses the new one.
+scp $ssh_options -q "$out/finite-space.x86_64" "$target:~/$folder/finite-space.x86_64.new"
+scp $ssh_options -q -r "$out/LICENSE" "$out/LICENSING.md" "$out/licenses" "$target:~/$folder/"
+ssh $ssh_options "$target" "mv -f ~/$folder/finite-space.x86_64.new ~/$folder/finite-space.x86_64 && ls -l ~/$folder"
+if ssh $ssh_options "$target" "pgrep -f '$folder/finite-space.x86_64' >/dev/null"; then
+	echo "Done. The game is still running on the Deck: quit it, and start it again to get this version."
+else
+	echo "Done. Start Finite Space from Game Mode."
+fi
