@@ -25,6 +25,8 @@ const NOODLE_START := Vector3(7.0, 0.0, -11.0)
 const START_SPACING := 60.0
 ## The size of the minimap when it is small.
 const MINIMAP_SIZE := Vector2(300.0, 210.0)
+## How far a stick must move to give the first player that controller.
+const STICK_TO_TAKE := 0.5
 
 var bodies: Array[Body] = []
 var ships: Array[Ship] = []
@@ -46,6 +48,8 @@ var _minimap_panel := ColorRect.new()
 var _drawn: Array = []
 var _screens := Control.new()
 var _grid_material: ShaderMaterial
+var _drones: Array[Drone] = []
+var _bot_pilot: BotPilot
 var _drones_destroyed := 0
 var _random := RandomNumberGenerator.new()
 
@@ -72,10 +76,11 @@ func _ready() -> void:
 	else:
 		_add_markers()
 
-	add_player(PlayerPilot.new())
+	add_player(PlayerPilot.new(-1, true))
 
 	var bot_pilot := BotPilot.new()
-	bot_pilot.target = player
+	bot_pilot.targets = players
+	_bot_pilot = bot_pilot
 	var bot_start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
 	var bot := _add_ship(bot_start, Color(1.0, 0.25, 0.3), Color(1.0, 0.3, 0.3), bot_pilot, BOT_SIZE)
 	bot.max_speed = 18.0
@@ -86,6 +91,8 @@ func _ready() -> void:
 		var drone := Drone.new()
 		drone.position = _random_drone_position()
 		_add_body(drone)
+		_drones.append(drone)
+	_retire_drones()
 
 	if Levels.is_noodle():
 		_minimap = Minimap.new(Space.size)
@@ -112,7 +119,51 @@ func add_player(pilot: Pilot) -> Ship:
 	for drawn in _drawn:
 		view.draw(drawn[0], drawn[1], drawn[2])
 	_arrange_screens()
+	_retire_drones()
 	return ship
+
+
+## The player whose controller is device, or -1. The keyboard and mouse belong to the first player.
+func player_of_device(device: int) -> int:
+	for i in players.size():
+		var pilot := players[i].pilot as PlayerPilot
+		if pilot != null and pilot.device == device:
+			return i
+	return -1
+
+
+## How many drones are in the game with this many players: each extra player takes away a quarter of the level's drones.
+static func drone_count(level_drones: int, player_count: int) -> int:
+	return roundi(level_drones * (Screens.MOST_PLAYERS + 1 - clampi(player_count, 1, Screens.MOST_PLAYERS)) / float(Screens.MOST_PLAYERS))
+
+
+func _retire_drones() -> void:
+	var keep := drone_count(_drones.size(), players.size())
+	for i in _drones.size():
+		_drones[i].retire(i >= keep)
+
+
+## The player that an input comes from: the owner of the controller, or the first player for the keyboard and mouse.
+## A controller that has no player yet goes to the first player, if they have none; or A makes it a new player.
+## Returns -1 when the input belongs to no player.
+func _player_of_event(event: InputEvent) -> int:
+	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		return 0
+	var found := player_of_device(event.device)
+	if found >= 0:
+		return found
+	var pressed: bool = event is InputEventJoypadButton and event.pressed
+	var pushed: bool = event is InputEventJoypadMotion and absf(event.axis_value) > STICK_TO_TAKE
+	var first := players[0].pilot as PlayerPilot
+	if first.device < 0 and (pressed or pushed):
+		first.device = event.device
+		return 0
+	if pressed and event.button_index == JOY_BUTTON_A:
+		var ship := add_player(PlayerPilot.new(event.device))
+		if ship != null:
+			get_viewport().set_input_as_handled()  # the A that joins does not also do something in the game
+		return -1
+	return -1
 
 
 ## Puts each player's view and the minimap in their places on the screen.
@@ -154,13 +205,21 @@ func _draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var number := _player_of_event(event)
+	if number < 0:
+		return
+	var view := views[number]
 	if event.is_action_pressed("next_level"):
 		Levels.next()
 		get_tree().reload_current_scene()
 	elif event.is_action_pressed("outside_view"):
-		_use_outside_view(views[0], not views[0].is_outside())
+		_use_outside_view(view, not view.is_outside())
 	elif event.is_action_pressed("curve_view") and Levels.is_noodle():
-		views[0].switch_curve()
+		view.switch_curve()
+	elif event.is_action_pressed("next_layout"):
+		var pilot := view.ship.pilot as PlayerPilot
+		if pilot != null:
+			pilot.next_layout()
 
 
 func _physics_process(delta: float) -> void:
@@ -175,7 +234,7 @@ func _physics_process(delta: float) -> void:
 
 	for view in views:
 		view.update(delta)
-		view.hud.show_status(view.ship, _drones_destroyed, _where_text(view), view.viewer == 0)
+		view.hud.show_status(view.ship, _drones_destroyed, _where_text(view))
 	if _minimap != null:
 		_minimap.show_ships(ships, players)
 

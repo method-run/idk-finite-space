@@ -9,6 +9,9 @@ var respawn_delay := 2.0
 
 var health := 1.0
 var alive := true
+## A retired body is out of the game: it is not drawn, can not be hit, and does not come back.
+## The world retires drones when more players join.
+var retired := false
 ## Where the body starts, and where it comes back after it is destroyed.
 var home := Vector3.ZERO
 ## 1.0 when a shot hits the body, then it fades to 0.0.
@@ -39,7 +42,21 @@ func take_damage(amount: float) -> bool:
 	return true
 
 
+## Takes the body out of the game, or puts it back.
+func retire(out: bool) -> void:
+	if out == retired:
+		return
+	retired = out
+	if out:
+		alive = false
+		visible = false
+	else:
+		_respawn()
+
+
 func step(delta: float) -> void:
+	if retired:
+		return
 	hit_glow = move_toward(hit_glow, 0.0, delta * 4.0)
 	_show_glow()
 	if alive:
