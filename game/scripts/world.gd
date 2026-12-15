@@ -83,7 +83,8 @@ func _ready() -> void:
 	_add_screens()
 	add_child(_bolts)
 	_draw(_bolts.drawing)
-	_draw(_bolts.shard_drawing)
+	# Shards fade within 25 m, so their copies reach only the nearest noodles: 9 copies, not 25.
+	_draw(_bolts.shard_drawing, 0.0, 1)
 	add_child(_ribbons)
 	_draw(_ribbons.drawing)
 	_ribbons.body_destroyed.connect(_on_body_destroyed)
