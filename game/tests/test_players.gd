@@ -398,8 +398,8 @@ func _test_shields_while_circling() -> void:
 	_world._bolts.body_hit.connect(on_hit)
 	a.health = 1.0
 	b.health = 1.0
-	b.stamina = 1.0
-	a.stamina = 1.0
+	b.power = 1.0
+	a.power = 1.0
 	var blocked_in_front := true
 	var hurt_from_side := true
 	var blocks := 0

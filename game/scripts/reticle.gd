@@ -2,7 +2,7 @@ class_name Reticle
 extends Control
 ## The power ring around the crosshair. The ship has one pool of power. The ring shows where it is, clockwise
 ## from the top:
-## - spent by the afterburner: the empty part, faint grey, or red while the afterburner is out of stamina;
+## - spent by the afterburner: the empty part, faint grey, or red while the afterburner is out of power;
 ## - borrowed by the bolts in flight: the colour of the ship's shots, dim;
 ## - left for the shield: the colour of the ship's shots.
 ## As power goes, the empty part grows clockwise from the top.
@@ -14,12 +14,12 @@ const EXHAUSTED := Color(1.0, 0.3, 0.25, 0.45)
 const BORROWED_DIM := 0.35
 
 ## From 0 to 1.
-var stamina := 1.0
+var power := 1.0
 var laser_share := 0.0
 var shield := 1.0
 ## The colour of the ship's shots: the shield's colour.
 var shield_colour := Color.WHITE
-## True while the afterburner is out of stamina and cannot burn again yet.
+## True while the afterburner is out of power and cannot burn again yet.
 var exhausted := false
 
 
@@ -29,7 +29,7 @@ func _init() -> void:
 
 
 func show_ship(ship: Ship) -> void:
-	stamina = ship.stamina
+	power = ship.power
 	laser_share = ship.laser_share
 	shield = ship.shield
 	shield_colour = ship.shot_colour
@@ -39,7 +39,7 @@ func show_ship(ship: Ship) -> void:
 
 func _draw() -> void:
 	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 64, EXHAUSTED if exhausted else EMPTY, WIDTH, true)
-	var borrowed := minf(laser_share, stamina)
+	var borrowed := minf(laser_share, power)
 	var dim := Color(shield_colour, shield_colour.a * BORROWED_DIM)
 	# The ring ends at the top, after a full turn. The shield is the last part, and the borrowed part is before it.
 	_part(1.0 - shield - borrowed, 1.0 - shield, dim)

@@ -117,15 +117,15 @@ func _test_the_afterburner() -> void:
 	ship.command.boost = true
 	_steps(ship, 60)
 	_check(ship.velocity.length() > ship.max_speed * 1.5, "the afterburner pushes the ship past its top speed")
-	_check(ship.stamina < 0.7 and ship.stamina > 0.5, "the afterburner burns stamina")
+	_check(ship.power < 0.7 and ship.power > 0.5, "the afterburner burns power")
 	_steps(ship, 120)
-	_check(ship.exhausted and not ship.boosting, "the afterburner stops when the stamina runs out")
+	_check(ship.exhausted and not ship.boosting, "the afterburner stops when the power runs out")
 	_check(ship.velocity.length() <= ship.max_speed * ship.boost_speed, "the ship is never faster than the afterburner's speed")
 	_steps(ship, 60)
-	_check(not ship.boosting, "after it runs out, the afterburner waits for some stamina")
+	_check(not ship.boosting, "after it runs out, the afterburner waits for some power")
 	ship.command.boost = false
 	_steps(ship, 120)
-	_check(not ship.exhausted and ship.stamina > ship.stamina_after_empty, "stamina refills after the afterburner stops")
+	_check(not ship.exhausted and ship.power > ship.power_after_empty, "power refills after the afterburner stops")
 	_check(absf(ship.velocity.length() - ship.max_speed) < 0.01, "after the afterburner, the ship slows back to its top speed")
 	ship.free()
 
@@ -133,7 +133,7 @@ func _test_the_afterburner() -> void:
 func _test_the_shield() -> void:
 	var ship := Ship.new()
 	ship.update_shield()
-	_check(ship.shield == 1.0, "with full stamina and no bolts in flight, the shield is full")
+	_check(ship.shield == 1.0, "with full power and no bolts in flight, the shield is full")
 	_check(ship.shield_blocks(ship.forward() * 10.0), "a full shield blocks a shot from straight ahead")
 	_check(ship.shield_blocks(ship.forward().rotated(Vector3.UP, deg_to_rad(55.0))), "a full shield blocks a shot from 55 degrees off the nose")
 	_check(not ship.shield_blocks(ship.forward().rotated(Vector3.UP, deg_to_rad(70.0))), "a full shield covers only the front third")
@@ -146,15 +146,15 @@ func _test_the_shield() -> void:
 	ship.update_shield()
 	_check(ship.shield == 0.0 and not ship.shield_blocks(ship.forward()), "while the laser fires on, there is no shield")
 	ship.bolts_in_flight = 0
-	ship.stamina = 0.5
+	ship.power = 0.5
 	ship.update_shield()
-	_check(ship.shield == 0.5, "with half the stamina, the shield is half")
-	_check(is_equal_approx(ship.laser_range(), ship.shot_range * 0.5), "with half the stamina, the laser reaches half as far")
+	_check(ship.shield == 0.5, "with half the power, the shield is half")
+	_check(is_equal_approx(ship.laser_range(), ship.shot_range * 0.5), "with half the power, the laser reaches half as far")
 	ship.bolts_in_flight = int(ship.full_laser_in_flight() / 2.0)
 	ship.update_shield()
-	_check(ship.shield < 0.05, "with half the stamina, half the laser's power in flight leaves no shield: one pool of power")
+	_check(ship.shield < 0.05, "with half the power, half the laser's power in flight leaves no shield: one pool of power")
 	ship.bolts_in_flight = 0
-	ship.stamina = 1.0
+	ship.power = 1.0
 	ship.command.boost = true
 	_steps(ship, 1)
 	ship.update_shield()

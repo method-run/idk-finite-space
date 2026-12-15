@@ -10,7 +10,7 @@ var _failures := 0
 func _init() -> void:
 	Space.size = Vector3.ZERO
 	_test_a_ribbon_trails_the_ship_and_fans_out()
-	_test_stamina_limits_the_ribbon()
+	_test_power_limits_the_ribbon()
 	_test_a_ribbon_fades_from_its_tip()
 	_test_tapping_lays_a_dashed_line()
 	_test_rolling_lays_a_helix()
@@ -73,14 +73,14 @@ func _test_a_ribbon_trails_the_ship_and_fans_out() -> void:
 	ribbons.free()
 
 
-func _test_stamina_limits_the_ribbon() -> void:
+func _test_power_limits_the_ribbon() -> void:
 	var ribbons := Ribbons.new()
 	var ship := _burner()
 	_steps(ribbons, [ship], 300)
 	var strand: Ribbons.Strand = ribbons.strands[0]
 	var laying := strand.laid[-1] - strand.laid[0]
-	_check(laying <= ship.stamina_burn_time + 0.1, "a ribbon is no longer than one full stamina lays")
-	_check(strand.stopped != INF, "when the stamina runs out, the ribbon stops")
+	_check(laying <= ship.power_burn_time + 0.1, "a ribbon is no longer than one full power lays")
+	_check(strand.stopped != INF, "when the power runs out, the ribbon stops")
 	ship.free()
 	ribbons.free()
 
@@ -295,7 +295,7 @@ func _test_a_ship_circling_crosses_the_other_ships_ribbon() -> void:
 	var steps := int(Circling.LAP_TIME * 60.0)
 	for step in steps:
 		Circling.place(a, b, Vector3.ZERO, Basis.IDENTITY, float(step) / steps)
-		a.boosting = step < int(a.stamina_burn_time * 60.0)  # as long as one full stamina lasts
+		a.boosting = step < int(a.power_burn_time * 60.0)  # as long as one full power lasts
 		b.health = 1.0
 		ribbons.step(STEP, [a, b], [a, b])
 	var b_crossed := crashes.any(func(crash: Array) -> bool: return crash[0] == a and crash[1] == b)

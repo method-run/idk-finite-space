@@ -22,7 +22,7 @@ const BAR_BACK := Color(0.0, 0.0, 0.0, 0.55)
 var aura := Aura.new()
 var _red_flash := ColorRect.new()
 var _corner := VBoxContainer.new()
-## The rings around the crosshair: the shield, and the afterburner's stamina.
+## The rings around the crosshair: the shield, and the afterburner's power.
 var reticle := Reticle.new()
 var _health_back := ColorRect.new()
 var _health_fill := ColorRect.new()

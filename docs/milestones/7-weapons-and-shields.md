@@ -23,7 +23,7 @@ aliases: ["7: Weapons and shields"]
 - [x] Leave a ribbon of light behind the ship while the afterburner burns
 - [x] Fade the ribbon from its tip toward the ship after the afterburner stops
 - [x] Crash ships into ribbons: an opaque ribbon stops a ship and does a lot of damage, and a faded one less
-- [x] Reduce the laser's range and the shield's strength while stamina is not full
+- [x] Reduce the laser's range and the shield's strength while power is not full
 - [x] Answer the open questions
 - [ ] Play it, and tune it
 
@@ -45,15 +45,15 @@ While the afterburner burns:
 
 - The shield moves from the front of the ship to the back.
 - The ship leaves a ribbon of light behind it, flat in the plane of its wings, as a light cycle leaves a wall. Other ships, and the ship itself, crash into the ribbon.
-- The shield drains as the stamina does. It is empty when the stamina is empty.
-- The ribbon is at most as long as the stamina allows.
+- The shield drains as the power does. It is empty when the power is empty.
+- The ribbon is at most as long as the power allows.
 
-When the afterburner stops, or the stamina runs out:
+When the afterburner stops, or the power runs out:
 
 - The ribbon fades away from its tip toward the ship, as fast as it was laid down.
 - A ribbon fades out gradually toward its tip. It does not go from full to nothing at once.
 
-While the stamina is not full, the laser's range and the shield's strength are smaller, in the same proportion.
+While the afterburner has spent power, the laser's range and the shield's strength are smaller, in the same proportion. Power that bolts borrow takes from the shield only.
 
 ### What happens in play
 
@@ -71,14 +71,14 @@ While the stamina is not full, the laser's range and the shield's strength are s
 
 - **What the shield blocks:** all damage that strikes it. A shield shrinks as it drains: its diameter is as big as its charge. Damage outside it strikes the ship in full. If the shield is too strong in play, we make it smaller.
 - **The rear shield:** the forward and the rear shield start at the same diameter, before the laser or the afterburner drains them.
-- **The shortest laser:** none. With no stamina, the laser does not fire.
+- **The shortest laser:** none. With no power, the laser does not fire.
 - **Ribbons and other things:** ribbons stop bolts, damage the bot and players who crash into them, and deflect drones.
 - **The ribbon's width:** as wide as the ship's wings where it leaves the ship, and it fans out to twice that, as space is big.
-- **The pilot's view:** one power ring around the crosshair, in place of the stamina bar in the corner. The full ring is always there, in faint grey. Over it, the power that the bolts in flight borrow shows in the colour of the ship's shots, dim, and the shield in full colour. Power drains clockwise from the top.
+- **The pilot's view:** one power ring around the crosshair, in place of the old stamina bar in the corner. The full ring is always there, in faint grey. Over it, the power that the bolts in flight borrow shows in the colour of the ship's shots, dim, and the shield in full colour. Power drains clockwise from the top.
 
 ## How it is built
 
-- **One pool of power:** the stamina. The afterburner spends it: a full burn takes 2.5 seconds, and it refills in 4 seconds after a pause of 0.75 seconds. The bolts in flight borrow it: holding fire borrows all of it in about 1.9 seconds, as long as a bolt flies, and gives it back as fast after the pilot lets go. The shield is the power that is left: the stamina less the borrowed share. The laser's full power in flight is its fire rate times how long a bolt flies.
+- **One pool of power,** which was called stamina before. The afterburner spends it: a full burn takes 2.5 seconds, and it refills in 4 seconds after a pause of 0.75 seconds. The bolts in flight borrow it: holding fire borrows all of it in about 1.9 seconds, as long as a bolt flies, and gives it back as fast after the pilot lets go. The shield is the power that is neither spent nor borrowed. The laser's range follows the power not spent, so holding fire never shortens it. The laser's full power in flight is its fire rate times how long a bolt flies.
 - **Blocking:** a bolt that strikes a ship from inside the shield's cone does no damage. The cone points forward, or back while the afterburner burns. Its half angle is 60 degrees for a full shield, and shrinks with the charge.
 - **The ribbon's look:** it is flat, but a strip stands across each long edge, so that a ribbon seen edge on still shows as a band.
 - **The ribbon** is a strip of light, laid down each step from the ship's wing tips. It keeps how bright each part of it is. Ships, drones, and bolts check it each step.
