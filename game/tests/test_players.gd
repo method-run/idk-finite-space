@@ -12,8 +12,19 @@ func _init() -> void:
 	root.add_child(_world)
 
 
-## The world is ready only once the tree runs, so the checks run on the first frame.
+var _started := false
+
+
+## The world is ready only once the tree runs, so the checks start on the first frame.
+## Some checks wait a frame, so they run as one sequence.
 func _process(_delta: float) -> bool:
+	if not _started:
+		_started = true
+		_run()
+	return false
+
+
+func _run() -> void:
 	_test_the_first_player_takes_the_first_controller()
 	_test_a_to_join()
 	_test_each_controller_drives_its_own_player()
@@ -23,14 +34,13 @@ func _process(_delta: float) -> bool:
 	_test_players_have_different_colours()
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
-	_test_a_player_drops_out()
+	await _test_a_player_drops_out()
 	_test_the_credits_have_the_godot_notice()
 	_test_kills_count_ships()
 	_test_a_hit_shows_only_on_the_shooter_screen()
 	_test_a_ship_comes_back_away_from_others()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
-	return true
 
 
 func _check(ok: bool, what: String) -> void:
@@ -145,6 +155,9 @@ func _test_a_player_drops_out() -> void:
 	var count: int = _world.players.size()
 	var fourth: Ship = _world.players[3]
 	_world._on_menu_chosen("quit", 0, _world.views[1])
+	_check(_world.players.size() == count, "dropping out waits until the button press is fully handled")
+	await process_frame  # Godot runs the waiting calls after this signal, so check on the frame after
+	await process_frame
 	_check(_world.players.size() == count - 1 and Seat.all.size() == count - 1, "Quit for player 2 drops them out")
 	_check(_world.views.size() == count - 1, "their screen goes away")
 	_check(_world.players[2] == fourth and _world.views[2].viewer == 2, "the players after them move up a number")
