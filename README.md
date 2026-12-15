@@ -8,10 +8,25 @@ Finite Space is a free, open-source space shooter. You fly a ship that moves and
 
 Fly far enough along one direction and you return to where you started. Some directions loop after a short distance and some after a long one, so you see the same ship many times: once close by, and again further away.
 
+- **The project** is on GitHub at [github.com/method-run/idk-finite-space](https://github.com/method-run/idk-finite-space): the code, the releases, and the issues.
 - **Play it:** see [Download](./docs/download.md "download") for Linux and Steam Deck, Windows, and macOS.
 - **The game** is a [Godot](https://godotengine.org/) project in [game/](./game/README.md "game").
 - **The plan** is on these pages. Read it as a site at [method-run.github.io/idk-finite-space](https://method-run.github.io/idk-finite-space/), or run `npm install`, then `npm run plans`, to see it at http://127.0.0.1:4747/.
 - **Licence:** the code is free under the GNU AGPL 3.0 or later, and the art and docs under CC BY-SA 4.0. Both require credit and share-alike. See [Licensing](./LICENSING.md "licensing").
+
+## What it looks like
+
+Four players share one screen. Players 1 and 2 circle each other and fire bursts. The glow at the edge of a screen shows where a sound comes from. Player 3 burns the afterburner and leaves a wall of light, and player 4 flies beside it.
+
+![Four players on one screen](./docs/media/four-players.png)
+
+![Four players on one screen, a moment earlier](./docs/media/four-players-2.png)
+
+One ship, seen from outside. It has a shield in front. The shield shrinks while the ship fires. The afterburner moves the shield to the back and leaves a ribbon of light, which fades from its tip. Click a picture to see the video, with sound.
+
+| From the side | Beside the ship | From behind |
+|---|---|---|
+| [![The ship from the side](./docs/media/side.gif)](https://method-run.github.io/idk-finite-space/docs/media/side.mp4) | [![The ship, seen from beside it as it flies](./docs/media/tracking.gif)](https://method-run.github.io/idk-finite-space/docs/media/tracking.mp4) | [![The ship, seen from behind as it burns](./docs/media/rear.gif)](https://method-run.github.io/idk-finite-space/docs/media/rear.mp4) |
 
 ## Parts
 

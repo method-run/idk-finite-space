@@ -8,7 +8,7 @@
     "plans": "idk-plans serve",
     "plans:fix": "idk-plans fix",
     "plans:check": "idk-plans check --strict",
-    "plans:site": "idk-plans site --out _site",
+    "plans:site": "idk-plans site --out _site && mkdir -p _site/docs && cp -R docs/media _site/docs/media",
     "test": "sh scripts/test-game.sh",
     "game": "sh scripts/godot.sh --path game",
     "build": "sh scripts/export.sh",

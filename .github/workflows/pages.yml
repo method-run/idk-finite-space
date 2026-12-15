@@ -38,6 +38,8 @@ jobs:
       - run: >-
           npx idk-plans site --out _site
           --source-url "${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}"
+      # The site tool copies only pages. The pictures and videos on the home page come from docs/media.
+      - run: mkdir -p _site/docs && cp -R docs/media _site/docs/media
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
