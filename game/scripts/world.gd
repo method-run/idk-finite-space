@@ -383,15 +383,15 @@ func _on_drone_burst(drone: Drone) -> void:
 	_bolts.spray(drone.position, drone.hue, Drone.SHARDS, Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
 
 
-## Two hue walls across the noodle, for testing how ships and bolts meet energy of a colour. Each has three holes,
-## wide enough for several ships.
+## Two hue walls across the noodle, for testing how ships and bolts meet energy of a colour. Each has two big
+## holes, 40 m across, on a diagonal: three that big do not fit.
 func _add_hue_walls() -> void:
 	add_child(_hue_walls)
 	_draw(_hue_walls.drawing)
 	_hue_walls.body_destroyed.connect(_on_body_destroyed)
 	var across := Space.size.x / 4.0
-	_hue_walls.add(Space.size.y / 4.0, 0.0, [Vector2(-across, -across), Vector2(across, 0.0), Vector2(0.0, across)] as Array[Vector2])
-	_hue_walls.add(-Space.size.y / 4.0, 0.5, [Vector2(across, across), Vector2(-across, 0.0), Vector2(0.0, -across)] as Array[Vector2])
+	_hue_walls.add(Space.size.y / 4.0, 0.0, [Vector2(-across, -across), Vector2(across, across)] as Array[Vector2])
+	_hue_walls.add(-Space.size.y / 4.0, 0.5, [Vector2(across, -across), Vector2(-across, across)] as Array[Vector2])
 
 
 ## Shows the health of what a player hit, on that player's screen.

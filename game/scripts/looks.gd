@@ -4,6 +4,14 @@ extends RefCounted
 
 const SOLID := preload("res://shaders/noodle_solid.gdshader")
 const GLOW := preload("res://shaders/noodle_glow.gdshader")
+const WALL := preload("res://shaders/noodle_wall.gdshader")
+
+
+## A hue wall's paint: it hides most of what is behind it. See HueWalls.
+static func wall() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = WALL
+	return material
 
 
 static func solid(colour: Color) -> ShaderMaterial:
