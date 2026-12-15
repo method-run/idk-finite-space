@@ -69,6 +69,16 @@ func _process(_delta: float) -> bool:
 			_world._use_outside_view(_world.views[0], true)
 		if _view_option == 2 and not _world.views[0].menu.is_open:
 			_world._open_menu(_world.views[0])
+		if _view_option == 10:
+			# The bot sits close beside the first player, to the right, and the aura's blobs are printed.
+			var first: Ship = _world.players[0]
+			for ship in _world.ships:
+				if not ship in _world.players:
+					ship.position = first.position + first.basis.x * 12.0
+			if _frames % 30 == 0:
+				var aura: Aura = _world.views[0].hud.aura
+				for key in aura._blobs:
+					print("blob %s: strength %.2f, direction %s" % [key, aura._blobs[key]["strength"], aura._blobs[key]["direction"]])
 		if _view_option == 9 and _world.players.size() > 1:
 			# The second player sits just behind the first and looks the same way, to watch the flame.
 			var first: Ship = _world.players[0]

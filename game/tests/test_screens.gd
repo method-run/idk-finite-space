@@ -248,6 +248,8 @@ func _test_the_aura_glows_toward_a_sound() -> void:
 	_check(near_quiet.x > near_quiet.y * 3.0, "a near source makes a wide, shallow blob")
 	_check(is_equal_approx(far_loud.x, far_loud.y) and far_loud.y > near_quiet.y, "a far, loud source makes a round, deep blob")
 	_check(Aura.blob_size(5.0, 1.0).x > near_quiet.x, "a louder sound makes a wider blob too")
+	_check(Aura.brightness(Sounds.AURA_STRENGTHS["engine"]) >= Aura.DIMMEST, "a shallow engine blob is still bright enough to see")
+	_check(Aura.brightness(0.0) == 0.0 and Aura.brightness(0.05) < 0.5, "a blob that fades out gets dim")
 	_check(Aura.ring_share(Vector3(0.0, 0.0, 10.0)) == 1.0, "a sound straight behind glows all around")
 	_check(Aura.ring_share(Vector3(10.0, 0.0, 1.0)) == 0.0, "a sound to the side glows only on its side")
 	var aura := Aura.new()
