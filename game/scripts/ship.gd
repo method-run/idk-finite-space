@@ -22,7 +22,7 @@ var boost_acceleration := 90.0
 ## The ship's power that the afterburner has not spent, from 0 to 1. A full burn spends it in power_burn_time
 ## seconds. It refills in power_refill_time seconds, from power_refill_delay seconds after the afterburner stops.
 var power := 1.0
-var power_burn_time := 2.5
+var power_burn_time := 3.75
 var power_refill_time := 4.0
 var power_refill_delay := 0.75
 ## After the bar runs empty, the afterburner cannot burn again until the bar is this full.
@@ -37,17 +37,27 @@ var rumble := 0.0
 ## The colour of the ship's energy, its bolts, shield, flame, and ribbon: a hue on the colour wheel, from 0 to 1.
 ## The pilot sweeps it. See Energy.
 var hue := 0.0
+## How hard the laser sputters, from 0 to 1: 1 while the pilot fires with almost no power, then it fades. The
+## muzzle glows softly, and throws sparks. See World._fire().
+var sputter := 0.0
 ## The colour of the last bolt, shard, ribbon, or wall that struck the ship, and how fresh that is: 1 when it
 ## struck, falling to 0 over THREAT_MEMORY seconds. Bots defend against it.
 var threat_hue := 0.0
 var threat := 0.0
 const THREAT_MEMORY := 3.0
+## Where bolts leave the ship, for a ship of size 1.
+const MUZZLE := Vector3(0.0, -0.5, -1.5)
+## The laser sputters while its range is below this, in metres: it is not going anywhere.
+const SPUTTER_RANGE := 30.0
+## How fast the sputter's glow fades after the pilot lets go of fire, in seconds.
+const SPUTTER_FADE := 0.3
 ## True from when the bar runs empty until it is full enough to burn again.
 var exhausted := false
 ## How bright the afterburner's flame is, from 0 to 1. It follows boosting, with a short fade.
 var flame := 0.0
 var _since_boost := 0.0
 var _flame_material: ShaderMaterial
+var _sputter_material: ShaderMaterial
 
 ## The shield: a field of light on a shell around the ship. At rest it covers the front third of the ship. While
 ## the afterburner burns, it flows to the back, and when the burn stops it flows forward again.
@@ -132,6 +142,9 @@ func _move(delta: float) -> void:
 	if command.hue != 0.0:
 		set_hue(hue + command.hue * delta / Energy.SWEEP_TIME)
 	threat = move_toward(threat, 0.0, delta / THREAT_MEMORY)
+	sputter = move_toward(sputter, 0.0, delta / SPUTTER_FADE)
+	if _sputter_material != null:
+		_sputter_material.set_shader_parameter("strength", sputter * randf_range(0.35, 0.6))
 	if boosting:
 		var wanted_boost := basis * Vector3(command.thrust.x * max_speed, command.thrust.y * max_speed, -max_speed * boost_speed)
 		velocity = velocity.move_toward(wanted_boost, boost_acceleration * delta)
@@ -192,6 +205,8 @@ func set_hue(new_hue: float) -> void:
 		_flame_material.set_shader_parameter("colour", shot_colour)
 	if _shield_material != null:
 		_shield_material.set_shader_parameter("colour", shot_colour)
+	if _sputter_material != null:
+		_sputter_material.set_shader_parameter("colour", shot_colour)
 
 
 ## How far the laser reaches now: its full range times the power not spent. Borrowed power does not count, so
@@ -337,6 +352,19 @@ func _build_shape(shape_material: Material) -> void:
 	_flame_material = Looks.glow(shot_colour, 0.0)
 	flame_shape.material_override = _flame_material
 	add_child(flame_shape)
+
+	# The laser's sputter: a soft glow at the muzzle, while the pilot fires with almost no power.
+	var sputter_shape := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.6 * size
+	ball.height = 1.2 * size
+	ball.radial_segments = 12
+	ball.rings = 6
+	sputter_shape.mesh = ball
+	sputter_shape.position = MUZZLE * size
+	_sputter_material = Looks.glow(shot_colour, 0.0)
+	sputter_shape.material_override = _sputter_material
+	add_child(sputter_shape)
 
 	# The shield's shell. Its mesh is built by _draw_shield(), in the ship's own space.
 	_shield_shape.mesh = _shield_mesh

@@ -21,6 +21,8 @@ var shield := 1.0
 var shield_colour := Color.WHITE
 ## True while the afterburner is out of power and cannot burn again yet.
 var exhausted := false
+## How hard the laser sputters, from 0 to 1. See Ship.sputter. The middle of the ring glows softly, and flickers.
+var sputter := 0.0
 
 
 func _init() -> void:
@@ -34,10 +36,17 @@ func show_ship(ship: Ship) -> void:
 	shield = ship.shield
 	shield_colour = ship.shot_colour
 	exhausted = ship.exhausted
+	sputter = ship.sputter
 	queue_redraw()
 
 
 func _draw() -> void:
+	if sputter > 0.0:
+		# A soft glow: rings that fade out from the middle.
+		for i in 6:
+			var reach := RADIUS * (0.25 + 0.15 * i)
+			var glow := Color(shield_colour, sputter * randf_range(0.04, 0.08))
+			draw_circle(Vector2.ZERO, reach, glow, true, -1.0, true)
 	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 64, EXHAUSTED if exhausted else EMPTY, WIDTH, true)
 	var borrowed := minf(laser_share, power)
 	var dim := Color(shield_colour, shield_colour.a * BORROWED_DIM)

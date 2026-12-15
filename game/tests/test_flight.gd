@@ -127,8 +127,9 @@ func _test_the_afterburner() -> void:
 	_check(spool_steps > 15 and spool_steps < 30, "spooling up takes about a third of a second")
 	_steps(ship, 60)
 	_check(ship.velocity.length() > ship.max_speed * 1.5, "the afterburner pushes the ship past its top speed")
-	_check(ship.power < 0.7 and ship.power > 0.5, "the afterburner burns power")
-	_steps(ship, 120)
+	var burnt := 1.0 - 1.0 / ship.power_burn_time
+	_check(absf(ship.power - burnt) < 0.05, "the afterburner burns power: one second of %.2f s (%.2f left)" % [ship.power_burn_time, ship.power])
+	_steps(ship, int((ship.power_burn_time - 1.0) * 60.0) + 10)
 	_check(ship.exhausted and not ship.boosting, "the afterburner stops when the power runs out")
 	_check(ship.velocity.length() <= ship.max_speed * ship.boost_speed, "the ship is never faster than the afterburner's speed")
 	_steps(ship, 60)

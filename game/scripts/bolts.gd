@@ -15,6 +15,8 @@ signal body_hit(shooter: Ship, body: Body)
 signal shield_blocked(shooter: Ship, ship: Ship)
 ## A bolt with less than this share of its power left after a ribbon stops there.
 const SPENT := 0.05
+## How many sparks a sputtering laser throws each time it would fire.
+const SPARKS := 3
 
 const MOST_BOLTS := 512
 ## The length of one bolt, and its thickness.
@@ -46,6 +48,8 @@ class Bolt:
 	var piece_corner := Vector3.ZERO
 	var spin_axis := Vector3.UP
 	var spin_speed := 0.0
+	## True for a sputtering laser's sparks: they hit nothing.
+	var sparks := false
 
 	## How strong the bolt is now, from 0 to 1, from how far it has gone.
 	func strength(at_distance: float) -> float:
@@ -116,6 +120,32 @@ func fire(ship: Ship, from: Vector3) -> void:
 	bolts.append(bolt)
 
 
+## Throws a few sparks from a laser that sputters: tiny triangles of its colour that fly a little way ahead, spread
+## out, and fade. They do no damage. velocity is the ship's, so that they leave with it.
+func sparks(from: Vector3, forward: Vector3, velocity: Vector3, hue: float) -> void:
+	for i in SPARKS:
+		if bolts.size() >= MOST_BOLTS:
+			return
+		var bolt := Bolt.new()
+		bolt.shard = true
+		bolt.position = Space.wrap(from)
+		var spread := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 0.8
+		var moving := velocity + (forward + spread).normalized() * randf_range(6.0, 14.0)
+		bolt.speed = moving.length()
+		bolt.direction = moving / maxf(bolt.speed, 0.001)
+		bolt.range = bolt.speed * randf_range(0.15, 0.35)
+		bolt.damage = 0.0
+		bolt.hue = hue
+		bolt.colour = Energy.colour(hue).lightened(0.3)
+		var size := randf_range(0.08, 0.16)
+		bolt.piece = Basis(Vector3.RIGHT * size, Vector3.UP * 0.01, Vector3.BACK * size)
+		bolt.piece_corner = Vector3(-size, 0.0, -size) / 3.0
+		bolt.spin_axis = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
+		bolt.spin_speed = randf_range(10.0, 30.0)
+		bolt.sparks = true
+		bolts.append(bolt)
+
+
 ## Throws the shards of a burst: pieces is a list of triangles, each [a, b, c] from the middle of the burst, as
 ## Drone.pieces() gives them. Each flies out from the middle, spinning, at speed, to reach, doing damage at full
 ## strength.
@@ -157,6 +187,12 @@ func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
 	for bolt in bolts:
 		var move := minf(bolt.speed * delta, bolt.range - bolt.travelled)
 		var ignore: Body = bolt.shooter if bolt.travelled < SAFE_DISTANCE else null
+		if bolt.sparks:
+			bolt.position = Space.wrap(bolt.position + bolt.direction * move)
+			bolt.travelled += move
+			if bolt.travelled < bolt.range:
+				flying.append(bolt)
+			continue
 		var hit := Space.first_hit(bolt.position, bolt.direction, move, bodies, ignore)
 		for barrier: Object in barriers:
 			var ribbon: Dictionary = barrier.first_hit(bolt.position, bolt.direction, hit.distance, bolt.passed)
