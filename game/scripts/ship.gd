@@ -35,6 +35,23 @@ var exhausted := false
 var flame := 0.0
 var _since_boost := 0.0
 var _flame_material: ShaderMaterial
+
+## The shield: a cap of light over the front third of the ship, or over the back while the afterburner burns.
+## It blocks all damage that strikes it. Its charge, from 0 to 1, is the stamina times the share of the laser's
+## power that is not in flight: firing takes power from it, and it comes back as the bolts expire.
+## As it drains, it shrinks: its half angle is SHIELD_ANGLE times its charge.
+const SHIELD_ANGLE := deg_to_rad(60.0)
+## How far from the ship's centre the shell of the shield is, for a ship of size 1.
+const SHIELD_RADIUS := 2.6
+## How many of this ship's bolts are in flight. The world counts them each step.
+var bolts_in_flight := 0
+## The shield's charge, from 0 to 1.
+var shield := 1.0
+var _shield_shape := MeshInstance3D.new()
+var _shield_mesh := ArrayMesh.new()
+var _shield_material: ShaderMaterial
+## The shield as it was last drawn: its half angle in degrees, and 1 for forward or -1 for back.
+var _drawn_shield := Vector2(-1.0, 0.0)
 ## Radians per second.
 var max_turn_rate := 2.5
 var turn_acceleration := 9.0
@@ -119,11 +136,88 @@ func _burn(delta: float) -> void:
 		_flame_material.set_shader_parameter("velocity", velocity)
 
 
-## Changes the ship's colour, and its flame's.
+## Changes the ship's colour, and its flame's and its shield's.
 func set_colour(new_colour: Color) -> void:
 	super(new_colour)
 	if _flame_material != null:
 		_flame_material.set_shader_parameter("colour", Palette.shots(new_colour))
+	if _shield_material != null:
+		_shield_material.set_shader_parameter("colour", Palette.shots(new_colour))
+
+
+## How far the laser reaches now: its full range times the stamina. With no stamina, it does not fire.
+func laser_range() -> float:
+	return shot_range * stamina
+
+
+## How many bolts are in flight when the laser fires without a stop: its full power.
+func full_laser_in_flight() -> float:
+	return fire_rate * shot_range / shot_speed
+
+
+## Works out the shield's charge from the stamina and the bolts in flight, and draws it.
+func update_shield() -> void:
+	var in_flight := clampf(bolts_in_flight / full_laser_in_flight(), 0.0, 1.0)
+	shield = stamina * (1.0 - in_flight) if alive else 0.0
+	_draw_shield()
+
+
+## The way the shield faces: forward, or back while the afterburner burns.
+func shield_axis() -> Vector3:
+	return basis.z if boosting else -basis.z
+
+
+## The shield's half angle now, in radians.
+func shield_angle() -> float:
+	return SHIELD_ANGLE * shield
+
+
+## True when the shield blocks damage that comes from from_direction: the way from the ship toward where it
+## comes from.
+func shield_blocks(from_direction: Vector3) -> bool:
+	if shield < 0.01:
+		return false
+	return from_direction.normalized().angle_to(shield_axis()) <= shield_angle()
+
+
+## Builds the shield's shell again when its size or its way has changed. The mesh is shared with the
+## ship's copies, so they all change with it.
+func _draw_shield() -> void:
+	var wanted := Vector2(roundf(rad_to_deg(shield_angle())), -1.0 if boosting else 1.0)
+	if wanted == _drawn_shield:
+		return
+	_drawn_shield = wanted
+	_shield_mesh.clear_surfaces()
+	if wanted.x < 1.0:
+		return
+	var half := deg_to_rad(wanted.x)
+	var rings := 6
+	var segments := 24
+	var points := PackedVector3Array()
+	var shades := PackedColorArray()
+	for ring in rings + 1:
+		var theta := half * ring / rings
+		for segment in segments:
+			var phi := TAU * segment / segments
+			var on_shell := Vector3(sin(theta) * cos(phi), sin(theta) * sin(phi), -cos(theta) * wanted.y)
+			points.append(on_shell * SHIELD_RADIUS * size)
+			# Faint in the middle, and brighter toward the rim, as a bubble.
+			var shade := 0.15 + 0.85 * pow(float(ring) / rings, 2.0)
+			shades.append(Color(shade, shade, shade))
+	var triangles := PackedVector3Array()
+	var colours := PackedColorArray()
+	for ring in rings:
+		for segment in segments:
+			var a := ring * segments + segment
+			var b := ring * segments + (segment + 1) % segments
+			for corner in [a, a + segments, b, b, a + segments, b + segments]:
+				triangles.append(points[corner])
+				colours.append(shades[corner])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = triangles
+	arrays[Mesh.ARRAY_COLOR] = colours
+	_shield_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 
 func _respawn() -> void:
@@ -166,3 +260,10 @@ func _build_shape(shape_material: Material) -> void:
 	_flame_material = Looks.glow(Palette.shots(colour), 0.0)
 	flame_shape.material_override = _flame_material
 	add_child(flame_shape)
+
+	# The shield's shell. Its mesh is built by _draw_shield(), in the ship's own space.
+	_shield_shape.mesh = _shield_mesh
+	_shield_material = Looks.glow(Palette.shots(colour), 0.45)
+	_shield_shape.material_override = _shield_material
+	add_child(_shield_shape)
+	_draw_shield()
