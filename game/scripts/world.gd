@@ -243,7 +243,6 @@ func _arrange_screens() -> void:
 		views[i].size = rects[i].size
 		views[i].hud.set_corner(Screens.health_corner(views.size(), side_by_side, i))
 	for view in views:
-		view.hud.aura.visible = views.size() > 1
 		view.hear_in_3d(views.size() == 1)
 	var place := Screens.minimap_rect(views.size(), side_by_side, whole, MINIMAP_SIZE)
 	_minimap_panel.position = place.position
