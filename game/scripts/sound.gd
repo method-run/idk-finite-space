@@ -58,6 +58,8 @@ const DOPPLER_OCTAVES := 0.5
 const NEAR := 20.0
 ## How many sounds can play at once, in split screen.
 const MOST_AT_ONCE := 48
+## How loud an engine is while its ship only turns, pitches, or rolls, as a part of full thrust.
+const TURN_EFFORT := 0.4
 ## How much louder an engine is while its afterburner burns, in decibels.
 const AFTERBURNER_LOUDER := 4.0
 ## How fast an engine fades in and out when thrust starts and stops, in full volumes a second.
@@ -129,9 +131,26 @@ static func play_at(sound: String, point: Vector3, velocity: Vector3, views: Arr
 		board._play_3d(sound, Space.bend(point, view.ship.position, view.curve), heard)
 	else:
 		play(sound, heard["volume_db"], heard["pitch"])
-	if sound in COLOURS and source != view.ship:
+	if sound in COLOURS:
 		var key := "%s %d" % [sound, source.get_instance_id() if source != null else randi()]
-		view.hud.aura.flash(key, COLOURS[sound], direction_on_screen(view, point), heard["loudness"] * AURA_STRENGTHS[sound])
+		_show_aura(key, sound, point, velocity, views, source, AURA_STRENGTHS[sound], 0.0)
+
+
+## Shows a sound's blob on the screen of every player who hears it, other than the player who made it,
+## as strong as the sound is loud for each of them. delta is the step's length for a sound that goes on, as an
+## engine, or 0 for a short one.
+static func _show_aura(key: String, sound: String, point: Vector3, velocity: Vector3, views: Array, source: Body, strength: float, delta: float) -> void:
+	for view: PlayerView in views:
+		if view.ship == source:
+			continue
+		var heard := hearing(point, velocity, [view.ship])
+		if heard.is_empty():
+			continue
+		var direction := direction_on_screen(view, point)
+		if delta > 0.0:
+			view.hud.aura.hold(key, COLOURS[sound], direction, heard["loudness"] * strength, delta)
+		else:
+			view.hud.aura.flash(key, COLOURS[sound], direction, heard["loudness"] * strength)
 
 
 ## Keeps each ship's engine humming: louder with thrust, higher with speed, and with the blue and red shift.
@@ -218,27 +237,21 @@ func _update_engines(ships: Array, views: Array, delta: float) -> void:
 		if not _engines.has(ship):
 			_engines[ship] = _start_engine(in_3d)
 		var engine: Node = _engines[ship]
-		var thrust := clampf(ship.command.thrust.length(), 0.0, 1.0) if ship.alive else 0.0
-		if ship.boosting:
-			thrust = 1.0
-		var level: float = move_toward(_engine_levels.get(ship, 0.0), thrust, ENGINE_FADE * delta)
+		var level: float = move_toward(_engine_levels.get(ship, 0.0), engine_effort(ship), ENGINE_FADE * delta)
 		_engine_levels[ship] = level
 		var heard := hearing(ship.position, ship.velocity, listeners)
 		if level < 0.001 or heard.is_empty():
 			engine.volume_db = -80.0
 			continue
-		if ship in listeners:
-			level *= OWN_ENGINE
-		engine.volume_db = VOLUMES["engine"] + heard["volume_db"] + linear_to_db(level) + AFTERBURNER_LOUDER * ship.flame
+		var key := "engine %d" % ship.get_instance_id()
+		_show_aura(key, "engine", ship.position, ship.velocity, views, ship, level * AURA_STRENGTHS["engine"], delta)
+		var loudness := level * (OWN_ENGINE if ship in listeners else 1.0)
+		engine.volume_db = VOLUMES["engine"] + heard["volume_db"] + linear_to_db(loudness) + AFTERBURNER_LOUDER * ship.flame
 		var speed := minf(ship.velocity.length() / maxf(ship.max_speed, 0.001), ship.boost_speed)
 		engine.pitch_scale = maxf((ENGINE_PITCH + ENGINE_PITCH_AT_SPEED * speed) * heard["pitch"], 0.1)
 		var view: PlayerView = views[heard["screen"]]
 		if in_3d:
 			engine.global_position = Space.bend(ship.position, view.ship.position, view.curve)
-		if ship != view.ship:
-			var key := "engine %d" % ship.get_instance_id()
-			var strength: float = heard["loudness"] * level * AURA_STRENGTHS["engine"]
-			view.hud.aura.hold(key, COLOURS["engine"], direction_on_screen(view, ship.position), strength, delta)
 
 
 func _start_engine(in_3d: bool) -> Node:
@@ -260,3 +273,15 @@ func _stop_engines() -> void:
 		engine.queue_free()
 	_engines.clear()
 	_engine_levels.clear()
+
+
+## How hard a ship's engine works, from 0 to 1: as hard as its thrust, and softer for turning, pitching, and
+## rolling. Full while the afterburner burns. 0 for a ship that is destroyed.
+static func engine_effort(ship: Ship) -> float:
+	if not ship.alive:
+		return 0.0
+	if ship.boosting:
+		return 1.0
+	var thrust := clampf(ship.command.thrust.length(), 0.0, 1.0)
+	var turning := clampf(ship.command.turn.length(), 0.0, 1.0) * TURN_EFFORT
+	return maxf(thrust, turning)

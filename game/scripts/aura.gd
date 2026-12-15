@@ -49,6 +49,8 @@ var fov := 90.0
 ## The blobs, by key. Each one has: "direction", where its sound is seen from the camera; "colour"; and
 ## "strength", from 0 up.
 var _blobs := {}
+## The keys of the blobs drawn in the last frame.
+var _drawn: Array[String] = []
 var _material := ShaderMaterial.new()
 
 
@@ -63,7 +65,7 @@ func _init() -> void:
 ## Adds to the blob of a short sound, as a shot or an explosion. direction is where the sound is, seen from
 ## the player's camera: x to the right, y up, and z behind. strength is from 0 to 1.
 func flash(key: String, colour: Color, direction: Vector3, strength: float) -> void:
-	var blob: Dictionary = _blobs.get(key, {"strength": 0.0})
+	var blob: Dictionary = _blobs.get(key, {"strength": 0.0, "key": key})
 	blob["direction"] = direction
 	blob["colour"] = colour
 	blob["strength"] = blob["strength"] + strength
@@ -73,6 +75,11 @@ func flash(key: String, colour: Color, direction: Vector3, strength: float) -> v
 ## Keeps a blob lit for a sound that goes on, as an engine. Call it every step, with the step's length.
 func hold(key: String, colour: Color, direction: Vector3, strength: float, delta: float) -> void:
 	flash(key, colour, direction, strength * FADE * delta)
+
+
+## True when the blob with this key was drawn in the last frame, for the tests.
+func is_drawn(key: String) -> bool:
+	return key in _drawn
 
 
 ## How strong a blob is, or 0 when it is gone, for the tests.
@@ -92,10 +99,12 @@ func _process(delta: float) -> void:
 	var colours := PackedVector3Array()
 	var rings := PackedFloat32Array()
 	var aspect := size.x / maxf(size.y, 1.0)
+	_drawn.clear()
 	for blob: Dictionary in strongest.slice(0, MOST_BLOBS):
 		var shown := off_screen_share(blob["direction"], fov, aspect)
 		if shown <= 0.0:
 			continue
+		_drawn.append(blob["key"])
 		var strength := clampf(blob["strength"], 0.0, 1.0) * shown
 		var oval := blob_size(blob["direction"].length(), strength)
 		var at := edge_point(blob["direction"], size, oval.y * OUTSIDE)
