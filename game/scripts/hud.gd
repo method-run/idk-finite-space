@@ -25,12 +25,17 @@ func _ready() -> void:
 	add_child(_status)
 
 
-## Shows the player's own status. Only the first player flies with the keyboard, so only they see its help.
-func show_status(player: Ship, drones_destroyed: int, where: String, with_keyboard_help: bool) -> void:
+## Shows the player's own status, and the help for their own controller.
+## Only the first player flies with the keyboard, so only they see its help.
+func show_status(player: Ship, drones_destroyed: int, where: String) -> void:
 	var hull := "destroyed" if not player.alive else "%d%%" % roundi(player.health * 100.0)
-	var kind := Controls.connected_kind()
-	var controller := "No controller" if kind == "" else Controls.controller_help(kind)
-	var keyboard := "\n" + KEYBOARD_HELP if with_keyboard_help else ""
+	var pilot := player.pilot as PlayerPilot
+	var controller := ""
+	if pilot != null and pilot.device < 0 and pilot.with_keyboard:
+		controller = "Press any button on a controller to fly with it. More players: press A on another controller."
+	elif pilot != null and pilot.device >= 0:
+		controller = Controls.controller_help(Controls.controller_kind(Input.get_joy_name(pilot.device)), pilot.layout)
+	var keyboard := "\n" + KEYBOARD_HELP if pilot != null and pilot.with_keyboard else ""
 	_status.text = "%s\nHull %s    Drones destroyed %d\n\n%s%s" % [where, hull, drones_destroyed, controller, keyboard]
 	_red_flash.color.a = player.hit_glow * 0.25
 

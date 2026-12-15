@@ -12,4 +12,9 @@ for test in game/tests/test_*.gd; do
 		exit 1
 	}
 	echo "$output" | grep -E "FAILED|passed|failed|SCRIPT ERROR"
+	# A script error can stop checks from running at all, so it fails the test even when the checks that ran passed.
+	if echo "$output" | grep -q "SCRIPT ERROR"; then
+		echo "$name has script errors." >&2
+		exit 1
+	fi
 done

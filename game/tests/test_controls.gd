@@ -9,6 +9,9 @@ func _init() -> void:
 	_test_six_axes_layout()
 	_test_shooter_layout()
 	_test_the_left_trigger_slides_up_in_the_shooter_layout()
+	_test_each_layout_has_its_own_bindings()
+	_test_the_dead_zone()
+	_test_a_pilot_without_a_controller_does_nothing()
 	_test_controller_kinds()
 	_test_help_uses_the_names_of_the_controller()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -69,16 +72,37 @@ func _test_shooter_layout() -> void:
 
 
 func _test_the_left_trigger_slides_up_in_the_shooter_layout() -> void:
-	Controls.use_layout(Controls.Layout.SHOOTER)
-	var pilot := PlayerPilot.new()
-	Input.action_press("forward")
-	var command := pilot.read(null)
+	var held := {"forward": 1.0}
+	var strength := func(action: String) -> float: return held.get(action, 0.0)
+	var command := PlayerPilot.command_from(strength)
 	_check(is_equal_approx(command.thrust.z, -1.0), "left stick up without the trigger moves forward")
-	Input.action_press("slide_modifier")
-	command = pilot.read(null)
+	held["slide_modifier"] = 1.0
+	command = PlayerPilot.command_from(strength)
 	_check(is_equal_approx(command.thrust.y, 1.0) and is_zero_approx(command.thrust.z), "left stick up with the trigger held slides up")
-	Input.action_release("forward")
-	Input.action_release("slide_modifier")
+
+
+func _test_each_layout_has_its_own_bindings() -> void:
+	var six: Array = Controls.controller_bindings(Controls.Layout.SIX_AXES)["fire"]
+	var shooter: Array = Controls.controller_bindings(Controls.Layout.SHOOTER)["fire"]
+	var fires_on_trigger := func(bindings: Array) -> bool:
+		return bindings.any(func(input: InputEvent) -> bool:
+			return input is InputEventJoypadMotion and input.axis == JOY_AXIS_TRIGGER_RIGHT)
+	_check(not fires_on_trigger.call(six), "in six axes, the right trigger does not fire, whatever another player uses")
+	_check(fires_on_trigger.call(shooter), "in the shooter layout, the right trigger fires")
+
+
+func _test_the_dead_zone() -> void:
+	_check(Controls.axis_strength(0.15, 1.0) == 0.0, "a small push inside the dead zone does nothing")
+	_check(Controls.axis_strength(1.0, 1.0) == 1.0, "a full push is full strength")
+	_check(Controls.axis_strength(-1.0, 1.0) == 0.0, "a push the other way does nothing")
+	_check(Controls.axis_strength(-1.0, -1.0) == 1.0, "a full push toward the negative side is full strength")
+
+
+func _test_a_pilot_without_a_controller_does_nothing() -> void:
+	var pilot := PlayerPilot.new(-1, false)
+	var command := pilot.read(null)
+	_check(command.thrust == Vector3.ZERO and command.turn == Vector3.ZERO and not command.fire,
+		"a player with no controller and no keyboard does not move")
 	pilot.free()
 
 

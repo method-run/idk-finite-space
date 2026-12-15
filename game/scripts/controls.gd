@@ -5,6 +5,10 @@ extends RefCounted
 ## Godot reads every controller by button position, not by button name.
 ## So one layout works on Xbox, PlayStation, Nintendo, Steam Deck, and generic controllers.
 ## Only the names on screen change: "A" on Xbox is "Cross" on PlayStation.
+##
+## Each player has their own controller and their own layout. strength() reads one controller,
+## so that each controller drives only its own ship. Godot's input actions, from register(),
+## match every controller: the world uses them for button presses, and then asks which controller pressed.
 
 enum Layout {
 	## Every axis on its own input. Sticks slide and turn, triggers move forward and back, the D-pad rolls,
@@ -36,7 +40,13 @@ const ACTIONS := [
 	"slide_modifier", "fire", "next_layout", "next_level", "outside_view", "curve_view", "release_mouse",
 ]
 
+## The layout that new players start with.
 static var layout := Layout.SIX_AXES
+
+## The bindings being built, while _add_keyboard_and_mouse() or _add_controller() runs.
+static var _building := {}
+static var _controller_bindings := {}
+static var _keyboard_bindings := {}
 
 
 static func register() -> void:
@@ -44,8 +54,54 @@ static func register() -> void:
 		if InputMap.has_action(action):
 			InputMap.erase_action(action)
 		InputMap.add_action(action, STICK_DEADZONE)
-	_add_keyboard_and_mouse()
-	_add_controller(layout)
+	for bindings: Dictionary in [keyboard_bindings(), controller_bindings(layout)]:
+		for action: String in bindings:
+			for input: InputEvent in bindings[action]:
+				input.device = -1  # any controller
+				InputMap.action_add_event(action, input)
+
+
+## For each action, the controller inputs that do it in the chosen layout.
+static func controller_bindings(chosen: Layout) -> Dictionary:
+	if not _controller_bindings.has(chosen):
+		_building = {}
+		_add_controller(chosen)
+		_controller_bindings[chosen] = _building
+	return _controller_bindings[chosen]
+
+
+## For each action, the keys and mouse buttons that do it.
+static func keyboard_bindings() -> Dictionary:
+	if _keyboard_bindings.is_empty():
+		_building = {}
+		_add_keyboard_and_mouse()
+		_keyboard_bindings = _building
+	return _keyboard_bindings
+
+
+## How strongly one player does an action, from 0 to 1: on their own controller (device, or -1 for none)
+## in their own layout, and on the keyboard and mouse if with_keyboard is true.
+static func strength(action: String, chosen: Layout, device: int, with_keyboard: bool) -> float:
+	var strongest := 0.0
+	if device >= 0:
+		for input: InputEvent in controller_bindings(chosen).get(action, []):
+			if input is InputEventJoypadButton:
+				if Input.is_joy_button_pressed(device, input.button_index):
+					strongest = 1.0
+			elif input is InputEventJoypadMotion:
+				strongest = maxf(strongest, axis_strength(Input.get_joy_axis(device, input.axis), input.axis_value))
+	if with_keyboard:
+		for input: InputEvent in keyboard_bindings().get(action, []):
+			if input is InputEventKey and Input.is_physical_key_pressed(input.physical_keycode):
+				strongest = 1.0
+			elif input is InputEventMouseButton and Input.is_mouse_button_pressed(input.button_index):
+				strongest = 1.0
+	return strongest
+
+
+## How strongly a stick or trigger at value pushes toward direction (-1 or 1), from 0 to 1, after the dead zone.
+static func axis_strength(value: float, direction: float) -> float:
+	return clampf(inverse_lerp(STICK_DEADZONE, 1.0, value * signf(direction)), 0.0, 1.0)
 
 
 static func next_layout() -> void:
@@ -139,11 +195,11 @@ static func connected_kind() -> String:
 	return controller_kind(Input.get_joy_name(pads[0]))
 
 
-## The controls of the current layout, with the button names of the given kind of controller.
-static func controller_help(kind: String) -> String:
+## The controls of a layout, with the button names of the given kind of controller.
+static func controller_help(kind: String, chosen: Layout = layout) -> String:
 	var n: Dictionary = BUTTON_NAMES.get(kind, BUTTON_NAMES["xbox"])
-	var lines: Array[String] = ["Layout: %s (%s changes it)" % [LAYOUT_NAMES[layout], n["back"]]]
-	match layout:
+	var lines: Array[String] = ["Layout: %s (%s changes it)" % [LAYOUT_NAMES[chosen], n["back"]]]
+	match chosen:
 		Layout.SIX_AXES:
 			lines.append("  left stick slides, right stick turns")
 			lines.append("  %s forward, %s back, D-pad left and right roll" % [n["right_trigger"], n["left_trigger"]])
@@ -157,8 +213,9 @@ static func controller_help(kind: String) -> String:
 
 
 static func _add(action: String, input: InputEvent) -> void:
-	input.device = -1  # any controller
-	InputMap.action_add_event(action, input)
+	if not _building.has(action):
+		_building[action] = []
+	_building[action].append(input)
 
 
 static func _key(key: Key) -> InputEvent:
