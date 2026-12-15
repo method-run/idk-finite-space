@@ -6,6 +6,7 @@ var _failures := 0
 
 
 func _init() -> void:
+	_test_every_bound_action_is_registered()
 	_test_six_axes_layout()
 	_test_shooter_layout()
 	_test_the_left_trigger_slides_up_in_the_shooter_layout()
@@ -122,3 +123,11 @@ func _test_help_uses_the_names_of_the_controller() -> void:
 	_check(help.contains("R2 forward") and help.contains("R1 fires") and help.contains("D-pad up"), "the help uses PlayStation names for a PlayStation controller")
 	help = Controls.controller_help("xbox")
 	_check(help.contains("RT forward") and help.contains("RB fires"), "the help uses Xbox names for an Xbox controller")
+
+
+func _test_every_bound_action_is_registered() -> void:
+	var bound: Array = Controls.keyboard_bindings().keys()
+	for chosen in Controls.Layout.values():
+		bound.append_array(Controls.controller_bindings(chosen).keys())
+	for action: String in bound:
+		_check(action in Controls.ACTIONS, "the action %s is registered" % action)

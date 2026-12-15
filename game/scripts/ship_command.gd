@@ -7,3 +7,5 @@ var thrust := Vector3.ZERO
 ## Each axis is -1 to 1: x pitches the nose up, y turns left, z rolls left.
 var turn := Vector3.ZERO
 var fire := false
+## True while the pilot holds the afterburner.
+var boost := false

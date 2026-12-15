@@ -10,6 +10,10 @@ extends SubViewportContainer
 const CURVE_CHANGE_TIME := 0.8
 
 ## The player that this view is for, from 0 to 3.
+## The cockpit camera's field of view, in degrees, and how much wider it is while the afterburner burns.
+const COCKPIT_FOV := 90.0
+const AFTERBURNER_FOV := 12.0
+
 var viewer := 0
 var ship: Ship
 var images: Images
@@ -34,7 +38,7 @@ func _init(for_viewer: int, for_ship: Ship) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_viewport)
 
-	_cockpit_camera.fov = 90.0
+	_cockpit_camera.fov = COCKPIT_FOV
 	_cockpit_camera.far = 4000.0
 	_cockpit_camera.cull_mask = Images.layer_of(viewer)
 	_viewport.add_child(_cockpit_camera)
@@ -96,6 +100,9 @@ func update(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("noodle_velocity_%d" % viewer, ship.velocity)
 	images.update(ship.position)
 	_cockpit_camera.transform = Transform3D(ship.basis.orthonormalized(), ship.position)
+	# The view widens while the afterburner burns, for a feel of speed.
+	_cockpit_camera.fov = COCKPIT_FOV + AFTERBURNER_FOV * ship.flame
+	hud.aura.fov = camera().fov
 	if _outside_camera.current:
 		_place_outside_camera()
 

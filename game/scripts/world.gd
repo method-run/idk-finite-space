@@ -480,6 +480,7 @@ func _add_ship(at: Vector3, colour: Color, shot_colour: Color, pilot: Pilot, siz
 		ship.basis = Basis.looking_at(Vector3.UP, Vector3.LEFT)
 	ship.add_child(pilot)
 	ship.respawn_place = respawn_place.bind(ship)
+	ship.afterburner_lit.connect(func() -> void: Sounds.play_at("afterburner", ship.position, ship.velocity, views, ship))
 	if not pilot is BotPilot:
 		_add_beacon(ship)
 	_add_body(ship)

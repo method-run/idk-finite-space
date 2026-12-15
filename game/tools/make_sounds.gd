@@ -19,6 +19,7 @@ func _init() -> void:
 	_save("res://sounds/engine_1.wav", _low_hum())
 	_save("res://sounds/engine_2.wav", _buzz())
 	_save("res://sounds/engine_3.wav", _beating_drone())
+	_save("res://sounds/afterburner.wav", _whoosh())
 	quit()
 
 
@@ -70,6 +71,22 @@ func _buzz() -> PackedFloat32Array:
 ## Engine 3: two close tones that beat against each other, once a second, with a quiet high part.
 func _beating_drone() -> PackedFloat32Array:
 	return _hum([[60, 1.0], [61, 0.9], [120, 0.35], [181, 0.15], [362, 0.05]], 3, 0.08)
+
+
+## The afterburner lighting: a burst of rushing noise that brightens and fades, over a low rumble.
+func _whoosh() -> PackedFloat32Array:
+	var out := _silence(0.8)
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 7  # the same whoosh every time
+	var low := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		# A filter that lets more of the high noise through as the burst grows, then less as it fades.
+		var brightness := 0.04 + 0.25 * sin(PI * clampf(t / 0.8, 0.0, 1.0))
+		low += (noise.randf_range(-1.0, 1.0) - low) * brightness
+		var envelope := minf(t / 0.05, 1.0) * exp(-maxf(t - 0.1, 0.0) / 0.22)
+		out[i] = (low * 2.0 + 0.5 * sin(TAU * 70.0 * t)) * envelope
+	return out
 
 
 ## One second of hum. parts are [hertz, loudness] pairs. It pulses pulse_hertz times a second, by pulse_depth.

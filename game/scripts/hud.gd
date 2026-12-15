@@ -6,11 +6,16 @@ extends CanvasLayer
 ## When the player hits a ship or a drone, a tiny health bar shows under it on this player's screen for a moment.
 
 const KEYBOARD_HELP := """Keyboard: W A S D move, Space up, Shift down, Q E roll
-  click to turn with the mouse, click or F to fire
+  click to turn with the mouse, click or F to fire, right-click or Ctrl for the afterburner
   Tab outside view, C curved or flat view, F1 changes the controller layout, Esc menu"""
 
 const MARGIN := 16.0
 const HEALTH_SIZE := Vector2(180.0, 10.0)
+## The afterburner's stamina bar: slim, under the health bar. It is red while the afterburner is out of stamina
+## and cannot burn again yet.
+const STAMINA_SIZE := Vector2(180.0, 3.0)
+const STAMINA_COLOUR := Color(0.8, 0.9, 1.0)
+const STAMINA_EMPTY := Color(1.0, 0.3, 0.25)
 ## How long a hit bar shows under a ship that this player hit, in seconds. It fades in the last half second.
 const HIT_BAR_TIME := 2.0
 const HIT_BAR_SIZE := Vector2(40.0, 4.0)
@@ -22,8 +27,12 @@ const BAR_BACK := Color(0.0, 0.0, 0.0, 0.55)
 var aura := Aura.new()
 var _red_flash := ColorRect.new()
 var _corner := VBoxContainer.new()
+## The health bar and, under it, the afterburner's stamina bar.
+var _bars := VBoxContainer.new()
 var _health_back := ColorRect.new()
 var _health_fill := ColorRect.new()
+var _stamina_back := ColorRect.new()
+var _stamina_fill := ColorRect.new()
 var _counts := Label.new()
 var _status := Label.new()
 ## The bodies that this player hit lately, and the seconds left to show each one's bar.
@@ -50,7 +59,13 @@ func _ready() -> void:
 	_health_back.color = BAR_BACK
 	_health_back.custom_minimum_size = HEALTH_SIZE
 	_health_back.add_child(_health_fill)
-	_corner.add_child(_health_back)
+	_stamina_back.color = BAR_BACK
+	_stamina_back.custom_minimum_size = STAMINA_SIZE
+	_stamina_back.add_child(_stamina_fill)
+	_bars.add_theme_constant_override("separation", 3)
+	_bars.add_child(_health_back)
+	_bars.add_child(_stamina_back)
+	_corner.add_child(_bars)
 	_counts.add_theme_font_size_override("font_size", 18)
 	_corner.add_child(_counts)
 	_status.add_theme_font_size_override("font_size", 13)
@@ -72,9 +87,12 @@ func set_corner(corner: Control.LayoutPreset) -> void:
 	_corner.alignment = BoxContainer.ALIGNMENT_END if bottom else BoxContainer.ALIGNMENT_BEGIN
 	for label: Label in [_counts, _status]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
-	_health_back.size_flags_horizontal = Control.SIZE_SHRINK_END if right else Control.SIZE_SHRINK_BEGIN
-	# The health bar is nearest the corner: at the top in a top corner, at the bottom in a bottom corner.
-	_corner.move_child(_health_back, _corner.get_child_count() - 1 if bottom else 0)
+	for bar in [_bars, _health_back, _stamina_back]:
+		bar.size_flags_horizontal = Control.SIZE_SHRINK_END if right else Control.SIZE_SHRINK_BEGIN
+	# The bars are nearest the corner: at the top in a top corner, at the bottom in a bottom corner.
+	# The health bar is nearest of all, with the stamina bar on its inner side.
+	_corner.move_child(_bars, _corner.get_child_count() - 1 if bottom else 0)
+	_bars.move_child(_health_back, 1 if bottom else 0)
 	_corner.move_child(_status, 0 if bottom else _corner.get_child_count() - 1)
 
 
@@ -83,6 +101,8 @@ func show_status(player: Ship, seat: Seat, where: String) -> void:
 	var colour := player.colour
 	_health_fill.color = colour
 	_health_fill.size = Vector2(HEALTH_SIZE.x * clampf(player.health, 0.0, 1.0) if player.alive else 0.0, HEALTH_SIZE.y)
+	_stamina_fill.color = STAMINA_EMPTY if player.exhausted else STAMINA_COLOUR
+	_stamina_fill.size = Vector2(STAMINA_SIZE.x * clampf(player.stamina, 0.0, 1.0) if player.alive else 0.0, STAMINA_SIZE.y)
 	_counts.add_theme_color_override("font_color", colour)
 	_counts.text = "Kills %d    Drones %d" % [seat.kills, seat.drones]
 	var lines: Array[String] = []
