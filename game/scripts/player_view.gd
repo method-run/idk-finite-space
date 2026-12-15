@@ -58,6 +58,11 @@ func draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
 
 
 ## The camera that draws this view now.
+## Lets this view's camera hear 3D sound, with one player. In split screen, sounds are not panned.
+func hear_in_3d(on: bool) -> void:
+	_viewport.audio_listener_enable_3d = on
+
+
 func camera() -> Camera3D:
 	return _outside_camera if _outside_camera.current else _cockpit_camera
 

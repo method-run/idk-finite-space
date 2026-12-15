@@ -33,6 +33,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if seat == null:
 		return
 	get_viewport().set_input_as_handled()
+	_click(event)
 	if _credits.visible:
 		_handle_credits(event)
 	elif seat == Seat.all[0]:
@@ -57,6 +58,7 @@ func _seat_of_event(event: InputEvent) -> Seat:
 		return Seat.all[0]
 	if event.button_index == JOY_BUTTON_A:
 		Seat.join(event.device)
+		Sounds.play("join")
 		_show()
 	return null
 
@@ -113,7 +115,20 @@ func _change(row: String, direction: int) -> void:
 			Seat.all[0].colour = Seat.next_free_colour(Seat.all[0].colour, direction)
 
 
+## Clicks for a press that does something on this screen. Begin plays its own sound.
+func _click(event: InputEvent) -> void:
+	var begins := event.is_action_pressed("menu") and not event is InputEventKey
+	begins = begins or (event.is_action_pressed("menu_accept") and ROWS[_row] == "begin" and not _credits.visible)
+	if begins:
+		return
+	for action in ["menu", "menu_back", "menu_up", "menu_down", "menu_left", "menu_right", "menu_accept"]:
+		if event.is_action_pressed(action):
+			Sounds.play("click")
+			return
+
+
 func _begin() -> void:
+	Sounds.play("begin")
 	Seat.reset_scores()
 	get_tree().change_scene_to_file("res://world.tscn")
 

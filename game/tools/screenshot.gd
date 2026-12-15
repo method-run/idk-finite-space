@@ -6,6 +6,8 @@ extends SceneTree
 ##   sh scripts/godot.sh --path game -s tools/screenshot.gd -- <file.png> [players] [stacked] [level] [frames] [outside]
 ## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the start screen's credits,
 ## 4 shows the first player as having hit every drone, half its health gone. 5 flies the first player forward at full speed.
+## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
+## to the left, louder for each next player.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
@@ -65,6 +67,13 @@ func _process(_delta: float) -> bool:
 			var ship: Ship = _world.players[0]
 			ship.pilot = ForwardPilot.new()
 			ship.add_child(ship.pilot)
+		if _view_option == 6:
+			for i in _world.views.size():
+				var aura: Aura = _world.views[i].hud.aura
+				var loud := 0.4 + 0.2 * i
+				aura.hold(Sounds.COLOURS["laser"], Vector3(1.0, 0.0, 0.0), loud, 1.0 / 60.0)
+				aura.hold(Sounds.COLOURS["ship_explosion"], Vector3(0.0, 1.0, 0.0), loud, 1.0 / 60.0)
+				aura.hold(Sounds.COLOURS["engine"], Vector3(-1.0, -0.3, 0.0), loud, 1.0 / 60.0)
 		if _view_option == 4 and _frames == 20:
 			for body: Body in _world.bodies:
 				if body is Drone and body.alive:

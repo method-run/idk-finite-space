@@ -18,6 +18,8 @@ const HIT_BAR_SIZE := Vector2(40.0, 4.0)
 const HIT_BAR_DROP := 6.0
 const BAR_BACK := Color(0.0, 0.0, 0.0, 0.55)
 
+## In split screen, the glow on the edges of the screen that shows where sounds come from.
+var aura := Aura.new()
 var _red_flash := ColorRect.new()
 var _corner := VBoxContainer.new()
 var _health_back := ColorRect.new()
@@ -31,6 +33,7 @@ var _corner_preset := Control.PRESET_TOP_LEFT
 
 
 func _ready() -> void:
+	add_child(aura)
 	_red_flash.color = Color(1.0, 0.0, 0.0, 0.0)
 	_red_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_red_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE

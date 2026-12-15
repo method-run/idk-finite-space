@@ -25,6 +25,7 @@ func _process(_delta: float) -> bool:
 
 
 func _run() -> void:
+	_check(root.get_node_or_null("Sound") is Sounds, "the sound player runs, so sounds go on across scenes")
 	_test_the_first_player_takes_the_first_controller()
 	_test_a_to_join()
 	_test_each_controller_drives_its_own_player()
@@ -34,6 +35,7 @@ func _run() -> void:
 	_test_players_have_different_colours()
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
+	_test_sounds_in_split_screen()
 	await _test_a_player_drops_out()
 	_test_the_credits_have_the_godot_notice()
 	_test_kills_count_ships()
@@ -207,3 +209,18 @@ func _test_a_ship_comes_back_away_from_others() -> void:
 			nearest = minf(nearest, Space.offset(place, other.position).length())
 	_check(nearest > 20.0, "a ship comes back at least 20 m from every other ship (%.0f m)" % nearest)
 	_check(Space.wrap(place).is_equal_approx(place), "a ship comes back inside the level")
+
+
+func _test_sounds_in_split_screen() -> void:
+	var board := root.get_node("Sound") as Sounds
+	Sounds.update_engines(_world.ships, _world.views, 1.0 / 60.0)
+	_check(board._engines.size() == _world.ships.size(), "every ship has an engine sound")
+	_check(not board._engines_in_3d, "in split screen, sounds are not 3D")
+	var view: PlayerView = _world.views[1]
+	var right_of_them := view.ship.position + view.camera().global_basis.x * 2.0
+	var before := view.hud.aura.edge(Aura.RIGHT)
+	Sounds.play_at("ship_explosion", right_of_them, Vector3.ZERO, _world.views)
+	_check(view.hud.aura.edge(Aura.RIGHT).x > before.x + 0.5, "an explosion next to a player glows on the edge of their screen that faces it")
+	before = view.hud.aura.edge(Aura.RIGHT)
+	Sounds.play_at("laser", view.ship.position, Vector3.ZERO, _world.views, view.ship)
+	_check(view.hud.aura.edge(Aura.RIGHT) == before, "a player's own shots do not glow")
