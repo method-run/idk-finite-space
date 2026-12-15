@@ -1,7 +1,9 @@
 class_name HueWalls
 extends Node3D
-## Walls of light across the long axis of a noodle, with round holes, for testing how ships and bolts meet energy
-## of a colour. A wall works as an opaque ribbon of its colour (see Ribbons):
+## Walls of light across the long axis of a noodle, for testing how ships and bolts meet energy of a colour. Each
+## wall covers half of the noodle's width, and leaves the other half open: a vertical wall covers half of z, from
+## floor to ceiling, and a horizontal wall covers half of x. A wall works as an opaque ribbon of its colour (see
+## Ribbons):
 ## - A ship's shield is held back by the share that the wall's colour blocks. A wall of the shield's colour stops
 ##   it, and the shield keeps the hull off it.
 ## - A ship's hull goes through, bogged down, and takes the share of damage that the shield does not block.
@@ -10,32 +12,30 @@ extends Node3D
 ## A wall hurt a ship. No one counts as its shooter.
 signal body_destroyed(shooter: Ship, body: Body)
 
-## How big a hole is: wide enough for many ships side by side.
-const HOLE_RADIUS := 17.0
-## How finely a wall is cut into squares to draw it, in metres. Big squares are cheap to draw: the ring around
-## each hole hides their steps there.
+## How finely a wall is cut into squares to draw it, in metres, so that it bends smoothly in the curved view.
 const CELL := 4.0
-## How bright the sheet is, against the rims of its holes, and how opaque: it hides most of what is behind it.
+## How bright the sheet is, against the bright rims along its open edges, and how opaque.
 const FILL := 0.45
 const FILL_OPACITY := 1.0
-## How wide the bright rim around a hole is, in metres, and how many pieces make its circle.
+## How wide the bright rim along each open edge is, in metres.
 const RIM := 1.6
-const RIM_SEGMENTS := 48
 
 
 class Wall:
 	## Where the wall crosses the long axis.
 	var y := 0.0
 	var hue := 0.0
-	## The middle of each hole, across the noodle: x and z.
-	var holes: Array[Vector2] = []
+	## The short axis along which the wall covers only part of the noodle: 0 (x) for a horizontal wall, 2 (z) for a
+	## vertical one. Along the other short axis, it covers the whole noodle.
+	var across := 2
+	## The middle of the part that it covers, and half its width, along that axis.
+	var middle := 0.0
+	var half_width := 0.0
 
-	## True when a point across the noodle is in a hole.
-	func in_hole(x: float, z: float) -> bool:
-		for hole in holes:
-			if Space.offset(Vector3(hole.x, 0.0, hole.y), Vector3(x, 0.0, z)).length() < HOLE_RADIUS:
-				return true
-		return false
+	## True when the wall covers a point across the noodle.
+	func covers(x: float, z: float) -> bool:
+		var at := x if across == 0 else z
+		return absf(Space.offset(Vector3(middle, 0.0, 0.0), Vector3(at, 0.0, 0.0)).x) < half_width
 
 
 var walls: Array[Wall] = []
@@ -49,12 +49,15 @@ func _init() -> void:
 	add_child(drawing)
 
 
-## Adds a wall where the noodle's long axis is at y, of a hue, with holes at points across the noodle.
-func add(y: float, hue: float, holes: Array[Vector2]) -> void:
+## Adds a wall where the noodle's long axis is at y, of a hue. It covers the part of the noodle within half_width of
+## middle along the short axis across, and all of the other short axis.
+func add(y: float, hue: float, across: int, middle: float, half_width: float) -> void:
 	var wall := Wall.new()
 	wall.y = y
 	wall.hue = hue
-	wall.holes = holes
+	wall.across = across
+	wall.middle = middle
+	wall.half_width = half_width
 	walls.append(wall)
 	_build()
 
@@ -67,7 +70,7 @@ func step(delta: float, ships: Array[Ship]) -> void:
 			continue
 		for wall in walls:
 			var to_wall := Space.offset(ship.position, Vector3(ship.position.x, wall.y, ship.position.z)).y
-			if absf(to_wall) >= ship.radius or wall.in_hole(ship.position.x, ship.position.z):
+			if absf(to_wall) >= ship.radius or not wall.covers(ship.position.x, ship.position.z):
 				continue
 			_strike(ship, wall, Vector3(0.0, to_wall, 0.0), delta)
 
@@ -105,51 +108,36 @@ func first_hit(origin: Vector3, direction: Vector3, max_range: float, passed: Ar
 		if distance < 0.0 or distance > max_range or (not hit.is_empty() and distance >= hit["distance"]):
 			continue
 		var at := Space.wrap(origin + direction * distance)
-		if wall.in_hole(at.x, at.z):
+		if not wall.covers(at.x, at.z):
 			continue
 		hit = {"distance": distance, "strand": wall, "hue": wall.hue, "brightness": 1.0}
 	return hit
 
 
-## Builds the walls' picture: a dim sheet of each wall's colour, and a bright round rim around each hole, so that
-## the holes show. The rim covers the sheet's stepped edge.
+## Builds the walls' picture: a sheet of each wall's colour, and a bright rim along each of its two open edges.
 func _build() -> void:
 	var points := PackedVector3Array()
 	var shades := PackedColorArray()
 	var half := Space.size / 2.0
 	for wall in walls:
 		var colour := Energy.colour(wall.hue)
-		var x := -half.x
-		while x < half.x - 0.001:
-			var z := -half.z
-			while z < half.z - 0.001:
-				var a := Vector3(x, wall.y, z)
-				var b := Vector3(x + CELL, wall.y, z)
-				var c := Vector3(x, wall.y, z + CELL)
-				var d := Vector3(x + CELL, wall.y, z + CELL)
-				# The squares stay back from the rim, so that their steps do not show over it. A ring of the
-				# sheet's colour fills the gap.
-				var open := false
-				for corner: Vector3 in [a, b, c, d]:
-					open = open or _near_hole(wall, corner, HOLE_RADIUS + RIM)
-				if not open:
-					_add_quad(points, shades, a, b, c, d, Color(colour * FILL, FILL_OPACITY))
-				z += CELL
-			x += CELL
-		for hole in wall.holes:
-			var centre := Vector3(hole.x, wall.y, hole.y)
-			for i in RIM_SEGMENTS:
-				var from := TAU * i / RIM_SEGMENTS
-				var to := TAU * (i + 1) / RIM_SEGMENTS
-				var inner_from := centre + HOLE_RADIUS * Vector3(cos(from), 0.0, sin(from))
-				var inner_to := centre + HOLE_RADIUS * Vector3(cos(to), 0.0, sin(to))
-				var outer_from := centre + (HOLE_RADIUS + RIM) * Vector3(cos(from), 0.0, sin(from))
-				var outer_to := centre + (HOLE_RADIUS + RIM) * Vector3(cos(to), 0.0, sin(to))
-				_add_quad(points, shades, inner_from, inner_to, outer_from, outer_to, colour)
-				var apron := HOLE_RADIUS + RIM + CELL * 1.5
-				var apron_from := centre + apron * Vector3(cos(from), 0.0, sin(from))
-				var apron_to := centre + apron * Vector3(cos(to), 0.0, sin(to))
-				_add_quad(points, shades, outer_from, outer_to, apron_from, apron_to, Color(colour * FILL, FILL_OPACITY))
+		var along := 2 - wall.across  # the other short axis, which the wall covers whole
+		var from := wall.middle - wall.half_width
+		var to := wall.middle + wall.half_width
+		# Where the strips across the wall start and end: a rim at each open edge, and sheet between.
+		var cuts: Array[float] = [from, from + RIM]
+		var u := from + RIM + CELL
+		while u < to - RIM - 0.001:
+			cuts.append(u)
+			u += CELL
+		cuts.append_array([to - RIM, to])
+		for i in cuts.size() - 1:
+			var shade := colour if i == 0 or i == cuts.size() - 2 else Color(colour * FILL, FILL_OPACITY)
+			var v := -half[along]
+			while v < half[along] - 0.001:
+				var next_v := minf(v + CELL, half[along])
+				_add_quad(points, shades, _point(wall, cuts[i], v), _point(wall, cuts[i + 1], v), _point(wall, cuts[i], next_v), _point(wall, cuts[i + 1], next_v), shade)
+				v = next_v
 	var mesh := ArrayMesh.new()
 	if not points.is_empty():
 		var arrays := []
@@ -160,12 +148,9 @@ func _build() -> void:
 	drawing.mesh = mesh
 
 
-## True when a point of a wall is within reach of the middle of one of its holes.
-func _near_hole(wall: Wall, point: Vector3, reach: float) -> bool:
-	for hole in wall.holes:
-		if Space.offset(Vector3(hole.x, 0.0, hole.y), Vector3(point.x, 0.0, point.z)).length() < reach:
-			return true
-	return false
+## A point of a wall: u along the axis that it covers part of, and v along the one that it covers whole.
+static func _point(wall: Wall, u: float, v: float) -> Vector3:
+	return Vector3(u, wall.y, v) if wall.across == 0 else Vector3(v, wall.y, u)
 
 
 func _add_quad(points: PackedVector3Array, shades: PackedColorArray, a: Vector3, b: Vector3, c: Vector3, d: Vector3, shade: Color) -> void:
