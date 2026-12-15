@@ -144,7 +144,11 @@ func _test_shards_hurt_and_shields_block_them_by_colour() -> void:
 		ship.set_hue(0.6)
 		ship.update_shield()
 		var bolts := Bolts.new()
+		# The drone is turned so that one face points straight at the ship.
 		var drone := Drone.new()
+		var face: Array = drone.pieces()[0]
+		var out: Vector3 = ((face[0] + face[1] + face[2]) / 3.0).normalized()
+		drone.basis = Basis(Quaternion(out, Vector3.FORWARD))
 		bolts.spray(Vector3(0.0, 0.0, 6.0), 0.6 + apart, drone.pieces(), Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
 		drone.free()
 		var bodies: Array[Body] = [ship]
@@ -169,7 +173,7 @@ func _test_a_drone_is_a_d20() -> void:
 		outward = outward and (b - a).cross(c - a).dot(a + b + c) > 0.0 and is_equal_approx(a.length(), 4.0)
 	_check(outward, "every face of a drone faces out, with its corners on the ball")
 	var drone := Drone.new()
-	_check(drone.pieces().size() == 80, "a drone bursts into 80 shards, four for each face")
+	_check(drone.pieces().size() == 20, "a drone bursts into its 20 faces")
 	drone.free()
 
 

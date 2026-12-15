@@ -4,8 +4,8 @@ extends Body
 ##
 ## It is a d20, an icosahedron, that tumbles slowly. Its colour sweeps slowly around the colour wheel. When a ship comes near, it ticks like a Geiger counter, faster
 ## the nearer the ship. When a ship comes too near, it dings, goes silent for a moment, and bursts. It bursts too
-## when shots destroy it, which takes only a few: it pops like a balloon. A burst breaks its skin into shards: each
-## face splits into four triangles, which fly out and spin, in its last colour.
+## when shots destroy it, which takes only a few: it pops like a balloon. A burst breaks it into its 20 faces,
+## which fly out and spin, in its last colour.
 ##
 ## Ships bounce off drones. A drone is heavy, as heavy as it is big, so a ship moves it only a little.
 
@@ -31,10 +31,10 @@ const FUSE := 0.5
 ## How fast a drone that a ship pushed slows down, each second.
 const DRIFT_DAMPING := 0.4
 ## The shards of a burst: how fast they fly, how far they go, and the damage each does to a ship at full strength.
-## Their strength falls to nothing over their reach. There are 80: four for each face.
+## Their strength falls to nothing over their reach. There are 20, one for each face.
 const SHARD_SPEED := 50.0
 const SHARD_REACH := 25.0
-const SHARD_DAMAGE := 0.12
+const SHARD_DAMAGE := 0.3
 ## How fast a drone tumbles, in turns a second.
 const TUMBLE := 0.05
 
@@ -153,18 +153,11 @@ static func bump(ship: Ship, drone: Drone) -> bool:
 	return true
 
 
-## The triangles of the drone's skin as it is turned now, each [a, b, c] from its middle: each face of the d20
-## split into four.
+## The faces of the drone as it is turned now, each [a, b, c] from its middle.
 func pieces() -> Array:
 	var out := []
 	for face in faces(radius):
-		var a: Vector3 = basis * face[0]
-		var b: Vector3 = basis * face[1]
-		var c: Vector3 = basis * face[2]
-		var ab := (a + b) / 2.0
-		var bc := (b + c) / 2.0
-		var ca := (c + a) / 2.0
-		out.append_array([[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]])
+		out.append([basis * face[0], basis * face[1], basis * face[2]])
 	return out
 
 

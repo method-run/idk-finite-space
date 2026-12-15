@@ -213,6 +213,12 @@ func _draw() -> void:
 		_multimesh.set_instance_color(i, bolt.colour)
 		_multimesh.set_instance_custom_data(i, Color(bolt.strength(bolt.travelled), bolt.travelled, 0.0, 0.0))
 	_multimesh.visible_instance_count = count
+	if shards == 0:
+		# One shard of no strength, drawn as black, which adds nothing: so the shards' shader is always ready, and
+		# the first burst does not stall while it is made.
+		_shards.set_instance_transform(0, Transform3D(Basis.IDENTITY * 0.01, Vector3.ZERO))
+		_shards.set_instance_custom_data(0, Color(0.0, 0.0, 0.0, 0.0))
+		shards = 1
 	_shards.visible_instance_count = shards
 
 
