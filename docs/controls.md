@@ -24,7 +24,7 @@ Every motion has its own input, and both thumbs stay on the sticks. This is the 
 | Back | LT | L2 |
 | Fire | RB | R1 |
 | Fire (later: second weapon) | LB | L1 |
-| Roll left, right | D-pad left, right | D-pad left, right |
+| Roll left, right | X, B | Square, Circle |
 
 ## Shooter
 
@@ -35,7 +35,7 @@ This layout is like a first-person shooter. Your right thumb stays on the aim st
 | Move forward, back, left, right | Left stick | Left stick |
 | Slide up and down | Hold LT, and push the left stick up or down | Hold L2, and push the left stick up or down |
 | Turn and pitch | Right stick | Right stick |
-| Roll left, right | LB, RB, or D-pad left, right | L1, R1, or D-pad left, right |
+| Roll left, right | LB, RB, or X, B | L1, R1, or Square, Circle |
 | Fire | RT, or A | R2, or Cross |
 
 ## In both layouts
@@ -77,7 +77,7 @@ Godot knows most controllers from a shared list of controller mappings. A contro
 <details>
 <summary>Why it works this way</summary>
 
-**Six axes** started as the layout that the project owner asked for: each of the six motions has its own input, and the analog triggers give a variable speed forward and back. At first it fired with the bottom face button, so the right thumb left the aim stick to fire. Now the bumpers fire and the D-pad rolls. Weapons on the index fingers, with both thumbs on the sticks, is what players of Overload describe for its gamepad default. Roll moved to the D-pad, not slide, because slide is the main way to dodge: it must be analog and always under the thumb. The cost is that you can not roll and slide at the same time.
+**Six axes** started as the layout that the project owner asked for: each of the six motions has its own input, and the analog triggers give a variable speed forward and back. At first it fired with the bottom face button, so the right thumb left the aim stick to fire. Then the bumpers fired and the D-pad rolled; now the left and right face buttons roll. Weapons on the index fingers, with both thumbs on the sticks, is what players of Overload describe for its gamepad default. Roll moved to the D-pad, not slide, because slide is the main way to dodge: it must be analog and always under the thumb. On the D-pad, the cost was that you could not roll and slide at the same time. On the face buttons, the cost is that you can not roll and turn at the same time.
 
 **Shooter** fixes that weak point. The right trigger fires, so you aim and fire at the same time. To fit six motions on fewer inputs, it uses a "slide modifier", as the Descent games do on the keyboard: hold the left trigger, and the left stick slides up and down instead of forward and back.
 
