@@ -22,10 +22,15 @@ export_preset Linux "$build/linux/finite-space.x86_64"
 export_preset Windows "$build/windows/finite-space.exe"
 export_preset macOS "$build/macos/finite-space.zip"
 
-cp "$root/LICENSE" "$root/LICENSING.md" "$build/linux/"
-cp "$root/LICENSE" "$root/LICENSING.md" "$build/windows/"
+# Each build has the game's licences, and Godot's licence and the licences of the libraries inside Godot,
+# which Godot's licence asks every game to include. The game's Credits show them too.
+for system in linux windows; do
+	cp "$root/LICENSE" "$root/LICENSING.md" "$build/$system/"
+	cp -r "$root/licenses" "$build/$system/"
+done
 (cd "$build/linux" && zip -qr "$build/finite-space-linux.zip" .)
 (cd "$build/windows" && zip -qr "$build/finite-space-windows.zip" .)
-# Godot already zips the macOS app.
+# Godot already zips the macOS app. The licences go next to the app in the zip.
 mv "$build/macos/finite-space.zip" "$build/finite-space-macos.zip"
+(cd "$root" && zip -qr "$build/finite-space-macos.zip" LICENSE LICENSING.md licenses)
 ls -l "$build"/*.zip

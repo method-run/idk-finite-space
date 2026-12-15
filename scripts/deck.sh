@@ -26,12 +26,13 @@ sh "$here/godot.sh" --headless --path "$root/game" --export-release Linux "$out/
 	| grep -E "ERROR" || true
 [ -x "$out/finite-space.x86_64" ] || { echo "The Linux export made no game file." >&2; exit 1; }
 cp "$root/LICENSE" "$root/LICENSING.md" "$out/"
+cp -r "$root/licenses" "$out/"
 
 echo "== Copying to $target:~/$folder"
 ssh $ssh_options "$target" "mkdir -p ~/$folder" || {
 	echo "Can not reach the Deck at $deck. Is it awake, on the same Wi-Fi, with SSH on?" >&2
 	exit 1
 }
-scp $ssh_options -q "$out"/* "$target:~/$folder/"
+scp $ssh_options -q -r "$out"/* "$target:~/$folder/"
 ssh $ssh_options "$target" "ls -l ~/$folder"
 echo "Done. Start Finite Space from Game Mode."

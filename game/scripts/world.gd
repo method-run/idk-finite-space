@@ -38,8 +38,12 @@ var views: Array[PlayerView] = []
 var player: Ship:
 	get:
 		return players[0]
-## 2 players are side by side when this is true, and stacked when it is false.
-var side_by_side := true
+## 2 players are side by side when this is true, and stacked when it is false. Any player can change it in their menu.
+var side_by_side: bool:
+	get:
+		return Seat.side_by_side
+	set(value):
+		Seat.side_by_side = value
 
 var _bolts := Bolts.new()
 var _minimap: Minimap
@@ -76,13 +80,16 @@ func _ready() -> void:
 	else:
 		_add_markers()
 
-	add_player(PlayerPilot.new(-1, true))
+	Seat.ensure_first()
+	for seat in Seat.all:
+		add_player(seat)
+	Input.joy_connection_changed.connect(_on_controller_connection)
 
 	var bot_pilot := BotPilot.new()
 	bot_pilot.targets = players
 	_bot_pilot = bot_pilot
 	var bot_start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
-	var bot := _add_ship(bot_start, Color(1.0, 0.25, 0.3), Color(1.0, 0.3, 0.3), bot_pilot, BOT_SIZE)
+	var bot := _add_ship(bot_start, Palette.BOT, Palette.BOT_SHOTS, bot_pilot, BOT_SIZE)
 	bot.max_speed = 18.0
 	bot.max_turn_rate = 1.2
 	bot.damage_per_second = 0.05
@@ -101,26 +108,75 @@ func _ready() -> void:
 	_arrange_screens()
 
 
-## Adds a player with their own ship and their own part of the screen. Returns the new ship,
-## or null when there are already Screens.MOST_PLAYERS players.
-func add_player(pilot: Pilot) -> Ship:
+## Adds the player of seat, with their own ship and their own part of the screen. A test can give another pilot.
+## Returns the new ship, or null when there are already Screens.MOST_PLAYERS players.
+func add_player(seat: Seat, pilot: Pilot = null) -> Ship:
 	if players.size() >= Screens.MOST_PLAYERS:
 		return null
+	if pilot == null:
+		pilot = PlayerPilot.new(seat)
 	var number := players.size()
 	var start := Vector3(0.0, number * START_SPACING, 0.0)
 	if Levels.is_noodle():
 		start += NOODLE_START
-	var ship := _add_ship(start, Color(0.3, 0.7, 1.0), Color(0.4, 1.0, 0.5), pilot)
+	var ship := _add_ship(start, seat.colour_value(), Palette.shots(seat.colour_value()), pilot)
 	players.append(ship)
+	_add_view(number, ship)
+	_arrange_screens()
+	_retire_drones()
+	return ship
+
+
+## Takes a player out of the game: player 2, 3, or 4. The players after them move up a number,
+## so each view is made again for its new number.
+func drop_out(number: int) -> void:
+	if number <= 0 or number >= players.size():
+		return
+	var ship := players[number]
+	var seat := (ship.pilot as PlayerPilot).seat if ship.pilot is PlayerPilot else null
+	Seat.all.erase(seat)
+	players.remove_at(number)
+	ships.erase(ship)
+	bodies.erase(ship)
+	_drawn = _drawn.filter(func(drawn: Array) -> bool: return drawn[0] != ship)
+	_bolts.forget(ship)
+	if _minimap != null:
+		_minimap.forget(ship)
+	ship.queue_free()
+	_rebuild_views()
+	_retire_drones()
+
+
+## Player 1 ends the match for everyone, and the game goes back to the intro screen. The players stay joined.
+func end_match() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://intro.tscn")
+
+
+func _add_view(number: int, ship: Ship) -> PlayerView:
 	var view := PlayerView.new(number, ship)
 	view.add_child(view.images)
+	view.menu.chosen.connect(_on_menu_chosen.bind(view))
 	views.append(view)
 	_screens.add_child(view)
 	for drawn in _drawn:
 		view.draw(drawn[0], drawn[1], drawn[2])
+	return view
+
+
+## Makes every view again, for the players as they are numbered now. Each player keeps their curved or flat view.
+func _rebuild_views() -> void:
+	var curves := {}
+	for view in views:
+		curves[view.ship] = view.curve_target
+		_screens.remove_child(view)
+		view.queue_free()
+	views.clear()
+	for i in players.size():
+		var view := _add_view(i, players[i])
+		view.curve_target = curves.get(players[i], 1.0)
+		view.curve = view.curve_target
 	_arrange_screens()
-	_retire_drones()
-	return ship
 
 
 ## The player whose controller is device, or -1. The keyboard and mouse belong to the first player.
@@ -155,12 +211,13 @@ func _player_of_event(event: InputEvent) -> int:
 	var pressed: bool = event is InputEventJoypadButton and event.pressed
 	var pushed: bool = event is InputEventJoypadMotion and absf(event.axis_value) > STICK_TO_TAKE
 	var first := players[0].pilot as PlayerPilot
-	if first.device < 0 and (pressed or pushed):
+	if first != null and first.device < 0 and (pressed or pushed):
 		first.device = event.device
 		return 0
-	if pressed and event.button_index == JOY_BUTTON_A:
-		var ship := add_player(PlayerPilot.new(event.device))
-		if ship != null:
+	if pressed and event.button_index == JOY_BUTTON_A and players.size() < Screens.MOST_PLAYERS:
+		var seat := Seat.join(event.device)
+		if seat != null:
+			add_player(seat)
 			get_viewport().set_input_as_handled()  # the A that joins does not also do something in the game
 		return -1
 	return -1
@@ -209,9 +266,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if number < 0:
 		return
 	var view := views[number]
-	if event.is_action_pressed("next_level"):
-		Levels.next()
-		get_tree().reload_current_scene()
+	if view.menu.is_open:
+		if view.menu.handle(event):
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("menu"):
+		_open_menu(view)
+	elif event.is_action_pressed("next_level"):
+		_next_level()
 	elif event.is_action_pressed("outside_view"):
 		_use_outside_view(view, not view.is_outside())
 	elif event.is_action_pressed("curve_view") and Levels.is_noodle():
@@ -235,6 +297,12 @@ func _physics_process(delta: float) -> void:
 	for view in views:
 		view.update(delta)
 		view.hud.show_status(view.ship, _drones_destroyed, _where_text(view))
+		var pilot := view.ship.pilot as PlayerPilot
+		if pilot != null:
+			pilot.menu_open = view.menu.is_open
+		view.hud.visible = not view.menu.is_open
+		if view.menu.is_open:
+			_show_menu_items(view)
 	if _minimap != null:
 		_minimap.show_ships(ships, players)
 
@@ -251,6 +319,85 @@ func _fire(ship: Ship, delta: float) -> void:
 func _on_body_destroyed(shooter: Ship, body: Body) -> void:
 	if shooter == player and body is Drone:
 		_drones_destroyed += 1
+
+
+func _open_menu(view: PlayerView) -> void:
+	var pilot := view.ship.pilot as PlayerPilot
+	if pilot != null and pilot.with_keyboard:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	view.menu.open()
+	_show_menu_items(view)
+
+
+func _show_menu_items(view: PlayerView) -> void:
+	var pilot := view.ship.pilot as PlayerPilot
+	var seat := pilot.seat if pilot != null else Seat.new()
+	var texts := {
+		"resume": "Resume",
+		"split": "Two players: %s" % ("side by side" if side_by_side else "stacked"),
+		"colour": "Colour: %s" % Palette.NAMES[seat.colour],
+		"layout": "Controller layout: %s" % Controls.LAYOUT_NAMES[seat.layout],
+		"next_level": "Next level (for everyone)",
+		"quit": "End the match (for everyone)" if view.viewer == 0 else "Drop out",
+	}
+	view.menu.show_items("Player %d" % (view.viewer + 1), texts, _help_text(seat))
+
+
+## The controls of one player: their own controller's buttons, and the keyboard for player 1.
+func _help_text(seat: Seat) -> String:
+	var lines: Array[String] = []
+	if seat.device >= 0:
+		lines.append(Controls.controller_help(Controls.controller_kind(Input.get_joy_name(seat.device)), seat.layout))
+	if seat.with_keyboard:
+		lines.append(Hud.KEYBOARD_HELP)
+	lines.append("In this menu: D-pad or arrows to move and change, A or Enter to choose, B or Esc to close.")
+	return "\n".join(lines)
+
+
+func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
+	var number := views.find(view)
+	var pilot := view.ship.pilot as PlayerPilot
+	match item:
+		"resume":
+			view.menu.close()
+		"split":
+			side_by_side = not side_by_side
+			_arrange_screens()
+		"colour":
+			if pilot != null:
+				pilot.seat.colour = Seat.next_free_colour(pilot.seat.colour, direction if direction != 0 else 1)
+				_paint(view.ship, pilot.seat.colour_value())
+		"layout":
+			if pilot != null:
+				pilot.next_layout()
+		"next_level":
+			_next_level()
+		"quit":
+			if number == 0:
+				end_match()
+			else:
+				drop_out(number)
+
+
+func _next_level() -> void:
+	Levels.next()
+	get_tree().reload_current_scene()
+
+
+## Gives a ship a new colour: its body, its shots, and its beacon.
+func _paint(ship: Ship, colour: Color) -> void:
+	ship.set_colour(colour)
+	ship.shot_colour = Palette.shots(colour)
+	if ship.beacon_material != null:
+		ship.beacon_material.set_shader_parameter("colour", colour)
+
+
+## When a player's controller is unplugged, their menu opens, so that their ship stops until they come back or quit.
+func _on_controller_connection(device: int, connected: bool) -> void:
+	var number := player_of_device(device)
+	if connected or number < 0 or views[number].menu.is_open:
+		return
+	_open_menu(views[number])
 
 
 func _add_ship(at: Vector3, colour: Color, shot_colour: Color, pilot: Pilot, size := 1.0) -> Ship:
@@ -288,7 +435,8 @@ func _add_beacon(ship: Ship) -> void:
 	ball.radius = size
 	ball.height = size * 2.0
 	beacon.mesh = ball
-	beacon.material_override = Looks.glow(ship.colour, 0.8)
+	ship.beacon_material = Looks.glow(ship.colour, 0.8)
+	beacon.material_override = ship.beacon_material
 	beacon.layers = Images.OUTSIDE_ONLY_LAYER
 	ship.add_child(beacon)
 

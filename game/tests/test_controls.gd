@@ -99,7 +99,7 @@ func _test_the_dead_zone() -> void:
 
 
 func _test_a_pilot_without_a_controller_does_nothing() -> void:
-	var pilot := PlayerPilot.new(-1, false)
+	var pilot := PlayerPilot.new(Seat.new())
 	var command := pilot.read(null)
 	_check(command.thrust == Vector3.ZERO and command.turn == Vector3.ZERO and not command.fire,
 		"a player with no controller and no keyboard does not move")

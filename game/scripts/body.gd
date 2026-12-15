@@ -42,6 +42,13 @@ func take_damage(amount: float) -> bool:
 	return true
 
 
+## Changes the body's colour, also after it is in the world.
+func set_colour(new_colour: Color) -> void:
+	colour = new_colour
+	_material.set_shader_parameter("albedo", colour)
+	_show_glow()
+
+
 ## Takes the body out of the game, or puts it back.
 func retire(out: bool) -> void:
 	if out == retired:

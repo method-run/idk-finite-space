@@ -51,6 +51,15 @@ func show_ships(ships: Array[Ship], players: Array[Ship]) -> void:
 			_dots[ship] = dot
 		dot.visible = ship.alive
 		dot.position = map_point(ship.position)
+		(dot.material_override as StandardMaterial3D).albedo_color = ship.colour.lightened(0.2)
+
+
+## Takes away the dot of a ship that has left the game.
+func forget(ship: Ship) -> void:
+	var dot: MeshInstance3D = _dots.get(ship)
+	if dot != null:
+		dot.queue_free()
+		_dots.erase(ship)
 
 
 ## Where a point of the noodle is on the map. The point must be inside the noodle: see Space.wrap().

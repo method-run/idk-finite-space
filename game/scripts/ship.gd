@@ -30,6 +30,8 @@ var turn_rate := Vector3.ZERO
 
 ## How big the ship is. 1 is the player's ship. Set it before the ship enters the world.
 var size := 1.0
+## The material of the big light that shows a player's ship in the outside view, or null.
+var beacon_material: ShaderMaterial
 
 
 func _init() -> void:

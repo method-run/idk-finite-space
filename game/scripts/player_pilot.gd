@@ -2,11 +2,23 @@ class_name PlayerPilot
 extends Pilot
 ## Reads one player's controller, and for the first player the keyboard and mouse too. See controls.gd for the layouts.
 
+## The player: their controller, keyboard, colour, and layout.
+var seat: Seat
 ## The player's controller, or -1 when they have none yet.
-var device := -1
+var device: int:
+	get:
+		return seat.device
+	set(value):
+		seat.device = value
 ## The first player also flies with the keyboard and mouse.
-var with_keyboard := false
-var layout := Controls.layout
+var with_keyboard: bool:
+	get:
+		return seat.with_keyboard
+var layout: Controls.Layout:
+	get:
+		return seat.layout
+## While the player's menu is open, the ship stops and does not fire.
+var menu_open := false
 var invert_pitch := false
 ## How far one pixel of mouse movement pushes the turn command.
 var mouse_sensitivity := 0.08
@@ -14,28 +26,28 @@ var mouse_sensitivity := 0.08
 var _mouse_moved := Vector2.ZERO
 
 
-func _init(for_device := -1, keyboard := false) -> void:
-	device = for_device
-	with_keyboard = keyboard
+func _init(for_seat: Seat = null) -> void:
+	seat = for_seat if for_seat != null else Seat.new()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not with_keyboard:
+	if not with_keyboard or menu_open:
 		return
 	var mouse_is_captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if event is InputEventMouseMotion and mouse_is_captured:
 		_mouse_moved += event.relative
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event.is_action_pressed("release_mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func next_layout() -> void:
-	layout = (layout + 1) % Controls.Layout.size() as Controls.Layout
+	seat.layout = (seat.layout + 1) % Controls.Layout.size() as Controls.Layout
 
 
 func read(_ship: Ship) -> ShipCommand:
+	if menu_open:
+		_mouse_moved = Vector2.ZERO
+		return ShipCommand.new()
 	var command := command_from(func(action: String) -> float:
 		return Controls.strength(action, layout, device, with_keyboard), invert_pitch)
 	var up := -_mouse_moved.y * mouse_sensitivity

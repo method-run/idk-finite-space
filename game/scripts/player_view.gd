@@ -14,6 +14,7 @@ var viewer := 0
 var ship: Ship
 var images: Images
 var hud := Hud.new()
+var menu := PlayerMenu.new()
 ## 1 is the curved view, 0 is the flat view. It moves toward curve_target.
 var curve := 1.0
 var curve_target := 1.0
@@ -45,6 +46,7 @@ func _init(for_viewer: int, for_ship: Ship) -> void:
 	_viewport.add_child(_outside_camera)
 
 	_viewport.add_child(hud)
+	_viewport.add_child(menu)
 
 
 ## Starts to draw copies of source in this view. The view does not draw the nearest copy of its own ship
