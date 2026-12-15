@@ -201,22 +201,22 @@ func _test_a_ship_bounces_off_a_drone() -> void:
 func _test_hue_walls() -> void:
 	Space.size = NOODLE
 	var walls := HueWalls.new()
-	walls.add(100.0, 0.0, [Vector2(0.0, 0.0)] as Array[Vector2])
+	walls.add(100.0, 0.0, 2, 0.0, 20.0)  # vertical: it covers z from -20 to 20, and all of x
 	var ships: Array[Ship] = []
 	# A ship of the wall's colour, nose first: the wall stops it, and does not hurt it.
 	var same := Ship.new()
-	same.position = Vector3(20.0, 90.0, 20.0)
+	same.position = Vector3(20.0, 90.0, 10.0)
 	same.basis = Basis.looking_at(Vector3.UP, Vector3.BACK)
 	same.update_shield()
 	# A ship of the opposite colour goes through, and is hurt.
 	var other := Ship.new()
-	other.position = Vector3(-20.0, 90.0, -20.0)
+	other.position = Vector3(-20.0, 90.0, -10.0)
 	other.basis = same.basis
 	other.set_hue(0.5)
 	other.update_shield()
-	# A ship that flies through a hole is not touched.
+	# A ship that flies through the open half is not touched.
 	var through := Ship.new()
-	through.position = Vector3(0.0, 90.0, 0.0)
+	through.position = Vector3(0.0, 90.0, 30.0)
 	through.basis = same.basis
 	ships = [same, other, through]
 	for i in 60:
@@ -226,10 +226,11 @@ func _test_hue_walls() -> void:
 		walls.step(STEP, ships)
 	_check(same.position.y < 100.0 and same.health == 1.0, "a hue wall stops a ship of its colour, and does not hurt it")
 	_check(other.position.y > 100.0 and other.health < 1.0, "a ship of the opposite colour goes through a hue wall, and is hurt")
-	_check(through.position.y > 100.0 and through.health == 1.0, "a ship goes through a hole in a hue wall untouched")
-	var hit := walls.first_hit(Vector3(20.0, 90.0, 20.0), Vector3.UP, 50.0)
+	_check(through.position.y > 100.0 and through.health == 1.0, "a ship goes through the open half of a hue wall untouched")
+	var hit := walls.first_hit(Vector3(20.0, 90.0, 10.0), Vector3.UP, 50.0)
 	_check(not hit.is_empty() and is_equal_approx(hit["distance"], 10.0), "a bolt meets a hue wall")
-	_check(walls.first_hit(Vector3(0.0, 90.0, 0.0), Vector3.UP, 50.0).is_empty(), "a bolt goes through a hole in a hue wall")
+	_check(walls.first_hit(Vector3(0.0, 90.0, 30.0), Vector3.UP, 50.0).is_empty(), "a bolt goes through the open half of a hue wall")
+	_check(walls.first_hit(Vector3(0.0, 90.0, -50.0), Vector3.UP, 50.0).is_empty(), "the open half repeats across the noodle: z = -50 is z = 30")
 	for ship in ships:
 		ship.free()
 	walls.free()

@@ -8,6 +8,8 @@ const DUST_COUNT := 3000
 const OPEN_DUST_REACH := 250.0
 ## Where bolts leave the ship, in the ship's own directions.
 const MUZZLE := Ship.MUZZLE
+## How far apart along the noodle a vertical hue wall and the horizontal one after it are, in metres.
+const WALL_GAP := 100.0
 ## How big a bot's ship is, compared with the player's ship.
 const BOT_SIZE := 2.5
 ## The grid takes its colours from the shader: a rainbow at rest, and the blue and red shift in flight.
@@ -126,6 +128,7 @@ func _ready() -> void:
 	if Levels.is_noodle():
 		_minimap = Minimap.new(Space.size)
 		_minimap_panel.add_child(_minimap)
+		_minimap.show_walls(_hue_walls.walls)
 	_minimap_panel.visible = _minimap != null
 	_arrange_screens()
 
@@ -389,15 +392,18 @@ func _on_drone_burst(drone: Drone) -> void:
 	_bolts.spray(drone.position, drone.hue, drone.pieces(), Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
 
 
-## Two hue walls across the noodle, for testing how ships and bolts meet energy of a colour. Each has one big
-## hole, 34 m across.
+## Hue walls across the noodle, for testing how ships and bolts meet energy of a colour. Each covers the middle
+## half of the noodle's width. A quarter of the way around the hoop each way there is a vertical wall, and
+## WALL_GAP further on, a horizontal one of the same colour: red one way, and the opposite colour the other.
 func _add_hue_walls() -> void:
 	add_child(_hue_walls)
 	_draw(_hue_walls.drawing)
 	_hue_walls.body_destroyed.connect(_on_body_destroyed)
-	var across := Space.size.x / 4.0
-	_hue_walls.add(Space.size.y / 4.0, 0.0, [Vector2(-across, -across)] as Array[Vector2])
-	_hue_walls.add(-Space.size.y / 4.0, 0.5, [Vector2(across, across)] as Array[Vector2])
+	for way in [1.0, -1.0]:
+		var hue := 0.0 if way > 0.0 else 0.5
+		var y: float = way * Space.size.y / 4.0
+		_hue_walls.add(y, hue, 2, 0.0, Space.size.z / 4.0)
+		_hue_walls.add(y + way * WALL_GAP, hue, 0, 0.0, Space.size.x / 4.0)
 
 
 ## Shows the health of what a player hit, on that player's screen.

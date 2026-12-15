@@ -1,6 +1,7 @@
 class_name Minimap
 extends SubViewportContainer
-## A small map of the whole noodle, seen from outside as a hoop, with a dot for each ship.
+## A small map of the whole noodle, seen from outside as a hoop, with a dot for each ship, and a panel for each
+## hue wall.
 ##
 ## The map shows one copy of the noodle only. When a ship crosses a wall, its dot jumps to the opposite wall,
 ## because that is where the ship comes back in. Along the noodle, the dot goes round the hoop.
@@ -52,6 +53,31 @@ func show_ships(ships: Array[Ship], players: Array[Ship]) -> void:
 		dot.visible = ship.alive
 		dot.position = map_point(ship.position)
 		(dot.material_override as StandardMaterial3D).albedo_color = ship.colour.lightened(0.2)
+
+
+## Draws the hue walls on the map: each as a flat panel of its colour, across the hoop where it is.
+func show_walls(walls: Array[HueWalls.Wall]) -> void:
+	for wall in walls:
+		var along := 2 - wall.across
+		var half := _noodle_size[along] / 2.0
+		var corners: Array[Vector3] = []
+		for u in [wall.middle - wall.half_width, wall.middle + wall.half_width]:
+			for v in [-half, half]:
+				corners.append(map_point(HueWalls._point(wall, u, v)))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([corners[0], corners[1], corners[2], corners[2], corners[1], corners[3]])
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var look := StandardMaterial3D.new()
+		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		look.cull_mode = BaseMaterial3D.CULL_DISABLED
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		look.albedo_color = Color(Energy.colour(wall.hue), 0.75)
+		var panel := MeshInstance3D.new()
+		panel.mesh = mesh
+		panel.material_override = look
+		_viewport.add_child(panel)
 
 
 ## Takes away the dot of a ship that has left the game.
