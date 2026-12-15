@@ -74,6 +74,7 @@ func step(delta: float, ships: Array[Ship]) -> void:
 
 func _strike(ship: Ship, wall: Wall, to_wall: Vector3, delta: float) -> void:
 	var away := Vector3.DOWN if to_wall.y > 0.0 else Vector3.UP
+	ship.note_threat(wall.hue)
 	var held := Ribbons.hold(ship, to_wall if to_wall.length() > 0.001 else -away, wall.hue, 1.0)
 	var into := ship.velocity.dot(-away)
 	var key := "%d:%d" % [ship.get_instance_id(), walls.find(wall)]

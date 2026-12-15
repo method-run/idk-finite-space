@@ -171,6 +171,8 @@ func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
 			continue
 		if hit.body != null:
 			var strength := bolt.strength(bolt.travelled + hit.distance)
+			if hit.body is Ship:
+				hit.body.note_threat(bolt.hue)
 			if hit.body is Ship and hit.body.shield_blocks(-bolt.direction):
 				var blocked := Energy.block(hit.body.hue, bolt.hue)
 				strength *= 1.0 - blocked
