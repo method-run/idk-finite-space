@@ -119,4 +119,5 @@ noodle_curve_3={
 
 [rendering]
 
+limits/global_shader_variables/buffer_size=262144
 textures/vram_compression/import_etc2_astc=true
