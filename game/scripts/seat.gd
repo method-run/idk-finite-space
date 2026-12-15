@@ -2,7 +2,7 @@ class_name Seat
 extends RefCounted
 ## One player in the game: their controller, keyboard, colour, and layout.
 ##
-## The seats last when the level changes and when the game goes back to the intro screen,
+## The seats last when the level changes and when the game goes back to the start screen,
 ## so that the players stay joined. Seat.all is in player order: the first seat is player 1.
 
 ## Everyone who has joined, in player order.
@@ -76,7 +76,7 @@ static func reset_scores() -> void:
 		seat.drones = 0
 
 
-## Makes sure there is a player 1 on the keyboard, for a game that starts without the intro screen.
+## Makes sure there is a player 1 on the keyboard, for a game that starts without the start screen.
 static func ensure_first() -> void:
 	if all.is_empty():
 		join(-1, true)
