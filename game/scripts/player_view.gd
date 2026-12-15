@@ -16,9 +16,10 @@ const COCKPIT_FOV := 90.0
 const RUMBLE_SHAKE := 0.004
 const AFTERBURNER_FOV := 12.0
 ## The tracking view: the camera follows close behind the ship, just above it, in metres times the ship's size.
-## It looks the way the ship faces, so the ship sits low in the picture, and a shot's end is near the middle.
+## It looks at a point TRACKING_AIM_AHEAD metres in front of the ship, so the ship sits low in the picture.
 const TRACKING_BACK := 4.5
-const TRACKING_ABOVE := 1.6
+const TRACKING_ABOVE := 3.0
+const TRACKING_AIM_AHEAD := 10.0
 ## The views that D-pad up goes through, in order: curved or flat, and cockpit or tracking.
 ## In open space there is no curve, so only the cockpit and tracking views take turns.
 const VIEWS := [
@@ -145,7 +146,8 @@ func update(delta: float) -> void:
 	_cockpit_camera.transform = Transform3D(facing * shake, ship.position)
 	if tracking:
 		var eye := ship.position + (facing.z * TRACKING_BACK + facing.y * TRACKING_ABOVE) * ship.size
-		_cockpit_camera.transform = Transform3D(facing * shake, eye)
+		_cockpit_camera.transform = Transform3D(facing, eye).looking_at(ship.position - facing.z * TRACKING_AIM_AHEAD * ship.size, facing.y)
+		_cockpit_camera.basis *= shake
 	# The view widens while the afterburner burns, for a feel of speed.
 	_cockpit_camera.fov = COCKPIT_FOV + AFTERBURNER_FOV * ship.flame
 	hud.aura.fov = camera().fov

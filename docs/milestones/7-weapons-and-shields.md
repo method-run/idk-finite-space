@@ -113,7 +113,7 @@ While the afterburner has spent power, the laser's range and the shield's streng
 ### Views
 
 - D-pad up, or C, goes through four views in turn: curved from the cockpit, curved tracking, flat tracking, and flat from the cockpit. In open space, it changes between the cockpit and tracking views.
-- The tracking view's camera is 4.5 m behind the ship and 1.6 m above it, and looks the way the ship faces. So the ship shows low in the picture, close up.
+- The tracking view's camera is 4.5 m behind the ship and 3 m above it, and looks at a point 10 m ahead of the ship. So the ship shows low in the picture.
 - The outside view that showed the whole hoop is gone from the controls. The Y button and Tab no longer do anything. The screenshot tool still uses it.
 - A dot in the ship's colour marks where a shot at full range ends. It replaces the old "+" crosshair.
 - In the flat view, shots fly straight, so the power ring sits around the dot.
