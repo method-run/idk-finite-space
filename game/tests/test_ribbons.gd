@@ -82,10 +82,15 @@ func _test_a_ribbon_trails_the_ship_and_fans_out() -> void:
 func _test_power_limits_the_ribbon() -> void:
 	var ribbons := Ribbons.new()
 	var ship := _burner()
-	_steps(ribbons, [ship], 300)
+	# Burn until the power runs out, and measure the ribbon then, before its tip fades.
+	var steps := 0
+	while steps < 600 and (ribbons.strands.is_empty() or ribbons.strands[0].stopped == INF):
+		_steps(ribbons, [ship], 1)
+		steps += 1
 	var strand: Ribbons.Strand = ribbons.strands[0]
 	var laying := strand.laid[-1] - strand.laid[0]
 	_check(laying <= ship.power_burn_time + 0.1, "a ribbon is no longer than one full power lays")
+	_check(laying >= ship.power_burn_time - 0.1, "a full burn lays a ribbon as long as the burn: a longer burn, a longer ribbon")
 	_check(strand.stopped != INF, "when the power runs out, the ribbon stops")
 	ship.free()
 	ribbons.free()

@@ -89,6 +89,10 @@ While the afterburner has spent power, the laser's range and the shield's streng
 - A drone is a d20, an icosahedron, that tumbles slowly. A burst breaks it into its 20 faces, which fly out and spin in its last colour, and fade out within 25 m. They hurt ships, and shields block them by colour.
 - Ships bounce off drones. A drone is as heavy as it is big, so a ship pushes it only a little.
 
+### A laser with no range
+
+- While the laser's range is under 30 m, because the afterburner has spent the power, firing sputters: the muzzle glows softly and throws a few sparks of the ship's colour, which go nowhere and do no harm.
+
 ### The bot's colour
 
 - The bot sweeps its colour at half a player's speed: once around the wheel in 4 seconds.
@@ -98,7 +102,7 @@ While the afterburner has spent power, the laser's range and the shield's streng
 
 ### Hue walls, for testing
 
-- Two walls of light cross the noodle, a quarter of the way around the hoop each way: one red, one of the opposite colour. Each has two round holes, 40 m across, on a diagonal. The wall is opaque paint, not light: it hides most of what is behind it.
+- Two walls of light cross the noodle, a quarter of the way around the hoop each way: one red, one of the opposite colour. Each has one round hole, 34 m across. The wall is opaque paint, not light: it hides what is behind it.
 - A hue wall works as an opaque ribbon of its colour.
 
 ## Decisions
@@ -113,7 +117,7 @@ While the afterburner has spent power, the laser's range and the shield's streng
 
 ## How it is built
 
-- **One pool of power,** which was called stamina before. The afterburner spends it: a full burn takes 2.5 seconds, and it refills in 4 seconds after a pause of 0.75 seconds. The bolts in flight borrow it: holding fire borrows all of it in about 1.9 seconds, as long as a bolt flies, and gives it back as fast after the pilot lets go. The shield is the power that is neither spent nor borrowed. The laser's range follows the power not spent, so holding fire never shortens it. The laser's full power in flight is its fire rate times how long a bolt flies.
+- **One pool of power,** which was called stamina before. The afterburner spends it: a full burn takes 3.75 seconds, and it refills in 4 seconds after a pause of 0.75 seconds. The bolts in flight borrow it: holding fire borrows all of it in about 1.9 seconds, as long as a bolt flies, and gives it back as fast after the pilot lets go. The shield is the power that is neither spent nor borrowed. The laser's range follows the power not spent, so holding fire never shortens it. The laser's full power in flight is its fire rate times how long a bolt flies.
 - **Blocking:** a bolt that strikes a ship from inside the shield's cone does no damage. The cone points forward, or back while the afterburner burns. Its half angle is 60 degrees for a full shield, and shrinks with the charge.
 - **One field of energy:** the shield is a band on a shell around the ship, measured from the nose. When the afterburner lights, its back edge races to the tail and its front edge follows, so it stretches along the sides and gathers at the back, in about a third of a second. It flows forward the same way when the burn stops. It blocks shots wherever it is, the sides too while it flows. Bands of light flow across it: toward the nose while the ship fires, into the laser, and toward the tail while it burns. The ribbon starts at the rim of the shield at the back, which is about as wide as the wings, and carries the bands on, away from the ship.
 - **Spooling up:** pressing the afterburner first sends the shield to the back, in about a third of a second, a little slower than it flows forward. The ship rumbles meanwhile, and so does the pilot's view and the engine. The burn itself, with its speed, flame, ribbon, and use of power, starts only once the shield is all the way back. So a tap shorter than that lays no ribbon.

@@ -12,6 +12,7 @@ extends SceneTree
 ## 16 is a demo for 4 players: 1 and 2 circle at 18 m and fire bursts at each other, 3 burns the afterburner above
 ## them, flying toward the fight, and 4 flies beside 3 to watch its wall. 12 and 13 explode a drone
 ## 8 m behind the first player, or to their right, 0.2 seconds before the screenshot.
+## 18 has the first player fire with 10% power, so that the laser sputters.
 ## 17 faces the first player toward a hue wall 30 m ahead, with a drone beside the way that bursts 8 frames before
 ## the screenshot.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
@@ -114,6 +115,16 @@ func _process(_delta: float) -> bool:
 			_demo()
 		if _view_option == 17:
 			_hue_wall_scene()
+		if _view_option == 18:
+			# The first player fires with 10% power: the laser sputters.
+			var first: Ship = _world.players[0]
+			var pilot := ForwardPilot.new() if not first.pilot is ForwardPilot else first.pilot
+			if not first.pilot is ForwardPilot:
+				pilot.fire = true
+				first.pilot = pilot
+				first.add_child(pilot)
+			first.power = 0.1
+			first.velocity = Vector3.ZERO
 		if _view_option in [11, 14] and _world.players.size() > 1:
 			# The first two players circle each other at 18 m (see tests/circling.gd), both flying forward.
 			# The bot goes far away, so that every blob comes from the other player.

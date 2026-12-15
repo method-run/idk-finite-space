@@ -7,7 +7,7 @@ extends Node3D
 const DUST_COUNT := 3000
 const OPEN_DUST_REACH := 250.0
 ## Where bolts leave the ship, in the ship's own directions.
-const MUZZLE := Vector3(0.0, -0.5, -1.5)
+const MUZZLE := Ship.MUZZLE
 ## How big a bot's ship is, compared with the player's ship.
 const BOT_SIZE := 2.5
 ## The grid takes its colours from the shader: a rainbow at rest, and the blue and red shift in flight.
@@ -356,6 +356,10 @@ func _fire(ship: Ship, delta: float) -> void:
 	ship.reload = maxf(ship.reload - delta, 0.0)
 	if not (ship.alive and ship.command.fire) or ship.reload > 0.0:
 		return
+	if ship.laser_range() < Ship.SPUTTER_RANGE:
+		# The laser sputters: it glows softly, and throws sparks, so that the pilot sees that it goes nowhere.
+		ship.sputter = 1.0
+		_bolts.sparks(ship.position + ship.basis * MUZZLE * ship.size, ship.forward(), ship.velocity, ship.hue)
 	if ship.laser_range() < 1.0:
 		return  # with no power, there is no laser
 	_bolts.fire(ship, ship.position + ship.basis * MUZZLE * ship.size)
@@ -385,15 +389,15 @@ func _on_drone_burst(drone: Drone) -> void:
 	_bolts.spray(drone.position, drone.hue, drone.pieces(), Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
 
 
-## Two hue walls across the noodle, for testing how ships and bolts meet energy of a colour. Each has two big
-## holes, 40 m across, on a diagonal: three that big do not fit.
+## Two hue walls across the noodle, for testing how ships and bolts meet energy of a colour. Each has one big
+## hole, 34 m across.
 func _add_hue_walls() -> void:
 	add_child(_hue_walls)
 	_draw(_hue_walls.drawing)
 	_hue_walls.body_destroyed.connect(_on_body_destroyed)
 	var across := Space.size.x / 4.0
-	_hue_walls.add(Space.size.y / 4.0, 0.0, [Vector2(-across, -across), Vector2(across, across)] as Array[Vector2])
-	_hue_walls.add(-Space.size.y / 4.0, 0.5, [Vector2(across, -across), Vector2(-across, across)] as Array[Vector2])
+	_hue_walls.add(Space.size.y / 4.0, 0.0, [Vector2(-across, -across)] as Array[Vector2])
+	_hue_walls.add(-Space.size.y / 4.0, 0.5, [Vector2(across, across)] as Array[Vector2])
 
 
 ## Shows the health of what a player hit, on that player's screen.

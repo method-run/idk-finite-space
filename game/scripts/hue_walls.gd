@@ -10,14 +10,14 @@ extends Node3D
 ## A wall hurt a ship. No one counts as its shooter.
 signal body_destroyed(shooter: Ship, body: Body)
 
-## How big a hole is: wide enough for many ships side by side. Two holes this big fit in a wall of the
-## Noodle, 80 m across, with 16 m of wall between them.
-const HOLE_RADIUS := 20.0
-## How finely a wall is cut into squares to draw it, in metres.
-const CELL := 1.0
+## How big a hole is: wide enough for many ships side by side.
+const HOLE_RADIUS := 17.0
+## How finely a wall is cut into squares to draw it, in metres. Big squares are cheap to draw: the ring around
+## each hole hides their steps there.
+const CELL := 4.0
 ## How bright the sheet is, against the rims of its holes, and how opaque: it hides most of what is behind it.
 const FILL := 0.45
-const FILL_OPACITY := 0.9
+const FILL_OPACITY := 1.0
 ## How wide the bright rim around a hole is, in metres, and how many pieces make its circle.
 const RIM := 1.6
 const RIM_SEGMENTS := 48
