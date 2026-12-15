@@ -21,9 +21,10 @@ const SMALLEST := 34.0
 const BIGGEST := 80.0
 const WIDEST := 4.0
 ## A source nearer than CLOSE metres makes the widest blob. From there, blobs get narrower, down to round
-## at FAR metres.
-const CLOSE := 10.0
-const FAR := 150.0
+## at FAR metres. A source 30 m away, a little further than where players circle each other, makes a blob about
+## two and a half times as wide as it is deep.
+const CLOSE := 50.0 / 3.0
+const FAR := 250.0
 ## How far outside the screen a blob's centre is, as a part of how deep it is. Only the rest of it shows.
 const OUTSIDE := 0.3
 ## How bright a blob is: a weak blob is shallow, but still at least this bright, so that it shows.

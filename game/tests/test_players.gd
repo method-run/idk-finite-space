@@ -236,47 +236,51 @@ func _test_engine_auras_are_shallow() -> void:
 
 
 ## Two players circle each other at about 18 m, where a ship takes up a tenth of the view: the range where
-## players meet. At every step of a lap, the other ship's engine is heard, and its blob shows exactly when it is
-## off the first player's screen. Turning alone makes the engine hum too.
+## players meet (see Circling). At every step of a lap, the other ship's engine is heard, and its blob shows
+## exactly when it is off the first player's screen. Turning alone makes the engine hum too.
 func _test_two_ships_circling_close() -> void:
-	const DISTANCE := 18.0
 	const STEPS := 48
 	var board := root.get_node("Sound") as Sounds
 	var watcher: PlayerView = _world.views[0]
 	var a := watcher.ship
 	var b: Ship = _world.views[1].ship
-	for i in range(2, _world.views.size()):
-		_world.views[i].ship.position = a.position + Vector3(0.0, 700.0, 0.0)  # out of the way
+	var plane := a.basis
+	var centre := a.position
+	for ship in _world.ships:
+		if ship != a and ship != b:
+			# Out of the way, halfway around the hoop: the short axes loop every 80 m, so only the long one is far.
+			ship.position = centre + Vector3(0.0, Space.size.y / 2.0, 0.0)
 	var key := "engine %d" % b.get_instance_id()
 	var heard_every_step := true
 	var glows_off_screen := true
 	var dark_on_screen := true
 	var on_screen_steps := 0
 	var off_screen_steps := 0
+	var sides := {}
+	for ship in _world.ships:
+		if ship != a and ship != b:
+			_check(Space.offset(centre, ship.position).length() > Space.DRAW_TO, "circling, every other ship is out of hearing")
 	for step in STEPS:
-		var angle := TAU * step / STEPS
-		# b goes around a, and a turns slowly the other way, as when two players chase each other.
-		a.basis = Basis(Vector3.UP, -angle * 0.5)
-		var around := a.basis * Vector3(sin(angle), 0.0, -cos(angle))
-		b.position = a.position + around * DISTANCE
-		b.basis = Basis.looking_at(a.basis * Vector3(cos(angle), 0.0, sin(angle)), Vector3.UP)
-		b.velocity = b.basis * Vector3(0.0, 0.0, -15.0)
+		Circling.place(a, b, centre, plane, float(step) / STEPS)
+		a.command.thrust = Vector3(0.0, 0.0, -1.0)
 		b.command.thrust = Vector3(0.0, 0.0, -1.0)
-		a.command.turn = Vector3.ZERO
 		for frame in 12:
 			watcher.update(1.0 / 60.0)
 			Sounds.update_engines(_world.ships, _world.views, 1.0 / 60.0)
 			watcher.hud.aura._process(1.0 / 60.0)
+		_check(absf(Space.offset(a.position, b.position).length() - Circling.DISTANCE) < 0.01, "the circling ships stay 18 m apart")
 		heard_every_step = heard_every_step and board._engines[b].volume_db > -20.0
 		var direction := Sounds.direction_on_screen(watcher, b.position)
 		var shown := Aura.off_screen_share(direction, watcher.camera().fov, watcher.hud.aura.size.aspect())
 		if shown >= 1.0:
 			off_screen_steps += 1
 			glows_off_screen = glows_off_screen and watcher.hud.aura.strength_of(key) > 0.1
+			sides[signf(direction.x)] = true
 		elif shown <= 0.0:
 			on_screen_steps += 1
 			dark_on_screen = dark_on_screen and not watcher.hud.aura.is_drawn(key)
 	_check(on_screen_steps > 0 and off_screen_steps > 0, "circling, the other ship is on screen for part of the lap and off it for the rest")
+	_check(sides.size() == 1, "circling one way, the other ship is always off the same side of the screen")
 	_check(heard_every_step, "circling at 18 m, the other ship's engine is clearly heard all the way around")
 	_check(glows_off_screen, "circling at 18 m, the other ship's engine glows whenever it is off screen")
 	_check(dark_on_screen, "circling at 18 m, the other ship's engine does not glow while it is on screen")
