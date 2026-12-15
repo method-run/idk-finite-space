@@ -16,11 +16,12 @@ func _init() -> void:
 	_test_a_ribbon_fades_from_its_tip()
 	_test_tapping_lays_a_dashed_line()
 	_test_rolling_lays_a_helix()
-	_test_an_opaque_ribbon_stops_a_ship()
-	_test_the_shield_blocks_a_ribbons_damage()
-	_test_a_faded_ribbon_slows_a_ship_less()
+	_test_a_hull_goes_through_a_ribbon()
+	_test_a_shield_of_the_ribbons_colour_is_stopped()
+	_test_a_shield_of_another_colour_is_bogged_down()
+	_test_a_faded_ribbon_does_less_damage()
 	_test_a_ship_does_not_crash_into_its_fresh_ribbon()
-	_test_ribbons_stop_bolts()
+	_test_ribbons_block_bolts_by_colour()
 	_test_ribbons_push_drones_aside()
 	_test_a_ship_circling_crosses_the_other_ships_ribbon()
 	Space.size = Vector3.ZERO
@@ -167,45 +168,70 @@ func _flier(towards_wall_from: float) -> Ship:
 	return ship
 
 
-func _test_an_opaque_ribbon_stops_a_ship() -> void:
+func _test_a_hull_goes_through_a_ribbon() -> void:
 	var ribbons := Ribbons.new()
 	var layer := _wall(ribbons)
 	var ship := _flier(-10.0)
 	ship.basis = Basis.looking_at(Vector3.FORWARD + Vector3.RIGHT * 3.0, Vector3.UP)  # side on: the shield misses
-	ship.velocity = Vector3.FORWARD * 30.0
 	_unshielded(ship)
 	var crashes := []
 	ribbons.ship_crashed.connect(func(_owner: Ship, crashed: Ship) -> void: crashes.append(crashed))
 	ribbons.strands[0].stopped = INF  # still burning: opaque
-	for i in 60:
-		ship.velocity = Vector3.FORWARD * 30.0
-		ship.position += ship.velocity * STEP
-		ribbons.step(STEP, [], [ship])
-	_check(ship.position.z > 0.0, "an opaque ribbon can not be passed")
-	_check(crashes.size() == 1, "a ship that stays against a ribbon crashes once")
-	_check(is_equal_approx(ship.health, 1.0 - Ribbons.CRASH_DAMAGE), "an opaque ribbon does a lot of damage")
+	_fly(ribbons, ship, 60)
+	_check(ship.position.z < -5.0, "a hull goes through a ribbon")
+	_check(crashes.size() == 1, "a ship that goes through a ribbon crashes once")
+	_check(is_equal_approx(ship.health, 1.0 - Ribbons.CRASH_DAMAGE), "an opaque ribbon does a lot of damage to a hull")
 	layer.free()
 	ship.free()
 	ribbons.free()
 
 
-func _test_the_shield_blocks_a_ribbons_damage() -> void:
+## Flies a ship on through ribbons for a number of steps. keep_speed holds its speed, as a pilot who pushes on.
+func _fly(ribbons: Ribbons, ship: Ship, count: int, keep_speed := false) -> void:
+	for i in count:
+		if keep_speed:
+			ship.velocity = Vector3.FORWARD * 30.0
+		ship.position += ship.velocity * STEP
+		ribbons.step(STEP, [], [ship])
+
+
+func _test_a_shield_of_the_ribbons_colour_is_stopped() -> void:
 	var ribbons := Ribbons.new()
 	var layer := _wall(ribbons)
 	ribbons.strands[0].stopped = INF
 	var ship := _flier(-10.0)
+	ship.set_hue(layer.hue + Energy.SAME_ARC * 0.4)  # within the same-colour arc
 	ship.update_shield()
-	for i in 60:
-		ship.velocity = Vector3.FORWARD * 30.0
-		ship.position += ship.velocity * STEP
-		ribbons.step(STEP, [], [ship])
-	_check(ship.position.z > 0.0 and ship.health == 1.0, "nose first with a full shield, the ribbon stops the ship and does no damage")
+	_fly(ribbons, ship, 60, true)
+	_check(ship.position.z > 0.0 and ship.health == 1.0, "nose first, a ribbon of the shield's colour stops the ship and does no damage")
 	layer.free()
 	ship.free()
 	ribbons.free()
 
 
-func _test_a_faded_ribbon_slows_a_ship_less() -> void:
+func _test_a_shield_of_another_colour_is_bogged_down() -> void:
+	var results := {}
+	for apart in [0.25, 0.5]:
+		var ribbons := Ribbons.new()
+		var layer := _wall(ribbons)
+		ribbons.strands[0].stopped = INF
+		var ship := _flier(-10.0)
+		ship.set_hue(layer.hue + apart)
+		ship.update_shield()
+		_fly(ribbons, ship, 60)
+		results[apart] = [ship.position.z, ship.velocity.length(), ship.health]
+		layer.free()
+		ship.free()
+		ribbons.free()
+	var between: Array = results[0.25]
+	var opposite: Array = results[0.5]
+	_check(between[0] < -5.0 and opposite[0] < -5.0, "a shield of another colour goes through a ribbon")
+	_check(between[1] < 29.0 and opposite[1] > 29.9, "a ribbon bogs down a shield of a near colour, and not one of the opposite colour")
+	_check(between[2] < 1.0 and between[2] > opposite[2], "the hull takes some damage behind a shield of a near colour, and more behind one of the opposite colour")
+	_check(is_equal_approx(opposite[2], 1.0 - Ribbons.CRASH_DAMAGE), "a shield of the opposite colour blocks nothing")
+
+
+func _test_a_faded_ribbon_does_less_damage() -> void:
 	var ribbons := Ribbons.new()
 	var layer := _wall(ribbons)
 	var strand: Ribbons.Strand = ribbons.strands[0]
@@ -217,11 +243,8 @@ func _test_a_faded_ribbon_slows_a_ship_less() -> void:
 	ship.position.z = 2.5  # right next to the ribbon, so that it meets it before it fades more
 	ship.basis = Basis.looking_at(Vector3.FORWARD + Vector3.RIGHT * 3.0, Vector3.UP)
 	_unshielded(ship)
-	for i in 60:
-		ship.position += ship.velocity * STEP
-		ribbons.step(STEP, [], [ship])
+	_fly(ribbons, ship, 60)
 	_check(ship.position.z < -5.0, "a faded ribbon lets a ship through")
-	_check(ship.velocity.length() < 30.0 and ship.velocity.length() > 30.0 * (1.0 - Ribbons.SLOWING), "a faded ribbon slows a ship less than an opaque one")
 	_check(ship.health < 1.0 and ship.health > 1.0 - Ribbons.CRASH_DAMAGE, "a faded ribbon does less damage")
 	layer.free()
 	ship.free()
@@ -255,27 +278,34 @@ func _test_a_ship_does_not_crash_into_its_fresh_ribbon() -> void:
 	ribbons.free()
 
 
-func _test_ribbons_stop_bolts() -> void:
-	var ribbons := Ribbons.new()
-	var layer := _wall(ribbons)
-	ribbons.strands[0].stopped = INF
-	var target := Ship.new()
-	target.position = Vector3(-10.0, 0.0, -20.0)
-	_unshielded(target)
-	var shooter := Ship.new()
-	shooter.position = Vector3(-10.0, 0.0, 20.0)
-	shooter.basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)
-	_check(ribbons.first_hit(shooter.position, Vector3.FORWARD, 100.0) < 25.0, "a line through a ribbon meets it")
-	var bolts := Bolts.new()
-	bolts.fire(shooter, shooter.position)
-	var bodies: Array[Body] = [target]
-	for i in 30:
-		bolts.step(STEP, bodies, ribbons)
-	_check(target.health == 1.0 and bolts.bolts.is_empty(), "a ribbon stops a bolt before it reaches the ship behind it")
-	for ship in [layer, target, shooter]:
-		ship.free()
-	bolts.free()
-	ribbons.free()
+func _test_ribbons_block_bolts_by_colour() -> void:
+	var damage := {}
+	for apart in [0.0, 0.25, 0.5]:
+		var ribbons := Ribbons.new()
+		var layer := _wall(ribbons)
+		ribbons.strands[0].stopped = INF
+		var target := Ship.new()
+		target.position = Vector3(-10.0, 0.0, -20.0)
+		_unshielded(target)
+		var shooter := Ship.new()
+		shooter.position = Vector3(-10.0, 0.0, 20.0)
+		shooter.basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)
+		shooter.set_hue(layer.hue + apart)
+		var hit := ribbons.first_hit(shooter.position, Vector3.FORWARD, 100.0)
+		_check(not hit.is_empty() and hit["distance"] < 25.0, "a line through a ribbon meets it")
+		var bolts := Bolts.new()
+		bolts.fire(shooter, shooter.position)
+		var bodies: Array[Body] = [target]
+		for i in 30:
+			bolts.step(STEP, bodies, [ribbons])
+		damage[apart] = 1.0 - target.health
+		for ship in [layer, target, shooter]:
+			ship.free()
+		bolts.free()
+		ribbons.free()
+	_check(damage[0.0] == 0.0, "a ribbon stops a bolt of its own colour")
+	_check(damage[0.25] > 0.0 and damage[0.25] < damage[0.5], "a ribbon blocks part of a bolt of a near colour")
+	_check(damage[0.5] > 0.09, "a bolt of the opposite colour goes through a ribbon whole")
 
 
 func _test_ribbons_push_drones_aside() -> void:

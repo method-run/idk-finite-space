@@ -52,6 +52,7 @@ var side_by_side: bool:
 
 var _bolts := Bolts.new()
 var _ribbons := Ribbons.new()
+var _hue_walls := HueWalls.new()
 var _minimap: Minimap
 var _minimap_panel := ColorRect.new()
 ## Everything that every view draws copies of, with how it is drawn: [source, draw distance, copy reach].
@@ -85,6 +86,8 @@ func _ready() -> void:
 	add_child(_ribbons)
 	_draw(_ribbons.drawing)
 	_ribbons.body_destroyed.connect(_on_body_destroyed)
+	if Levels.is_noodle():
+		_add_hue_walls()
 	_bolts.body_destroyed.connect(_on_body_destroyed)
 	_bolts.body_hit.connect(_on_body_hit)
 	_add_light()
@@ -103,7 +106,7 @@ func _ready() -> void:
 	bot_pilot.targets = players
 	_bot_pilot = bot_pilot
 	var bot_start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
-	var bot := _add_ship(bot_start, Palette.BOT, Palette.BOT_SHOTS, bot_pilot, BOT_SIZE)
+	var bot := _add_ship(bot_start, Palette.BOT, Palette.BOT_HUE, bot_pilot, BOT_SIZE)
 	bot.max_speed = 18.0
 	bot.max_turn_rate = 1.2
 	bot.damage_per_second = 0.05
@@ -111,6 +114,9 @@ func _ready() -> void:
 	for i in level["drones"]:
 		var drone := Drone.new()
 		drone.position = _random_drone_position()
+		drone.burst.connect(_on_drone_burst)
+		drone.ticked.connect(func(d: Drone) -> void: Sounds.play_at("tick", d.position, d.motion, views))
+		drone.dinged.connect(func(d: Drone) -> void: Sounds.play_at("ding", d.position, d.motion, views))
 		_add_body(drone)
 		_drones.append(drone)
 	_retire_drones()
@@ -133,7 +139,7 @@ func add_player(seat: Seat, pilot: Pilot = null) -> Ship:
 	var start := Vector3(0.0, number * START_SPACING, 0.0)
 	if Levels.is_noodle():
 		start += NOODLE_START
-	var ship := _add_ship(start, seat.colour_value(), Palette.shots(seat.colour_value()), pilot)
+	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot)
 	players.append(ship)
 	_add_view(number, ship)
 	_arrange_screens()
@@ -314,10 +320,15 @@ func _physics_process(delta: float) -> void:
 		if body.motion.length() > MOST_MOTION:
 			body.motion = Vector3.ZERO
 		body.show_motion()
+	for drone in _drones:
+		drone.sense(ships, delta)
+		for ship in ships:
+			Drone.bump(ship, drone)
 	_ribbons.step(delta, ships, bodies)
+	_hue_walls.step(delta, ships)
 	for ship in ships:
 		_fire(ship, delta)
-	_bolts.step(delta, bodies, _ribbons)
+	_bolts.step(delta, bodies, [_ribbons, _hue_walls])
 	var in_flight := _bolts.in_flight()
 	for ship in ships:
 		ship.bolts_in_flight = in_flight.get(ship, 0)
@@ -353,7 +364,8 @@ func _fire(ship: Ship, delta: float) -> void:
 ## Counts kills: a ship that a player destroys is a kill for them, and destroying yourself takes one away.
 ## A drone counts on its own.
 func _on_body_destroyed(shooter: Ship, body: Body) -> void:
-	Sounds.play_at("drone_explosion" if body is Drone else "ship_explosion", body.position, body.motion, views, body)
+	if body is Ship:
+		Sounds.play_at("ship_explosion", body.position, body.motion, views, body)
 	if not shooter in players:
 		return
 	var seat := _seat_of(shooter)
@@ -363,6 +375,23 @@ func _on_body_destroyed(shooter: Ship, body: Body) -> void:
 		seat.kills -= 1
 	elif body is Ship:
 		seat.kills += 1
+
+
+## A drone bursts: it throws shards of its colour, and sounds.
+func _on_drone_burst(drone: Drone) -> void:
+	Sounds.play_at("drone_explosion", drone.position, drone.motion, views, drone)
+	_bolts.spray(drone.position, drone.hue, Drone.SHARDS, Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
+
+
+## Two hue walls across the noodle, for testing how ships and bolts meet energy of a colour. Each has three holes,
+## wide enough for several ships.
+func _add_hue_walls() -> void:
+	add_child(_hue_walls)
+	_draw(_hue_walls.drawing)
+	_hue_walls.body_destroyed.connect(_on_body_destroyed)
+	var across := Space.size.x / 4.0
+	_hue_walls.add(Space.size.y / 4.0, 0.0, [Vector2(-across, -across), Vector2(across, 0.0), Vector2(0.0, across)] as Array[Vector2])
+	_hue_walls.add(-Space.size.y / 4.0, 0.5, [Vector2(across, across), Vector2(-across, 0.0), Vector2(0.0, -across)] as Array[Vector2])
 
 
 ## Shows the health of what a player hit, on that player's screen.
@@ -466,7 +495,7 @@ func _next_level() -> void:
 ## Gives a ship a new colour: its body, its shots, and its beacon.
 func _paint(ship: Ship, colour: Color) -> void:
 	ship.set_colour(colour)
-	ship.shot_colour = Palette.shots(colour)
+	ship.set_hue(Energy.hue_of(colour))
 	if ship.beacon_material != null:
 		ship.beacon_material.set_shader_parameter("colour", colour)
 
@@ -479,12 +508,12 @@ func _on_controller_connection(device: int, connected: bool) -> void:
 	_open_menu(views[number])
 
 
-func _add_ship(at: Vector3, colour: Color, shot_colour: Color, pilot: Pilot, size := 1.0) -> Ship:
+func _add_ship(at: Vector3, colour: Color, hue: float, pilot: Pilot, size := 1.0) -> Ship:
 	var ship := Ship.new()
 	ship.size = size
 	ship.position = at
 	ship.colour = colour
-	ship.shot_colour = shot_colour
+	ship.set_hue(hue)
 	ship.pilot = pilot
 	if Levels.is_noodle():
 		ship.shot_range = Space.SHOT_RANGE

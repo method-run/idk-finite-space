@@ -37,7 +37,7 @@ const BUTTON_NAMES := {
 const ACTIONS := [
 	"forward", "back", "slide_left", "slide_right", "slide_up", "slide_down",
 	"turn_left", "turn_right", "pitch_up", "pitch_down", "roll_left", "roll_right",
-	"slide_modifier", "fire", "afterburner", "next_layout", "next_level", "outside_view", "curve_view",
+	"slide_modifier", "fire", "afterburner", "hue_left", "hue_right", "next_layout", "next_level", "outside_view", "curve_view",
 	# The menus. "menu" opens and closes each player's menu.
 	"menu", "menu_up", "menu_down", "menu_left", "menu_right", "menu_accept", "menu_back",
 ]
@@ -132,6 +132,8 @@ static func _add_keyboard_and_mouse() -> void:
 	_add("fire", _key(KEY_F))
 	_add("afterburner", _mouse(MOUSE_BUTTON_RIGHT))
 	_add("afterburner", _key(KEY_CTRL))
+	_add("hue_left", _key(KEY_Z))
+	_add("hue_right", _key(KEY_X))
 	_add("next_layout", _key(KEY_F1))
 	_add("next_level", _key(KEY_F2))
 	_add("outside_view", _key(KEY_TAB))
@@ -170,6 +172,9 @@ static func _add_controller(chosen: Layout) -> void:
 	_add("afterburner", _button(JOY_BUTTON_LEFT_STICK))
 	_add("outside_view", _button(JOY_BUTTON_Y))
 	_add("curve_view", _button(JOY_BUTTON_DPAD_UP))
+	# D-pad left and right sweep the colour of the ship's energy around the colour wheel.
+	_add("hue_left", _button(JOY_BUTTON_DPAD_LEFT))
+	_add("hue_right", _button(JOY_BUTTON_DPAD_RIGHT))
 	# The menus. While a player's menu is open, the D-pad moves in it, and does not fly the ship.
 	_add("menu", _button(JOY_BUTTON_START))
 	_add("menu_up", _button(JOY_BUTTON_DPAD_UP))
@@ -235,6 +240,7 @@ static func controller_help(kind: String, chosen: Layout = layout) -> String:
 			lines.append("  hold %s and the left stick slides up and down" % n["left_trigger"])
 			lines.append("  %s %s or %s %s roll" % [n["left_bumper"], n["right_bumper"], n["left"], n["right"]])
 	lines.append("  click the left stick for the afterburner")
+	lines.append("  D-pad left and right change the colour of your energy")
 	lines.append("  %s outside view, D-pad up curved or flat, %s menu" % [n["top"], n["start"]])
 	return "\n".join(lines)
 

@@ -23,6 +23,8 @@ const SOUNDS := {
 	"join": preload("res://sounds/join_3.wav"),
 	"engine": preload("res://sounds/engine_1.wav"),
 	"afterburner": preload("res://sounds/afterburner.wav"),
+	"tick": preload("res://sounds/tick.wav"),
+	"ding": preload("res://sounds/ding.wav"),
 }
 ## How loud each sound is, in decibels. Ships fire 10 bolts a second, so the laser is quiet.
 const VOLUMES := {
@@ -34,6 +36,8 @@ const VOLUMES := {
 	"join": -6.0,
 	"engine": -4.0,
 	"afterburner": -6.0,
+	"tick": -10.0,
+	"ding": -6.0,
 }
 ## The colour of each sound's glow in split screen: the more dangerous, the redder.
 const COLOURS := {

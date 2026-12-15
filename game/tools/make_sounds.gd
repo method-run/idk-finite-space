@@ -20,7 +20,26 @@ func _init() -> void:
 	_save("res://sounds/engine_2.wav", _buzz())
 	_save("res://sounds/engine_3.wav", _beating_drone())
 	_save("res://sounds/afterburner.wav", _whoosh())
+	_save("res://sounds/tick.wav", _tick())
+	_save("res://sounds/ding.wav", _ding())
 	quit()
+
+
+## A drone's tick, as a Geiger counter's: a short dry click of noise.
+func _tick() -> PackedFloat32Array:
+	var out := _silence(0.012)
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 3  # the same click every time
+	for i in out.size():
+		out[i] = noise.randf_range(-1.0, 1.0) * exp(-float(i) / RATE / 0.002)
+	return out
+
+
+## A drone's warning that it is about to burst: one high, clear note that rings.
+func _ding() -> PackedFloat32Array:
+	var out := _silence(0.45)
+	_add_note(out, 0.0, 0.45, 1760.0, 0.12, [1.0, 0.0, 0.3, 0.0, 0.1])
+	return out
 
 
 ## Join 1: two bright notes going up, and the second one rings.

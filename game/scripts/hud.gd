@@ -6,7 +6,7 @@ extends CanvasLayer
 ## When the player hits a ship or a drone, a tiny health bar shows under it on this player's screen for a moment.
 
 const KEYBOARD_HELP := """Keyboard: W A S D move, Space up, Shift down, Q E roll
-  click to turn with the mouse, click or F to fire, right-click or Ctrl for the afterburner
+  click to turn with the mouse, click or F to fire, right-click or Ctrl for the afterburner, Z X colour
   Tab outside view, C curved or flat view, F1 changes the controller layout, Esc menu"""
 
 const MARGIN := 16.0
@@ -24,6 +24,8 @@ var _red_flash := ColorRect.new()
 var _corner := VBoxContainer.new()
 ## The rings around the crosshair: the shield, and the afterburner's power.
 var reticle := Reticle.new()
+## The crosshair, in the colour of the ship's energy, so that the player always sees that colour.
+var _crosshair := Label.new()
 var _health_back := ColorRect.new()
 var _health_fill := ColorRect.new()
 var _counts := Label.new()
@@ -41,10 +43,9 @@ func _ready() -> void:
 	_red_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_red_flash)
 
-	var crosshair := Label.new()
-	crosshair.text = "+"
-	add_child(crosshair)
-	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_crosshair.text = "+"
+	add_child(_crosshair)
+	_crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	add_child(reticle)
 	reticle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 
@@ -88,6 +89,7 @@ func show_status(player: Ship, seat: Seat, where: String) -> void:
 	_health_fill.color = colour
 	_health_fill.size = Vector2(HEALTH_SIZE.x * clampf(player.health, 0.0, 1.0) if player.alive else 0.0, HEALTH_SIZE.y)
 	reticle.show_ship(player)
+	_crosshair.add_theme_color_override("font_color", player.shot_colour)
 	reticle.visible = player.alive
 	_counts.add_theme_color_override("font_color", colour)
 	_counts.text = "Kills %d    Drones %d" % [seat.kills, seat.drones]

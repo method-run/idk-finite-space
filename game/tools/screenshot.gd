@@ -12,6 +12,8 @@ extends SceneTree
 ## 16 is a demo for 4 players: 1 and 2 circle at 18 m and fire bursts at each other, 3 burns the afterburner above
 ## them, flying toward the fight, and 4 flies beside 3 to watch its wall. 12 and 13 explode a drone
 ## 8 m behind the first player, or to their right, 0.2 seconds before the screenshot.
+## 17 faces the first player toward a hue wall 30 m ahead, with a drone beside the way that bursts 8 frames before
+## the screenshot.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
@@ -104,6 +106,8 @@ func _process(_delta: float) -> bool:
 			Sounds.play_at("drone_explosion", first.position + first.basis.x * 8.0, Vector3.ZERO, _world.views)
 		if _view_option == 16 and _world.players.size() >= 4:
 			_demo()
+		if _view_option == 17:
+			_hue_wall_scene()
 		if _view_option in [11, 14] and _world.players.size() > 1:
 			# The first two players circle each other at 18 m (see tests/circling.gd), both flying forward.
 			# The bot goes far away, so that every blob comes from the other player.
@@ -201,3 +205,25 @@ func _demo() -> void:
 	# Bursts of fire, in turn.
 	players[0].pilot.fire = (_elapsed / 18) % 2 == 0
 	players[1].pilot.fire = (_elapsed / 18) % 2 == 1
+
+
+## Option 17: the first player faces a hue wall 30 m ahead, and a drone 14 m ahead, to the right, bursts 8 frames
+## before the screenshot.
+func _hue_wall_scene() -> void:
+	var first: Ship = _world.players[0]
+	first.pilot = Pilot.new()
+	first.velocity = Vector3.ZERO
+	first.basis = Basis.looking_at(Vector3.UP, Vector3.BACK)
+	first.position = Vector3(8.0, Space.size.y / 4.0 - 30.0, -8.0)
+	for ship in _world.ships:
+		if not ship in _world.players:
+			ship.position = first.position + Vector3(0.0, Space.size.y / 2.0, 0.0)
+	var drone: Drone = _world._drones[0]
+	if _frames > 8:
+		drone.wander = 0.0
+		drone.home = first.position + Vector3(9.0, 14.0, 4.0)
+		drone.position = drone.home
+	elif _frames == 8:
+		drone.take_damage(INF)
+	elif _frames == 1:
+		print("bolts and shards in flight: %d" % _world._bolts.bolts.size())
