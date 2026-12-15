@@ -25,6 +25,9 @@ func _process(_delta: float) -> bool:
 	_test_the_menu_changes_the_split_for_everyone()
 	_test_a_player_drops_out()
 	_test_the_credits_have_the_godot_notice()
+	_test_kills_count_ships()
+	_test_a_hit_shows_only_on_the_shooter_screen()
+	_test_a_ship_comes_back_away_from_others()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 	return true
@@ -153,3 +156,41 @@ func _test_the_credits_have_the_godot_notice() -> void:
 	var credits := Intro.credits_text()
 	_check(credits.contains(Engine.get_license_text()), "the credits have Godot's licence notice")
 	_check(credits.contains("FreeType"), "the credits have the licences of the libraries inside Godot")
+
+
+func _test_kills_count_ships() -> void:
+	var shooter: Ship = _world.players[0]
+	var seat := Seat.all[0]
+	seat.kills = 0
+	seat.drones = 0
+	var other: Ship = _world.players[1]
+	var drone: Drone = _world.bodies.filter(func(body: Body) -> bool: return body is Drone)[0]
+	_world._on_body_destroyed(shooter, other)
+	_check(seat.kills == 1, "destroying another player is a kill")
+	_world._on_body_destroyed(shooter, drone)
+	_check(seat.kills == 1 and seat.drones == 1, "a drone counts on its own, not as a kill")
+	_world._on_body_destroyed(shooter, shooter)
+	_check(seat.kills == 0, "destroying yourself takes a kill away")
+	var bot: Ship = _world.ships.filter(func(ship: Ship) -> bool: return ship.pilot is BotPilot)[0]
+	_world._on_body_destroyed(shooter, bot)
+	_check(seat.kills == 1, "destroying the bot is a kill")
+	_world._on_body_destroyed(bot, shooter)
+	_check(seat.kills == 1, "the bot's kills count for no player")
+
+
+func _test_a_hit_shows_only_on_the_shooter_screen() -> void:
+	var target: Ship = _world.players[1]
+	_world._on_body_hit(_world.players[0], target)
+	_check(_world.views[0].hud._hits.has(target), "the player who hit sees the target's health")
+	_check(not _world.views[1].hud._hits.has(target), "the player who was hit does not see a bar under themselves")
+
+
+func _test_a_ship_comes_back_away_from_others() -> void:
+	var ship: Ship = _world.players[0]
+	var place: Vector3 = _world.respawn_place(ship)
+	var nearest := INF
+	for other: Ship in _world.ships:
+		if other != ship:
+			nearest = minf(nearest, Space.offset(place, other.position).length())
+	_check(nearest > 20.0, "a ship comes back at least 20 m from every other ship (%.0f m)" % nearest)
+	_check(Space.wrap(place).is_equal_approx(place), "a ship comes back inside the level")

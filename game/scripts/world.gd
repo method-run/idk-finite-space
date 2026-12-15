@@ -27,6 +27,8 @@ const START_SPACING := 60.0
 const MINIMAP_SIZE := Vector2(300.0, 210.0)
 ## How far a stick must move to give the first player that controller.
 const STICK_TO_TAKE := 0.5
+## How many random places a ship that comes back tries, to find the one furthest from the other ships.
+const RESPAWN_TRIES := 24
 
 var bodies: Array[Body] = []
 var ships: Array[Ship] = []
@@ -54,7 +56,6 @@ var _screens := Control.new()
 var _grid_material: ShaderMaterial
 var _drones: Array[Drone] = []
 var _bot_pilot: BotPilot
-var _drones_destroyed := 0
 var _random := RandomNumberGenerator.new()
 
 
@@ -73,6 +74,7 @@ func _ready() -> void:
 	add_child(_bolts)
 	_draw(_bolts.drawing)
 	_bolts.body_destroyed.connect(_on_body_destroyed)
+	_bolts.body_hit.connect(_on_body_hit)
 	_add_light()
 	_add_dust()
 	if Levels.is_noodle():
@@ -230,6 +232,7 @@ func _arrange_screens() -> void:
 	for i in views.size():
 		views[i].position = rects[i].position
 		views[i].size = rects[i].size
+		views[i].hud.set_corner(Screens.health_corner(views.size(), side_by_side, i))
 	var place := Screens.minimap_rect(views.size(), side_by_side, whole, MINIMAP_SIZE)
 	_minimap_panel.position = place.position
 	_minimap_panel.size = place.size
@@ -296,7 +299,8 @@ func _physics_process(delta: float) -> void:
 
 	for view in views:
 		view.update(delta)
-		view.hud.show_status(view.ship, _drones_destroyed, _where_text(view))
+		view.hud.show_status(view.ship, _seat_of(view.ship), _where_text(view))
+		view.hud.show_hit_bars(delta, view.camera(), view.ship.position, view.curve)
 		var pilot := view.ship.pilot as PlayerPilot
 		if pilot != null:
 			pilot.menu_open = view.menu.is_open
@@ -316,9 +320,51 @@ func _fire(ship: Ship, delta: float) -> void:
 	ship.reload = 1.0 / ship.fire_rate
 
 
+## Counts kills: a ship that a player destroys is a kill for them, and destroying yourself takes one away.
+## A drone counts on its own.
 func _on_body_destroyed(shooter: Ship, body: Body) -> void:
-	if shooter == player and body is Drone:
-		_drones_destroyed += 1
+	if not shooter in players:
+		return
+	var seat := _seat_of(shooter)
+	if body is Drone:
+		seat.drones += 1
+	elif body == shooter:
+		seat.kills -= 1
+	elif body is Ship:
+		seat.kills += 1
+
+
+## Shows the health of what a player hit, on that player's screen.
+func _on_body_hit(shooter: Ship, body: Body) -> void:
+	var number := players.find(shooter)
+	if number >= 0 and body != shooter:
+		views[number].hud.note_hit(body)
+
+
+## The seat of a player's ship. A ship that has none, such as a test's, gets a seat that belongs to no one.
+func _seat_of(ship: Ship) -> Seat:
+	var pilot := ship.pilot as PlayerPilot
+	if pilot != null:
+		return pilot.seat
+	if not ship.has_meta(&"seat"):
+		ship.set_meta(&"seat", Seat.new())
+	return ship.get_meta(&"seat")
+
+
+## A place for a ship that comes back: of a few random places in the level, the one furthest from the other ships.
+func respawn_place(ship: Ship) -> Vector3:
+	var best := ship.home
+	var best_distance := -1.0
+	for i in RESPAWN_TRIES:
+		var place := _random_point(OPEN_DUST_REACH * 0.5)
+		var nearest := INF
+		for other in ships:
+			if other != ship and other.alive:
+				nearest = minf(nearest, Space.offset(place, other.position).length())
+		if nearest > best_distance:
+			best = place
+			best_distance = nearest
+	return best
 
 
 func _open_menu(view: PlayerView) -> void:
@@ -412,6 +458,7 @@ func _add_ship(at: Vector3, colour: Color, shot_colour: Color, pilot: Pilot, siz
 		# Face along the noodle, with the middle of the hoop above.
 		ship.basis = Basis.looking_at(Vector3.UP, Vector3.LEFT)
 	ship.add_child(pilot)
+	ship.respawn_place = respawn_place.bind(ship)
 	if not pilot is BotPilot:
 		_add_beacon(ship)
 	_add_body(ship)

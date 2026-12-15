@@ -17,6 +17,10 @@ var with_keyboard := false
 ## The index of the player's colour in Palette.COLOURS.
 var colour := 0
 var layout := Controls.layout
+## Ships that this player destroyed in this match: other players and the bot. Destroying yourself takes one away.
+var kills := 0
+## Drones that this player destroyed in this match.
+var drones := 0
 
 
 func _init(for_device := -1, keyboard := false, colour_index := 0) -> void:
@@ -63,6 +67,13 @@ static func of_device(for_device: int) -> Seat:
 		if seat.device == for_device:
 			return seat
 	return null
+
+
+## A new match starts everyone from nothing.
+static func reset_scores() -> void:
+	for seat in all:
+		seat.kills = 0
+		seat.drones = 0
 
 
 ## Makes sure there is a player 1 on the keyboard, for a game that starts without the intro screen.

@@ -57,6 +57,11 @@ func draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
 		_own_ship_images = entry
 
 
+## The camera that draws this view now.
+func camera() -> Camera3D:
+	return _outside_camera if _outside_camera.current else _cockpit_camera
+
+
 func is_outside() -> bool:
 	return _outside_camera.current
 

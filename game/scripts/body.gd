@@ -17,6 +17,8 @@ var home := Vector3.ZERO
 ## 1.0 when a shot hits the body, then it fades to 0.0.
 var hit_glow := 0.0
 
+## Where the body comes back after it is destroyed. When it is not set, the body comes back at home.
+var respawn_place: Callable
 var _respawn_in := 0.0
 var _material := Looks.solid(Color.WHITE)
 
@@ -74,8 +76,13 @@ func step(delta: float) -> void:
 		_respawn()
 
 
+## Seconds until the body comes back, while it is destroyed.
+func respawn_in() -> float:
+	return _respawn_in if not alive else 0.0
+
+
 func _respawn() -> void:
-	position = home
+	position = respawn_place.call() if respawn_place.is_valid() else home
 	health = 1.0
 	alive = true
 	visible = true

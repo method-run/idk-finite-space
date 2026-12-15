@@ -121,3 +121,16 @@ static func _ball_distance(to_ball: Vector3, direction: Vector3, radius: float) 
 	if miss_squared > radius_squared:
 		return INF
 	return maxf(along_line - sqrt(radius_squared - miss_squared), 0.0)
+
+
+## Where a point shows in the bent picture of a player at centre, with the curve of their view.
+## The same bend as noodle_bend() in shaders/noodle_bend.gdshaderinc: change both together.
+## The point is taken in its copy nearest to centre.
+static func bend(point: Vector3, centre: Vector3, curve: float) -> Vector3:
+	var d := offset(centre, point)
+	if size.y <= 0.0 or curve < 0.001:
+		return centre + d
+	var radius := size.y / (TAU * curve)
+	var angle := d.y / radius
+	var from_centre := radius + d.x
+	return centre + Vector3(from_centre * cos(angle) - radius, from_centre * sin(angle), d.z)
