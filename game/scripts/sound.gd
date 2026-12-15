@@ -52,19 +52,22 @@ const DOPPLER_OCTAVES := 0.5
 const NEAR := 20.0
 ## How many sounds can play at once, in split screen.
 const MOST_AT_ONCE := 48
-## How loud an engine is with no thrust, from 0 to 1. Thrust makes it louder, up to 1.
-const ENGINE_IDLE := 0.3
+## How fast an engine fades in and out when thrust starts and stops, in full volumes a second.
+## With no thrust, the engine is silent.
+const ENGINE_FADE := 5.0
 ## A player's own engine is a little quieter, as it is always there.
 const OWN_ENGINE := 0.7
 ## The pitch of an engine at rest, and how much higher it is at full speed. The hum is at 55 Hz, too low for
-## laptop and Steam Deck speakers, so it plays about an octave higher: 100 Hz at rest, 150 Hz at full speed.
-const ENGINE_PITCH := 1.8
-const ENGINE_PITCH_AT_SPEED := 0.9
+## laptop and Steam Deck speakers, so it plays higher: about 70 Hz at rest, 105 Hz at full speed.
+const ENGINE_PITCH := 1.3
+const ENGINE_PITCH_AT_SPEED := 0.6
 
 var _player := AudioStreamPlayer.new()
 var _playback: AudioStreamPlaybackPolyphonic
 ## The engine sound of each ship, by ship.
 var _engines := {}
+## How loud each ship's engine is now, from 0 to 1, by ship. It follows the thrust, with a short fade.
+var _engine_levels := {}
 ## True while the engines play in 3D, for one player.
 var _engines_in_3d := false
 var _engine_stream: AudioStreamWAV
@@ -200,16 +203,19 @@ func _update_engines(ships: Array, views: Array, delta: float) -> void:
 		if not is_instance_valid(ship) or not ship in ships:
 			_engines[ship].queue_free()
 			_engines.erase(ship)
+			_engine_levels.erase(ship)
 	var listeners := _ships_of(views)
 	for ship: Ship in ships:
 		if not _engines.has(ship):
 			_engines[ship] = _start_engine(in_3d)
 		var engine: Node = _engines[ship]
+		var thrust := clampf(ship.command.thrust.length(), 0.0, 1.0) if ship.alive else 0.0
+		var level: float = move_toward(_engine_levels.get(ship, 0.0), thrust, ENGINE_FADE * delta)
+		_engine_levels[ship] = level
 		var heard := hearing(ship.position, ship.velocity, listeners)
-		if not ship.alive or heard.is_empty():
+		if level < 0.001 or heard.is_empty():
 			engine.volume_db = -80.0
 			continue
-		var level := ENGINE_IDLE + (1.0 - ENGINE_IDLE) * clampf(ship.command.thrust.length(), 0.0, 1.0)
 		if ship in listeners:
 			level *= OWN_ENGINE
 		engine.volume_db = VOLUMES["engine"] + heard["volume_db"] + linear_to_db(level)
@@ -240,3 +246,4 @@ func _stop_engines() -> void:
 	for engine: Node in _engines.values():
 		engine.queue_free()
 	_engines.clear()
+	_engine_levels.clear()

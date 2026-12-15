@@ -37,8 +37,10 @@ func _test_ship_flies_forward_and_stops() -> void:
 	_check(is_equal_approx(ship.velocity.length(), ship.max_speed), "the ship reaches its top speed")
 	_check(absf(ship.position.x) < 0.001 and absf(ship.position.y) < 0.001, "forward thrust does not move the ship sideways")
 	ship.command.thrust = Vector3.ZERO
-	_steps(ship, 60)
-	_check(ship.velocity.length() < 0.001, "the ship stops after the pilot lets go")
+	_steps(ship, 30)
+	_check(ship.velocity.length() > ship.max_speed * 0.6, "the ship coasts for a moment after the pilot lets go")
+	_steps(ship, 150)
+	_check(ship.velocity.length() < 0.001, "the ship stops within 3 seconds after the pilot lets go")
 	ship.free()
 
 

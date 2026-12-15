@@ -216,6 +216,8 @@ func _test_sounds_in_split_screen() -> void:
 	Sounds.update_engines(_world.ships, _world.views, 1.0 / 60.0)
 	_check(board._engines.size() == _world.ships.size(), "every ship has an engine sound")
 	_check(not board._engines_in_3d, "in split screen, sounds are not 3D")
+	var still: Ship = _world.players[0]
+	_check(still.command.thrust == Vector3.ZERO and board._engines[still].volume_db <= -80.0, "an engine with no thrust is silent")
 	var view: PlayerView = _world.views[1]
 	var right_of_them := view.ship.position + view.camera().global_basis.x * 2.0
 	var before := view.hud.aura.edge(Aura.RIGHT)
