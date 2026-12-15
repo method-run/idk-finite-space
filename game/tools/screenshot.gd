@@ -7,7 +7,8 @@ extends SceneTree
 ## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the start screen's credits,
 ## 4 shows the first player as having hit every drone, half its health gone. 5 flies the first player forward at full speed. 7 does it with the afterburner, 8 shows that from outside,
 ## and 9 shows it from a second player just behind. 10 puts the bot beside the first player, and prints the
-## aura's blobs. 11 has the first two players circle each other at 18 m; 14 does the same, with player 2 on the afterburner. 12 and 13 explode a drone
+## aura's blobs. 11 has the first two players circle each other at 18 m; 14 does the same, with player 2 on the afterburner.
+## 15 has player 1 burn for 40 steps, then fly on and fire. 12 and 13 explode a drone
 ## 8 m behind the first player, or to their right, 0.2 seconds before the screenshot.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
@@ -34,11 +35,16 @@ class ForwardPilot:
 	extends Pilot
 
 	var boost := false
+	var fire := false
+	## The pilot burns the afterburner this many reads, then stops. Below 0, it does not stop.
+	var boost_reads := -1
 
 	func read(_ship: Ship) -> ShipCommand:
 		var command := ShipCommand.new()
 		command.thrust.z = -1.0
-		command.boost = boost
+		command.boost = boost and boost_reads != 0
+		boost_reads -= 1 if boost_reads > 0 else 0
+		command.fire = fire
 		return command
 
 
@@ -128,10 +134,14 @@ func _process(_delta: float) -> bool:
 			second.basis = first.basis
 			second.position = first.position + first.basis.z * 9.0 + first.basis.y * 1.5
 			second.velocity = first.velocity
-		if _view_option in [5, 7, 8, 9] and not _world.players[0].pilot is ForwardPilot:
+		if _view_option in [5, 7, 8, 9, 15] and not _world.players[0].pilot is ForwardPilot:
 			var ship: Ship = _world.players[0]
 			ship.pilot = ForwardPilot.new()
 			ship.pilot.boost = _view_option != 5
+			if _view_option == 15:
+				# A short burn, then firing: the power ring shows spent, borrowed, and shield parts.
+				ship.pilot.boost_reads = 40
+				ship.pilot.fire = true
 			ship.add_child(ship.pilot)
 		if _frames % 30 == 0:
 			var engines := AudioServer.get_bus_index(Sounds.ENGINE_BUS)
