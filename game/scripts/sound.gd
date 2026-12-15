@@ -42,11 +42,15 @@ const COLOURS := {
 	"drone_explosion": Color(1.0, 0.5, 0.08),
 	"engine": Color(0.6, 0.2, 1.0),
 }
-## How strong each short glow is, for a sound at full volume. Ships fire 10 bolts a second, so each one glows a little.
-const FLASHES := {
-	"laser": 0.12,
+## How strong each sound's glow is, from 0 to 1, for a sound close by: how deep its blob reaches into the screen.
+## The louder the sound, the deeper. An engine is quiet, so its blob stays shallow even close by, but a near
+## source makes a wide blob all the same (see Aura). Ships fire 10 bolts a second, so each bolt adds a little,
+## and a ship that fires on makes a blob of about 0.6.
+const AURA_STRENGTHS := {
+	"laser": 0.25,
 	"ship_explosion": 1.0,
-	"drone_explosion": 0.7,
+	"drone_explosion": 0.8,
+	"engine": 0.3,
 }
 ## How far the pitch changes at the full blue or red shift, in octaves.
 const DOPPLER_OCTAVES := 0.5
@@ -127,7 +131,7 @@ static func play_at(sound: String, point: Vector3, velocity: Vector3, views: Arr
 		play(sound, heard["volume_db"], heard["pitch"])
 	if sound in COLOURS and source != view.ship:
 		var key := "%s %d" % [sound, source.get_instance_id() if source != null else randi()]
-		view.hud.aura.flash(key, COLOURS[sound], direction_on_screen(view, point), heard["loudness"] * FLASHES[sound])
+		view.hud.aura.flash(key, COLOURS[sound], direction_on_screen(view, point), heard["loudness"] * AURA_STRENGTHS[sound])
 
 
 ## Keeps each ship's engine humming: louder with thrust, higher with speed, and with the blue and red shift.
@@ -233,7 +237,8 @@ func _update_engines(ships: Array, views: Array, delta: float) -> void:
 			engine.global_position = Space.bend(ship.position, view.ship.position, view.curve)
 		if ship != view.ship:
 			var key := "engine %d" % ship.get_instance_id()
-			view.hud.aura.hold(key, COLOURS["engine"], direction_on_screen(view, ship.position), heard["loudness"] * level, delta)
+			var strength: float = heard["loudness"] * level * AURA_STRENGTHS["engine"]
+			view.hud.aura.hold(key, COLOURS["engine"], direction_on_screen(view, ship.position), strength, delta)
 
 
 func _start_engine(in_3d: bool) -> Node:
