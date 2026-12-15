@@ -10,7 +10,8 @@ const OPEN_DUST_REACH := 250.0
 const MUZZLE := Vector3(0.0, -0.5, -1.5)
 ## How big a bot's ship is, compared with the player's ship.
 const BOT_SIZE := 2.5
-const GRID_COLOUR := Color(0.2, 1.0, 0.4)
+## The grid takes its colours from the shader: a rainbow at rest, and the blue and red shift in flight.
+const GRID_COLOUR := Color.WHITE
 ## Each wall is drawn twice, once by each copy of the noodle that it touches.
 const GRID_STRENGTH := 0.18
 ## The distance between the rings of the grid, along the noodle.
@@ -27,6 +28,8 @@ const START_SPACING := 60.0
 const MINIMAP_SIZE := Vector2(300.0, 210.0)
 ## How far a stick must move to give the first player that controller.
 const STICK_TO_TAKE := 0.5
+## A body that moves further than this in one step has jumped, as when it comes back, and has no motion for the shift.
+const MOST_MOTION := 500.0
 ## How many random places a ship that comes back tries, to find the one furthest from the other ships.
 const RESPAWN_TRIES := 24
 
@@ -68,6 +71,7 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("noodle_draw_to", Space.DRAW_TO)
 	RenderingServer.global_shader_parameter_set("noodle_grid_draw_from", Space.GRID_DRAW_FROM)
 	RenderingServer.global_shader_parameter_set("noodle_grid_draw_to", Space.GRID_DRAW_TO)
+	RenderingServer.global_shader_parameter_set("noodle_light_speed", Space.LIGHT_SPEED)
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	_random.seed = 1
 	_add_screens()
@@ -291,8 +295,13 @@ func _physics_process(delta: float) -> void:
 	for ship in ships:
 		ship.command = ship.pilot.read(ship)
 	for body in bodies:
+		var before := body.position
 		body.step(delta)
 		body.position = Space.wrap(body.position)
+		body.motion = Space.offset(before, body.position) / delta if body.alive else Vector3.ZERO
+		if body.motion.length() > MOST_MOTION:
+			body.motion = Vector3.ZERO
+		body.show_motion()
 	for ship in ships:
 		_fire(ship, delta)
 	_bolts.step(delta, bodies)

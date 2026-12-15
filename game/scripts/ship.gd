@@ -3,6 +3,9 @@ extends Body
 ## A ship that moves and turns freely in every direction.
 ## The ship does not use Godot physics. This code moves it, one step at a time.
 
+## How fast every ship's bolts fly, in metres a second.
+const SHOT_SPEED := 160.0
+
 var max_speed := 30.0
 ## How fast the ship reaches the speed that the pilot asks for. A high value stops the ship quickly.
 var acceleration := 60.0
@@ -14,7 +17,7 @@ var shot_range := 300.0
 ## Bolts per second while the pilot holds fire.
 var fire_rate := 10.0
 ## Metres per second.
-var shot_speed := 160.0
+var shot_speed := SHOT_SPEED
 ## The damage that a full second of fire does at full strength. 1.0 destroys a body.
 var damage_per_second := 1.0
 var shot_colour := Color(0.4, 1.0, 0.5)

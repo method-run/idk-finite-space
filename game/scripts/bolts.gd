@@ -49,7 +49,8 @@ func _init() -> void:
 	_multimesh.instance_count = MOST_BOLTS
 	_multimesh.visible_instance_count = 0
 	drawing.multimesh = _multimesh
-	drawing.material_override = Looks.bolts(1.5)
+	# Every ship fires at the same speed for now, so one speed for the shift is enough.
+	drawing.material_override = Looks.bolts(1.5, Ship.SHOT_SPEED)
 	add_child(drawing)
 
 

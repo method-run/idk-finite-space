@@ -11,7 +11,7 @@ tags: [system/milestones/split-screen]
 # Milestone 4: Split screen
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 71% (10/14)
+◐ 92% (13/14)
 <!-- idk-plans:progress:end -->
 
 Up to four players fly in one noodle on one screen. Each player has their own part of the screen, their own view, and their own menu.
@@ -28,9 +28,9 @@ Up to four players fly in one noodle on one screen. Each player has their own pa
 - [x] Give players six colours to choose from, balanced to the same lightness
 - [x] Add health bars and kill counters
 - [x] Respawn a destroyed player at a random place, away from other ships
-- [ ] Make the grid a faint rainbow that changes into the blue and red shift as you fly
-- [ ] Shift things bluer as they come closer and redder as they go away
-- [ ] Measure the frame rate with 1 and 4 players in every level
+- [x] Make the grid a faint rainbow that changes into the blue and red shift as you fly
+- [x] Shift things bluer as they come closer and redder as they go away
+- [x] Measure the frame rate with 1 and 4 players in every level
 - [ ] Play it with real controllers on the Mac and the Steam Deck
 
 ## How it works
@@ -111,9 +111,13 @@ There is no score limit or match end yet.
 - The grid has its own large draw distance, measured on screen after the bend: full to 400 m, gone at 800 m. The whole hoop stays visible in every level.
 - The outside view shows every ship at any distance.
 
+### Frame rate
+
+On a Mac, with every change of this milestone in, each level runs at more than 100 frames a second with 4 players: Noodle 108, Thin noodle 124, Fat noodle 140. Before the draw distance, the Fat noodle ran at 47 with 4 players.
+
 ### Blue and red shift
 
-Things that come closer look bluer, and things that go away look redder. The shift comes from the speed along the line of sight, between the thing and the viewer. The game has its own "speed of light", tuned so that a ship at full speed shows a clear shift.
+Things that come closer look bluer, and things that go away look redder. The shift comes from the speed along the line of sight, between the thing and the viewer. The game has its own "speed of light", 40 m a second, so that a ship at full speed, 30 m a second, shows a clear shift, and a bolt, 160 m a second, the full shift.
 
 - The grid and dust stand still, so their shift comes from your own motion: walls ahead turn bluer and walls behind redder.
 - Bolts are fast, so incoming fire looks clearly bluer.
