@@ -19,6 +19,8 @@ func _init() -> void:
 	_test_far_copies_are_not_drawn()
 	_test_dust_draws_fewer_copies()
 	_test_shots_reach_as_far_in_every_noodle()
+	_test_health_bars_go_in_the_outer_corners()
+	_test_the_bend_matches_the_shader()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -168,4 +170,27 @@ func _test_shots_reach_as_far_in_every_noodle() -> void:
 		Space.size = noodle
 		_check(Space.shot_strength(Space.SHOT_FADE_LENGTH) == 0.4, "a shot is 40%% strong at 80 m in a noodle %d m wide" % noodle.x)
 		_check(Space.shot_strength(Space.SHOT_RANGE) == 0.0, "a shot has no strength at 200 m in a noodle %d m wide" % noodle.x)
+	Space.size = Vector3.ZERO
+
+
+func _test_health_bars_go_in_the_outer_corners() -> void:
+	_check(Screens.health_corner(1, true, 0) == Control.PRESET_TOP_LEFT, "one player: top left")
+	_check(Screens.health_corner(2, true, 0) == Control.PRESET_TOP_LEFT and Screens.health_corner(2, true, 1) == Control.PRESET_TOP_RIGHT,
+		"side by side: the outer top corners")
+	_check(Screens.health_corner(2, false, 0) == Control.PRESET_TOP_LEFT and Screens.health_corner(2, false, 1) == Control.PRESET_BOTTOM_LEFT,
+		"stacked: the left corners")
+	var quarters := [Control.PRESET_TOP_LEFT, Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT]
+	for i in 4:
+		_check(Screens.health_corner(4, true, i) == quarters[i], "quarters: player %d's outer corner" % (i + 1))
+
+
+func _test_the_bend_matches_the_shader() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var centre := Vector3(5.0, 100.0, -3.0)
+	_check(Space.bend(centre, centre, 1.0).is_equal_approx(centre), "the player's own place does not move")
+	var flat := Space.bend(centre + Vector3(10.0, 50.0, 2.0), centre, 0.0)
+	_check(flat.is_equal_approx(centre + Vector3(10.0, 50.0, 2.0)), "the flat view does not bend")
+	var halfway := Space.bend(centre + Vector3(0.0, 750.0, 0.0), centre, 1.0)
+	var radius := 1500.0 / TAU
+	_check(halfway.is_equal_approx(centre + Vector3(-2.0 * radius, 0.0, 0.0)), "halfway round the hoop is across it, toward -x")
 	Space.size = Vector3.ZERO

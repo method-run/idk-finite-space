@@ -11,7 +11,7 @@ tags: [system/milestones/split-screen]
 # Milestone 4: Split screen
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 57% (8/14)
+◐ 71% (10/14)
 <!-- idk-plans:progress:end -->
 
 Up to four players fly in one noodle on one screen. Each player has their own part of the screen, their own view, and their own menu.
@@ -26,8 +26,8 @@ Up to four players fly in one noodle on one screen. Each player has their own pa
 - [x] Add an intro screen: pick a test level, let players join and choose their colour, then start
 - [x] Add a menu for each player: Resume, split, colour, next level, and quit
 - [x] Give players six colours to choose from, balanced to the same lightness
-- [ ] Add health bars and kill counters
-- [ ] Respawn a destroyed player at a random place, away from other ships
+- [x] Add health bars and kill counters
+- [x] Respawn a destroyed player at a random place, away from other ships
 - [ ] Make the grid a faint rainbow that changes into the blue and red shift as you fly
 - [ ] Shift things bluer as they come closer and redder as they go away
 - [ ] Measure the frame rate with 1 and 4 players in every level
@@ -96,7 +96,8 @@ A player's colour shows on their ship, their shots, their minimap dot, their hea
 - **Your health:** a small bar in your colour, in the corner of your screen furthest from the centre of the whole screen. With 1 player, top left. Side by side: the outer top corners. Stacked: the left corners. Quarters: each quarter's outer corner.
 - **Kill count:** under your health bar. It counts ships you destroy: other players and the bot. If your own bolt destroys you, it counts as −1. Drones have their own smaller count.
 - **Hits:** when you hit a ship or a drone, a tiny bar shows under it on your screen for about 2 seconds. Only you see it.
-- **Respawn:** a destroyed player comes back after 2 seconds, at a random place away from other ships.
+- **Respawn:** a destroyed ship comes back after 2 seconds. Of 24 random places in the level, it takes the one furthest from the other ships. The bot comes back this way too.
+- **Scores** last through level changes, and start again from 0 when a match begins on the intro screen.
 
 There is no score limit or match end yet.
 

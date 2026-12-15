@@ -4,7 +4,8 @@ extends SceneTree
 ##
 ## Run from the repository root:
 ##   sh scripts/godot.sh --path game -s tools/screenshot.gd -- <file.png> [players] [stacked] [level] [frames] [outside]
-## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the intro's credits.
+## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the intro's credits,
+## 4 shows the first player as having hit every drone, half its health gone.
 ## players: 1 to 4, or 0 for the intro screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
@@ -50,6 +51,11 @@ func _process(_delta: float) -> bool:
 			_world._use_outside_view(_world.views[0], true)
 		if _view_option == 2 and not _world.views[0].menu.is_open:
 			_world._open_menu(_world.views[0])
+		if _view_option == 4 and _frames == 20:
+			for body: Body in _world.bodies:
+				if body is Drone and body.alive:
+					body.health = 0.5
+					_world.views[0].hud.note_hit(body)
 	var now := Time.get_ticks_msec()
 	_last_second.append(now)
 	while _last_second[0] < now - 1000:

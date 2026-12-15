@@ -114,6 +114,7 @@ func _change(row: String, direction: int) -> void:
 
 
 func _begin() -> void:
+	Seat.reset_scores()
 	get_tree().change_scene_to_file("res://world.tscn")
 
 

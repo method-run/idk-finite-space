@@ -63,3 +63,17 @@ static func _inside_border(rect: Rect2, whole: Vector2) -> Rect2:
 	var right := cut if rect.end.x < whole.x else 0.0
 	var bottom := cut if rect.end.y < whole.y else 0.0
 	return rect.grow_individual(-left, -top, -right, -bottom)
+
+
+## The corner of a player's screen for their health bar: the corner furthest from the centre of the whole screen.
+## When two corners are as far, the top one, or with 2 stacked players, the left one.
+static func health_corner(count: int, side_by_side: bool, player: int) -> Control.LayoutPreset:
+	match clampi(count, 1, MOST_PLAYERS):
+		1:
+			return Control.PRESET_TOP_LEFT
+		2:
+			if side_by_side:
+				return Control.PRESET_TOP_LEFT if player == 0 else Control.PRESET_TOP_RIGHT
+			return Control.PRESET_TOP_LEFT if player == 0 else Control.PRESET_BOTTOM_LEFT
+		_:
+			return [Control.PRESET_TOP_LEFT, Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT][player]

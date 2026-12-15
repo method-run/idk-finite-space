@@ -5,6 +5,8 @@ extends Node3D
 ## and gets weaker with the distance it travels (see Space.shot_strength()).
 
 signal body_destroyed(shooter: Ship, body: Body)
+## A bolt hit a body, and did not destroy it, or did.
+signal body_hit(shooter: Ship, body: Body)
 
 const MOST_BOLTS := 512
 ## The length of one bolt, and its thickness.
@@ -79,6 +81,7 @@ func step(delta: float, bodies: Array[Body]) -> void:
 		var hit := Space.first_hit(bolt.position, bolt.direction, move, bodies, ignore)
 		if hit.body != null:
 			var strength := Space.shot_strength(bolt.travelled + hit.distance)
+			body_hit.emit(bolt.shooter, hit.body)
 			if hit.body.take_damage(bolt.damage * strength):
 				body_destroyed.emit(bolt.shooter, hit.body)
 			continue
