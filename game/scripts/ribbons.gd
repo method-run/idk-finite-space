@@ -18,8 +18,13 @@ const LAY_EVERY := 0.05
 const WINGSPAN := 3.6
 ## How long a part of a ribbon takes to fan out to twice the wingspan, in seconds.
 const FAN_TIME := 1.0
-## How far behind the ship's centre a ribbon leaves it, for a ship of size 1.
-const TAIL := 1.6
+## How far behind the ship's centre a ribbon leaves it, for a ship of size 1: at the rim of the shield at the back,
+## which is about as wide as the wings. So the ribbon flows out of the shield.
+const TAIL := 1.0
+## Bands of light flow along a ribbon, away from the ship, as they flow across the shield into it. A band comes
+## every BAND_TIME seconds of ribbon, and moves BAND_SPEED seconds of ribbon each second.
+const BAND_TIME := 0.3
+const BAND_SPEED := 1.5
 ## After the afterburner stops, the ribbon stays whole this long, then fades from its tip. Each part fades over
 ## this time, so the eroding end is soft.
 const FADE_TIME := 0.4
@@ -29,7 +34,8 @@ const OPAQUE := 0.95
 const CRASH_DAMAGE := 0.5
 ## The share of its speed that a ship loses when it goes through a faded ribbon, times how bright it is.
 const SLOWING := 0.7
-## A ship does not crash into the part of its own ribbon that it laid in this many seconds before now.
+## A ship does not crash into the part of its own ribbon that it laid in this many seconds before now, or, once
+## the afterburner has stopped, before it stopped: the ship is still on that part when it lets go.
 const OWN_SAFE_TIME := 0.4
 ## A crash counts once, until the ship has been clear of that ribbon this long.
 const CRASH_AGAIN_AFTER := 0.3
@@ -205,7 +211,7 @@ func _crash(body: Body) -> void:
 			if not _near_group(strand, start, body.position, body.radius):
 				continue
 			for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
-				if own and _laying.get(body) == strand and time - strand.laid[i] < OWN_SAFE_TIME:
+				if own and minf(time, strand.stopped) - strand.laid[i] < OWN_SAFE_TIME:
 					continue
 				var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
 				if bright < FAINTEST:
@@ -288,28 +294,31 @@ static func _closest_on_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3)
 	return a + ab * (vb * denominator) + ac * (vc * denominator)
 
 
-## Builds the mesh of every ribbon again. Each point's colour is the ribbon's colour times how bright it is.
+## Builds the mesh of every ribbon again. Each point's colour is the ribbon's colour times how bright it is, and
+## bands of light flow along it, away from the ship. A ribbon that is being laid runs on to the ship's tail.
 func _draw() -> void:
 	_mesh.clear_surfaces()
 	var triangles := PackedVector3Array()
 	var colours := PackedColorArray()
 	for strand in strands:
-		for i in strand.points.size() - 1:
-			var corners := _corners(strand, i, strand.points[i])
-			var near := strand.colour * brightness(strand, i)
-			var far := strand.colour * brightness(strand, i + 1)
-			for corner in [0, 1, 2, 2, 1, 3]:
-				triangles.append(corners[corner] + strand.points[i])
-				colours.append(near if corner < 2 else far)
-			# The strips along the two long edges, across the ribbon.
-			var across := (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized() * THICKNESS / 2.0
-			for edge in [[0, 2], [1, 3]]:
-				var a := corners[edge[0]] + strand.points[i]
-				var b := corners[edge[1]] + strand.points[i]
-				for point in [a - across, a + across, b - across, b - across, a + across, b + across]:
-					triangles.append(point)
-				for shade in [near, near, far, far, near, far]:
-					colours.append(shade)
+		var centres: Array[Vector3] = []
+		var sides: Array[Vector3] = []
+		var halves: Array[float] = []
+		var shades: Array[Color] = []
+		for i in strand.points.size():
+			centres.append(strand.points[i])
+			sides.append(strand.sides[i])
+			halves.append(half_width(strand, i))
+			shades.append(strand.colour * brightness(strand, i) * _band(strand.laid[i]))
+		if _laying.get(strand.ship) == strand and not centres.is_empty():
+			var ship := strand.ship
+			var tail := ship.position + ship.basis.z * TAIL * ship.size
+			centres.append(centres[-1] + Space.offset(centres[-1], tail))
+			sides.append(ship.basis.x)
+			halves.append(WINGSPAN * ship.size / 2.0)
+			shades.append(strand.colour * _band(time))
+		for i in centres.size() - 1:
+			_draw_piece(triangles, colours, centres[i], sides[i] * halves[i], shades[i], centres[i + 1], sides[i + 1] * halves[i + 1], shades[i + 1])
 	if triangles.is_empty():
 		return
 	var arrays := []
@@ -317,3 +326,25 @@ func _draw() -> void:
 	arrays[Mesh.ARRAY_VERTEX] = triangles
 	arrays[Mesh.ARRAY_COLOR] = colours
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+## How bright the band of light is on the part of a ribbon laid at a time.
+func _band(laid: float) -> float:
+	return 0.75 + 0.25 * sin(TAU * (laid + BAND_SPEED * time) / BAND_TIME)
+
+
+## One piece of a ribbon, from a near middle and side to a far one: the flat piece, and the strips along its two
+## long edges, across it, so that it shows when it is seen edge on.
+func _draw_piece(triangles: PackedVector3Array, colours: PackedColorArray, near: Vector3, near_side: Vector3, near_shade: Color, far: Vector3, far_side: Vector3, far_shade: Color) -> void:
+	var corners: Array[Vector3] = [near - near_side, near + near_side, far - far_side, far + far_side]
+	for corner in [0, 1, 2, 2, 1, 3]:
+		triangles.append(corners[corner])
+		colours.append(near_shade if corner < 2 else far_shade)
+	var across := (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized() * THICKNESS / 2.0
+	for edge in [[0, 2], [1, 3]]:
+		var a := corners[edge[0]]
+		var b := corners[edge[1]]
+		for point in [a - across, a + across, b - across, b - across, a + across, b + across]:
+			triangles.append(point)
+		for shade in [near_shade, near_shade, far_shade, far_shade, near_shade, far_shade]:
+			colours.append(shade)

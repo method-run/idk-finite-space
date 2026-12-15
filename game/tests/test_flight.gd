@@ -11,6 +11,7 @@ func _init() -> void:
 	_test_ship_flies_forward_and_stops()
 	_test_the_afterburner()
 	_test_the_shield()
+	_test_the_shield_flows()
 	_test_ship_turns()
 	_test_beam_hits_the_nearest_body_in_front()
 	_test_bot_turns_toward_its_target()
@@ -159,4 +160,33 @@ func _test_the_shield() -> void:
 	_steps(ship, 1)
 	ship.update_shield()
 	_check(ship.shield_blocks(-ship.forward()) and not ship.shield_blocks(ship.forward()), "while the afterburner burns, the shield is at the back")
+	ship.free()
+
+
+## The shield flows to the back when the afterburner lights, and forward again when it stops. On the way, it
+## stretches along the ship's sides: the leading edge moves first.
+func _test_the_shield_flows() -> void:
+	var ship := Ship.new()
+	ship.update_shield()
+	ship.command.boost = true
+	for i in 6:
+		ship.step(STEP)
+		ship.update_shield(STEP)
+	_check(ship.shield_back - Ship.SHIELD_ANGLE > ship.shield_front, "flowing back, the back edge leads and the front edge follows")
+	_check(ship.shield_front < PI / 2.0 and ship.shield_back > PI / 2.0, "on its way back, the shield stretches along the sides")
+	_check(ship.shield_blocks(ship.basis.x), "on its way back, the shield blocks a shot from the side")
+	for i in 30:
+		ship.step(STEP)
+		ship.update_shield(STEP)
+	_check(is_equal_approx(ship.shield_back, PI) and ship.shield_blocks(-ship.forward()) and not ship.shield_blocks(ship.forward()), "after half a second of burning, the shield is at the back")
+	_check(not ship.shield_blocks(ship.basis.x), "once at the back, the shield no longer covers the sides")
+	ship.command.boost = false
+	for i in 6:
+		ship.step(STEP)
+		ship.update_shield(STEP)
+	_check(ship.shield_front < PI - ship.shield_angle() - 0.3, "flowing forward, the front edge leads")
+	for i in 30:
+		ship.step(STEP)
+		ship.update_shield(STEP)
+	_check(ship.shield_front == 0.0 and ship.shield_blocks(ship.forward()), "after the burn, the shield flows back to the front")
 	ship.free()

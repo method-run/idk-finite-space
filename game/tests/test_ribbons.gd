@@ -69,6 +69,9 @@ func _test_a_ribbon_trails_the_ship_and_fans_out() -> void:
 	_check(is_equal_approx(ribbons.half_width(strand, strand.points.size() - 1), Ribbons.WINGSPAN / 2.0 * (1.0 + 0.05 / Ribbons.FAN_TIME)) or ribbons.half_width(strand, strand.points.size() - 1) < Ribbons.WINGSPAN * 0.6, "at the ship, the ribbon is as wide as the wings")
 	_check(is_equal_approx(ribbons.half_width(strand, 0), Ribbons.WINGSPAN), "a second back, the ribbon is twice as wide as the wings")
 	_check(absf(strand.sides[0].dot(Vector3.RIGHT)) > 0.99, "the ribbon lies flat in the plane of the wings")
+	var rim_behind := Ship.SHIELD_RADIUS * cos(Ship.SHIELD_ANGLE)
+	var rim_radius := Ship.SHIELD_RADIUS * sin(Ship.SHIELD_ANGLE)
+	_check(is_equal_approx(Ribbons.TAIL, rim_behind) and absf(Ribbons.WINGSPAN / 2.0 - rim_radius) < 0.2, "the ribbon starts at the rim of the shield at the back, about as wide")
 	ship.free()
 	ribbons.free()
 

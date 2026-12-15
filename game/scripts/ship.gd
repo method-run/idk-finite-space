@@ -36,10 +36,16 @@ var flame := 0.0
 var _since_boost := 0.0
 var _flame_material: ShaderMaterial
 
-## The shield: a cap of light over the front third of the ship, or over the back while the afterburner burns.
-## It blocks all damage that strikes it. The ship has one pool of power. The afterburner spends it, and the
-## bolts in flight borrow it until they expire. The shield is the power that is neither spent nor borrowed.
-## As it drains, it shrinks: its half angle is SHIELD_ANGLE times its charge.
+## The shield: a field of light on a shell around the ship. At rest it covers the front third of the ship. While
+## the afterburner burns, it flows to the back, and when the burn stops it flows forward again.
+## It blocks all damage that strikes the part of the shell it covers. The ship has one pool of power. The
+## afterburner spends it, and the bolts in flight borrow it until they expire. The shield is the power that is
+## neither spent nor borrowed. As it drains, it shrinks: it reaches SHIELD_ANGLE times its charge from the nose,
+## or from the tail.
+## The field is measured by its angle from the nose: 0 is the nose, and PI the tail. It has a front edge and a
+## back edge. When it flows, the leading edge moves first and the other follows, so it stretches along the ship's
+## sides, then gathers again. Bands of light flow across it: toward the nose while the ship fires, into the laser,
+## and toward the tail while it burns, into the ribbon.
 const SHIELD_ANGLE := deg_to_rad(60.0)
 ## How far from the ship's centre the shell of the shield is, for a ship of size 1.
 const SHIELD_RADIUS := 2.0
@@ -52,8 +58,16 @@ var laser_share := 0.0
 var _shield_shape := MeshInstance3D.new()
 var _shield_mesh := ArrayMesh.new()
 var _shield_material: ShaderMaterial
-## The shield as it was last drawn: its half angle in degrees, and 1 for forward or -1 for back.
-var _drawn_shield := Vector2(-1.0, 0.0)
+## How fast the shield's leading edge and its following edge move when it flows, in radians a second.
+const SHIELD_LEAD_SPEED := PI / 0.2
+const SHIELD_FOLLOW_SPEED := PI / 0.35
+## The bands of light on the shield: how many to a radian, and how fast they flow, in radians a second.
+const SHIELD_BANDS := 2.2
+const SHIELD_FLOW_SPEED := 9.0
+## The angles of the shield's front and back edges, from the nose.
+var shield_front := 0.0
+var shield_back := SHIELD_ANGLE
+var _shield_flow := 0.0
 ## Radians per second.
 var max_turn_rate := 2.5
 var turn_acceleration := 9.0
@@ -160,18 +174,16 @@ func full_laser_in_flight() -> float:
 
 ## Works out the shield's charge: the power less what the bolts in flight borrow.
 ## Holding fire takes it to nothing at any power, as the laser reaches only as far as the power allows.
-func update_shield() -> void:
+## Then the shield flows toward where it belongs, for delta seconds, and is drawn. With no delta, it is there at
+## once.
+func update_shield(delta := 0.0) -> void:
 	laser_share = clampf(bolts_in_flight / full_laser_in_flight(), 0.0, 1.0)
 	shield = clampf(power - laser_share, 0.0, 1.0) if alive else 0.0
+	_flow_shield(delta)
 	_draw_shield()
 
 
-## The way the shield faces: forward, or back while the afterburner burns.
-func shield_axis() -> Vector3:
-	return basis.z if boosting else -basis.z
-
-
-## The shield's half angle now, in radians.
+## The shield's reach now, from the nose or the tail, in radians.
 func shield_angle() -> float:
 	return SHIELD_ANGLE * shield
 
@@ -179,34 +191,59 @@ func shield_angle() -> float:
 ## True when the shield blocks damage that comes from from_direction: the way from the ship toward where it
 ## comes from.
 func shield_blocks(from_direction: Vector3) -> bool:
-	if shield < 0.01:
+	if shield < 0.01 or shield_back - shield_front < 0.01:
 		return false
-	return from_direction.normalized().angle_to(shield_axis()) <= shield_angle()
+	var from_nose := from_direction.normalized().angle_to(forward())
+	return from_nose >= shield_front and from_nose <= shield_back
 
 
-## Builds the shield's shell again when its size or its way has changed. The mesh is shared with the
-## ship's copies, so they all change with it.
+## Moves the shield's edges toward where they belong. The edge that leads moves faster than the one that follows.
+## The bands flow toward the tail while the afterburner burns, toward the nose while the ship fires, and slowly
+## at rest.
+func _flow_shield(delta: float) -> void:
+	var reach := shield_angle()
+	var wanted_front := PI - reach if boosting else 0.0
+	var wanted_back := PI if boosting else reach
+	if delta <= 0.0:
+		shield_front = wanted_front
+		shield_back = wanted_back
+		return
+	var aft := wanted_back > shield_back or wanted_front > shield_front
+	shield_back = move_toward(shield_back, wanted_back, (SHIELD_LEAD_SPEED if aft else SHIELD_FOLLOW_SPEED) * delta)
+	shield_front = move_toward(shield_front, wanted_front, (SHIELD_FOLLOW_SPEED if aft else SHIELD_LEAD_SPEED) * delta)
+	var flow := 0.15
+	if boosting:
+		flow = 1.0
+	elif command.fire:
+		flow = -1.0
+	_shield_flow += flow * SHIELD_FLOW_SPEED * delta
+
+
+## Builds the shield's shell again, each step, as it flows. The mesh is shared with the ship's copies, so they
+## all change with it. The rim of the field is bright, its middle faint, and bands of light flow across it.
 func _draw_shield() -> void:
-	var wanted := Vector2(roundf(rad_to_deg(shield_angle())), -1.0 if boosting else 1.0)
-	if wanted == _drawn_shield:
-		return
-	_drawn_shield = wanted
 	_shield_mesh.clear_surfaces()
-	if wanted.x < 1.0:
+	var width := shield_back - shield_front
+	if width < 0.02 or not alive:
 		return
-	var half := deg_to_rad(wanted.x)
-	var rings := 6
+	var rings := 12
 	var segments := 24
 	var points := PackedVector3Array()
 	var shades := PackedColorArray()
+	# The bands show strongly while the field pours into the laser or the ribbon, and faintly at rest.
+	var flowing := 0.3 if boosting or command.fire else 0.08
 	for ring in rings + 1:
-		var theta := half * ring / rings
+		var along := float(ring) / rings
+		var theta := shield_front + width * along
+		# An edge at the nose or the tail is no edge: the field closes there.
+		var front_rim := 0.0 if shield_front < 0.02 else pow(1.0 - along, 4.0)
+		var back_rim := 0.0 if shield_back > PI - 0.02 else pow(along, 4.0)
+		var band := 0.5 + 0.5 * sin(theta * SHIELD_BANDS * TAU - _shield_flow)
+		var shade := clampf(0.02 + 0.98 * maxf(front_rim, back_rim) + flowing * band, 0.0, 1.0)
 		for segment in segments:
 			var phi := TAU * segment / segments
-			var on_shell := Vector3(sin(theta) * cos(phi), sin(theta) * sin(phi), -cos(theta) * wanted.y)
+			var on_shell := Vector3(sin(theta) * cos(phi), sin(theta) * sin(phi), -cos(theta))
 			points.append(on_shell * SHIELD_RADIUS * size)
-			# Faint in the middle, and brighter toward the rim, as a bubble.
-			var shade := 0.02 + 0.98 * pow(float(ring) / rings, 4.0)
 			shades.append(Color(shade, shade, shade))
 	var triangles := PackedVector3Array()
 	var colours := PackedColorArray()
