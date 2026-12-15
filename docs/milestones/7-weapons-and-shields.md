@@ -11,20 +11,20 @@ aliases: ["7: Weapons and shields"]
 # Milestone 7: Weapons and shields
 
 <!-- idk-plans:progress:start (generated) -->
-○ 0% (0/10)
+◐ 60% (6/10)
 <!-- idk-plans:progress:end -->
 
 ## Tasks
 
-- [ ] Show a forward shield: a shell of light in the colour of the ship's shots, over the front third of the ship
-- [ ] Show the shield to the pilot in the cockpit view without covering the view
-- [ ] Take the power of bolts in flight from the shield, and give it back as they expire
-- [ ] Move the shield to the back of the ship while the afterburner burns
+- [x] Show a forward shield: a shell of light in the colour of the ship's shots, over the front third of the ship
+- [x] Show the shield and the stamina to the pilot as rings around the crosshair, and remove the stamina bar
+- [x] Take the power of bolts in flight from the shield, and give it back as they expire
+- [x] Move the shield to the back of the ship while the afterburner burns
 - [ ] Leave a ribbon of light behind the ship while the afterburner burns
 - [ ] Fade the ribbon from its tip toward the ship after the afterburner stops
 - [ ] Crash ships into ribbons: an opaque ribbon stops a ship and does a lot of damage, and a faded one less
-- [ ] Reduce the laser's range and the shield's strength while stamina is not full
-- [ ] Answer the open questions below
+- [x] Reduce the laser's range and the shield's strength while stamina is not full
+- [x] Answer the open questions
 - [ ] Play it, and tune it
 
 ## How it works
@@ -67,11 +67,17 @@ While the stamina is not full, the laser's range and the shield's strength are s
 - A faded ribbon does less damage, and slows the ship less, as bolts do less damage far away.
 - Later, the hue of light will change damage and what shields block (see [Later](./later.md)). The faded parts of ribbons will matter more then.
 
-## Open questions
+## Decisions
 
-- **What the shield blocks:** does a full shield block all damage from the front? Do hits drain it, or only the laser and the afterburner?
-- **The rear shield:** is it the same size and strength as the forward shield?
-- **The shortest laser:** with no stamina, is there a smallest laser range, so that a ship can still fire a little?
-- **The ribbon and other things:** do ribbons stop bolts? Do drones and the bot crash into them?
-- **The ribbon's width:** as wide as the ship's wings?
-- **The pilot's view of the shield:** ideas are a faint tint at the edges of the cockpit view, a thin arc at the bottom of the screen, or a shield bar next to the health and stamina bars.
+- **What the shield blocks:** all damage that strikes it. A shield shrinks as it drains: its diameter is as big as its charge. Damage outside it strikes the ship in full. If the shield is too strong in play, we make it smaller.
+- **The rear shield:** the forward and the rear shield start at the same diameter, before the laser or the afterburner drains them.
+- **The shortest laser:** none. With no stamina, the laser does not fire.
+- **Ribbons and other things:** ribbons stop bolts, damage the bot and players who crash into them, and deflect drones.
+- **The ribbon's width:** as wide as the ship's wings where it leaves the ship, and it fans out to twice that, as space is big.
+- **The pilot's view:** a ring around the crosshair shows the shield. The full ring is always there, in faint grey. Over it, the shield's charge shows in the colour of the ship's shots, and it drains clockwise. A second ring shows the stamina, in place of the stamina bar in the corner.
+
+## How it is built
+
+- **The shield's charge** is the stamina times the share of the laser's power that is not in flight. The laser's full power in flight is the number of bolts in flight when it fires without a stop: its fire rate times how long a bolt flies.
+- **Blocking:** a bolt that strikes a ship from inside the shield's cone does no damage. The cone points forward, or back while the afterburner burns. Its half angle is 60 degrees for a full shield, and shrinks with the charge.
+- **The ribbon** is a strip of light, laid down each step from the ship's wing tips. It keeps how bright each part of it is. Ships, drones, and bolts check it each step.

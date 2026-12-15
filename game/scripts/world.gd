@@ -312,6 +312,10 @@ func _physics_process(delta: float) -> void:
 	for ship in ships:
 		_fire(ship, delta)
 	_bolts.step(delta, bodies)
+	var in_flight := _bolts.in_flight()
+	for ship in ships:
+		ship.bolts_in_flight = in_flight.get(ship, 0)
+		ship.update_shield()
 	Sounds.update_engines(ships, views, delta)
 
 	for view in views:
@@ -333,6 +337,8 @@ func _fire(ship: Ship, delta: float) -> void:
 	ship.reload = maxf(ship.reload - delta, 0.0)
 	if not (ship.alive and ship.command.fire) or ship.reload > 0.0:
 		return
+	if ship.laser_range() < 1.0:
+		return  # with no stamina, there is no laser
 	_bolts.fire(ship, ship.position + ship.basis * MUZZLE * ship.size)
 	Sounds.play_at("laser", ship.position, ship.velocity, views, ship)
 	ship.reload = 1.0 / ship.fire_rate

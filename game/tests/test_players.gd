@@ -37,6 +37,7 @@ func _run() -> void:
 	_test_the_menu_changes_the_split_for_everyone()
 	_test_sounds_in_split_screen()
 	_test_two_ships_circling_close()
+	_test_shields_while_circling()
 	_test_a_drone_shot_through_the_loop_explodes_behind()
 	_test_a_drone_just_ahead_explodes_on_screen()
 	_test_engine_auras_are_shallow()
@@ -372,3 +373,63 @@ func _test_a_drone_just_ahead_explodes_on_screen() -> void:
 	board.played.clear()
 	Sounds.play_at("drone_explosion", drone.position, Vector3.ZERO, [watcher], drone)
 	_check(board.played == ["drone_explosion"], "with one player, an explosion plays in 3D")
+
+
+## Two players circle each other at 18 m, and the first fires all the time. The second does not fire, so its
+## shield is up: bolts that strike it from in front are blocked, and bolts from its side hurt it.
+## The first fires all the time, so it has no shield.
+func _test_shields_while_circling() -> void:
+	var a: Ship = _world.views[0].ship
+	var b: Ship = _world.views[1].ship
+	var plane := a.basis
+	var centre := a.position
+	for ship in _world.ships:
+		if ship != a and ship != b:
+			ship.position = centre + Vector3(0.0, Space.size.y / 2.0, 0.0)
+	for body in _world.bodies:
+		if body is Drone:
+			body.home = centre + Vector3(0.0, Space.size.y / 2.0, 0.0)
+			body.position = body.home
+	var blocked := []
+	var hurt := []
+	var on_block := func(_shooter: Ship, ship: Ship) -> void: blocked.append(ship)
+	var on_hit := func(_shooter: Ship, body: Body) -> void: hurt.append(body)
+	_world._bolts.shield_blocked.connect(on_block)
+	_world._bolts.body_hit.connect(on_hit)
+	a.health = 1.0
+	b.health = 1.0
+	b.stamina = 1.0
+	a.stamina = 1.0
+	var blocked_in_front := true
+	var hurt_from_side := true
+	var blocks := 0
+	var hits := 0
+	for step in 240:
+		Circling.place(a, b, centre, plane, step / 240.0)
+		a.command = ShipCommand.new()
+		a.command.fire = true
+		b.command = ShipCommand.new()
+		b.health = 1.0  # so that it is never destroyed in the test
+		blocked.clear()
+		hurt.clear()
+		_world._fire(a, 1.0 / 60.0)
+		_world._bolts.step(1.0 / 60.0, _world.bodies)
+		var in_flight := _world._bolts.in_flight()
+		for ship: Ship in [a, b]:
+			ship.bolts_in_flight = in_flight.get(ship, 0)
+			ship.update_shield()
+		var toward_a := Space.offset(b.position, a.position).normalized()
+		var off_nose := rad_to_deg(toward_a.angle_to(b.forward()))
+		blocks += blocked.count(b)
+		hits += hurt.count(b)
+		if b in blocked:
+			blocked_in_front = blocked_in_front and off_nose <= 60.0
+		if b in hurt:
+			hurt_from_side = hurt_from_side and off_nose > 0.9 * rad_to_deg(b.shield_angle())
+	_world._bolts.shield_blocked.disconnect(on_block)
+	_world._bolts.body_hit.disconnect(on_hit)
+	_check(a.shield < 0.2, "a ship that fires all the time has almost no shield")
+	print("  circling and firing: %d bolts blocked, %d hit" % [blocks, hits])
+	_check(blocks > 0 and hits > 0, "circling and firing, some bolts are blocked and some hit")
+	_check(blocked_in_front, "circling, the shield blocks only bolts from in front")
+	_check(hurt_from_side, "circling, bolts that hurt come from outside the shield")

@@ -7,6 +7,8 @@ extends Node3D
 signal body_destroyed(shooter: Ship, body: Body)
 ## A bolt hit a body, and did not destroy it, or did.
 signal body_hit(shooter: Ship, body: Body)
+## A ship's shield blocked a bolt.
+signal shield_blocked(shooter: Ship, ship: Ship)
 
 const MOST_BOLTS := 512
 ## The length of one bolt, and its thickness.
@@ -63,7 +65,7 @@ func fire(ship: Ship, from: Vector3) -> void:
 	bolt.position = Space.wrap(from)
 	bolt.direction = ship.forward()
 	bolt.speed = ship.shot_speed
-	bolt.range = ship.shot_range
+	bolt.range = ship.laser_range()
 	bolt.damage = ship.damage_per_second / ship.fire_rate
 	bolt.colour = ship.shot_colour
 	bolts.append(bolt)
@@ -80,6 +82,9 @@ func step(delta: float, bodies: Array[Body]) -> void:
 		var move := minf(bolt.speed * delta, bolt.range - bolt.travelled)
 		var ignore: Body = bolt.shooter if bolt.travelled < SAFE_DISTANCE else null
 		var hit := Space.first_hit(bolt.position, bolt.direction, move, bodies, ignore)
+		if hit.body is Ship and hit.body.shield_blocks(-bolt.direction):
+			shield_blocked.emit(bolt.shooter, hit.body)
+			continue
 		if hit.body != null:
 			var strength := Space.shot_strength(bolt.travelled + hit.distance)
 			body_hit.emit(bolt.shooter, hit.body)
@@ -109,3 +114,11 @@ func _draw() -> void:
 		_multimesh.set_instance_transform(i, Transform3D(basis, bolt.position - along / 2.0))
 		_multimesh.set_instance_color(i, bolt.colour)
 		_multimesh.set_instance_custom_data(i, Color(Space.shot_strength(bolt.travelled), bolt.travelled, 0.0, 0.0))
+
+
+## How many bolts each ship has in flight, by ship.
+func in_flight() -> Dictionary:
+	var counts := {}
+	for bolt in bolts:
+		counts[bolt.shooter] = counts.get(bolt.shooter, 0) + 1
+	return counts

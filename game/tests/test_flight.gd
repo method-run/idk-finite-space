@@ -10,6 +10,7 @@ var _failures := 0
 func _init() -> void:
 	_test_ship_flies_forward_and_stops()
 	_test_the_afterburner()
+	_test_the_shield()
 	_test_ship_turns()
 	_test_beam_hits_the_nearest_body_in_front()
 	_test_bot_turns_toward_its_target()
@@ -126,4 +127,32 @@ func _test_the_afterburner() -> void:
 	_steps(ship, 120)
 	_check(not ship.exhausted and ship.stamina > ship.stamina_after_empty, "stamina refills after the afterburner stops")
 	_check(absf(ship.velocity.length() - ship.max_speed) < 0.01, "after the afterburner, the ship slows back to its top speed")
+	ship.free()
+
+
+func _test_the_shield() -> void:
+	var ship := Ship.new()
+	ship.update_shield()
+	_check(ship.shield == 1.0, "with full stamina and no bolts in flight, the shield is full")
+	_check(ship.shield_blocks(ship.forward() * 10.0), "a full shield blocks a shot from straight ahead")
+	_check(ship.shield_blocks(ship.forward().rotated(Vector3.UP, deg_to_rad(55.0))), "a full shield blocks a shot from 55 degrees off the nose")
+	_check(not ship.shield_blocks(ship.forward().rotated(Vector3.UP, deg_to_rad(70.0))), "a full shield covers only the front third")
+	_check(not ship.shield_blocks(-ship.forward()), "the forward shield does not block a shot from behind")
+	ship.bolts_in_flight = int(ship.full_laser_in_flight() / 2.0)
+	ship.update_shield()
+	_check(absf(ship.shield - 0.5) < 0.05, "with half the laser's power in flight, the shield is half")
+	_check(not ship.shield_blocks(ship.forward().rotated(Vector3.UP, deg_to_rad(40.0))), "a half shield is smaller")
+	ship.bolts_in_flight = 100
+	ship.update_shield()
+	_check(ship.shield == 0.0 and not ship.shield_blocks(ship.forward()), "while the laser fires on, there is no shield")
+	ship.bolts_in_flight = 0
+	ship.stamina = 0.5
+	ship.update_shield()
+	_check(ship.shield == 0.5, "with half the stamina, the shield is half")
+	_check(is_equal_approx(ship.laser_range(), ship.shot_range * 0.5), "with half the stamina, the laser reaches half as far")
+	ship.stamina = 1.0
+	ship.command.boost = true
+	_steps(ship, 1)
+	ship.update_shield()
+	_check(ship.shield_blocks(-ship.forward()) and not ship.shield_blocks(ship.forward()), "while the afterburner burns, the shield is at the back")
 	ship.free()
