@@ -88,14 +88,14 @@ func _test_a_bolt_is_weaker_far_away() -> void:
 	var bodies: Array[Body] = [ship, near]
 	bolts.fire(ship, Vector3.ZERO)
 	_steps(bolts, bodies, 30)
-	_check(is_equal_approx(near.health, 0.9), "a bolt does full damage in your own noodle")
+	_check(is_equal_approx(near.health, 1.0 - 0.1 * Drone.FRAGILE), "a bolt does full damage in your own noodle")
 	# Fire along the noodle at a target 80 m away, where a shot is 40% strong.
 	ship.basis = Basis.looking_at(Vector3.UP)
 	far.position = Vector3(0.0, 80.0 + far.radius, 0.0)
 	bodies = [ship, far]
 	bolts.fire(ship, Vector3.ZERO)
 	_steps(bolts, bodies, 60)
-	_check(is_equal_approx(far.health, 1.0 - 0.1 * 0.4), "a bolt one short length away does 40% damage")
+	_check(is_equal_approx(far.health, 1.0 - 0.1 * 0.4 * Drone.FRAGILE), "a bolt one short length away does 40% damage")
 	bolts.free()
 	ship.free()
 	near.free()

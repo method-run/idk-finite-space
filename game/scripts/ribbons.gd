@@ -4,8 +4,13 @@ extends Node3D
 ## A ribbon lies flat in the plane of the ship's wings. It leaves the ship as wide as its wings, and fans out to
 ## twice that.
 ## When the afterburner stops, the ribbon fades away from its tip toward the ship, as fast as it was laid down.
-## Ships crash into ribbons, their own too. An opaque ribbon stops a ship and does a lot of damage. A faded one
-## lets it through, slows it less, and does less damage. Ribbons stop bolts, and push drones aside.
+## Each part of a ribbon has the colour of the ship's energy when it was laid. Colours follow Energy's rule:
+## - A ship's hull goes through a ribbon, and takes damage. Its own too.
+## - A ship's shield is held back by a ribbon, by the share that its colour blocks: a ribbon of the shield's
+##   colour is a wall, and the shield keeps the hull off it; one of the opposite colour lets it through; others
+##   bog it down, and the hull takes the share of damage that is not blocked.
+## - A ribbon blocks the share of a bolt that its colour blocks. The rest of the bolt goes on.
+## - A faded ribbon does all of this less. Ribbons push drones aside.
 
 ## A ribbon destroyed a ship. The ribbon's ship counts as the shooter.
 signal body_destroyed(shooter: Ship, body: Body)
@@ -28,12 +33,13 @@ const BAND_SPEED := 1.5
 ## After the afterburner stops, the ribbon stays whole this long, then fades from its tip. Each part fades over
 ## this time, so the eroding end is soft.
 const FADE_TIME := 0.4
-## A part of a ribbon this bright, or brighter, can not be passed.
-const OPAQUE := 0.95
-## The damage that crashing into an opaque ribbon does. Full health is 1.
+## A shield held back by this share, or more, meets a wall: the ship can not pass.
+const WALL := 0.99
+## The damage that going through an opaque ribbon does to a ship's hull. Full health is 1.
 const CRASH_DAMAGE := 0.5
-## The share of its speed that a ship loses when it goes through a faded ribbon, times how bright it is.
-const SLOWING := 0.7
+## How hard a ribbon bogs down a shield that it holds back: the speed into the ribbon falls by this much a second,
+## times the share that it holds back.
+const BOG := 6.0
 ## A ship does not crash into the part of its own ribbon that it laid in this many seconds before now, or, once
 ## the afterburner has stopped, before it stopped: the ship is still on that part when it lets go.
 const OWN_SAFE_TIME := 0.4
@@ -61,7 +67,8 @@ class Strand:
 	var started := 0.0
 	## When the afterburner stopped. INF while it burns.
 	var stopped := INF
-	var colour := Color.WHITE
+	## The hue of each point, the ship's when it was laid.
+	var hues: Array[float] = []
 
 
 var strands: Array[Strand] = []
@@ -92,7 +99,7 @@ func step(delta: float, ships: Array[Ship], bodies: Array[Body]) -> void:
 	_fade()
 	for body in bodies:
 		if body.alive:
-			_crash(body)
+			_crash(body, delta)
 	_draw()
 
 
@@ -116,11 +123,15 @@ func half_width(strand: Strand, index: int) -> float:
 	return WINGSPAN * strand.ship.size / 2.0 * (1.0 + fanned)
 
 
-## How far along a line a bolt meets a ribbon. INF when it meets none.
-func first_hit(origin: Vector3, direction: Vector3, max_range: float) -> float:
+## Where a line first meets a ribbon, other than the strands in passed: a dictionary with the distance along
+## the line, the strand, its hue there, and how bright it is. Empty when it meets none.
+func first_hit(origin: Vector3, direction: Vector3, max_range: float, passed: Array = []) -> Dictionary:
+	var hit := {}
 	var nearest := INF
 	var end := direction * max_range
 	for strand in strands:
+		if strand in passed:
+			continue
 		for start in range(0, strand.points.size() - 1, GROUP):
 			if not _near_group(strand, start, origin, max_range):
 				continue
@@ -130,9 +141,11 @@ func first_hit(origin: Vector3, direction: Vector3, max_range: float) -> float:
 				var corners := _corners(strand, i, origin)
 				for triangle in [[0, 1, 2], [2, 1, 3]]:
 					var meets: Variant = Geometry3D.segment_intersects_triangle(Vector3.ZERO, end, corners[triangle[0]], corners[triangle[1]], corners[triangle[2]])
-					if meets != null:
-						nearest = minf(nearest, (meets as Vector3).length())
-	return nearest
+					if meets != null and (meets as Vector3).length() < nearest:
+						nearest = (meets as Vector3).length()
+						var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
+						hit = {"distance": nearest, "strand": strand, "hue": strand.hues[i], "brightness": bright}
+	return hit
 
 
 func _lay(ship: Ship, delta: float) -> void:
@@ -146,7 +159,6 @@ func _lay(ship: Ship, delta: float) -> void:
 	if strand == null:
 		strand = Strand.new()
 		strand.ship = ship
-		strand.colour = Palette.shots(ship.colour)
 		strand.started = time
 		strands.append(strand)
 		_laying[ship] = strand
@@ -163,6 +175,7 @@ func _lay(ship: Ship, delta: float) -> void:
 		strand.points.append(last + Space.offset(last, tail))
 	strand.sides.append(ship.basis.x)
 	strand.laid.append(time)
+	strand.hues.append(ship.hue)
 
 
 ## Takes away the points that have faded out, and the strands that have none left.
@@ -173,6 +186,7 @@ func _fade() -> void:
 			strand.points.pop_front()
 			strand.sides.pop_front()
 			strand.laid.pop_front()
+			strand.hues.pop_front()
 		var gone := strand.stopped != INF and (strand.points.size() < 2 or brightness(strand, strand.points.size() - 1) <= 0.0)
 		if not gone:
 			left.append(strand)
@@ -201,12 +215,13 @@ func _near_group(strand: Strand, start: int, point: Vector3, reach: float) -> bo
 
 
 ## Crashes a body into each ribbon it touches, at the nearest point of that ribbon.
-func _crash(body: Body) -> void:
+func _crash(body: Body, delta: float) -> void:
 	for strand in strands:
 		var own := strand.ship == body
 		var nearest := Vector3.INF
 		var facing := Vector3.ZERO
 		var nearest_bright := 0.0
+		var nearest_hue := 0.0
 		for start in range(0, strand.points.size() - 1, GROUP):
 			if not _near_group(strand, start, body.position, body.radius):
 				continue
@@ -223,15 +238,24 @@ func _crash(body: Body) -> void:
 						nearest = closest
 						facing = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
 						nearest_bright = bright
+						nearest_hue = strand.hues[i]
 		if nearest != Vector3.INF:
-			_strike(body, strand, nearest, facing, nearest_bright)
+			_strike(body, strand, nearest, facing, nearest_bright, nearest_hue, delta)
 			if not body.alive:
 				return
 
 
+## The share by which a ribbon of a hue and brightness holds back a ship's shield, where it touches the ribbon.
+## No shield there, no hold.
+static func hold(ship: Ship, to_ribbon: Vector3, ribbon_hue: float, bright: float) -> float:
+	if not ship.shield_blocks(to_ribbon):
+		return 0.0
+	return Energy.block(ship.hue, ribbon_hue) * bright
+
+
 ## A body touches a ribbon. to_ribbon is the way from the body to the nearest point of the ribbon, and facing is
 ## the ribbon's face there.
-func _strike(body: Body, strand: Strand, to_ribbon: Vector3, facing: Vector3, bright: float) -> void:
+func _strike(body: Body, strand: Strand, to_ribbon: Vector3, facing: Vector3, bright: float, ribbon_hue: float, delta: float) -> void:
 	var away := -facing if facing.dot(to_ribbon) > 0.0 else facing
 	if to_ribbon.length() < 0.001:
 		away = facing
@@ -245,20 +269,23 @@ func _strike(body: Body, strand: Strand, to_ribbon: Vector3, facing: Vector3, br
 		body.position = Space.wrap(body.position + push)
 		return
 	var ship := body as Ship
-	if bright >= OPAQUE:
-		# The ribbon can not be passed: the ship is pushed out of it, and loses its speed into it.
+	var held := hold(ship, to_ribbon, ribbon_hue, bright)
+	var into := ship.velocity.dot(-away)
+	if held >= WALL:
+		# The shield meets a wall: the ship is pushed back out, loses its speed into the ribbon, and is not hurt.
 		ship.position = Space.wrap(ship.position + away * (ship.radius - to_ribbon.length()))
-		var into := ship.velocity.dot(-away)
 		if into > 0.0:
 			ship.velocity += away * into
-	elif first_touch:
-		ship.velocity *= 1.0 - SLOWING * bright
+		if first_touch:
+			ship_crashed.emit(strand.ship, ship)
+		return
+	if held > 0.0 and into > 0.0:
+		# The shield bogs down in the ribbon, but goes through.
+		ship.velocity += away * into * (1.0 - exp(-BOG * held * delta))
 	if not first_touch:
 		return
 	ship_crashed.emit(strand.ship, ship)
-	if ship.shield_blocks(to_ribbon):
-		return
-	if ship.take_damage(CRASH_DAMAGE * bright):
+	if ship.take_damage(CRASH_DAMAGE * bright * (1.0 - held)):
 		body_destroyed.emit(strand.ship, ship)
 
 
@@ -309,14 +336,14 @@ func _draw() -> void:
 			centres.append(strand.points[i])
 			sides.append(strand.sides[i])
 			halves.append(half_width(strand, i))
-			shades.append(strand.colour * brightness(strand, i) * _band(strand.laid[i]))
+			shades.append(Energy.colour(strand.hues[i]) * brightness(strand, i) * _band(strand.laid[i]))
 		if _laying.get(strand.ship) == strand and not centres.is_empty():
 			var ship := strand.ship
 			var tail := ship.position + ship.basis.z * TAIL * ship.size
 			centres.append(centres[-1] + Space.offset(centres[-1], tail))
 			sides.append(ship.basis.x)
 			halves.append(WINGSPAN * ship.size / 2.0)
-			shades.append(strand.colour * _band(time))
+			shades.append(Energy.colour(ship.hue) * _band(time))
 		for i in centres.size() - 1:
 			_draw_piece(triangles, colours, centres[i], sides[i] * halves[i], shades[i], centres[i + 1], sides[i + 1] * halves[i + 1], shades[i + 1])
 	if triangles.is_empty():

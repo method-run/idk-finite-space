@@ -34,6 +34,9 @@ var boosting := false
 var spooling := false
 ## How hard the ship rumbles, from 0 to 1.
 var rumble := 0.0
+## The colour of the ship's energy, its bolts, shield, flame, and ribbon: a hue on the colour wheel, from 0 to 1.
+## The pilot sweeps it. See Energy.
+var hue := 0.0
 ## True from when the bar runs empty until it is full enough to burn again.
 var exhausted := false
 ## How bright the afterburner's flame is, from 0 to 1. It follows boosting, with a short fade.
@@ -87,7 +90,8 @@ var fire_rate := 10.0
 var shot_speed := SHOT_SPEED
 ## The damage that a full second of fire does at full strength. 1.0 destroys a body.
 var damage_per_second := 1.0
-var shot_colour := Color(0.4, 1.0, 0.5)
+## The colour of the ship's energy now. set_hue() sets it.
+var shot_colour := Energy.colour(0.0)
 ## Seconds until the ship can fire its next bolt.
 var reload := 0.0
 
@@ -120,6 +124,8 @@ func forward() -> Vector3:
 func _move(delta: float) -> void:
 	_burn(delta)
 	_flow_shield(delta)
+	if command.hue != 0.0:
+		set_hue(hue + command.hue * delta / Energy.SWEEP_TIME)
 	if boosting:
 		var wanted_boost := basis * Vector3(command.thrust.x * max_speed, command.thrust.y * max_speed, -max_speed * boost_speed)
 		velocity = velocity.move_toward(wanted_boost, boost_acceleration * delta)
@@ -166,13 +172,14 @@ func _burn(delta: float) -> void:
 		_flame_material.set_shader_parameter("velocity", velocity)
 
 
-## Changes the ship's colour, and its flame's and its shield's.
-func set_colour(new_colour: Color) -> void:
-	super(new_colour)
+## Changes the colour of the ship's energy: its shots, its shield, and its flame.
+func set_hue(new_hue: float) -> void:
+	hue = fposmod(new_hue, 1.0)
+	shot_colour = Energy.colour(hue)
 	if _flame_material != null:
-		_flame_material.set_shader_parameter("colour", Palette.shots(new_colour))
+		_flame_material.set_shader_parameter("colour", shot_colour)
 	if _shield_material != null:
-		_shield_material.set_shader_parameter("colour", Palette.shots(new_colour))
+		_shield_material.set_shader_parameter("colour", shot_colour)
 
 
 ## How far the laser reaches now: its full range times the power not spent. Borrowed power does not count, so
@@ -315,13 +322,13 @@ func _build_shape(shape_material: Material) -> void:
 	flame_shape.mesh = cone
 	flame_shape.rotation.x = PI / 2.0  # point the tip back
 	flame_shape.position.z = (1.3 + 1.3) * size
-	_flame_material = Looks.glow(Palette.shots(colour), 0.0)
+	_flame_material = Looks.glow(shot_colour, 0.0)
 	flame_shape.material_override = _flame_material
 	add_child(flame_shape)
 
 	# The shield's shell. Its mesh is built by _draw_shield(), in the ship's own space.
 	_shield_shape.mesh = _shield_mesh
-	_shield_material = Looks.glow(Palette.shots(colour), 0.3)
+	_shield_material = Looks.glow(shot_colour, 0.3)
 	_shield_shape.material_override = _shield_material
 	add_child(_shield_shape)
 	_draw_shield()

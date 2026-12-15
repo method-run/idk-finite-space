@@ -400,6 +400,8 @@ func _test_shields_while_circling() -> void:
 	b.health = 1.0
 	b.power = 1.0
 	a.power = 1.0
+	# The same colour, so the shield blocks all of a bolt: this test is about where the shield is.
+	a.set_hue(b.hue)
 	var blocked_in_front := true
 	var hurt_from_side := true
 	var blocks := 0

@@ -16,7 +16,8 @@ const COLOURS: Array[Color] = [
 	Color(0.925, 0.524, 0.893),  # magenta, hue 330
 ]
 const BOT := Color(0.8, 0.82, 0.86)
-const BOT_SHOTS := Color(1.0, 1.0, 1.0)
+## The hue of the bot's energy: orange, apart from the players' first colours.
+const BOT_HUE := 0.12
 
 
 ## A player's shots are a lighter tint of their colour.

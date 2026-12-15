@@ -9,3 +9,5 @@ var turn := Vector3.ZERO
 var fire := false
 ## True while the pilot holds the afterburner.
 var boost := false
+## -1 to 1: sweeps the colour of the ship's energy around the colour wheel, back or on.
+var hue := 0.0

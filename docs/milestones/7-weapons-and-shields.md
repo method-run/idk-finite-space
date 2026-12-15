@@ -11,7 +11,7 @@ aliases: ["7: Weapons and shields"]
 # Milestone 7: Weapons and shields
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 90% (10/11)
+◐ 92% (13/14)
 <!-- idk-plans:progress:end -->
 
 ## Tasks
@@ -26,6 +26,9 @@ aliases: ["7: Weapons and shields"]
 - [x] Reduce the laser's range and the shield's strength while power is not full
 - [x] Answer the open questions
 - [x] Show the shield, the laser, and the ribbon as one field: the shield flows between the front and the back, and bands of light flow from it into the laser and the ribbon
+- [x] Give energy colours: each ship's bolts, shield, flame, and ribbon have one hue, which the pilot sweeps with the D-pad, and shields and ribbons block light by how close its colour is
+- [x] Give drones colours that sweep slowly, a Geiger counter's ticks as ships come near, a burst of shards, few hit points, and bumps that bounce ships
+- [x] Add two hue walls across the noodle, with holes, to test ribbons of a colour
 - [ ] Play it, and tune it
 
 ## How it works
@@ -62,18 +65,42 @@ While the afterburner has spent power, the laser's range and the shield's streng
 - A ship that charges an enemy with all its afterburner arrives with no shield and a short laser.
 - A ship that burns while it rolls leaves a helix of light.
 
+### The colour of energy
+
+- Each ship's energy has one colour: a hue on the colour wheel. Its bolts, shield, flame, and ribbon all have it. The hull keeps the player's colour, so that players can still tell who is who.
+- D-pad left and right, or Z and X, sweep the hue around the wheel: once around in 2 seconds, so half a second takes it a quarter of the way.
+- The crosshair and the power ring show the hue.
+- A shield blocks a bolt by how close their colours are. Within the same-colour arc, an eighth of the wheel (45 degrees, so 22.5 degrees either way), it blocks all of it. From there the share falls in a straight line to nothing for the opposite colour.
+- So there is more than one way to hurt a ship: from outside its shield, while it fires and its shield is down, or with a colour far from its shield's.
+
 ### Crashing into a ribbon
 
-- An opaque ribbon cannot be passed. Striking it does a lot of damage.
-- A faded ribbon does less damage, and slows the ship less, as bolts do less damage far away.
-- Later, the hue of light will change damage and what shields block (see [Later](./later.md)). The faded parts of ribbons will matter more then.
+- A ship's hull goes through a ribbon, and takes damage. A ribbon does not deflect a hull.
+- A ship's shield is held back by a ribbon, by the share that the ribbon's colour blocks. A ribbon of the shield's colour is a wall: the shield keeps the hull off it. A ribbon of the opposite colour lets the ship straight through. Between, the ribbon bogs the ship down, and the hull takes the share of damage that the shield does not block.
+- A ribbon blocks the share of a bolt that its colour blocks. The rest of the bolt goes on.
+- Each part of a ribbon keeps the colour that it was laid with, so sweeping the colour while burning lays a rainbow.
+- A faded ribbon does all of this less.
+
+### Drones
+
+- A drone's colour sweeps slowly around the wheel, once in 40 seconds.
+- When a ship comes within 30 m of a drone's surface, the drone ticks like a Geiger counter, faster as the ship comes nearer. Within 8 m it dings, goes silent for half a second, and bursts.
+- Shots destroy a drone in two bolts at full strength. It pops like a balloon, and bursts too.
+- A burst throws 60 shards of the drone's last colour, which fade out within 25 m. They hurt ships, and shields block them by colour.
+- Ships bounce off drones. A drone is as heavy as it is big, so a ship pushes it only a little.
+
+### Hue walls, for testing
+
+- Two walls of light cross the noodle, a quarter of the way around the hoop each way: one red, one of the opposite colour. Each has three round holes, 18 m across.
+- A hue wall works as an opaque ribbon of its colour.
 
 ## Decisions
 
 - **What the shield blocks:** all damage that strikes it. A shield shrinks as it drains: its diameter is as big as its charge. Damage outside it strikes the ship in full. If the shield is too strong in play, we make it smaller.
 - **The rear shield:** the forward and the rear shield start at the same diameter, before the laser or the afterburner drains them.
 - **The shortest laser:** none. With no power, the laser does not fire.
-- **Ribbons and other things:** ribbons stop bolts, damage the bot and players who crash into them, and deflect drones.
+- **Ribbons and other things:** ribbons block bolts by colour, damage the bot and players who crash into them, and deflect drones.
+- **Colour:** the same-colour arc is 45 degrees, an eighth of the wheel. Holding the D-pad sweeps the colour once around in 2 seconds. Ribbons block bolts by the shield's colour rule.
 - **The ribbon's width:** as wide as the ship's wings where it leaves the ship, and it fans out to twice that, as space is big.
 - **The pilot's view:** one power ring around the crosshair, in place of the old stamina bar in the corner. The full ring is always there, in faint grey. Over it, the power that the bolts in flight borrow shows in the colour of the ship's shots, dim, and the shield in full colour. Power drains clockwise from the top.
 
