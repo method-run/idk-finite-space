@@ -37,6 +37,11 @@ var rumble := 0.0
 ## The colour of the ship's energy, its bolts, shield, flame, and ribbon: a hue on the colour wheel, from 0 to 1.
 ## The pilot sweeps it. See Energy.
 var hue := 0.0
+## The colour of the last bolt, shard, ribbon, or wall that struck the ship, and how fresh that is: 1 when it
+## struck, falling to 0 over THREAT_MEMORY seconds. Bots defend against it.
+var threat_hue := 0.0
+var threat := 0.0
+const THREAT_MEMORY := 3.0
 ## True from when the bar runs empty until it is full enough to burn again.
 var exhausted := false
 ## How bright the afterburner's flame is, from 0 to 1. It follows boosting, with a short fade.
@@ -126,6 +131,7 @@ func _move(delta: float) -> void:
 	_flow_shield(delta)
 	if command.hue != 0.0:
 		set_hue(hue + command.hue * delta / Energy.SWEEP_TIME)
+	threat = move_toward(threat, 0.0, delta / THREAT_MEMORY)
 	if boosting:
 		var wanted_boost := basis * Vector3(command.thrust.x * max_speed, command.thrust.y * max_speed, -max_speed * boost_speed)
 		velocity = velocity.move_toward(wanted_boost, boost_acceleration * delta)
@@ -170,6 +176,12 @@ func _burn(delta: float) -> void:
 	if _flame_material != null:
 		_flame_material.set_shader_parameter("strength", flame * randf_range(1.2, 1.8))
 		_flame_material.set_shader_parameter("velocity", velocity)
+
+
+## Notes that energy of a hue struck the ship.
+func note_threat(of_hue: float) -> void:
+	threat_hue = of_hue
+	threat = 1.0
 
 
 ## Changes the colour of the ship's energy: its shots, its shield, and its flame.

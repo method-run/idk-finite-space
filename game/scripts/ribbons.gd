@@ -269,6 +269,7 @@ func _strike(body: Body, strand: Strand, to_ribbon: Vector3, facing: Vector3, br
 		body.position = Space.wrap(body.position + push)
 		return
 	var ship := body as Ship
+	ship.note_threat(ribbon_hue)
 	var held := hold(ship, to_ribbon, ribbon_hue, bright)
 	var into := ship.velocity.dot(-away)
 	if held >= WALL:

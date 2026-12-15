@@ -20,6 +20,7 @@ func _init() -> void:
 	_test_a_ship_bounces_off_a_drone()
 	_test_a_drone_is_a_d20()
 	_test_hue_walls()
+	_test_a_bot_sweeps_to_attack_or_defend()
 	Space.size = Vector3.ZERO
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
@@ -229,3 +230,38 @@ func _test_hue_walls() -> void:
 		ship.free()
 	walls.free()
 	Space.size = Vector3.ZERO
+
+
+## A bot that faces its target and fires, from 10 m.
+func _test_a_bot_sweeps_to_attack_or_defend() -> void:
+	var bot := Ship.new()
+	bot.basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)
+	bot.set_hue(0.0)
+	var target := Ship.new()
+	target.position = Vector3(0.0, 0.0, -10.0)
+	target.set_hue(0.2)
+	var pilot := BotPilot.new()
+	pilot.target = target
+	# Nothing has struck it: it moves toward the colour opposite its target's.
+	var command := pilot.read(bot)
+	_check(command.fire and command.hue < 0.0, "a bot sweeps the short way toward the colour opposite its target's")
+	for i in 240:
+		bot.command = pilot.read(bot)
+		bot.step(STEP)
+		bot.velocity = Vector3.ZERO
+		bot.position = Vector3.ZERO
+	_check(Energy.distance(bot.hue, 0.7) < 0.02, "a bot settles on the colour opposite its target's (%.2f)" % bot.hue)
+	# Struck while it fires, with good health: it keeps attacking.
+	bot.note_threat(0.45)
+	_check(is_equal_approx(pilot.want_hue(bot, true), 0.7), "a healthy bot that fires keeps its attack colour")
+	_check(is_equal_approx(pilot.want_hue(bot, false), 0.45), "a bot that is struck, and does not fire, defends")
+	bot.health = 0.3
+	_check(is_equal_approx(pilot.want_hue(bot, true), 0.45), "a hurt bot defends even while it fires")
+	# Once the strike is old, it attacks again.
+	bot.health = 1.0
+	for i in int(Ship.THREAT_MEMORY / STEP) + 2:
+		bot.step(STEP)
+	_check(is_equal_approx(pilot.want_hue(bot, false), 0.7), "a bot that has not been struck lately attacks")
+	pilot.free()
+	bot.free()
+	target.free()

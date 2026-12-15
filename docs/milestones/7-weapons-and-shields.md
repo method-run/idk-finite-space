@@ -89,6 +89,13 @@ While the afterburner has spent power, the laser's range and the shield's streng
 - A drone is a d20, an icosahedron, that tumbles slowly. A burst breaks its skin into 80 shards: each face splits into four triangles, which fly out and spin in its last colour, and fade out within 25 m. They hurt ships, and shields block them by colour.
 - Ships bounce off drones. A drone is as heavy as it is big, so a ship pushes it only a little.
 
+### The bot's colour
+
+- The bot sweeps its colour at half a player's speed: once around the wheel in 4 seconds.
+- To attack, it moves toward the colour opposite its target's, so that its bolts go through the target's shield.
+- To defend, it moves toward the colour of the last bolt, shard, ribbon, or wall that struck it, for 3 seconds after.
+- Firing borrows the shield's power, so a bot that fires has little shield to defend with. So it attacks while it fires, and while nothing has struck it lately. Otherwise it defends. Below 40% health, it defends even while it fires.
+
 ### Hue walls, for testing
 
 - Two walls of light cross the noodle, a quarter of the way around the hoop each way: one red, one of the opposite colour. Each has two round holes, 40 m across, on a diagonal. The wall is opaque paint, not light: it hides most of what is behind it.
