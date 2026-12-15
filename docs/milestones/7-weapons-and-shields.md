@@ -11,7 +11,7 @@ aliases: ["7: Weapons and shields"]
 # Milestone 7: Weapons and shields
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 90% (9/10)
+◐ 90% (10/11)
 <!-- idk-plans:progress:end -->
 
 ## Tasks
@@ -25,6 +25,7 @@ aliases: ["7: Weapons and shields"]
 - [x] Crash ships into ribbons: an opaque ribbon stops a ship and does a lot of damage, and a faded one less
 - [x] Reduce the laser's range and the shield's strength while power is not full
 - [x] Answer the open questions
+- [x] Show the shield, the laser, and the ribbon as one field: the shield flows between the front and the back, and bands of light flow from it into the laser and the ribbon
 - [ ] Play it, and tune it
 
 ## How it works
@@ -80,5 +81,6 @@ While the afterburner has spent power, the laser's range and the shield's streng
 
 - **One pool of power,** which was called stamina before. The afterburner spends it: a full burn takes 2.5 seconds, and it refills in 4 seconds after a pause of 0.75 seconds. The bolts in flight borrow it: holding fire borrows all of it in about 1.9 seconds, as long as a bolt flies, and gives it back as fast after the pilot lets go. The shield is the power that is neither spent nor borrowed. The laser's range follows the power not spent, so holding fire never shortens it. The laser's full power in flight is its fire rate times how long a bolt flies.
 - **Blocking:** a bolt that strikes a ship from inside the shield's cone does no damage. The cone points forward, or back while the afterburner burns. Its half angle is 60 degrees for a full shield, and shrinks with the charge.
+- **One field of energy:** the shield is a band on a shell around the ship, measured from the nose. When the afterburner lights, its back edge races to the tail and its front edge follows, so it stretches along the sides and gathers at the back, in about a third of a second. It flows forward the same way when the burn stops. It blocks shots wherever it is, the sides too while it flows. Bands of light flow across it: toward the nose while the ship fires, into the laser, and toward the tail while it burns. The ribbon starts at the rim of the shield at the back, which is about as wide as the wings, and carries the bands on, away from the ship.
 - **The ribbon's look:** it is flat, but a strip stands across each long edge, so that a ribbon seen edge on still shows as a band.
 - **The ribbon** is a strip of light, laid down each step from the ship's wing tips. It keeps how bright each part of it is. Ships, drones, and bolts check it each step.
