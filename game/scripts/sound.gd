@@ -19,7 +19,7 @@ const SOUNDS := {
 	"drone_explosion": preload("res://sounds/drone_explosion.wav"),
 	"begin": preload("res://sounds/begin.wav"),
 	"click": preload("res://sounds/click.wav"),
-	"join": preload("res://sounds/join_1.wav"),
+	"join": preload("res://sounds/join_3.wav"),
 	"engine": preload("res://sounds/engine_1.wav"),
 }
 ## How loud each sound is, in decibels. Ships fire 10 bolts a second, so the laser is quiet.
