@@ -21,6 +21,8 @@ uniform float bolt_speed = 0.0;
 const float BOLT_SHIFT_TINT = 0.6;
 // The player's speed, in metres a second, at which the grid's rainbow has changed all the way into the shift.
 const float RAINBOW_GONE_AT = 20.0;
+// How fast the rainbow's colours slide around the hoop, in full colour cycles a second. It never stops.
+const float RAINBOW_DRIFT = 0.05;
 // How white the rainbow is: 0 is full colour, 1 is white.
 const float RAINBOW_PALE = 0.35;
 // The slow wave of brightness along the grid's lines: how strong it is, how fast it moves, and how long it is.
@@ -45,7 +47,7 @@ void vertex() {
 	}
 	float shift = noodle_shift(VERTEX, moving);
 	if (is_grid) {
-		vec3 rainbow = mix(noodle_rainbow(fract(VERTEX.y / max(noodle_size.y, 1.0))), vec3(1.0), RAINBOW_PALE);
+		vec3 rainbow = mix(noodle_rainbow(fract(VERTEX.y / max(noodle_size.y, 1.0) - TIME * RAINBOW_DRIFT)), vec3(1.0), RAINBOW_PALE);
 		float moving_fast = clamp(length(noodle_viewer_velocity()) / RAINBOW_GONE_AT, 0.0, 1.0);
 		tint = mix(rainbow, noodle_shift_tint(shift), moving_fast);
 		tint *= 1.0 - WAVE_STRENGTH + WAVE_STRENGTH * sin(TIME * WAVE_SPEED - VERTEX.y * TAU / WAVE_LENGTH);
