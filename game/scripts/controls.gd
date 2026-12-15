@@ -11,8 +11,8 @@ extends RefCounted
 ## match every controller: the world uses them for button presses, and then asks which controller pressed.
 
 enum Layout {
-	## Every axis on its own input. Sticks slide and turn, triggers move forward and back, the D-pad rolls,
-	## and the bumpers fire, so both thumbs stay on the sticks.
+	## Every axis on its own input. Sticks slide and turn, triggers move forward and back, the left and right
+	## face buttons roll, and the bumpers fire.
 	SIX_AXES,
 	## Like a first-person shooter. The right trigger fires.
 	## Hold the left trigger, and the left stick slides up and down instead of forward and back.
@@ -28,10 +28,10 @@ const STICK_DEADZONE := 0.22
 
 ## The names of the buttons on each kind of controller.
 const BUTTON_NAMES := {
-	"xbox": {"bottom": "A", "left_bumper": "LB", "right_bumper": "RB", "left_trigger": "LT", "right_trigger": "RT", "back": "View", "start": "Menu", "top": "Y"},
-	"playstation": {"bottom": "Cross", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "Create", "start": "Options", "top": "Triangle"},
-	"nintendo": {"bottom": "B", "left_bumper": "L", "right_bumper": "R", "left_trigger": "ZL", "right_trigger": "ZR", "back": "Minus", "start": "Plus", "top": "X"},
-	"steam_deck": {"bottom": "A", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "View", "start": "Menu", "top": "Y"},
+	"xbox": {"bottom": "A", "left": "X", "right": "B", "left_bumper": "LB", "right_bumper": "RB", "left_trigger": "LT", "right_trigger": "RT", "back": "View", "start": "Menu", "top": "Y"},
+	"playstation": {"bottom": "Cross", "left": "Square", "right": "Circle", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "Create", "start": "Options", "top": "Triangle"},
+	"nintendo": {"bottom": "B", "left": "Y", "right": "A", "left_bumper": "L", "right_bumper": "R", "left_trigger": "ZL", "right_trigger": "ZR", "back": "Minus", "start": "Plus", "top": "X"},
+	"steam_deck": {"bottom": "A", "left": "X", "right": "B", "left_bumper": "L1", "right_bumper": "R1", "left_trigger": "L2", "right_trigger": "R2", "back": "View", "start": "Menu", "top": "Y"},
 }
 
 const ACTIONS := [
@@ -157,8 +157,9 @@ static func _add_controller(chosen: Layout) -> void:
 	_add("turn_right", _stick(JOY_AXIS_RIGHT_X, 1.0))
 	_add("pitch_up", _stick(JOY_AXIS_RIGHT_Y, -1.0))
 	_add("pitch_down", _stick(JOY_AXIS_RIGHT_Y, 1.0))
-	_add("roll_left", _button(JOY_BUTTON_DPAD_LEFT))
-	_add("roll_right", _button(JOY_BUTTON_DPAD_RIGHT))
+	# The left and right face buttons roll, by position: X and B on Xbox, Square and Circle on PlayStation.
+	_add("roll_left", _button(JOY_BUTTON_X))
+	_add("roll_right", _button(JOY_BUTTON_B))
 	_add("slide_left", _stick(JOY_AXIS_LEFT_X, -1.0))
 	_add("slide_right", _stick(JOY_AXIS_LEFT_X, 1.0))
 	# The back buttons on Xbox Elite, DualSense Edge, and similar controllers.
@@ -227,12 +228,12 @@ static func controller_help(kind: String, chosen: Layout = layout) -> String:
 	match chosen:
 		Layout.SIX_AXES:
 			lines.append("  left stick slides, right stick turns")
-			lines.append("  %s forward, %s back, D-pad left and right roll" % [n["right_trigger"], n["left_trigger"]])
+			lines.append("  %s forward, %s back, %s and %s roll" % [n["right_trigger"], n["left_trigger"], n["left"], n["right"]])
 			lines.append("  %s fires, %s fires (later: second weapon)" % [n["right_bumper"], n["left_bumper"]])
 		Layout.SHOOTER:
 			lines.append("  left stick moves, right stick turns, %s fires" % n["right_trigger"])
 			lines.append("  hold %s and the left stick slides up and down" % n["left_trigger"])
-			lines.append("  %s %s or D-pad left and right roll" % [n["left_bumper"], n["right_bumper"]])
+			lines.append("  %s %s or %s %s roll" % [n["left_bumper"], n["right_bumper"], n["left"], n["right"]])
 	lines.append("  click the left stick for the afterburner")
 	lines.append("  %s outside view, D-pad up curved or flat, %s menu" % [n["top"], n["start"]])
 	return "\n".join(lines)
