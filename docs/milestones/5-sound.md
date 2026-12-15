@@ -11,7 +11,7 @@ aliases: ["5: Sound"]
 # Milestone 5: Sound
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 75% (6/8)
+◐ 87% (7/8)
 <!-- idk-plans:progress:end -->
 
 ## Tasks
@@ -22,7 +22,7 @@ aliases: ["5: Sound"]
 - [x] Make sounds higher as they come closer and lower as they go away, as the blue and red shift
 - [x] Play 3D sound with one player
 - [x] Show where sounds come from in split screen, with a glow on the screen's edges
-- [ ] Choose the join sound and the engine hum from the three versions of each
+- [x] Choose the join sound and the engine hum from the three versions of each: join 3, the rising sweep, and engine 1, the soft low hum
 - [ ] Play it, and tune the volumes and the glow
 
 ## How it works
