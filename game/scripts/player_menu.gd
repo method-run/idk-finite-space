@@ -52,6 +52,7 @@ func _init() -> void:
 
 
 func open() -> void:
+	Sounds.play("click")
 	is_open = true
 	visible = true
 	selected = 0
@@ -72,11 +73,21 @@ func show_items(title: String, texts: Dictionary, help: String) -> void:
 	_show_selection()
 
 
+## True for a press that does something in the menu, and so clicks.
+func _is_menu_press(event: InputEvent, item: String) -> bool:
+	for action in ["menu", "menu_back", "menu_up", "menu_down", "menu_accept"]:
+		if event.is_action_pressed(action):
+			return true
+	return item in SETTINGS and (event.is_action_pressed("menu_left") or event.is_action_pressed("menu_right"))
+
+
 ## Handles one input from this menu's player. Returns true when the menu used it.
 func handle(event: InputEvent) -> bool:
 	if not is_open:
 		return false
 	var item := ITEMS[selected]
+	if _is_menu_press(event, item):
+		Sounds.play("click")
 	if event.is_action_pressed("menu") or event.is_action_pressed("menu_back"):
 		close()
 	elif event.is_action_pressed("menu_up"):

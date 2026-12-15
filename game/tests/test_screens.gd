@@ -22,6 +22,8 @@ func _init() -> void:
 	_test_health_bars_go_in_the_outer_corners()
 	_test_the_bend_matches_the_shader()
 	_test_the_shift()
+	_test_who_hears_a_sound()
+	_test_the_aura_glows_toward_a_sound()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -210,3 +212,40 @@ func _test_the_shift() -> void:
 	var across := Space.shift(Vector3(0.0, 1450.0, 0.0), Vector3.ZERO, Vector3.ZERO, flying)
 	_check(across > 0.0, "a wall just behind you, across the end of the loop, is behind you")
 	Space.size = Vector3.ZERO
+
+
+func _test_who_hears_a_sound() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var near := Ship.new()
+	var far := Ship.new()
+	far.position = Vector3(0.0, 700.0, 0.0)
+	var listeners := [far, near]
+	var quiet := Sounds.hearing(Vector3(0.0, 5.0, 0.0), Vector3.ZERO, listeners)
+	_check(quiet["screen"] == 1, "the nearest player hears a sound")
+	_check(is_equal_approx(quiet["volume_db"], 0.0) and is_equal_approx(quiet["pitch"], 1.0), "a near, still sound plays as it is")
+	var faint := Sounds.hearing(Vector3(0.0, 200.0, 0.0), Vector3.ZERO, [near])
+	_check(faint["volume_db"] < -6.0, "a far sound is quieter")
+	_check(Sounds.hearing(Vector3(0.0, 400.0, 0.0), Vector3.ZERO, [near]).is_empty(), "a sound past the draw distance is not heard")
+	var coming := Sounds.hearing(Vector3(0.0, 50.0, 0.0), Vector3(0.0, -30.0, 0.0), [near])
+	var going := Sounds.hearing(Vector3(0.0, 50.0, 0.0), Vector3(0.0, 30.0, 0.0), [near])
+	_check(coming["pitch"] > 1.0 and going["pitch"] < 1.0, "a sound coming closer is higher, and going away lower")
+	near.free()
+	far.free()
+	Space.size = Vector3.ZERO
+
+
+func _test_the_aura_glows_toward_a_sound() -> void:
+	var right := Aura.edge_weights(Vector3(10.0, 0.0, 0.0))
+	_check(right[Aura.RIGHT] == 1.0 and right[Aura.LEFT] == 0.0, "a sound to the right glows on the right edge")
+	var above := Aura.edge_weights(Vector3(0.0, 10.0, 0.0))
+	_check(above[Aura.TOP] == 1.0 and above[Aura.BOTTOM] == 0.0, "a sound above glows on the top edge")
+	var behind := Aura.edge_weights(Vector3(0.0, 0.0, 10.0))
+	_check(behind.min() == Aura.ALL_AROUND and behind.max() == Aura.ALL_AROUND, "a sound straight behind glows a little all around")
+	var aura := Aura.new()
+	aura.flash(Sounds.COLOURS["laser"], Vector3(10.0, 0.0, 0.0), 0.5)
+	aura.flash(Sounds.COLOURS["engine"], Vector3(10.0, 0.0, 0.0), 0.5)
+	var both := aura.edge(Aura.RIGHT)
+	_check(both.x > 0.5 and both.z > 0.5, "the colours of two sounds add together")
+	aura._process(0.5)
+	_check(aura.edge(Aura.RIGHT).x < both.x * 0.2, "a short glow fades")
+	aura.free()

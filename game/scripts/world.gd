@@ -62,6 +62,10 @@ var _bot_pilot: BotPilot
 var _random := RandomNumberGenerator.new()
 
 
+func _exit_tree() -> void:
+	Sounds.stop_engines()
+
+
 func _ready() -> void:
 	Controls.register()
 	var level := Levels.level()
@@ -224,6 +228,7 @@ func _player_of_event(event: InputEvent) -> int:
 		var seat := Seat.join(event.device)
 		if seat != null:
 			add_player(seat)
+			Sounds.play("join")
 			get_viewport().set_input_as_handled()  # the A that joins does not also do something in the game
 		return -1
 	return -1
@@ -237,6 +242,9 @@ func _arrange_screens() -> void:
 		views[i].position = rects[i].position
 		views[i].size = rects[i].size
 		views[i].hud.set_corner(Screens.health_corner(views.size(), side_by_side, i))
+	for view in views:
+		view.hud.aura.visible = views.size() > 1
+		view.hear_in_3d(views.size() == 1)
 	var place := Screens.minimap_rect(views.size(), side_by_side, whole, MINIMAP_SIZE)
 	_minimap_panel.position = place.position
 	_minimap_panel.size = place.size
@@ -305,6 +313,7 @@ func _physics_process(delta: float) -> void:
 	for ship in ships:
 		_fire(ship, delta)
 	_bolts.step(delta, bodies)
+	Sounds.update_engines(ships, views, delta)
 
 	for view in views:
 		view.update(delta)
@@ -326,12 +335,14 @@ func _fire(ship: Ship, delta: float) -> void:
 	if not (ship.alive and ship.command.fire) or ship.reload > 0.0:
 		return
 	_bolts.fire(ship, ship.position + ship.basis * MUZZLE * ship.size)
+	Sounds.play_at("laser", ship.position, ship.velocity, views, ship)
 	ship.reload = 1.0 / ship.fire_rate
 
 
 ## Counts kills: a ship that a player destroys is a kill for them, and destroying yourself takes one away.
 ## A drone counts on its own.
 func _on_body_destroyed(shooter: Ship, body: Body) -> void:
+	Sounds.play_at("drone_explosion" if body is Drone else "ship_explosion", body.position, body.motion, views, body)
 	if not shooter in players:
 		return
 	var seat := _seat_of(shooter)

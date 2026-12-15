@@ -17,6 +17,10 @@ config/icon="res://icon.png"
 run/main_scene="res://intro.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
+[autoload]
+
+Sound="*res://scripts/sound.gd"
+
 [display]
 
 window/size/viewport_width=1280
