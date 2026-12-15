@@ -38,4 +38,4 @@ aliases: ["5: Sound"]
   - explosions orange
   - engines purple
 
-  A blob is as big and bright as its sound is loud, and reaches at most about 55 pixels into the screen. Its outline wobbles. The colours of blobs that overlap add together. The sounds of one source share a blob, so a ship that fires makes one red blob, not one for each bolt. Your own shots and engine do not glow.
+  A blob is an oval along the edge. It is as bright and as deep as its sound is loud, and reaches at most about 55 pixels into the screen. It is also wider the closer its source is: round for a source 150 m away, and up to four times as wide as it is deep within 10 m. So a quiet engine close by makes a long, shallow arc along the edge. Its outline wobbles. The colours of blobs that overlap add together. The sounds of one source share a blob, so a ship that fires makes one red blob, not one for each bolt. Your own shots and engine do not glow.

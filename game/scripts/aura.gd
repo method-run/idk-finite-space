@@ -14,10 +14,17 @@ extends ColorRect
 ## How fast a blob fades, each second. A sound that goes on, as an engine, adds to its blob every step,
 ## so it stays at its own strength.
 const FADE := 5.0
-## The radius of a blob, in pixels, for a quiet sound and for a loud one.
+## How deep a blob is, as a radius in pixels, for a quiet sound and for a loud one. A blob is an oval along
+## the edge: as wide as it is deep for a source far away, and up to WIDEST times as wide for a near one.
+## So a quiet engine close by makes a long, shallow arc, and a loud explosion far away a round, deep blob.
 const SMALLEST := 22.0
 const BIGGEST := 80.0
-## How far outside the screen a blob's centre is, as a part of its radius. Only the rest of it shows.
+const WIDEST := 4.0
+## A source nearer than CLOSE metres makes the widest blob. From there, blobs get narrower, down to round
+## at FAR metres.
+const CLOSE := 10.0
+const FAR := 150.0
+## How far outside the screen a blob's centre is, as a part of how deep it is. Only the rest of it shows.
 const OUTSIDE := 0.3
 ## A blob weaker than this is gone.
 const GONE := 0.01
@@ -86,10 +93,10 @@ func _process(delta: float) -> void:
 		if shown <= 0.0:
 			continue
 		var strength := clampf(blob["strength"], 0.0, 1.0) * shown
-		var radius := lerpf(SMALLEST, BIGGEST, strength)
-		var at := edge_point(blob["direction"], size, radius * OUTSIDE)
+		var oval := blob_size(blob["direction"].length(), strength)
+		var at := edge_point(blob["direction"], size, oval.y * OUTSIDE)
 		var colour: Color = blob["colour"]
-		places.append(Vector4(at.x, at.y, radius, float(places.size()) * 1.7))
+		places.append(Vector4(at.x, at.y, oval.y, oval.x))
 		colours.append(Vector3(colour.r, colour.g, colour.b) * strength)
 		rings.append(ring_share(blob["direction"]))
 	var count := places.size()
@@ -137,3 +144,11 @@ static func off_screen_share(direction: Vector3, view_fov: float, aspect: float)
 static func ring_share(direction: Vector3) -> float:
 	var behind := direction.z / maxf(direction.length(), 0.001)
 	return smoothstep(RING_FROM, RING_FULLY_AT, behind)
+
+
+## The size of a blob for a source distance metres away, with strength from 0 to 1: x is how wide it is along the
+## edge, and y how deep it reaches into the screen, both as radii in pixels.
+static func blob_size(distance: float, strength: float) -> Vector2:
+	var deep := lerpf(SMALLEST, BIGGEST, clampf(strength, 0.0, 1.0))
+	var close := 1.0 - smoothstep(CLOSE, FAR, distance)
+	return Vector2(deep * lerpf(1.0, WIDEST, close), deep)
