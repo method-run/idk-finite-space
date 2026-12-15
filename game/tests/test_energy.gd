@@ -18,6 +18,7 @@ func _init() -> void:
 	_test_a_drone_ticks_dings_and_bursts()
 	_test_shards_hurt_and_shields_block_them_by_colour()
 	_test_a_ship_bounces_off_a_drone()
+	_test_a_drone_is_a_d20()
 	_test_hue_walls()
 	Space.size = Vector3.ZERO
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -142,7 +143,9 @@ func _test_shards_hurt_and_shields_block_them_by_colour() -> void:
 		ship.set_hue(0.6)
 		ship.update_shield()
 		var bolts := Bolts.new()
-		bolts.spray(Vector3(0.0, 0.0, 6.0), 0.6 + apart, Drone.SHARDS, Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
+		var drone := Drone.new()
+		bolts.spray(Vector3(0.0, 0.0, 6.0), 0.6 + apart, drone.pieces(), Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
+		drone.free()
 		var bodies: Array[Body] = [ship]
 		for i in 60:
 			bolts.step(STEP, bodies)
@@ -152,6 +155,21 @@ func _test_shards_hurt_and_shields_block_them_by_colour() -> void:
 		bolts.free()
 	_check(damage[0.0] == 0.0, "a shield of a drone's colour blocks its shards")
 	_check(damage[0.5] > 0.0 and damage[0.5] < 0.6, "shards of another colour hurt a ship near a burst (%.2f)" % damage[0.5])
+
+
+func _test_a_drone_is_a_d20() -> void:
+	var faces := Drone.faces(4.0)
+	_check(faces.size() == 20, "a drone has 20 faces")
+	var outward := true
+	for face: Array in faces:
+		var a: Vector3 = face[0]
+		var b: Vector3 = face[1]
+		var c: Vector3 = face[2]
+		outward = outward and (b - a).cross(c - a).dot(a + b + c) > 0.0 and is_equal_approx(a.length(), 4.0)
+	_check(outward, "every face of a drone faces out, with its corners on the ball")
+	var drone := Drone.new()
+	_check(drone.pieces().size() == 80, "a drone bursts into 80 shards, four for each face")
+	drone.free()
 
 
 func _test_a_ship_bounces_off_a_drone() -> void:

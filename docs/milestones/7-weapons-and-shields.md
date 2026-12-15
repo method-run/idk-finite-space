@@ -86,7 +86,7 @@ While the afterburner has spent power, the laser's range and the shield's streng
 - A drone's colour sweeps slowly around the wheel, once in 40 seconds.
 - When a ship comes within 30 m of a drone's surface, the drone ticks like a Geiger counter, faster as the ship comes nearer. Within 8 m it dings, goes silent for half a second, and bursts.
 - Shots destroy a drone in two bolts at full strength. It pops like a balloon, and bursts too.
-- A burst throws 60 shards of the drone's last colour, which fade out within 25 m. They hurt ships, and shields block them by colour.
+- A drone is a d20, an icosahedron, that tumbles slowly. A burst breaks its skin into 80 shards: each face splits into four triangles, which fly out and spin in its last colour, and fade out within 25 m. They hurt ships, and shields block them by colour.
 - Ships bounce off drones. A drone is as heavy as it is big, so a ship pushes it only a little.
 
 ### Hue walls, for testing

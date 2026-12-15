@@ -29,6 +29,8 @@ var _circle_centre := Vector3.ZERO
 var _players := 1
 var _outside := false
 var _view_option := 0
+## Option 17: how many frames before the screenshot the drone bursts.
+var _burst_frame := 8
 var _world: World
 var _intro: Intro
 var _last_second: Array[int] = []
@@ -61,6 +63,10 @@ func _init() -> void:
 	_frames = int(args[4]) if args.size() > 4 else 90
 	_outside = args.size() > 5 and args[5] != "0"
 	_view_option = int(args[5]) if args.size() > 5 else 0
+	_burst_frame = int(args[6]) if args.size() > 6 else 8
+	if _view_option == 17:
+		# One physics step a frame, so that "frames before the screenshot" is how far the shards have flown.
+		Engine.max_physics_steps_per_frame = 1
 	root.size = Vector2i(1280, 720)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Seat.side_by_side = not stacked
@@ -219,11 +225,11 @@ func _hue_wall_scene() -> void:
 		if not ship in _world.players:
 			ship.position = first.position + Vector3(0.0, Space.size.y / 2.0, 0.0)
 	var drone: Drone = _world._drones[0]
-	if _frames > 8:
+	if _frames > _burst_frame:
 		drone.wander = 0.0
 		drone.home = first.position + Vector3(9.0, 14.0, 4.0)
 		drone.position = drone.home
-	elif _frames == 8:
+	elif _frames == _burst_frame:
 		drone.take_damage(INF)
 	elif _frames == 1:
 		print("bolts and shards in flight: %d" % _world._bolts.bolts.size())
