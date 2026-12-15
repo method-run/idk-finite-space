@@ -22,7 +22,15 @@ Four players share one screen. Players 1 and 2 circle each other and fire bursts
 
 ![Four players on one screen, a moment earlier](./docs/media/four-players-2.png)
 
-One ship, seen from outside. It has a shield in front. The shield shrinks while the ship fires. The afterburner moves the shield to the back and leaves a ribbon of light, which fades from its tip. Click a picture to see the video, with sound.
+Energy has a colour. You sweep it around the colour wheel, and a shield blocks light of a colour close to its own. Here the tracking view follows a ship toward a wall of light. The rings and the dot show how its shots curve with the noodle.
+
+![The tracking view, behind a ship that flies toward a wall of light](./docs/media/tracking-view.png)
+
+A drone bursts into its 20 faces. Before it bursts, it ticks like a Geiger counter, and then it dings.
+
+![A drone that bursts into triangle shards, in front of a wall of light](./docs/media/drone-burst.png)
+
+One ship, seen from outside. It has a shield in front. The shield shrinks while the ship fires. The afterburner moves the shield to the back and leaves a ribbon of light in the colour of its energy, which fades from its tip. Click a picture to see the video, with sound.
 
 | From the side | Beside the ship | From behind |
 |---|---|---|
