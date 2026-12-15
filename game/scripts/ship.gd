@@ -210,7 +210,8 @@ func shield_angle() -> float:
 func shield_blocks(from_direction: Vector3) -> bool:
 	if shield < 0.01 or shield_back - shield_front < 0.01:
 		return false
-	var from_nose := from_direction.normalized().angle_to(forward())
+	# Vectors are single precision, so straight behind can come out a hair over PI, past the shield's back edge.
+	var from_nose := minf(from_direction.normalized().angle_to(forward()), PI)
 	return from_nose >= shield_front and from_nose <= shield_back
 
 
