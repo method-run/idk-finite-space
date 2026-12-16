@@ -129,13 +129,16 @@ func _ready() -> void:
 		add_player(seat)
 	Input.joy_connection_changed.connect(_on_controller_connection)
 
-	var bot_pilot := BotPilot.new()
+	# For tests of the black hole, "divers" makes the bot dive into the hole again and again. See DiverPilot.
+	var diving := Levels.has_black_hole() and "divers" in OS.get_cmdline_user_args()
+	var bot_pilot := DiverPilot.new() if diving else BotPilot.new()
 	bot_pilot.targets = players
 	_bot_pilot = bot_pilot
 	var bot_start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
 	var bot := _add_ship(bot_start, Palette.BOT, Palette.BOT_HUE, bot_pilot, BOT_SIZE)
-	bot.max_speed = 18.0
-	bot.max_turn_rate = 1.2
+	if not diving:
+		bot.max_speed = 18.0
+		bot.max_turn_rate = 1.2
 	bot.damage_per_second = 0.05
 
 	for i in level["drones"]:

@@ -21,6 +21,7 @@ varying float shift;
 varying float beaming;
 
 void vertex() {
+	VERTEX = noodle_fall_stretch(VERTEX);
 	visibility = noodle_visibility(VERTEX) * noodle_distance_fade(VERTEX);
 	shift = noodle_shift(VERTEX, velocity);
 	beaming = noodle_beaming(shift);

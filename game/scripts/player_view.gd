@@ -193,21 +193,15 @@ func update(delta: float) -> void:
 		_place_outside_camera()
 
 
-## How much of the wormhole's picture shows, from 0 to 1, for a ship this far from the hole. It starts where the
-## hole pulls as hard as the ship's thrust, so that it cannot fly out without the afterburner, and grows to full at
-## the black sphere. Further out, the wormhole's camera does not draw at all, which saves its cost.
-static func wormhole_shows(distance: float, ship_acceleration: float) -> float:
-	var no_return := sqrt(BlackHole.PULL / ship_acceleration)
-	return clampf((no_return - distance) / (no_return - BlackHole.RADIUS), 0.0, 1.0)
-
-
 ## Puts the wormhole's camera where this player would come out if they flew straight from the camera into the hole,
 ## facing as they would then: the camera, mirrored across the plane through the centre that its way in crosses.
 ## See Wormhole.
 func _place_wormhole_camera() -> void:
 	if _hole == null:
 		return
-	var shows := wormhole_shows(ship.position.distance_to(_hole.hole), ship.acceleration)
+	# It shows from the point of no return, and fully at the black sphere. Further out, the camera does not draw at
+	# all, which saves its cost.
+	var shows := BlackHole.past_no_return(ship.position.distance_to(_hole.hole), ship.acceleration)
 	_hole.wormhole_shows = shows
 	_wormhole_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if shows > 0.0 else SubViewport.UPDATE_DISABLED
 	if shows <= 0.0:

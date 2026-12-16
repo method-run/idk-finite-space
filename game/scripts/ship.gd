@@ -120,6 +120,8 @@ var fall := Vector3.ZERO
 ## True after an odd number of passes through the wormhole. The world stays the same, but the player sees it in a
 ## mirror, left to right, and their left and right controls swap. See PlayerView and PlayerPilot.
 var mirrored := false
+## The fall last shown, so that a ship far from the hole does not set it every step.
+var _shown_fall := 0.0
 ## How fast the ship turns around its own x, y, and z axes.
 var turn_rate := Vector3.ZERO
 
@@ -332,6 +334,25 @@ func _draw_shield() -> void:
 	arrays[Mesh.ARRAY_VERTEX] = triangles
 	arrays[Mesh.ARRAY_COLOR] = colours
 	_shield_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+## Tells the shaders how far the ship has fallen into the black hole, so that others see it stretch into a cone that
+## points at the hole, and shrink. See noodle_fall_stretch() in the shaders.
+func show_motion() -> void:
+	super()
+	var fall_amount := 0.0
+	if Space.hole_strength > 0.0 and alive:
+		fall_amount = BlackHole.past_no_return(position.length(), acceleration)
+	if fall_amount == _shown_fall and fall_amount == 0.0:
+		return
+	_shown_fall = fall_amount
+	var cone := fall_amount * maxf(position.length() - BlackHole.RADIUS, 0.0) * 0.8
+	for material: ShaderMaterial in [_material, _flame_material, _sputter_material, _shield_material, beacon_material]:
+		if material != null:
+			material.set_shader_parameter("fall", fall_amount)
+			material.set_shader_parameter("fall_centre", position)
+			material.set_shader_parameter("fall_length", cone)
+			material.set_shader_parameter("fall_reach", radius)
 
 
 func _respawn() -> void:

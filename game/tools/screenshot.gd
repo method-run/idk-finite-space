@@ -21,6 +21,9 @@ extends SceneTree
 ## the seventh argument is the distance in metres, 54 if it is not given. 21 does the same in the tracking view,
 ## and 22 faces each player away from the hole, toward the wall. 23 is like 20, from 35 degrees above the disk.
 ## 24 is like 20, with each player's picture mirrored, as after a pass through the wormhole.
+## 25 is like 20, with player 2 watching player 1 fall in, from the side. Use 2 players.
+## 26 has the first player follow the bot from the side, 30 m off its way to the hole, looking at it. Run it with
+## "divers", so that the bot dives into the hole again and again. With --write-movie, it makes a video.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
@@ -117,6 +120,8 @@ func _process(_delta: float) -> bool:
 			# The same, 8 m to the first player's right.
 			var first: Ship = _world.players[0]
 			Sounds.play_at("drone_explosion", first.position + first.basis.x * 8.0, Vector3.ZERO, _world.views)
+		if _view_option == 26:
+			_watch_diver()
 		if _view_option == 16 and _world.players.size() >= 4:
 			_demo()
 		if _view_option == 17:
@@ -132,7 +137,7 @@ func _process(_delta: float) -> bool:
 			for i in _burst_frame:
 				_world.views[0].next_view()
 			_world.views[0].curve = _world.views[0].curve_target
-		if _view_option in [20, 21, 22, 23, 24]:
+		if _view_option in [20, 21, 22, 23, 24, 25]:
 			if _view_option == 21 and not _world.views[0].tracking:
 				_world.views[0].use_tracking(true)
 			var distance := float(_burst_frame) if OS.get_cmdline_user_args().size() > 6 else 54.0
@@ -145,6 +150,13 @@ func _process(_delta: float) -> bool:
 				ship.velocity = Vector3.ZERO
 				ship.fall = Vector3.ZERO
 				ship.mirrored = _view_option == 24
+			if _view_option == 25 and _world.players.size() > 1:
+				# Player 2 watches player 1 fall in, from the side.
+				var falling: Ship = _world.players[0]
+				var watcher: Ship = _world.players[1]
+				var side := falling.position.cross(Vector3.UP).normalized()
+				watcher.position = falling.position + side * 20.0
+				watcher.basis = Basis.looking_at(falling.position - watcher.position, Vector3.UP)
 		if _view_option == 18:
 			# The first player fires with 10% power: the laser sputters.
 			var first: Ship = _world.players[0]
@@ -274,3 +286,25 @@ func _hue_wall_scene() -> void:
 		drone.take_damage(INF)
 	elif _frames == 1:
 		print("bolts and shards in flight: %d" % _world._bolts.bolts.size())
+
+
+## Keeps the first player beside the bot, 30 m off its line to the hole and a little above, looking at it. The player
+## does not fall, and keeps its picture the right way round.
+func _watch_diver() -> void:
+	var first: Ship = _world.players[0]
+	var bot: Ship = null
+	for ship in _world.ships:
+		if not ship in _world.players:
+			bot = ship
+	if bot == null or not bot.alive:
+		return
+	var to_hole := -bot.position.normalized() if bot.position.length() > 0.1 else Vector3.FORWARD
+	var side := to_hole.cross(Vector3.UP)
+	if side.length() < 0.1:
+		side = to_hole.cross(Vector3.RIGHT)
+	var eye := bot.position + side.normalized() * 30.0 + Vector3.UP * 6.0
+	first.position = eye
+	first.basis = Basis.looking_at(bot.position - eye, Vector3.UP)
+	first.velocity = Vector3.ZERO
+	first.fall = Vector3.ZERO
+	first.mirrored = false
