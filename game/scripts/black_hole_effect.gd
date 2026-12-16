@@ -26,6 +26,8 @@ var balls := PackedFloat32Array()
 ## The picture from the place where a player who falls in comes out, drawn in the hole's shadow. PlayerView sets it
 ## each frame. When it is not valid, the shadow is black.
 var wormhole := RID()
+## How much of the wormhole's picture shows, from 0 to 1. At 0 the shadow is black.
+var wormhole_shows := 0.0
 
 var _rd: RenderingDevice
 ## Three passes: the first copies the picture, since the picture cannot be copied directly. The second traces light
@@ -222,7 +224,7 @@ func _pack(camera: Transform3D, projection: Projection, size: Vector2i) -> Packe
 	# Thickness, how much brighter the side that turns toward you is, and the disk's speed.
 	floats.append_array([0.15, 0.7, 1.0, 0.0])
 	var count := mini(balls.size() / 4, MAX_BALLS)
-	floats.append_array([count, 0.0, 0.0, 0.0])
+	floats.append_array([count, wormhole_shows, 0.0, 0.0])
 	floats.append_array(balls.slice(0, count * 4))
 	floats.resize(PARAMS_BYTES / 4)
 	return floats.to_byte_array()
@@ -257,7 +259,7 @@ layout(set = 0, binding = 1, std140) uniform Params {
 	vec4 size;
 	vec4 look;
 	vec4 look2;
-	vec4 spare;      // x: how many balls
+	vec4 spare;      // x: how many balls, y: how much of the wormhole's picture shows
 	vec4 balls[16];  // the ships: centre and radius, in metres
 } p;
 
@@ -474,7 +476,7 @@ void main() {
 			behind -= glow_at(bent_uv);
 		}
 		// Where light falls in, the wormhole's picture shows. The edge between them blends, as the look-up blends.
-		float through = clamp(-seen.z, 0.0, 1.0) * seen.w;
+		float through = clamp(-seen.z, 0.0, 1.0) * seen.w * p.spare.y;
 		behind = behind * mix(1.0, max(seen.z, 0.0), seen.w) + through_wormhole(uv, ray, size) * through;
 	}
 	// A ship's glow in front of the hole stays where it is, on top.
