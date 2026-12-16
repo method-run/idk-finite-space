@@ -215,7 +215,7 @@ func _add_view(number: int, ship: Ship) -> PlayerView:
 	view.menu.chosen.connect(_on_menu_chosen.bind(view))
 	views.append(view)
 	if _black_hole != null:
-		view.see_black_hole(_black_hole.compositor)
+		view.see_black_hole(_black_hole.effects_for_view())
 	_screens.add_child(view)
 	for drawn in _drawn:
 		view.draw(drawn[0], drawn[1], drawn[2])

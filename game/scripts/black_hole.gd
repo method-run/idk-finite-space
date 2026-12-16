@@ -20,19 +20,22 @@ const DISK_HALF_THICKNESS := 0.5
 ## Damage a second where the disk is hottest, at its inside edge. 1.0 destroys a ship.
 const DISK_BURN := 1.0
 
-## Every camera that sees the hole uses this.
-var compositor := Compositor.new()
 ## The ships whose glows stay sharp in front of the hole. The world gives its own list.
 var ships: Array[Ship] = []
-var _effect := BlackHoleEffect.new()
+## One effect for each player's view, since each shows its own picture through the wormhole.
+var _effects: Array[BlackHoleEffect] = []
 
 
-func _init() -> void:
-	_effect.radius = RADIUS
-	_effect.disk_inner = DISK_INNER
-	_effect.disk_outer = DISK_OUTER
-	_effect.reach = REACH
-	compositor.compositor_effects = [BlackHoleSnapshot.new(_effect), _effect]
+## The effects that draw the hole for one player's view: a snapshot before the glows, then the hole.
+func effects_for_view() -> Array[CompositorEffect]:
+	var effect := BlackHoleEffect.new()
+	effect.radius = RADIUS
+	effect.disk_inner = DISK_INNER
+	effect.disk_outer = DISK_OUTER
+	effect.reach = REACH
+	effect.hole = position
+	_effects.append(effect)
+	return [BlackHoleSnapshot.new(effect), effect]
 
 
 ## How hot the disk is at a point, from 0 to 1. The point is from the centre of the hole. margin widens the slab,
@@ -50,14 +53,11 @@ static func disk_heat(point: Vector3, margin := 0.0) -> float:
 	return edge * (0.35 + 1.4 * t * t) / 1.75
 
 
-func _ready() -> void:
-	_effect.hole = global_position
-
-
 func _process(_delta: float) -> void:
 	var balls := PackedFloat32Array()
 	for ship in ships:
 		if is_instance_valid(ship) and ship.visible:
 			var centre := ship.global_position
 			balls.append_array([centre.x, centre.y, centre.z, GLOW_BALL * ship.size])
-	_effect.balls = balls
+	for effect in _effects:
+		effect.balls = balls
