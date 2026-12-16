@@ -10,7 +10,7 @@ tags: [system/milestones]
 # Milestones
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 85% (36/42) · 17 deferred
+◐ 85% (36/42) · 19 deferred
 <!-- idk-plans:progress:end -->
 
 We build the game in small steps. Each milestone ends with something that you can fly and test.
@@ -23,5 +23,5 @@ When a milestone is finished, its facts move to the pages about [the game](../..
 - [5: Sound](./5-sound.md "sound"): Sound effects for shots, explosions, engines, joining, and the menus. 3D sound with one player, and glowing screen edges that show where sounds come from in split screen. ◐ 88% (8/9)
 - [8: Black holes and portals](./8-black-holes-and-portals.md "black-holes-and-portals"): A sphere level with a black hole at its centre. You fall in, pass through a wormhole, and come out at the edge, in a mirror image of the level. Other holes and portals come later. ◐ 66% (6/9) · 3 deferred
 - [9: Structures](./9-structures.md "structures"): More structures in the levels. The design comes later. ○ 0% (0/1)
-- [Later](./later.md "later"): Ideas for after the looping sandbox. They have no order and no design yet. ● 100% (3/3) · 14 deferred
+- [Later](./later.md "later"): Ideas for after the looping sandbox. They have no order and no design yet. ● 100% (3/3) · 16 deferred
 <!-- idk-plans:children:end -->

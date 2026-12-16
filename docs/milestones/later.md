@@ -10,7 +10,7 @@ tags: [system/milestones/later]
 # Later
 
 <!-- idk-plans:progress:start (generated) -->
-● 100% (3/3) · 14 deferred
+● 100% (3/3) · 16 deferred
 <!-- idk-plans:progress:end -->
 
 These ideas come after the looping sandbox. They have no order and no design yet. Wormholes, gravity, and curving shots moved to [Black holes and portals](./8-black-holes-and-portals.md).
@@ -46,6 +46,14 @@ These ideas come after the looping sandbox. They have no order and no design yet
 - [>] Real art
 - [>] Ship designs
 - [>] Character designs, and dialog
+
+## Music
+
+- [>] A soundtrack
+
+## Modes
+
+- [>] A battle royale where a player you beat joins your ship. They get some say over your controls, less than yours, or they take over one weapon or mechanic of your ship.
 
 ## Controls
 
