@@ -19,6 +19,7 @@ func _init() -> void:
 	_test_a_ship_circles_the_hole()
 	_test_thrust_takes_away_the_fall()
 	_test_the_wormhole()
+	_test_the_wormhole_shows_once_you_cannot_turn_back()
 	_test_a_mirrored_player_steers_the_other_way()
 	Space.hole_strength = 0.0
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -294,3 +295,13 @@ func _test_a_mirrored_player_steers_the_other_way() -> void:
 	PlayerPilot.mirror(command)
 	_check(command.thrust.is_equal_approx(Vector3(-0.5, 0.3, -1.0)), "a mirrored player's slides left and right swap, and the rest stay")
 	_check(command.turn.is_equal_approx(Vector3(0.2, -0.6, 0.4)), "a mirrored player's turns and rolls swap, and pitch stays")
+
+
+func _test_the_wormhole_shows_once_you_cannot_turn_back() -> void:
+	var ship := Ship.new()
+	var no_return := sqrt(BlackHole.PULL / ship.acceleration)
+	_check(absf(no_return - 18.0) < 0.1, "the hole pulls as hard as a ship's thrust 18 m out")
+	_check(PlayerView.wormhole_shows(no_return + 5.0, ship.acceleration) == 0.0, "further out, the wormhole does not show")
+	_check(PlayerView.wormhole_shows(12.0, ship.acceleration) > 0.4, "it fades in as the ship falls")
+	_check(PlayerView.wormhole_shows(BlackHole.RADIUS, ship.acceleration) == 1.0, "it shows fully at the black sphere")
+	ship.free()

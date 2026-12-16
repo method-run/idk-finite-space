@@ -87,6 +87,7 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 
 - At the centre is a wormhole. Through it, you see the level from the place where you will come out, in miniature and mirrored.
   - Each player has a small camera at the place where they would come out if they flew straight in, facing as they would then. Its picture fills the hole's shadow, mirrored. So the view in the hole is a small preview of what you see after you come out.
+  - The view shows only once you are near enough that your thrust cannot pull you out without the afterburner: 18 m from the centre. It fades in from there, and shows fully at the black sphere. Further out, the shadow is black, and the camera does not draw, which saves its cost.
   - Dust, drones, and ships fade out by their distance from your ship, not from that camera. So the view through the hole shows fewer of them near where you come out.
 - Say you fall in heading east. You come out at the east edge, facing west, toward the hole.
 - The level is now the mirror image of what it was. Text would read backwards after one pass, and the right way after two.

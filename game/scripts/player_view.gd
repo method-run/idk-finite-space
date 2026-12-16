@@ -91,8 +91,8 @@ func draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
 
 
 ## Draws the black hole over this view: both cameras use its compositor.
-## The size of the wormhole's picture, in pixels. It shows small, in the hole's shadow.
-const WORMHOLE_PICTURE := 256
+## The size of the wormhole's picture, in pixels. Near the hole, the shadow fills most of the screen.
+const WORMHOLE_PICTURE := 512
 
 ## Draws the black hole with these effects, before the mirror, and starts the wormhole's camera.
 func see_black_hole(effects: Array[CompositorEffect]) -> void:
@@ -193,11 +193,24 @@ func update(delta: float) -> void:
 		_place_outside_camera()
 
 
+## How much of the wormhole's picture shows, from 0 to 1, for a ship this far from the hole. It starts where the
+## hole pulls as hard as the ship's thrust, so that it cannot fly out without the afterburner, and grows to full at
+## the black sphere. Further out, the wormhole's camera does not draw at all, which saves its cost.
+static func wormhole_shows(distance: float, ship_acceleration: float) -> float:
+	var no_return := sqrt(BlackHole.PULL / ship_acceleration)
+	return clampf((no_return - distance) / (no_return - BlackHole.RADIUS), 0.0, 1.0)
+
+
 ## Puts the wormhole's camera where this player would come out if they flew straight from the camera into the hole,
 ## facing as they would then: the camera, mirrored across the plane through the centre that its way in crosses.
 ## See Wormhole.
 func _place_wormhole_camera() -> void:
 	if _hole == null:
+		return
+	var shows := wormhole_shows(ship.position.distance_to(_hole.hole), ship.acceleration)
+	_hole.wormhole_shows = shows
+	_wormhole_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if shows > 0.0 else SubViewport.UPDATE_DISABLED
+	if shows <= 0.0:
 		return
 	var eye := camera().global_transform
 	var to_hole := _hole.hole - eye.origin
