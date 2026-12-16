@@ -10,7 +10,7 @@ tags: [system/milestones/later]
 # Later
 
 <!-- idk-plans:progress:start (generated) -->
-● 100% (3/3) · 2 deferred
+● 100% (3/3) · 14 deferred
 <!-- idk-plans:progress:end -->
 
 These ideas come after the looping sandbox. They have no order and no design yet. Wormholes, gravity, and curving shots moved to [Black holes and portals](./8-black-holes-and-portals.md).
@@ -23,6 +23,33 @@ These ideas come after the looping sandbox. They have no order and no design yet
 
 - [x] Weapons that fire light of different colours. Done in milestone 7 as energy colours.
 - [x] Shields that block some colours and let others through. Done in milestone 7 as energy colours.
+
+## One player
+
+- [>] Smarter drones and enemies, for a deeper game alone
+- [>] Bosses
+- [>] A story mode, with a story, characters, and stakes
+- [>] Early levels with few mechanics. The rest come in story mode, or as power-ups in the level.
+- [>] A roguelike mode that unlocks things
+
+## Levels
+
+- [>] Small top-down 2D levels that mix snake and twin-stick shooting, in space that loops
+
+## Weapons and ships
+
+- [>] More weapons: bombs, shots that track a target, and orbs that follow your ship and copy how it fires
+- [>] More kinds of ship, each with its own mix: one made for ramming, and others with more or less firepower, agility, and speed, and their own shield shapes and weapon patterns
+
+## Art and characters
+
+- [>] Real art
+- [>] Ship designs
+- [>] Character designs, and dialog
+
+## Controls
+
+- [>] Better preset control layouts
 
 ## Players
 
