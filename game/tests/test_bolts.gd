@@ -128,8 +128,8 @@ func _test_a_bolt_can_come_back_round_the_hole() -> void:
 	var bodies: Array[Body] = []
 	var came_back := false
 	# Sweep the distance that a bolt passes the hole at, through the ring, and look for one that turns round.
-	for i in 15:
-		ship.position = Vector3(21.0 + i * 0.5, 0.0, 100.0)
+	for i in 17:
+		ship.position = Vector3(15.5 + i * 0.25, 0.0, 100.0)
 		bolts.fire(ship, ship.position)
 		_steps(bolts, bodies, 100)
 		for bolt in bolts.bolts:
