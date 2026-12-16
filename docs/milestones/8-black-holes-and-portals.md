@@ -84,7 +84,7 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 
 ## Open questions
 
-- A full-power shot reaches 300 m, so it can cross the whole ball. Try it, and see whether shots should be shorter in this level.
+- A full-power shot reaches 300 m, a little less than the ball is wide. Try it, and see whether that feels right.
 - Bolts bend only when they pass very close to the hole. Try it, and see whether light should feel a stronger pull.
 
 ## Later
