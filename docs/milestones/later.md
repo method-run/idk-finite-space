@@ -10,7 +10,7 @@ tags: [system/milestones/later]
 # Later
 
 <!-- idk-plans:progress:start (generated) -->
-● 100% (1/1) · 4 deferred
+● 100% (3/3) · 2 deferred
 <!-- idk-plans:progress:end -->
 
 These ideas come after the looping sandbox. They have no order and no design yet. Wormholes, gravity, and curving shots moved to [Black holes and portals](./8-black-holes-and-portals.md).
@@ -21,8 +21,8 @@ These ideas come after the looping sandbox. They have no order and no design yet
 
 ## Colour
 
-- [>] Weapons that fire light of different colours
-- [>] Shields that block some colours and let others through
+- [x] Weapons that fire light of different colours. Done in milestone 7 as energy colours.
+- [x] Shields that block some colours and let others through. Done in milestone 7 as energy colours.
 
 ## Players
 

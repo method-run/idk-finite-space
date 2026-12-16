@@ -10,7 +10,7 @@ tags: [system/milestones]
 # Milestones
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 86% (68/79) · 7 deferred
+◐ 86% (70/81) · 5 deferred
 <!-- idk-plans:progress:end -->
 
 We build the game in small steps. Each milestone ends with something that you can fly and test.
@@ -25,5 +25,5 @@ We build the game in small steps. Each milestone ends with something that you ca
 - [7: Weapons and shields](./7-weapons-and-shields.md "weapons-and-shields"): One pool of power for the shield, the laser, and the afterburner. The shield is in front of the ship when it does not fire. The afterburner moves the shield to the back and leaves a ribbon of light that ships crash into. ◐ 93% (15/16)
 - [8: Black holes and portals](./8-black-holes-and-portals.md "black-holes-and-portals"): Black holes that pull on ships and shots, and portals that join two places in a level. The design comes later. ○ 0% (0/1) · 3 deferred
 - [9: Structures](./9-structures.md "structures"): More structures in the levels. The design comes later. ○ 0% (0/1)
-- [Later](./later.md "later"): Ideas for after the looping sandbox. They have no order and no design yet. ● 100% (1/1) · 4 deferred
+- [Later](./later.md "later"): Ideas for after the looping sandbox. They have no order and no design yet. ● 100% (3/3) · 2 deferred
 <!-- idk-plans:children:end -->
