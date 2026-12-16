@@ -31,7 +31,7 @@ A new level replaces open space: a ball with a black hole at its centre. The bal
 
 ### The level
 
-- The level is a ball, 300 m across. Nothing outside it is drawn, and nothing can leave it.
+- The level is a ball, 340 m across: a little more than a full-power shot reaches. It holds about twice the Noodle's volume, and gravity pulls ships toward the centre, so they meet there. Nothing outside it is drawn, and nothing can leave it.
 - The black hole sits at the centre. Its black sphere is 6 m in radius.
 
 ### The wall
@@ -60,15 +60,17 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
   | 12 m | 90 m/s², as strong as the afterburner |
   | 30 m | 14 m/s²: a ship at 21 m/s circles here |
   | 75 m | 2.3 m/s² |
-  | 150 m, the wall | 0.6 m/s² |
+  | 170 m, the wall | 0.45 m/s² |
 
 - A ship's own brakes do not take away the speed that gravity gives it. The ship brakes its own speed toward what the stick asks for, as now. The speed from gravity stays until the pilot thrusts against it. So a ship drifts slowly toward the hole, speeds up as it falls, and slows as it climbs away. A ship can slingshot around the hole.
 - The black hole has a black sphere, its event horizon. Past it, you cannot turn back: you fall to the centre in a short time.
 - Bolts feel the same pull as ships. A bolt that reaches the black sphere is gone: bolts do not pass through the hole.
 - A ribbon follows its ship in and comes out at the edge with it, because the ship keeps laying it down.
-- Other players see a falling ship stretch toward the hole and shrink.
+- Other players see a falling ship stretch into a cone that points at the hole. The cone narrows and the ship shrinks as it falls, so it reaches the black sphere small. As the ship comes out at the edge, the cone collapses into the hole.
 - This level has no curved view. The view button changes only between the cockpit and the tracking view.
-- Light bends around the hole: the shader bends what is already on screen. Things off screen cannot bend into view.
+- Light bends around the hole: the shader bends what is already on screen. Things off screen cannot bend into view. The closer you are, the more of your screen it fills.
+- Colours shift with gravity and speed. Light gains energy as it falls into the well, which shifts it blue. Moving away from something shifts it red, as the game's speed shift already does. So a ship that falls freely sees the level behind it turn red, a ship that thrusts to hold still near the hole sees everything turn blue, and a ship that climbs out sees colours in between.
+- Past the black sphere, the view of the level closes into a bright circle behind you, while the wormhole ahead fills your view.
 - An accretion disk circles the hole, bent as in the film Interstellar.
 
 ### Coming out
@@ -84,7 +86,6 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 
 - A full-power shot reaches 300 m, so it can cross the whole ball. Try it, and see whether shots should be shorter in this level.
 - Bolts bend only when they pass very close to the hole. Try it, and see whether light should feel a stronger pull.
-- Which effects show a fall from outside and from inside? Ideas: a frozen ghost of the ship that reddens and fades at the black sphere; the outside turning blue and bright as you fall; sounds from outside rising in pitch; the sky closing into a circle behind you.
 
 ## Later
 
