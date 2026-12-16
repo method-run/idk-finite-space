@@ -1,7 +1,7 @@
 ---
 id: black-holes-and-portals
 title: "8: Black holes and portals"
-summary: Black holes that pull on ships and shots, and portals that join two places in a level. The design comes later.
+summary: A sphere level with a black hole at its centre. You fall in, pass through a wormhole, and come out at the edge, in a mirror image of the level. Other holes and portals come later.
 parent: milestones
 kind: plan
 order: 8
@@ -11,19 +11,73 @@ aliases: ["8: Black holes and portals"]
 # Milestone 8: Black holes and portals
 
 <!-- idk-plans:progress:start (generated) -->
-○ 0% (0/1) · 3 deferred
+○ 0% (0/8) · 3 deferred
 <!-- idk-plans:progress:end -->
 
-The design of this milestone comes later.
+A new level replaces open space: a ball with a black hole at its centre. The ball has no way out. Its edge is a wall, but the black hole joins the centre to the edge: you fall in at the centre and come out at the edge, facing the hole again. Each pass turns the level into its mirror image.
 
 ## Tasks
 
-- [ ] Design black holes and portals
+- [ ] Finish the design
+- [ ] Build the sphere level and its wall
+- [ ] Add the black hole's gravity on ships and bolts
+- [ ] Draw the black hole: the black sphere, the bent light, and the accretion disk
+- [ ] Stretch ships as they fall in
+- [ ] Take a ship through the wormhole to the edge, and mirror the player's picture and controls
+- [ ] Show the wormhole: a mirrored view from the place where you come out
+- [ ] Play it, and tune it
 
-## Ideas
+## How it works
 
-These ideas were on the [later](./later.md) list:
+### The level
 
-- [>] Portals, or wormholes, that join two places in a level
-- [>] Black holes, whose gravity bends the path of ships and shots
-- [>] Shots that curve
+- The level is a ball. Nothing outside it is drawn, and nothing can leave it.
+- The black hole sits at the centre.
+- The size of the ball is still open.
+
+### The wall
+
+The wall is black, with lines in the grid's shimmer: a pale rainbow that drifts, and a slow wave of brightness. The lines fade with distance.
+
+The lines follow a tetrahedron, as on the Trionda ball. The tetrahedron's 6 edges are seams. Each seam bends into an S, so the 4 panels twist one way and the wall has no hard corners. The wall looks the same after 12 turns, but not in a mirror. So a player can see the mirror flip after a pass through the hole.
+
+Each seam is a band of lines that meet at the corners:
+
+| Setting | Value |
+|---|---|
+| Twist | 0.24 |
+| Lines in a seam | 9 |
+| Space between lines | 0.22 radians at the widest |
+
+The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wall. Open it from disk in a browser and fly around inside.
+
+### Falling in
+
+- The black hole pulls on ships and bolts. A ship can slingshot around it.
+- The black hole has a black sphere, its event horizon. Past it, you cannot turn back: you fall to the centre in a short time.
+- Other players see a falling ship stretch toward the hole and shrink.
+- Light bends around the hole: the shader bends what is already on screen. Things off screen cannot bend into view.
+- An accretion disk circles the hole, bent as in the film Interstellar.
+
+### Coming out
+
+- At the centre is a wormhole. Through it, you see the level from the place where you will come out, in miniature and mirrored.
+- Say you fall in heading east. You come out at the east edge, facing west, toward the hole.
+- The level is now the mirror image of what it was. Text would read backwards after one pass, and the right way after two.
+- The game keeps one world. Your ship moves and turns as normal. Only your picture is mirrored, left to right, and your left and right controls swap, so flying still feels natural.
+- The glows at the screen edges and the stereo flip with your picture. The HUD does not flip.
+- Each player has their own flip. Two players in different flips see each other's ships as mirror images.
+
+## Open questions
+
+- How big is the ball, and how big is the black hole?
+- How strong is the gravity, and how far does it reach?
+- Do bolts fall into the hole and come out at the edge, as ships do?
+- What happens to a ribbon that crosses the event horizon?
+- Does the curved view have a meaning in this level, or only the flat view?
+
+## Later
+
+- [>] White holes, black holes and white holes as wormhole pairs that shots cannot pass through
+- [>] Mirror-ball portals, without gravity, that shots can pass through
+- [>] Black holes that only pull you in and destroy you
