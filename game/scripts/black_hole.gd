@@ -15,6 +15,10 @@ const GLOW_BALL := 2.2
 ## How hard the hole pulls: the pull in m/s² at 1 m from the centre. At the black sphere it is 360 m/s², and at
 ## 12 m it is 90 m/s², as strong as the afterburner. See Space.pull().
 const PULL := 12960.0
+## Half the disk's thickness, in metres. A ship that touches this slab, between the disk's edges, burns.
+const DISK_HALF_THICKNESS := 0.5
+## Damage a second where the disk is hottest, at its inside edge. 1.0 destroys a ship.
+const DISK_BURN := 1.0
 
 ## Every camera that sees the hole uses this.
 var compositor := Compositor.new()
@@ -29,6 +33,21 @@ func _init() -> void:
 	_effect.disk_outer = DISK_OUTER
 	_effect.reach = REACH
 	compositor.compositor_effects = [BlackHoleSnapshot.new(_effect), _effect]
+
+
+## How hot the disk is at a point, from 0 to 1. The point is from the centre of the hole. margin widens the slab,
+## so that a ship's ball can touch it. The heat follows the disk's picture in BlackHoleEffect: it fades in over the
+## inside edge, is brightest there, dims outward, and fades out over the outer half.
+static func disk_heat(point: Vector3, margin := 0.0) -> float:
+	if absf(point.y) > DISK_HALF_THICKNESS + margin:
+		return 0.0
+	var r := Vector2(point.x, point.z).length() / RADIUS
+	if r < DISK_INNER or r > DISK_OUTER:
+		return 0.0
+	var edge := smoothstep(DISK_INNER, DISK_INNER + 0.35, r) \
+		* (1.0 - smoothstep(DISK_OUTER - (DISK_OUTER - DISK_INNER) * 0.45, DISK_OUTER, r))
+	var t := clampf(1.0 - (r - DISK_INNER) / (DISK_OUTER - DISK_INNER), 0.0, 1.0)
+	return edge * (0.35 + 1.4 * t * t) / 1.75
 
 
 func _ready() -> void:

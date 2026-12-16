@@ -352,6 +352,7 @@ func _physics_process(delta: float) -> void:
 		body.position = Space.wrap(body.position)
 		_hold_in_ball(body)
 		_fall_into_hole(body)
+		_burn_in_disk(body, delta)
 		body.motion = Space.offset(before, body.position) / delta if body.alive else Vector3.ZERO
 		if body.motion.length() > MOST_MOTION:
 			body.motion = Vector3.ZERO
@@ -412,7 +413,29 @@ void fragment() {
 """
 
 
-## A plain black sphere with a faint rim where the black hole is, with no bent light. Only for play tests.
+## The flat disk's look: a faint glow where the disk burns, as hot as BlackHole.disk_heat() says, seen from both sides.
+const FLAT_DISK_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+uniform float radius;
+uniform float inner;
+uniform float outer;
+varying vec3 local;
+void vertex() {
+	local = VERTEX;
+}
+void fragment() {
+	float r = length(local.xz) / radius;
+	float edge = smoothstep(inner, inner + 0.35, r) * (1.0 - smoothstep(outer - (outer - inner) * 0.45, outer, r));
+	float t = clamp(1.0 - (r - inner) / (outer - inner), 0.0, 1.0);
+	float heat = r < inner || r > outer ? 0.0 : edge * (0.35 + 1.4 * t * t) / 1.75;
+	ALBEDO = vec3(1.0, 0.55, 0.22) * heat * 0.4;
+}
+"""
+
+
+## A plain black sphere with a faint rim where the black hole is, and a flat disk, with no bent light. Only for play
+## tests.
 func _add_flat_hole() -> void:
 	var sphere := SphereMesh.new()
 	sphere.radius = BlackHole.RADIUS
@@ -426,12 +449,35 @@ func _add_flat_hole() -> void:
 	hole.mesh = sphere
 	add_child(hole)
 	_draw(hole)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * BlackHole.RADIUS * BlackHole.DISK_OUTER * 2.0
+	var disk_shader := Shader.new()
+	disk_shader.code = FLAT_DISK_SHADER
+	var glow := ShaderMaterial.new()
+	glow.shader = disk_shader
+	glow.set_shader_parameter("radius", BlackHole.RADIUS)
+	glow.set_shader_parameter("inner", BlackHole.DISK_INNER)
+	glow.set_shader_parameter("outer", BlackHole.DISK_OUTER)
+	plane.material = glow
+	var disk := MeshInstance3D.new()
+	disk.mesh = plane
+	add_child(disk)
+	_draw(disk)
 
 
 ## A ship that reaches the black sphere is destroyed, until the wormhole takes it to the edge. It counts as no kill.
 func _fall_into_hole(body: Body) -> void:
 	if body is Ship and body.alive and Space.in_hole(body.position):
 		body.take_damage(INF)
+		_on_body_destroyed(null, body)
+
+
+## A ship that touches the accretion disk burns, more near its inside edge. A ship that it destroys counts as no kill.
+func _burn_in_disk(body: Body, delta: float) -> void:
+	if not (body is Ship and body.alive and Space.hole_strength > 0.0):
+		return
+	var heat := BlackHole.disk_heat(body.position, body.radius)
+	if heat > 0.0 and body.take_damage(BlackHole.DISK_BURN * heat * delta):
 		_on_body_destroyed(null, body)
 
 
