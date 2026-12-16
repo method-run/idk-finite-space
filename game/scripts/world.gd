@@ -110,10 +110,14 @@ func _ready() -> void:
 	else:
 		_add_markers()
 
-	# The benchmark can leave the hole out, to compare. See Benchmark.
 	Space.hole_strength = BlackHole.PULL if Levels.has_black_hole() else 0.0
 	Space.hole_radius = BlackHole.RADIUS
-	if Levels.has_black_hole() and not "no-hole" in OS.get_cmdline_user_args():
+	# The benchmark can leave the hole's picture out, to compare. See Benchmark. Gravity stays.
+	# For play tests, flat-hole draws a plain black sphere with no bent light, so that bent bolts are easy to see.
+	var args := OS.get_cmdline_user_args()
+	if Levels.has_black_hole() and "flat-hole" in args:
+		_add_flat_hole()
+	elif Levels.has_black_hole() and not "no-hole" in args:
 		_black_hole = BlackHole.new()
 		_black_hole.ships = ships
 		add_child(_black_hole)
@@ -395,6 +399,21 @@ func _hold_in_ball(body: Body) -> void:
 		ship.fall -= outward * maxf(ship.fall.dot(outward), 0.0)
 	elif body is Drone:
 		body.home = Space.into_ball(body.home, body.radius)
+
+
+## A plain black sphere where the black hole is, with no bent light. Only for play tests.
+func _add_flat_hole() -> void:
+	var sphere := SphereMesh.new()
+	sphere.radius = BlackHole.RADIUS
+	sphere.height = BlackHole.RADIUS * 2.0
+	var black := StandardMaterial3D.new()
+	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	black.albedo_color = Color.BLACK
+	sphere.material = black
+	var hole := MeshInstance3D.new()
+	hole.mesh = sphere
+	add_child(hole)
+	_draw(hole)
 
 
 ## A ship that reaches the black sphere is destroyed, until the wormhole takes it to the edge. It counts as no kill.
