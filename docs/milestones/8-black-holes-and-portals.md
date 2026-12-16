@@ -65,7 +65,14 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 
 - A ship's own brakes do not take away the speed that gravity gives it. The ship brakes its own speed toward what the stick asks for, as now. The speed from gravity stays until the pilot thrusts against it. So a ship drifts slowly toward the hole, speeds up as it falls, and slows as it climbs away. A ship can slingshot around the hole.
 - The black hole has a black sphere, its event horizon. Past it, you cannot turn back: you fall to the centre in a short time.
-- Bolts feel the same pull as ships. A bolt that reaches the black sphere is gone: bolts do not pass through the hole.
+- Bolts bend like light: the hole bends their path, but does not change their speed. A bolt aimed within about 20 m of the centre falls in. One that passes 20.5 to 29 m out swings round by 170 to 360 degrees, so a pilot can aim a shot round the hole. Past 30 m, a bolt bends only a little. A bolt that reaches the black sphere is gone: bolts do not pass through the hole.
+
+  <details>
+  <summary>Why bolts have a ring of extra bend</summary>
+
+  Bolts bent by the pull alone, or like real light, swing round only in a band half a metre wide, which no pilot can aim at. A ring of extra bend 18 m out widens that band to 9 m. The project owner chose the wide band, and the bigger zone that swallows shots, after a play test.
+
+  </details>
 - A ribbon follows its ship in and comes out at the edge with it, because the ship keeps laying it down.
 - Other players see a falling ship stretch into a cone that points at the hole. The cone narrows and the ship shrinks as it falls, so it reaches the black sphere small. As the ship comes out at the edge, the cone collapses into the hole.
 - This level has no curved view. The view button changes only between the cockpit and the tracking view.
