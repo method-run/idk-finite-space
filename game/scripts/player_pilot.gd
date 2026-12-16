@@ -44,7 +44,7 @@ func next_layout() -> void:
 	seat.layout = (seat.layout + 1) % Controls.Layout.size() as Controls.Layout
 
 
-func read(_ship: Ship) -> ShipCommand:
+func read(ship: Ship) -> ShipCommand:
 	if menu_open:
 		_mouse_moved = Vector2.ZERO
 		return ShipCommand.new()
@@ -54,7 +54,17 @@ func read(_ship: Ship) -> ShipCommand:
 	command.turn.x = clampf(command.turn.x + up, -1.0, 1.0)
 	command.turn.y = clampf(command.turn.y - _mouse_moved.x * mouse_sensitivity, -1.0, 1.0)
 	_mouse_moved = Vector2.ZERO
+	if ship != null and ship.mirrored:
+		mirror(command)
 	return command
+
+
+## Swaps left and right in a command, for a player who sees the world in a mirror: slides, turns, and rolls.
+## Up, down, forward, back, and pitch stay.
+static func mirror(command: ShipCommand) -> void:
+	command.thrust.x = -command.thrust.x
+	command.turn.y = -command.turn.y
+	command.turn.z = -command.turn.z
 
 
 ## The ship command from how strongly each action is done: strength(action) is 0 to 1.

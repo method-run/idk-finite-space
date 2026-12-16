@@ -45,6 +45,9 @@ var _cockpit_camera := Camera3D.new()
 var _outside_camera := Camera3D.new()
 ## The copies of this view's own ship.
 var _own_ship_images: Images.Entry
+## Mirrors this view's picture after its ship passes through the wormhole. See Ship.mirrored.
+var _mirror := MirrorEffect.new()
+var _compositor := Compositor.new()
 
 
 func _init(for_viewer: int, for_ship: Ship) -> void:
@@ -68,6 +71,9 @@ func _init(for_viewer: int, for_ship: Ship) -> void:
 
 	_viewport.add_child(hud)
 	_viewport.add_child(menu)
+	_compositor.compositor_effects = [_mirror]
+	_cockpit_camera.compositor = _compositor
+	_outside_camera.compositor = _compositor
 
 
 ## Starts to draw copies of source in this view. The view does not draw the nearest copy of its own ship
@@ -80,9 +86,11 @@ func draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
 
 
 ## Draws the black hole over this view: both cameras use its compositor.
+## Draws the black hole with these effects, before the mirror.
 func see_black_hole(compositor: Compositor) -> void:
-	_cockpit_camera.compositor = compositor
-	_outside_camera.compositor = compositor
+	var effects: Array[CompositorEffect] = compositor.compositor_effects.duplicate()
+	effects.append(_mirror)
+	_compositor.compositor_effects = effects
 
 
 ## The camera that draws this view now.
@@ -157,6 +165,8 @@ func update(delta: float) -> void:
 	# The view widens while the afterburner burns, for a feel of speed.
 	_cockpit_camera.fov = COCKPIT_FOV + AFTERBURNER_FOV * ship.flame
 	hud.aura.fov = camera().fov
+	_mirror.enabled = ship.mirrored
+	hud.mirrored = ship.mirrored
 	if _outside_camera.current:
 		_place_outside_camera()
 

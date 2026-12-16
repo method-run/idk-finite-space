@@ -18,6 +18,8 @@ func _init() -> void:
 	_test_a_coasting_ship_falls_toward_the_hole()
 	_test_a_ship_circles_the_hole()
 	_test_thrust_takes_away_the_fall()
+	_test_the_wormhole()
+	_test_a_mirrored_player_steers_the_other_way()
 	Space.hole_strength = 0.0
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
@@ -260,3 +262,35 @@ func _test_thrust_takes_away_the_fall() -> void:
 	_check(ship.velocity.z > 0.0, "the thrust left over moves the ship away")
 	ship.free()
 	Space.hole_strength = 0.0
+
+
+func _test_the_wormhole() -> void:
+	_with_hole()
+	Space.ball_radius = 170.0
+	var ship := Ship.new()
+	ship.position = Vector3(-5.0, 0.0, 0.0)
+	ship.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
+	ship.velocity = Vector3(20.0, 0.0, 0.0)
+	ship.fall = Vector3(40.0, 0.0, 0.0)
+	Wormhole.pass_through(ship)
+	_check(ship.position.is_equal_approx(Vector3(170.0 - Wormhole.EXIT_INSIDE, 0.0, 0.0)), "a ship that falls in heading east comes out at the east edge")
+	_check(ship.forward().is_equal_approx(Vector3.LEFT), "it faces west, toward the hole")
+	_check(ship.velocity.is_equal_approx(Vector3(-20.0, 0.0, 0.0)), "it keeps its own speed, heading back toward the hole")
+	_check(ship.fall == Vector3.ZERO, "it leaves the speed from gravity behind")
+	_check(ship.basis.determinant() > 0.0, "its basis stays right-handed")
+	_check(ship.basis.y.is_equal_approx(Vector3.UP), "up stays up")
+	_check(ship.mirrored, "the player now sees the level in a mirror")
+	Wormhole.pass_through(ship)
+	_check(not ship.mirrored, "a second pass makes the picture the right way round again")
+	ship.free()
+	Space.ball_radius = 0.0
+	Space.hole_strength = 0.0
+
+
+func _test_a_mirrored_player_steers_the_other_way() -> void:
+	var command := ShipCommand.new()
+	command.thrust = Vector3(0.5, 0.3, -1.0)
+	command.turn = Vector3(0.2, 0.6, -0.4)
+	PlayerPilot.mirror(command)
+	_check(command.thrust.is_equal_approx(Vector3(-0.5, 0.3, -1.0)), "a mirrored player's slides left and right swap, and the rest stay")
+	_check(command.turn.is_equal_approx(Vector3(0.2, -0.6, 0.4)), "a mirrored player's turns and rolls swap, and pitch stays")

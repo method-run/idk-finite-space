@@ -103,6 +103,15 @@ func step(delta: float, ships: Array[Ship], bodies: Array[Body]) -> void:
 	_draw()
 
 
+## Ends the ribbon that a ship lays now, as when it jumps through the wormhole. If the afterburner still burns, the
+## ship starts a new ribbon where it is, so that no ribbon crosses the gap.
+func cut(ship: Ship) -> void:
+	var strand: Strand = _laying.get(ship)
+	if strand != null:
+		strand.stopped = time
+		_laying.erase(ship)
+
+
 ## Takes away a ship's ribbons, when the ship leaves the game.
 func forget(ship: Ship) -> void:
 	strands = strands.filter(func(strand: Strand) -> bool: return strand.ship != ship)

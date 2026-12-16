@@ -18,6 +18,8 @@ const HIT_BAR_SIZE := Vector2(40.0, 4.0)
 const HIT_BAR_DROP := 6.0
 const BAR_BACK := Color(0.0, 0.0, 0.0, 0.55)
 
+## True while this player sees the world in a mirror. See Ship.mirrored.
+var mirrored := false
 ## The glow on the edges of the screen that shows where sounds come from.
 var aura := Aura.new()
 var _red_flash := ColorRect.new()
@@ -124,8 +126,8 @@ func show_hit_bars(delta: float, camera: Camera3D, centre: Vector3, curve: float
 		shown += 1
 		var fill: ColorRect = bar.get_child(0)
 		# Under the bottom edge of the body as it shows on screen, so that a big, near body does not cover its bar.
-		var bottom := camera.unproject_position(at - camera.global_basis.y * body.radius)
-		bar.position = Vector2(camera.unproject_position(at).x - HIT_BAR_SIZE.x / 2.0, bottom.y + HIT_BAR_DROP)
+		var bottom := _on_screen(camera, at - camera.global_basis.y * body.radius)
+		bar.position = Vector2(_on_screen(camera, at).x - HIT_BAR_SIZE.x / 2.0, bottom.y + HIT_BAR_DROP)
 		bar.modulate.a = clampf(_hits[body] / 0.5, 0.0, 1.0)
 		fill.size = Vector2(HIT_BAR_SIZE.x * clampf(body.health, 0.0, 1.0), HIT_BAR_SIZE.y)
 		fill.color = body.colour
@@ -151,7 +153,7 @@ func show_aim(camera: Camera3D, ship: Ship, curve: float, shown: bool, tracking 
 	distances.append(ship.shot_range)
 	for distance in distances:
 		var at := Space.bend(ship.position + ship.forward() * distance, ship.position, curve)
-		points.append(null if camera.is_position_behind(at) else camera.unproject_position(at))
+		points.append(null if camera.is_position_behind(at) else _on_screen(camera, at))
 	var end: Variant = points.pop_back()
 	var near: Variant = points[0]
 	var ring_at: Vector2 = near if near != null else _screen_middle()
@@ -166,6 +168,15 @@ func show_aim(camera: Camera3D, ship: Ship, curve: float, shown: bool, tracking 
 	reticle.aim_shown = curve
 	reticle.dot_offset = null if end == null else end - reticle.position
 	reticle.queue_redraw()
+
+
+## Where a point shows on the screen. In a mirrored view, the picture is flipped left to right, and the HUD is not,
+## so the point moves to the other side.
+func _on_screen(camera: Camera3D, at: Vector3) -> Vector2:
+	var on_screen := camera.unproject_position(at)
+	if mirrored:
+		on_screen.x = get_viewport().get_visible_rect().size.x - on_screen.x
+	return on_screen
 
 
 func _screen_middle() -> Vector2:
