@@ -387,7 +387,6 @@ void main() {
 
 	vec2 bent_uv = uv;
 	float shows = 0.0;
-	bool blocked = false;
 	if (!captured) {
 		// Where the bent ray points in the picture. Off screen, it is dark.
 		float rest = max(ray.scene - travelled, 1.0);
@@ -398,25 +397,12 @@ void main() {
 			bent_uv = clip.xy / clip.w * 0.5 + 0.5;
 			vec2 off = max(vec2(0.0), max(-bent_uv, bent_uv - 1.0));
 			shows = 1.0 - smoothstep(0.0, 0.05, max(off.x, off.y));
-			// The picture holds only the nearest thing in each direction. If that thing is behind where the bent
-			// ray leaves the hole, as seen along the ray, the ray can reach it. If it is nearer, like your own ship
-			// in front of the hole, the ray cannot reach it, so it sees dark sky.
-			float d = texture(depth_buffer, bent_uv).r;
-			vec4 found = p.inverse_projection * vec4(bent_uv * 2.0 - 1.0, d, 1.0);
-			vec3 found_world = (p.cam * vec4(found.xyz / found.w, 1.0)).xyz;
-			float ahead = dot((found_world - p.hole.xyz) / radius - x, v);
-			shows *= smoothstep(-1.0, 0.0, ahead);
-			// The same for a ship's glow there: if the ship is nearer, the ray cannot reach its glow.
-			vec3 dir = normalize(found_world - p.cam[3].xyz);
-			float t = ball_along(p.cam[3].xyz, dir, 1e9);
-			blocked = t > 0.0 && dot((p.cam[3].xyz + dir * t - p.hole.xyz) / radius - x, v) < 0.0;
 		}
 	}
 	// Near the edge of the reach, the bend fades out, so that there is no seam.
 	float bend = ray.inside ? 1.0 : smoothstep(reach, reach * 0.6, ray.miss);
 	imageStore(light, pixel, vec4(pow(1.0 - exp(-col * 1.6), vec3(2.2)), alpha));
-	// Two is added to 'shows' where a ship's glow cannot be reached, to keep it in the same texture.
-	imageStore(look, pixel, vec4(bent_uv, shows + (blocked ? 2.0 : 0.0), bend));
+	imageStore(look, pixel, vec4(bent_uv, shows, bend));
 }
 """
 
@@ -444,14 +430,30 @@ void main() {
 	Ray ray = ray_at(uv);
 	if (ray.scene < ray.along) return;
 	vec4 lit = texture(light, uv);
-	float shows = min(seen.z, 1.0);
-	float blocked = clamp(seen.z - 1.0, 0.0, 1.0);
-	vec2 bent_uv = clamp(mix(uv, seen.xy, seen.w), 0.0, 1.0);
-	vec3 behind = texture(picture_copy, bent_uv).rgb - glow_at(bent_uv) * blocked * seen.w;
-	behind *= mix(1.0, shows, seen.w);
-	// A ship's glow in front of the hole stays where it is, on top.
 	float radius = p.hole.w;
-	vec3 front = ball_along(p.cam[3].xyz, ray.dir, ray.along * radius) > 0.0 ? glow_at(uv) : vec3(0.0);
+	vec2 bent_uv = clamp(mix(uv, seen.xy, seen.w), 0.0, 1.0);
+	// The look-up can land on something nearer than the hole, even where the bend fades out at the edge of the
+	// reach. Light cannot bend around the hole and come back to it. The picture holds only the nearest thing in each
+	// direction, so what is behind it is not known. This pixel keeps its own sky, unbent, which is mostly the same.
+	// A ship's glow in front of the hole is added again below, so it is taken out here.
+	bool in_front = ball_along(p.cam[3].xyz, ray.dir, ray.along * radius) > 0.0;
+	float d = texture(depth_buffer, bent_uv).r;
+	vec4 found = p.inverse_projection * vec4(bent_uv * 2.0 - 1.0, d, 1.0);
+	vec3 found_view = found.xyz / found.w;
+	vec3 behind;
+	if (length(found_view) / radius < ray.along) {
+		behind = texture(picture_copy, uv).rgb - (in_front ? glow_at(uv) : vec3(0.0));
+	} else {
+		behind = texture(picture_copy, bent_uv).rgb;
+		// The same for a ship's glow there: if the ship is nearer than the hole, its glow is taken out.
+		vec3 found_dir = normalize(mat3(p.cam) * normalize(found_view));
+		if (ball_along(p.cam[3].xyz, found_dir, ray.along * radius) > 0.0) {
+			behind -= glow_at(bent_uv);
+		}
+		behind *= mix(1.0, seen.z, seen.w);
+	}
+	// A ship's glow in front of the hole stays where it is, on top.
+	vec3 front = in_front ? glow_at(uv) : vec3(0.0);
 	imageStore(picture, pixel, vec4(behind * (1.0 - lit.a) + lit.rgb + front, 1.0));
 }
 """
