@@ -3,7 +3,11 @@ extends CompositorEffect
 ## Draws the black hole over a camera's picture, after everything else is drawn: the black sphere, the light that
 ## bends around it, and the accretion disk. It traces each ray of light near the hole along its bent path.
 ## Things nearer than the hole stay as they are. Things behind it bend. Only light that is on screen can bend
-## into view. See BlackHole for the sizes, and docs/prototypes/black-hole.html for the look.
+## into view, and only from things that the bent light can reach.
+##
+## Glows, such as shields and stars, store no distance. So BlackHoleSnapshot saves the picture before the glows are
+## drawn, and the glow light is what the glows add to it. Each ship is a ball, from its position. A ship's glow that
+## is in front of the hole stays sharp. Other glow light bends with everything else. See BlackHole for the sizes, and docs/prototypes/black-hole.html for the look.
 ##
 ## It runs on the render thread. Without a RenderingDevice, as in the tests, it draws nothing.
 
@@ -17,6 +21,8 @@ var disk_inner := 2.6
 var disk_outer := 7.0
 ## The ray tracing reaches this many radii from the centre. Past it, light does not bend.
 var reach := 9.0
+## The ships, as balls that hold their glows: x, y, z, and radius, in metres. BlackHole sets these each frame.
+var balls := PackedFloat32Array()
 
 var _rd: RenderingDevice
 ## Three passes: the first copies the picture, since the picture cannot be copied directly. The second traces light
@@ -31,6 +37,8 @@ var _sampler := RID()
 var _params := RID()
 ## A copy of the picture, to read from while the last pass writes the picture.
 var _copy := RID()
+## The picture before the glows are drawn.
+var _before := RID()
 ## At half size: the disk's light and opacity, and where each traced ray looks in the picture.
 var _light := RID()
 var _look := RID()
@@ -48,7 +56,7 @@ func _init() -> void:
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_PREDELETE or _rd == null:
 		return
-	for rid: RID in [_copy, _light, _look, _params, _sampler, _copy_shader, _trace_shader, _bend_shader]:
+	for rid: RID in [_copy, _before, _light, _look, _params, _sampler, _copy_shader, _trace_shader, _bend_shader]:
 		if rid.is_valid():
 			_rd.free_rid(rid)
 
@@ -82,6 +90,25 @@ func _shader_from(code: String) -> RID:
 	return _rd.shader_create_from_spirv(spirv)
 
 
+## Saves the picture before the glows are drawn. BlackHoleSnapshot calls this.
+func snapshot(render_data: RenderData) -> void:
+	if not _copy_pipeline.is_valid():
+		return
+	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
+	if buffers == null:
+		return
+	var size := buffers.get_internal_size()
+	if size.x == 0 or size.y == 0:
+		return
+	_fit_copy(size)
+	var list := _rd.compute_list_begin()
+	_pass(list, _copy_pipeline, _copy_shader, Vector2i(ceili(size.x / float(GROUP)), ceili(size.y / float(GROUP))), [
+		_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, [buffers.get_color_layer(0)]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, [_before]),
+	])
+	_rd.compute_list_end()
+
+
 func _render_callback(_callback_type: int, render_data: RenderData) -> void:
 	if not _bend_pipeline.is_valid():
 		return
@@ -90,9 +117,8 @@ func _render_callback(_callback_type: int, render_data: RenderData) -> void:
 	if buffers == null or scene == null:
 		return
 	var size := buffers.get_internal_size()
-	if size.x == 0 or size.y == 0:
+	if size.x == 0 or size.y == 0 or size != _copy_size:
 		return
-	_fit_copy(size)
 	var colour := buffers.get_color_layer(0)
 	var depth := buffers.get_depth_layer(0)
 	var bytes := _pack(scene.get_cam_transform(), scene.get_cam_projection(), size)
@@ -119,6 +145,7 @@ func _render_callback(_callback_type: int, render_data: RenderData) -> void:
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, [_sampler, _look]),
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 4, [_sampler, _copy]),
 		_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 5, [colour]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 6, [_sampler, _before]),
 	])
 	_rd.compute_list_end()
 
@@ -138,10 +165,11 @@ static func _half(size: Vector2i) -> Vector2i:
 func _fit_copy(size: Vector2i) -> void:
 	if size == _copy_size and _copy.is_valid():
 		return
-	for rid: RID in [_copy, _light, _look]:
+	for rid: RID in [_copy, _before, _light, _look]:
 		if rid.is_valid():
 			_rd.free_rid(rid)
 	_copy = _texture(size)
+	_before = _texture(size)
 	_light = _texture(_half(size))
 	_look = _texture(_half(size))
 	_copy_size = size
@@ -165,8 +193,10 @@ static func _uniform(type: int, binding: int, ids: Array) -> RDUniform:
 	return uniform
 
 
-## Four matrices and six vectors, as the shader's Params block lays them out.
-const PARAMS_BYTES := 4 * 64 + 6 * 16
+## The most ships the effect knows about.
+const MAX_BALLS := 16
+## Four matrices, six vectors and the balls, as the shader's Params block lays them out.
+const PARAMS_BYTES := 4 * 64 + 6 * 16 + MAX_BALLS * 16
 
 
 func _pack(camera: Transform3D, projection: Projection, size: Vector2i) -> PackedByteArray:
@@ -184,7 +214,10 @@ func _pack(camera: Transform3D, projection: Projection, size: Vector2i) -> Packe
 	floats.append_array([1.4, 5.0, 0.6, 0.7])
 	# Thickness, how much brighter the side that turns toward you is, and the disk's speed.
 	floats.append_array([0.15, 0.7, 1.0, 0.0])
-	floats.append_array([0.0, 0.0, 0.0, 0.0])
+	var count := mini(balls.size() / 4, MAX_BALLS)
+	floats.append_array([count, 0.0, 0.0, 0.0])
+	floats.append_array(balls.slice(0, count * 4))
+	floats.resize(PARAMS_BYTES / 4)
 	return floats.to_byte_array()
 
 
@@ -217,8 +250,24 @@ layout(set = 0, binding = 1, std140) uniform Params {
 	vec4 size;
 	vec4 look;
 	vec4 look2;
-	vec4 spare;
+	vec4 spare;      // x: how many balls
+	vec4 balls[16];  // the ships: centre and radius, in metres
 } p;
+
+// How far along a ray from the camera, in metres, it enters a ship's ball. Below 0, it misses every ball.
+// Only balls nearer than 'before' count. A ball around the camera does not count, as in the tracking view.
+float ball_along(vec3 from, vec3 dir, float before) {
+	float nearest = -1.0;
+	for (int i = 0; i < int(p.spare.x); i++) {
+		vec3 c = p.balls[i].xyz - from;
+		if (length(c) < p.balls[i].w) continue;
+		float t = dot(c, dir);
+		if (t > 0.0 && t < before && length(c - dir * t) < p.balls[i].w && (nearest < 0.0 || t < nearest)) {
+			nearest = t;
+		}
+	}
+	return nearest;
+}
 
 // A ray through the picture at uv, in the hole's own units, where the black sphere has a radius of 1.
 struct Ray {
@@ -229,6 +278,7 @@ struct Ray {
 	float scene;     // how far along the ray the picture's nearest thing is
 	bool inside;     // true if the camera is within the reach
 	bool near_hole;  // false if the ray passes too far from the hole to bend
+	vec3 dir;        // the way the ray points, in the world
 };
 
 Ray ray_at(vec2 uv) {
@@ -238,7 +288,8 @@ Ray ray_at(vec2 uv) {
 	vec3 scene_view = far_point.xyz / far_point.w;
 	float radius = p.hole.w, reach = p.disk.z;
 	r.x = (p.cam[3].xyz - p.hole.xyz) / radius;
-	r.v = normalize(mat3(p.cam) * normalize(scene_view));
+	r.dir = normalize(mat3(p.cam) * normalize(scene_view));
+	r.v = r.dir;
 	r.along = -dot(r.x, r.v);
 	r.miss = length(r.x + r.v * r.along);
 	r.scene = length(scene_view) / radius;
@@ -336,6 +387,7 @@ void main() {
 
 	vec2 bent_uv = uv;
 	float shows = 0.0;
+	bool blocked = false;
 	if (!captured) {
 		// Where the bent ray points in the picture. Off screen, it is dark.
 		float rest = max(ray.scene - travelled, 1.0);
@@ -346,12 +398,25 @@ void main() {
 			bent_uv = clip.xy / clip.w * 0.5 + 0.5;
 			vec2 off = max(vec2(0.0), max(-bent_uv, bent_uv - 1.0));
 			shows = 1.0 - smoothstep(0.0, 0.05, max(off.x, off.y));
+			// The picture holds only the nearest thing in each direction. If that thing is behind where the bent
+			// ray leaves the hole, as seen along the ray, the ray can reach it. If it is nearer, like your own ship
+			// in front of the hole, the ray cannot reach it, so it sees dark sky.
+			float d = texture(depth_buffer, bent_uv).r;
+			vec4 found = p.inverse_projection * vec4(bent_uv * 2.0 - 1.0, d, 1.0);
+			vec3 found_world = (p.cam * vec4(found.xyz / found.w, 1.0)).xyz;
+			float ahead = dot((found_world - p.hole.xyz) / radius - x, v);
+			shows *= smoothstep(-1.0, 0.0, ahead);
+			// The same for a ship's glow there: if the ship is nearer, the ray cannot reach its glow.
+			vec3 dir = normalize(found_world - p.cam[3].xyz);
+			float t = ball_along(p.cam[3].xyz, dir, 1e9);
+			blocked = t > 0.0 && dot((p.cam[3].xyz + dir * t - p.hole.xyz) / radius - x, v) < 0.0;
 		}
 	}
 	// Near the edge of the reach, the bend fades out, so that there is no seam.
 	float bend = ray.inside ? 1.0 : smoothstep(reach, reach * 0.6, ray.miss);
 	imageStore(light, pixel, vec4(pow(1.0 - exp(-col * 1.6), vec3(2.2)), alpha));
-	imageStore(look, pixel, vec4(bent_uv, shows, bend));
+	// Two is added to 'shows' where a ship's glow cannot be reached, to keep it in the same texture.
+	imageStore(look, pixel, vec4(bent_uv, shows + (blocked ? 2.0 : 0.0), bend));
 }
 """
 
@@ -362,6 +427,12 @@ layout(set = 0, binding = 2) uniform sampler2D light;
 layout(set = 0, binding = 3) uniform sampler2D look;
 layout(set = 0, binding = 4) uniform sampler2D picture_copy;
 layout(rgba16f, set = 0, binding = 5) uniform writeonly image2D picture;
+layout(set = 0, binding = 6) uniform sampler2D before_glows;
+
+// The light that glows add to the picture at uv.
+vec3 glow_at(vec2 uv) {
+	return max(texture(picture_copy, uv).rgb - texture(before_glows, uv).rgb, vec3(0.0));
+}
 
 void main() {
 	ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
@@ -373,8 +444,14 @@ void main() {
 	Ray ray = ray_at(uv);
 	if (ray.scene < ray.along) return;
 	vec4 lit = texture(light, uv);
-	vec2 bent_uv = mix(uv, seen.xy, seen.w);
-	vec3 behind = texture(picture_copy, clamp(bent_uv, 0.0, 1.0)).rgb * mix(1.0, seen.z, seen.w);
-	imageStore(picture, pixel, vec4(behind * (1.0 - lit.a) + lit.rgb, 1.0));
+	float shows = min(seen.z, 1.0);
+	float blocked = clamp(seen.z - 1.0, 0.0, 1.0);
+	vec2 bent_uv = clamp(mix(uv, seen.xy, seen.w), 0.0, 1.0);
+	vec3 behind = texture(picture_copy, bent_uv).rgb - glow_at(bent_uv) * blocked * seen.w;
+	behind *= mix(1.0, shows, seen.w);
+	// A ship's glow in front of the hole stays where it is, on top.
+	float radius = p.hole.w;
+	vec3 front = ball_along(p.cam[3].xyz, ray.dir, ray.along * radius) > 0.0 ? glow_at(uv) : vec3(0.0);
+	imageStore(picture, pixel, vec4(behind * (1.0 - lit.a) + lit.rgb + front, 1.0));
 }
 """
