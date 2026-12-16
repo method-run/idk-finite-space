@@ -20,6 +20,7 @@ func _init() -> void:
 	_test_beam_gets_weaker_with_distance()
 	_test_beam_hits_a_copy_two_noodles_out()
 	_test_a_point_stays_in_the_ball()
+	_test_the_disk_burns()
 	Space.size = Vector3.ZERO
 	Space.ball_radius = 0.0
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -48,6 +49,18 @@ func _test_a_point_stays_in_the_ball() -> void:
 	_check(Space.into_ball(Vector3(10.0, 20.0, 30.0)) == Vector3(10.0, 20.0, 30.0), "a point inside the ball stays")
 	Space.ball_radius = 0.0
 	_check(not Space.outside_ball(Vector3(0.0, 0.0, 10000.0)), "outside a ball level, nothing is outside the ball")
+
+
+func _test_the_disk_burns() -> void:
+	var inside := BlackHole.RADIUS * (BlackHole.DISK_INNER + 0.5)
+	var middle := BlackHole.RADIUS * (BlackHole.DISK_INNER + BlackHole.DISK_OUTER) / 2.0
+	_check(BlackHole.disk_heat(Vector3(inside, 0.0, 0.0)) > 0.8, "the disk is hottest near its inside edge")
+	_check(BlackHole.disk_heat(Vector3(0.0, 0.0, middle)) < BlackHole.disk_heat(Vector3(0.0, 0.0, inside)), "the disk is cooler further out")
+	_check(BlackHole.disk_heat(Vector3(0.0, 0.0, middle)) > 0.0, "the middle of the disk burns")
+	_check(BlackHole.disk_heat(Vector3(BlackHole.RADIUS * 2.0, 0.0, 0.0)) == 0.0, "inside the disk's inside edge, nothing burns")
+	_check(BlackHole.disk_heat(Vector3(BlackHole.RADIUS * 8.0, 0.0, 0.0)) == 0.0, "past the disk's outside edge, nothing burns")
+	_check(BlackHole.disk_heat(Vector3(inside, 2.0, 0.0)) == 0.0, "above the disk, nothing burns")
+	_check(BlackHole.disk_heat(Vector3(inside, 2.0, 0.0), 2.0) > 0.0, "a ship whose ball touches the disk burns")
 
 
 func _test_open_space_does_not_loop() -> void:

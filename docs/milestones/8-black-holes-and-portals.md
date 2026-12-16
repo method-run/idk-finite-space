@@ -11,7 +11,7 @@ aliases: ["8: Black holes and portals"]
 # Milestone 8: Black holes and portals
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 33% (3/9) · 3 deferred
+◐ 44% (4/9) · 3 deferred
 <!-- idk-plans:progress:end -->
 
 A new level replaces open space: a ball with a black hole at its centre. The ball has no way out. Its edge is a wall, but the black hole joins the centre to the edge: you fall in at the centre and come out at the edge, facing the hole again. Each pass turns the level into its mirror image.
@@ -22,7 +22,7 @@ A new level replaces open space: a ball with a black hole at its centre. The bal
 - [x] Draw the black hole, and time it on the Steam Deck with 4 players
 - [x] Build the sphere level and its wall
 - [x] Add the black hole's gravity on ships and bolts
-- [ ] Burn ships in the accretion disk
+- [x] Burn ships in the accretion disk
 - [ ] Stretch ships as they fall in
 - [ ] Take a ship through the wormhole to the edge, and mirror the player's picture and controls
 - [ ] Show the wormhole: a mirrored view from the place where you come out
@@ -80,7 +80,7 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 - Colours shift with gravity and speed. Light gains energy as it falls into the well, which shifts it blue. Moving away from something shifts it red, as the game's speed shift already does. So a ship that falls freely sees the level behind it turn red, a ship that thrusts to hold still near the hole sees everything turn blue, and a ship that climbs out sees colours in between.
 - Past the black sphere, the view of the level closes into a bright circle behind you, while the wormhole ahead fills your view.
 - An accretion disk circles the hole, bent as in the film Interstellar. Light from the back of the disk bends over and under the black sphere, which makes a halo. The disk is streaky and messy, turns faster near the inside, and is brighter on the side that turns toward you. The prototype in [black-hole.html](../prototypes/black-hole.html) traces the bent light. Open it from disk in a browser. Its first settings are the chosen ones.
-- The disk burns ships. A ship within the disk's thickness, between its inside and outside edges, takes damage each second it stays there. The burn is hotter near the inside edge. With the chosen settings, the disk runs from about 16 m to 42 m from the centre, and is about 1 m thick. It overlaps the slingshot zone, so a slingshot in the disk's plane burns, and one that crosses the plane at an angle only touches it. Bolts pass through the disk.
+- The disk burns ships. A ship within the disk's thickness, between its inside and outside edges, takes damage each second it stays there. The burn is hotter near the inside edge. With the chosen settings, the disk runs from about 16 m to 42 m from the centre, and is about 1 m thick. It overlaps the slingshot zone, so a slingshot in the disk's plane burns, and one that crosses the plane at an angle only touches it. Bolts pass through the disk. A ship burns while its ball touches the disk. At the inside edge, a ship burns up in 1 second. Further out, the burn follows the disk's brightness: about a third as hot in the middle, and fading to nothing at the outside edge. A ship that the disk destroys counts as no kill.
 - To keep the black hole fast with 4 players, the game traces light only in the part of the screen around the hole, at half resolution, and looks up how much a ray bends in a table made before play. The black hole is built first, and timed on the Steam Deck with 4 players before the rest of the milestone.
 
 ### Coming out
