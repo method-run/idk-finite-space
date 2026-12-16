@@ -105,7 +105,8 @@ func _ready() -> void:
 	else:
 		_add_markers()
 
-	if Levels.has_black_hole():
+	# The benchmark can leave the hole out, to compare. See Benchmark.
+	if Levels.has_black_hole() and not "no-hole" in OS.get_cmdline_user_args():
 		_black_hole = BlackHole.new()
 		add_child(_black_hole)
 
