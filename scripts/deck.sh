@@ -38,7 +38,8 @@ ssh $ssh_options "$target" "mkdir -p ~/$folder" || {
 scp $ssh_options -q "$out/finite-space.x86_64" "$target:~/$folder/finite-space.x86_64.new"
 scp $ssh_options -q -r "$out/LICENSE" "$out/LICENSING.md" "$out/licenses" "$target:~/$folder/"
 ssh $ssh_options "$target" "mv -f ~/$folder/finite-space.x86_64.new ~/$folder/finite-space.x86_64 && ls -l ~/$folder"
-if ssh $ssh_options "$target" "pgrep -f '$folder/finite-space.x86_64' >/dev/null"; then
+# The brackets keep pgrep from finding this command itself, whose text holds the game's path too.
+if ssh $ssh_options "$target" "pgrep -f '[${folder:0:1}]${folder:1}/finite-space.x86_64' >/dev/null"; then
 	echo "Done. The game is still running on the Deck: quit it, and start it again to get this version."
 else
 	echo "Done. Start Finite Space from Game Mode."

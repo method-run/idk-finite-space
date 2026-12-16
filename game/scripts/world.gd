@@ -108,6 +108,7 @@ func _ready() -> void:
 	# The benchmark can leave the hole out, to compare. See Benchmark.
 	if Levels.has_black_hole() and not "no-hole" in OS.get_cmdline_user_args():
 		_black_hole = BlackHole.new()
+		_black_hole.ships = ships
 		add_child(_black_hole)
 
 	Seat.ensure_first()
