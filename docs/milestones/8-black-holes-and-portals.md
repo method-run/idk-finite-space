@@ -31,9 +31,8 @@ A new level replaces open space: a ball with a black hole at its centre. The bal
 
 ### The level
 
-- The level is a ball. Nothing outside it is drawn, and nothing can leave it.
-- The black hole sits at the centre.
-- The size of the ball is still open.
+- The level is a ball, 300 m across. Nothing outside it is drawn, and nothing can leave it.
+- The black hole sits at the centre. Its black sphere is 6 m in radius.
 
 ### The wall
 
@@ -53,7 +52,17 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 
 ### Falling in
 
-- The black hole pulls on ships and bolts. A ship can slingshot around it.
+- The black hole pulls on ships and bolts everywhere in the ball. The pull falls off with the square of the distance, as real gravity does. Inside 12 m, even the afterburner cannot pull a ship out.
+
+  | Distance from the centre | Pull |
+  |---|---|
+  | 6 m, the black sphere | 360 m/s² |
+  | 12 m | 90 m/s², as strong as the afterburner |
+  | 30 m | 14 m/s²: a ship at 21 m/s circles here |
+  | 75 m | 2.3 m/s² |
+  | 150 m, the wall | 0.6 m/s² |
+
+- A ship's own brakes do not take away the speed that gravity gives it. The ship brakes its own speed toward what the stick asks for, as now. The speed from gravity stays until the pilot thrusts against it. So a ship drifts slowly toward the hole, speeds up as it falls, and slows as it climbs away. A ship can slingshot around the hole.
 - The black hole has a black sphere, its event horizon. Past it, you cannot turn back: you fall to the centre in a short time.
 - Other players see a falling ship stretch toward the hole and shrink.
 - Light bends around the hole: the shader bends what is already on screen. Things off screen cannot bend into view.
@@ -70,8 +79,8 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 
 ## Open questions
 
-- How big is the ball, and how big is the black hole?
-- How strong is the gravity, and how far does it reach?
+- A shot reaches 300 m, so it can cross the whole ball. Should shots be shorter in this level, so that they reach from the edge to the centre and no further?
+- Should light feel a stronger pull than ships, so that shots curve more? At the ships' pull, a bolt at 160 m/s bends only when it passes very close.
 - Do bolts fall into the hole and come out at the edge, as ships do?
 - What happens to a ribbon that crosses the event horizon?
 - Does the curved view have a meaning in this level, or only the flat view?
