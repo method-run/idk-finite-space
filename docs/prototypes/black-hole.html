@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black hole prototype</title>
+<!-- The black hole of the sphere level in milestone 8. It traces bent light in a shader. Open it from disk in a browser. -->
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#e8e8ee;font:14px/1.45 system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}
+.panel{position:fixed;top:12px;left:12px;background:#0d0d12e0;border:1px solid #26262e;border-radius:10px;padding:12px 14px;width:300px;display:grid;gap:6px;max-height:calc(100vh - 24px);overflow:auto}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0;color:#9a9aa8}
+label{display:grid;grid-template-columns:96px 1fr 40px;gap:8px;align-items:center;color:#b4b4c0}
+label.check{grid-template-columns:auto 1fr}
+output{color:#e8e8ee;text-align:right;font-variant-numeric:tabular-nums}
+button{font:inherit;color:#e8e8ee;background:#14141a;border:1px solid #26262e;border-radius:8px;min-height:32px;cursor:pointer}
+#err{position:fixed;bottom:12px;left:12px;right:12px;color:#f88;white-space:pre-wrap;font:12px monospace}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="panel">
+<h1>Black hole</h1>
+<p>Drag to orbit. Scroll or use Distance to move in and out. 1 unit is the black sphere's radius, 6 m.</p>
+<div id="sliders"></div>
+<label class="check"><input type="checkbox" id="stars" checked> Stars on the wall, to show the bending</label>
+<label class="check"><input type="checkbox" id="spin" checked> Disk turns</label>
+<button id="reset">Reset</button>
+</div>
+<div id="err"></div>
+<script>
+{
+// Each slider: id, label, min, max, step, start value.
+const controls = [
+  ['dist', 'Distance', 2.2, 28, 0.1, 9],
+  ['inner', 'Disk inside', 1.5, 6, 0.1, 2.6],
+  ['outer', 'Disk outside', 3, 14, 0.1, 7],
+  ['bright', 'Brightness', 0.2, 4, 0.05, 1.4],
+  ['smear', 'Smear', 1, 12, 0.1, 5],
+  ['mess', 'Messiness', 0, 1, 0.01, 0.6],
+  ['glow', 'Glow', 0, 2, 0.01, 0.7],
+  ['thick', 'Thickness', 0.02, 0.6, 0.01, 0.15],
+  ['doppler', 'Bright side', 0, 1, 0.01, 0.7],
+  ['speed', 'Disk speed', 0, 3, 0.01, 1],
+];
+const S = Object.fromEntries(controls.map(c => [c[0], c[5]]));
+S.yaw = 0.4; S.pitch = 0.12;
+
+const box = document.getElementById('sliders');
+box.innerHTML = controls.map(([id, name, min, max, step, v]) =>
+  `<label>${name}<input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"><output id="${id}-out">${v}</output></label>`).join('');
+for (const [id] of controls) {
+  const el = document.getElementById(id), out = document.getElementById(id + '-out');
+  el.addEventListener('input', () => { S[id] = +el.value; out.textContent = el.value; });
+}
+document.getElementById('reset').addEventListener('click', () => {
+  for (const [id, , , , , v] of controls) { S[id] = v; document.getElementById(id).value = v; document.getElementById(id + '-out').textContent = v; }
+  S.yaw = 0.4; S.pitch = 0.12;
+});
+
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2');
+const err = document.getElementById('err');
+if (!gl) err.textContent = 'This page needs WebGL 2.';
+
+const vs = `#version 300 es
+in vec2 p; out vec2 uv;
+void main() { uv = p; gl_Position = vec4(p, 0.0, 1.0); }`;
+
+// Units: the black sphere's radius is 1. A ray bends with a = -1.5 h² x / r⁵, which gives the
+// path of light around a Schwarzschild black hole in flat coordinates.
+const fs = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform vec2 res; uniform float time, yaw, pitch, dist, inner, outer, bright, smear, mess, glow, thick, doppler, speed, stars, spin;
+const float WALL = 28.3;
+
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 x) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * noise(x); x *= 2.03; a *= 0.5; } return s; }
+vec3 rainbow(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+
+// Hot near the inside, cooler outside: white, then yellow, then deep orange.
+vec3 heat(float t) { return mix(vec3(1.0, 0.35, 0.08), mix(vec3(1.0, 0.75, 0.4), vec3(1.0, 0.97, 0.9), smoothstep(0.5, 1.0, t)), smoothstep(0.0, 0.6, t)); }
+
+// The disk's light at point p, seen along ray direction d. Returns colour and opacity.
+vec4 disk(vec3 p, vec3 d) {
+  float r = length(p.xz);
+  if (r < inner || r > outer) return vec4(0.0);
+  float a = atan(p.z, p.x);
+  float spinAngle = spin * time * speed * 1.2 / pow(r, 1.5);
+  float b = a + spinAngle;
+  // Streaks: the noise stretches along the orbit, and inner rings turn faster than outer ones, which smears it.
+  vec3 q = vec3(r * smear * 1.3, cos(b) * 2.2, sin(b) * 2.2);
+  float n = fbm(q + vec3(0.0, 0.0, 0.0));
+  float clumps = fbm(vec3(r * 1.7, cos(b) * 5.0, sin(b) * 5.0) + 7.0);
+  float m = mix(1.0, smoothstep(0.25, 0.85, n) * (0.4 + 1.2 * clumps), mess);
+  float edge = smoothstep(inner, inner + 0.35, r) * (1.0 - smoothstep(outer - (outer - inner) * 0.45, outer, r));
+  float t = clamp(1.0 - (r - inner) / (outer - inner), 0.0, 1.0);
+  // The side that turns toward you is brighter and bluer; the other side dimmer and redder.
+  vec3 u = normalize(vec3(-p.z, 0.0, p.x));
+  float beta = clamp(sqrt(0.5 / r), 0.0, 0.7);
+  float cosT = dot(u, -d);
+  float D = 1.0 / (inversesqrt(1.0 - beta * beta) * (1.0 - beta * cosT));
+  float boost = mix(1.0, pow(D, 3.0), doppler);
+  vec3 col = heat(clamp(t + (D - 1.0) * doppler * 0.6, 0.0, 1.0)) * (0.35 + 1.4 * t * t);
+  float g = sqrt(max(0.0, 1.0 - 1.0 / r));
+  float alpha = clamp(edge * m * 1.4, 0.0, 0.95);
+  return vec4(col * bright * boost * g * m * edge, alpha);
+}
+
+vec3 wall(vec3 d) {
+  // Stand-in for the wall: the tetrahedron's edges as great circles, in the grid's pale rainbow.
+  vec3 c = vec3(0.0);
+  vec3 v0 = normalize(vec3(1,1,1)), v1 = normalize(vec3(1,-1,-1)), v2 = normalize(vec3(-1,1,-1)), v3 = normalize(vec3(-1,-1,1));
+  vec3 ns[6] = vec3[6](normalize(cross(v0,v1)), normalize(cross(v0,v2)), normalize(cross(v0,v3)), normalize(cross(v1,v2)), normalize(cross(v1,v3)), normalize(cross(v2,v3)));
+  vec3 tint = mix(rainbow(fract(atan(d.z, d.x) / 6.2831853 + d.y * 0.25 - time * 0.1)), vec3(1.0), 0.35);
+  for (int i = 0; i < 6; i++) {
+    float w = abs(dot(d, ns[i]));
+    c += tint * (smoothstep(0.006, 0.0, w) * 0.6 + smoothstep(0.03, 0.0, w) * 0.08);
+  }
+  if (stars > 0.5) {
+    vec3 cell = floor(d * 90.0);
+    float h = hash(cell);
+    if (h > 0.985) {
+      vec3 centre = (cell + 0.5 + 0.3 * (vec3(hash(cell + 1.0), hash(cell + 2.0), hash(cell + 3.0)) - 0.5)) / 90.0;
+      float s = smoothstep(0.004, 0.0, length(d - normalize(centre)));
+      c += vec3(0.85, 0.9, 1.0) * s * (0.4 + (h - 0.985) * 60.0);
+    }
+  }
+  return c;
+}
+
+void main() {
+  vec2 sc = uv * vec2(res.x / res.y, 1.0);
+  vec3 cam = dist * vec3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw));
+  vec3 fw = normalize(-cam), rt = normalize(cross(fw, vec3(0, 1, 0))), up = cross(rt, fw);
+  vec3 dir = normalize(fw * 1.6 + rt * sc.x + up * sc.y);
+
+  vec3 x = cam, v = dir;
+  vec3 h = cross(x, v); float h2 = dot(h, h);
+  vec3 col = vec3(0.0); float alpha = 0.0;
+  bool escaped = false;
+  for (int i = 0; i < 420; i++) {
+    float r = length(x);
+    if (r < 1.0) break;
+    if (r > WALL) { escaped = true; break; }
+    float dt = clamp(0.04 * r * r, 0.02, 0.6);
+    vec3 a = -1.5 * h2 * x / pow(r, 5.0);
+    vec3 nx = x + v * dt;
+    vec3 nv = v + a * dt;
+    // Glow: a thin haze above and below the disk, lit like the disk under it.
+    if (glow > 0.0) {
+      float rr = length(nx.xz);
+      if (rr > inner * 0.8 && rr < outer * 1.3) {
+        float haze = exp(-nx.y * nx.y / (thick * thick * 9.0)) * exp(-pow(max(0.0, rr - inner) / (outer - inner), 1.2) * 2.0);
+        col += (1.0 - alpha) * vec3(1.0, 0.55, 0.22) * haze * glow * dt * 0.09 * bright / max(1.0, rr - 1.0);
+      }
+    }
+    // Crossing the disk's plane, or passing through its thickness.
+    if (x.y * nx.y <= 0.0) {
+      float f = x.y / (x.y - nx.y);
+      vec3 p = mix(x, nx, f);
+      vec4 dc = disk(p, normalize(v));
+      col += (1.0 - alpha) * dc.rgb * dc.a;
+      alpha += (1.0 - alpha) * dc.a;
+      if (alpha > 0.99) break;
+    }
+    x = nx; v = normalize(nv);
+  }
+  if (escaped) col += (1.0 - alpha) * wall(normalize(x));
+  col = 1.0 - exp(-col * 1.6);
+  col = pow(col, vec3(0.9));
+  o = vec4(col, 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { err.textContent = gl.getShaderInfoLog(s); throw new Error(gl.getShaderInfoLog(s)); }
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p');
+gl.enableVertexAttribArray(loc);
+gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  S.yaw -= (e.clientX - drag.x) * 0.005;
+  S.pitch = Math.max(-1.5, Math.min(1.5, S.pitch + (e.clientY - drag.y) * 0.005));
+  drag = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('pointerup', () => drag = null);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  S.dist = Math.max(2.2, Math.min(28, S.dist * Math.exp(e.deltaY * 0.001)));
+  document.getElementById('dist').value = S.dist;
+  document.getElementById('dist-out').textContent = S.dist.toFixed(1);
+}, { passive: false });
+
+const stars = document.getElementById('stars'), spin = document.getElementById('spin');
+function frame(t) {
+  const scale = Math.min(devicePixelRatio, 1.5);
+  const w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+  gl.uniform2f(U('res'), w, h);
+  gl.uniform1f(U('time'), t / 1000);
+  for (const k of ['yaw', 'pitch', ...controls.map(c => c[0])]) gl.uniform1f(U(k), S[k]);
+  gl.uniform1f(U('stars'), stars.checked ? 1 : 0);
+  gl.uniform1f(U('spin'), spin.checked ? 1 : 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

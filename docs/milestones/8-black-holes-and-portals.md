@@ -71,7 +71,7 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 - Light bends around the hole: the shader bends what is already on screen. Things off screen cannot bend into view. The closer you are, the more of your screen it fills.
 - Colours shift with gravity and speed. Light gains energy as it falls into the well, which shifts it blue. Moving away from something shifts it red, as the game's speed shift already does. So a ship that falls freely sees the level behind it turn red, a ship that thrusts to hold still near the hole sees everything turn blue, and a ship that climbs out sees colours in between.
 - Past the black sphere, the view of the level closes into a bright circle behind you, while the wormhole ahead fills your view.
-- An accretion disk circles the hole, bent as in the film Interstellar.
+- An accretion disk circles the hole, bent as in the film Interstellar. Light from the back of the disk bends over and under the black sphere, which makes a halo. The disk is streaky and messy, turns faster near the inside, and is brighter on the side that turns toward you. The prototype in [black-hole.html](../prototypes/black-hole.html) traces the bent light. Open it from disk in a browser.
 
 ### Coming out
 
