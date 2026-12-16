@@ -111,6 +111,8 @@ func _ready() -> void:
 		_add_markers()
 
 	# The benchmark can leave the hole out, to compare. See Benchmark.
+	Space.hole_strength = BlackHole.PULL if Levels.has_black_hole() else 0.0
+	Space.hole_radius = BlackHole.RADIUS
 	if Levels.has_black_hole() and not "no-hole" in OS.get_cmdline_user_args():
 		_black_hole = BlackHole.new()
 		_black_hole.ships = ships
@@ -345,6 +347,7 @@ func _physics_process(delta: float) -> void:
 		body.step(delta)
 		body.position = Space.wrap(body.position)
 		_hold_in_ball(body)
+		_fall_into_hole(body)
 		body.motion = Space.offset(before, body.position) / delta if body.alive else Vector3.ZERO
 		if body.motion.length() > MOST_MOTION:
 			body.motion = Vector3.ZERO
@@ -389,8 +392,16 @@ func _hold_in_ball(body: Body) -> void:
 	if body is Ship:
 		var ship := body as Ship
 		ship.velocity -= outward * maxf(ship.velocity.dot(outward), 0.0)
+		ship.fall -= outward * maxf(ship.fall.dot(outward), 0.0)
 	elif body is Drone:
 		body.home = Space.into_ball(body.home, body.radius)
+
+
+## A ship that reaches the black sphere is destroyed, until the wormhole takes it to the edge. It counts as no kill.
+func _fall_into_hole(body: Body) -> void:
+	if body is Ship and body.alive and Space.in_hole(body.position):
+		body.take_damage(INF)
+		_on_body_destroyed(null, body)
 
 
 ## While the pilot holds fire, the ship fires a bolt each time it has reloaded.

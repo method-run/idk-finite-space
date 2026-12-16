@@ -17,6 +17,9 @@ func _init() -> void:
 	_test_a_bolt_does_not_hit_its_ship_as_it_leaves()
 	_test_a_bolt_hits_its_own_ship_after_going_round()
 	_test_a_bolt_ends_at_the_ball_wall()
+	_test_the_hole_bends_a_bolt()
+	_test_a_bolt_ends_at_the_black_sphere()
+	Space.hole_strength = 0.0
 	Space.size = Vector3.ZERO
 	Space.ball_radius = 0.0
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -75,6 +78,39 @@ func _test_a_bolt_ends_at_the_ball_wall() -> void:
 	_steps(bolts, bodies, 12)
 	_check(bolts.bolts.is_empty(), "a bolt that reaches the ball's wall is gone, long before its range")
 	Space.ball_radius = 0.0
+	bolts.free()
+	ship.free()
+
+
+func _test_the_hole_bends_a_bolt() -> void:
+	Space.size = Vector3.ZERO
+	Space.hole_strength = BlackHole.PULL
+	Space.hole_radius = BlackHole.RADIUS
+	var bolts := Bolts.new()
+	var ship := _shooter()
+	ship.position = Vector3(20.0, 0.0, 60.0)
+	var bodies: Array[Body] = [ship]
+	bolts.fire(ship, ship.position)
+	_steps(bolts, bodies, 60)
+	_check(bolts.bolts.size() == 1, "a bolt that passes the hole flies on")
+	_check(bolts.bolts[0].position.x < 15.0, "the hole bends a passing bolt toward it")
+	Space.hole_strength = 0.0
+	bolts.free()
+	ship.free()
+
+
+func _test_a_bolt_ends_at_the_black_sphere() -> void:
+	Space.size = Vector3.ZERO
+	Space.hole_strength = BlackHole.PULL
+	Space.hole_radius = BlackHole.RADIUS
+	var bolts := Bolts.new()
+	var ship := _shooter()
+	ship.position = Vector3(0.0, 0.0, 40.0)
+	var bodies: Array[Body] = [ship]
+	bolts.fire(ship, ship.position)
+	_steps(bolts, bodies, 30)
+	_check(bolts.bolts.is_empty(), "a bolt that reaches the black sphere is gone")
+	Space.hole_strength = 0.0
 	bolts.free()
 	ship.free()
 

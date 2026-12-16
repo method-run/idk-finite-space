@@ -15,6 +15,12 @@ class Hit:
 static var size := Vector3.ZERO
 ## In a ball level, the radius of the ball, around the centre. Nothing can leave it. 0 in other levels.
 static var ball_radius := 0.0
+## In a black hole level, how hard the hole pulls: the pull in m/s² at 1 m. 0 in other levels. See pull().
+static var hole_strength := 0.0
+## In a black hole level, the radius of the black sphere.
+static var hole_radius := 0.0
+## The pull stops growing this close to the centre, so that it stays finite.
+const CLOSEST_PULL := 1.0
 
 ## How far a shot goes in a noodle, in metres. It is the same in every noodle, because it is part of how the game plays.
 const SHOT_RANGE := 200.0
@@ -65,6 +71,20 @@ static func into_ball(point: Vector3, margin := 0.0) -> Vector3:
 	if not outside_ball(point, margin):
 		return point
 	return point.normalized() * (ball_radius - margin)
+
+
+## The pull toward the centre, in m/s², at a point: it falls off with the square of the distance, as real gravity
+## does. Zero when the level has no black hole.
+static func pull(point: Vector3) -> Vector3:
+	if hole_strength <= 0.0:
+		return Vector3.ZERO
+	var distance := maxf(point.length(), CLOSEST_PULL)
+	return -point / maxf(point.length(), 0.001) * hole_strength / (distance * distance)
+
+
+## True if a point is inside the black hole's black sphere. Always false when the level has no black hole.
+static func in_hole(point: Vector3) -> bool:
+	return hole_strength > 0.0 and point.length() < hole_radius
 
 
 ## The size of the shortest looping axis, or 0 in open space.

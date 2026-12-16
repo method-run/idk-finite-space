@@ -185,12 +185,13 @@ func forget(ship: Ship) -> void:
 func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
 	var flying: Array[Bolt] = []
 	for bolt in bolts:
+		_fall(bolt, delta)
 		var move := minf(bolt.speed * delta, bolt.range - bolt.travelled)
 		var ignore: Body = bolt.shooter if bolt.travelled < SAFE_DISTANCE else null
 		if bolt.sparks:
 			bolt.position = Space.wrap(bolt.position + bolt.direction * move)
 			bolt.travelled += move
-			if bolt.travelled < bolt.range and not Space.outside_ball(bolt.position):
+			if bolt.travelled < bolt.range and _stays(bolt):
 				flying.append(bolt)
 			continue
 		var hit := Space.first_hit(bolt.position, bolt.direction, move, bodies, ignore)
@@ -221,11 +222,25 @@ func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
 			continue
 		bolt.position = Space.wrap(bolt.position + bolt.direction * move)
 		bolt.travelled += move
-		# A bolt that reaches the ball's wall is gone.
-		if bolt.travelled < bolt.range and not Space.outside_ball(bolt.position):
+		if bolt.travelled < bolt.range and _stays(bolt):
 			flying.append(bolt)
 	bolts = flying
 	_draw()
+
+
+## The black hole bends a bolt's path toward it, and changes its speed.
+func _fall(bolt: Bolt, delta: float) -> void:
+	var pull := Space.pull(bolt.position)
+	if pull == Vector3.ZERO:
+		return
+	var moving := bolt.direction * bolt.speed + pull * delta
+	bolt.speed = moving.length()
+	bolt.direction = moving / maxf(bolt.speed, 0.001)
+
+
+## A bolt that reaches the ball's wall or the black sphere is gone: bolts do not pass through the hole.
+func _stays(bolt: Bolt) -> bool:
+	return not Space.outside_ball(bolt.position) and not Space.in_hole(bolt.position)
 
 
 ## Puts each bolt in the drawing. The custom data carries its strength and how far it has travelled, for the shader.
