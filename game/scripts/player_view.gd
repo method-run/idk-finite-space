@@ -79,6 +79,12 @@ func draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
 		entry.hide_nearest = not tracking
 
 
+## Draws the black hole over this view: both cameras use its compositor.
+func see_black_hole(compositor: Compositor) -> void:
+	_cockpit_camera.compositor = compositor
+	_outside_camera.compositor = compositor
+
+
 ## The camera that draws this view now.
 ## Lets this view's camera hear 3D sound, with one player. In split screen, sounds are not panned.
 func hear_in_3d(on: bool) -> void:
