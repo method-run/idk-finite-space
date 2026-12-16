@@ -190,7 +190,7 @@ func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
 		if bolt.sparks:
 			bolt.position = Space.wrap(bolt.position + bolt.direction * move)
 			bolt.travelled += move
-			if bolt.travelled < bolt.range:
+			if bolt.travelled < bolt.range and not Space.outside_ball(bolt.position):
 				flying.append(bolt)
 			continue
 		var hit := Space.first_hit(bolt.position, bolt.direction, move, bodies, ignore)
@@ -221,7 +221,8 @@ func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
 			continue
 		bolt.position = Space.wrap(bolt.position + bolt.direction * move)
 		bolt.travelled += move
-		if bolt.travelled < bolt.range:
+		# A bolt that reaches the ball's wall is gone.
+		if bolt.travelled < bolt.range and not Space.outside_ball(bolt.position):
 			flying.append(bolt)
 	bolts = flying
 	_draw()

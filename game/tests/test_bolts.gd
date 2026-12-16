@@ -16,7 +16,9 @@ func _init() -> void:
 	_test_a_bolt_stops_at_its_range()
 	_test_a_bolt_does_not_hit_its_ship_as_it_leaves()
 	_test_a_bolt_hits_its_own_ship_after_going_round()
+	_test_a_bolt_ends_at_the_ball_wall()
 	Space.size = Vector3.ZERO
+	Space.ball_radius = 0.0
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -57,6 +59,22 @@ func _test_a_bolt_flies_at_its_speed() -> void:
 	_steps(bolts, bodies, 30)
 	_check(bolts.bolts.size() == 1, "a bolt is still flying after half a second")
 	_check(bolts.bolts[0].position.is_equal_approx(Vector3(0.0, 0.0, -50.0)), "a bolt flies at its speed, in the direction the ship points")
+	bolts.free()
+	ship.free()
+
+
+func _test_a_bolt_ends_at_the_ball_wall() -> void:
+	Space.size = Vector3.ZERO
+	Space.ball_radius = 40.0
+	var bolts := Bolts.new()
+	var ship := _shooter()
+	var bodies: Array[Body] = [ship]
+	bolts.fire(ship, Vector3.ZERO)
+	_steps(bolts, bodies, 18)
+	_check(bolts.bolts.size() == 1, "a bolt flies inside the ball")
+	_steps(bolts, bodies, 12)
+	_check(bolts.bolts.is_empty(), "a bolt that reaches the ball's wall is gone, long before its range")
+	Space.ball_radius = 0.0
 	bolts.free()
 	ship.free()
 

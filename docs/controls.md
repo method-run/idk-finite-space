@@ -41,7 +41,7 @@ This layout is like a first-person shooter. Your right thumb stays on the aim st
 ## In both layouts
 
 - Menu (Xbox), Options (PlayStation), or Plus (Nintendo) changes the level.
-- D-pad up changes the view. It goes through four views in turn: curved from the cockpit, curved from behind the ship, flat from behind the ship, and flat from the cockpit. In open space, it changes between the cockpit and behind the ship.
+- D-pad up changes the view. It goes through four views in turn: curved from the cockpit, curved from behind the ship, flat from behind the ship, and flat from the cockpit. In the black hole level, it changes between the cockpit and behind the ship.
 - D-pad left and right sweep the colour of your energy around the colour wheel: once around in 2 seconds.
 - The sticks ignore small movements, up to 22% of their travel, so that a stick that does not quite centre does not turn the ship.
 - The back paddles on an Xbox Elite or DualSense Edge controller fire.

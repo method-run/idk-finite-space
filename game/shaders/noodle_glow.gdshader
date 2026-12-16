@@ -13,6 +13,9 @@ uniform bool is_bolt = false;
 // The grid: it fades far away by its own, larger distances, and it is brighter from outside, so that the whole hoop shows.
 // It is a faint rainbow once around the hoop, always in motion. The blue and red shift lies over the rainbow.
 uniform bool is_grid = false;
+// In a ball level, the grid is the ball's wall, and this is its radius. The rainbow and the wave run around the ball,
+// and lines fade from a bright near side to a dim far side. 0 in other levels.
+uniform float ball_radius = 0.0;
 // How fast the thing moves, for the blue and red shift. Dust and the grid stand still. Bolts move at bolt_speed,
 // along their own length.
 uniform vec3 velocity = vec3(0.0);
@@ -45,7 +48,13 @@ void vertex() {
 		moving = normalize(MODEL_MATRIX[1].xyz) * bolt_speed;
 	}
 	float shift = noodle_shift(VERTEX, moving);
-	if (is_grid) {
+	if (is_grid && ball_radius > 0.0) {
+		vec3 d = normalize(VERTEX);
+		float hue = fract(atan(d.z, d.x) / TAU + d.y * 0.25 - TIME * RAINBOW_DRIFT);
+		tint = noodle_shift_over(mix(noodle_rainbow(hue), vec3(1.0), RAINBOW_PALE), shift, GRID_SHIFT_TINT);
+		tint *= 1.0 - WAVE_STRENGTH + WAVE_STRENGTH * sin(TIME * WAVE_SPEED - (d.x + d.y) * 9.0);
+		tint *= clamp(1.6 - length(VERTEX - CAMERA_POSITION_WORLD) / ball_radius, 0.25, 1.0);
+	} else if (is_grid) {
 		vec3 rainbow = mix(noodle_rainbow(fract(VERTEX.y / max(noodle_size.y, 1.0) - TIME * RAINBOW_DRIFT)), vec3(1.0), RAINBOW_PALE);
 		tint = noodle_shift_over(rainbow, shift, GRID_SHIFT_TINT);
 		tint *= 1.0 - WAVE_STRENGTH + WAVE_STRENGTH * sin(TIME * WAVE_SPEED - VERTEX.y * TAU / WAVE_LENGTH);
