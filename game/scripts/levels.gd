@@ -8,7 +8,7 @@ const ALL := [
 	{"name": "Noodle", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10},
 	{"name": "Thin noodle", "size": Vector3(40.0, 1000.0, 40.0), "drones": 6},
 	{"name": "Fat noodle", "size": Vector3(160.0, 2400.0, 160.0), "drones": 16},
-	{"name": "Open space", "size": Vector3.ZERO, "drones": 5},
+	{"name": "Open space", "size": Vector3.ZERO, "drones": 5, "black_hole": true},
 ]
 
 static var current := 0
@@ -20,6 +20,11 @@ static func level() -> Dictionary:
 
 static func next() -> void:
 	current = (current + 1) % ALL.size()
+
+
+## True in a level with a black hole at its centre.
+static func has_black_hole() -> bool:
+	return level().get("black_hole", false)
 
 
 static func is_noodle() -> bool:

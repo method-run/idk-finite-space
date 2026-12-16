@@ -32,6 +32,8 @@ const MINIMAP_SIZE := Vector2(300.0, 210.0)
 const STICK_TO_TAKE := 0.5
 ## A body that moves further than this in one step has jumped, as when it comes back, and has no motion for the shift.
 const MOST_MOTION := 500.0
+## Where the first player starts in a level with a black hole: well away from it, facing it.
+const BLACK_HOLE_START := Vector3(0.0, 0.0, 120.0)
 ## How many random places a ship that comes back tries, to find the one furthest from the other ships.
 const RESPAWN_TRIES := 24
 
@@ -63,6 +65,8 @@ var _screens := Control.new()
 var _grid_material: ShaderMaterial
 var _drones: Array[Drone] = []
 var _bot_pilot: BotPilot
+## The black hole at the centre, in a level that has one.
+var _black_hole: BlackHole
 var _random := RandomNumberGenerator.new()
 
 
@@ -100,6 +104,10 @@ func _ready() -> void:
 		_add_grid()
 	else:
 		_add_markers()
+
+	if Levels.has_black_hole():
+		_black_hole = BlackHole.new()
+		add_child(_black_hole)
 
 	Seat.ensure_first()
 	for seat in Seat.all:
@@ -144,6 +152,8 @@ func add_player(seat: Seat, pilot: Pilot = null) -> Ship:
 	var start := Vector3(0.0, number * START_SPACING, 0.0)
 	if Levels.is_noodle():
 		start += NOODLE_START
+	elif Levels.has_black_hole():
+		start += BLACK_HOLE_START
 	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot)
 	players.append(ship)
 	_add_view(number, ship)
@@ -184,6 +194,8 @@ func _add_view(number: int, ship: Ship) -> PlayerView:
 	view.add_child(view.images)
 	view.menu.chosen.connect(_on_menu_chosen.bind(view))
 	views.append(view)
+	if _black_hole != null:
+		view.see_black_hole(_black_hole.compositor)
 	_screens.add_child(view)
 	for drawn in _drawn:
 		view.draw(drawn[0], drawn[1], drawn[2])
