@@ -11,7 +11,7 @@ aliases: ["8: Black holes and portals"]
 # Milestone 8: Black holes and portals
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 66% (6/9) · 3 deferred
+◐ 77% (7/9) · 3 deferred
 <!-- idk-plans:progress:end -->
 
 A new level replaces open space: a ball with a black hole at its centre. The ball has no way out. Its edge is a wall, but the black hole joins the centre to the edge: you fall in at the centre and come out at the edge, facing the hole again. Each pass turns the level into its mirror image.
@@ -23,7 +23,7 @@ A new level replaces open space: a ball with a black hole at its centre. The bal
 - [x] Build the sphere level and its wall
 - [x] Add the black hole's gravity on ships and bolts
 - [x] Burn ships in the accretion disk
-- [ ] Stretch ships as they fall in
+- [x] Stretch ships as they fall in
 - [x] Take a ship through the wormhole to the edge, and mirror the player's picture and controls
 - [x] Show the wormhole: a mirrored view from the place where you come out
 - [ ] Play it, and tune it
@@ -75,6 +75,10 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
   </details>
 - A ribbon follows its ship in and comes out at the edge with it, because the ship keeps laying it down.
 - Other players see a falling ship stretch into a cone that points at the hole. The cone narrows and the ship shrinks as it falls, so it reaches the black sphere small. As the ship comes out at the edge, the cone collapses into the hole.
+- The stretch starts 40 m out and grows slowly at first. A ship that climbs back out unstretches the same way. Its ball for hits shrinks with it, to a quarter at the black sphere. The cone's tip is only a picture, and cannot be hit.
+- After a ship goes through, others see its image linger at the black sphere for 1 second. It shrinks into the hole, reddens and fades, as light from a falling ship does.
+- A ship comes out of the wormhole with all its speed, the speed from gravity too, up to the afterburner's 60 m/s. Its brakes then slow it.
+- To watch ships fall in, start the game with `divers`. The bot then dives into the hole again and again, at different angles and speeds.
 - This level has no curved view. The view button changes only between the cockpit and the tracking view.
 - Light bends around the hole: the shader bends what is already on screen. Things off screen cannot bend into view. The closer you are, the more of your screen it fills.
 - Colours shift with gravity and speed. Light gains energy as it falls into the well, which shifts it blue. Moving away from something shifts it red, as the game's speed shift already does. So a ship that falls freely sees the level behind it turn red, a ship that thrusts to hold still near the hole sees everything turn blue, and a ship that climbs out sees colours in between.

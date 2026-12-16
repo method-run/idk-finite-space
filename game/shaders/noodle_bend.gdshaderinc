@@ -236,6 +236,9 @@ uniform float fall_length = 0.0;
 uniform float fall_reach = 1.0;
 // How big the ship is at the black sphere.
 const float FALL_SMALLEST = 0.25;
+// For the image that lingers at the black sphere after a ship goes through: from 0 to 1, it shrinks to nothing,
+// reddens, and fades.
+uniform float fall_fade = 0.0;
 
 vec3 noodle_fall_stretch(vec3 point) {
 	float to_hole = length(fall_centre);
@@ -243,12 +246,12 @@ vec3 noodle_fall_stretch(vec3 point) {
 		return point;
 	}
 	vec3 way = -fall_centre / to_hole;
-	vec3 offset = (point - fall_centre) * mix(1.0, FALL_SMALLEST, fall);
+	vec3 offset = (point - fall_centre) * mix(1.0, FALL_SMALLEST, fall) * (1.0 - fall_fade);
 	float along = dot(offset, way);
 	vec3 across = offset - way * along;
 	// 0 at the back of the ship, seen from the hole, and 1 at the front. The front reaches out and narrows to a tip.
 	float front = clamp(along / fall_reach * 0.5 + 0.5, 0.0, 1.0);
-	along += front * front * fall_length;
+	along += front * front * fall_length * (1.0 - fall_fade);
 	across *= 1.0 - front * fall;
 	return fall_centre + way * along + across;
 }

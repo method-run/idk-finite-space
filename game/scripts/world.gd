@@ -71,6 +71,8 @@ var _drones: Array[Drone] = []
 var _bot_pilot: BotPilot
 ## The black hole at the centre, in a level that has one.
 var _black_hole: BlackHole
+## In the black hole level, each ship's image that lingers at the black sphere after it goes through, by ship.
+var _fall_images := {}
 var _random := RandomNumberGenerator.new()
 
 
@@ -476,6 +478,7 @@ func _add_flat_hole() -> void:
 func _pass_through_hole(body: Body) -> void:
 	if body is Ship and body.alive and Space.in_hole(body.position):
 		_ribbons.cut(body)
+		_fall_images[body].start(body)
 		Wormhole.pass_through(body)
 
 
@@ -672,6 +675,11 @@ func _add_ship(at: Vector3, colour: Color, hue: float, pilot: Pilot, size := 1.0
 		_add_beacon(ship)
 	_add_body(ship)
 	ships.append(ship)
+	if Levels.has_black_hole():
+		var image := FallImage.new(ship)
+		add_child(image)
+		_draw(image)
+		_fall_images[ship] = image
 	return ship
 
 

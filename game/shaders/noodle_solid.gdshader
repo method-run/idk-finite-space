@@ -35,5 +35,7 @@ void fragment() {
 	}
 	ALBEDO = noodle_shift_over(albedo, shift, SHIFT_TINT) * beaming;
 	EMISSION = emission * emission_energy;
-	ALPHA = visibility;
+	ALPHA = visibility * (1.0 - fall_fade);
+	// A lingering image of a ship that fell in reddens as it fades.
+	ALBEDO = mix(ALBEDO, vec3(0.5, 0.03, 0.0), fall_fade);
 }
