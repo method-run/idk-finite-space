@@ -25,6 +25,9 @@ const THICKNESS := 0.1
 ## A bolt can not hit the ship that fired it until it has flown this far, so that it does not hit the ship as it leaves.
 ## After that, it can: in a noodle, a bolt that goes round a short axis comes back and hits its own ship from behind.
 const SAFE_DISTANCE := 10.0
+## Bolts feel this many times the black hole's pull on ships. Bolts are about 5 times as fast as ships, so with the
+## ships' pull they would bend only a little. With this, a bolt that passes near the hole bends about 45°.
+const PULL := 8.0
 
 
 class Bolt:
@@ -230,7 +233,7 @@ func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
 
 ## The black hole bends a bolt's path toward it, and changes its speed.
 func _fall(bolt: Bolt, delta: float) -> void:
-	var pull := Space.pull(bolt.position)
+	var pull := Space.pull(bolt.position) * PULL
 	if pull == Vector3.ZERO:
 		return
 	var moving := bolt.direction * bolt.speed + pull * delta
