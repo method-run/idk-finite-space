@@ -64,7 +64,10 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 
 - A ship's own brakes do not take away the speed that gravity gives it. The ship brakes its own speed toward what the stick asks for, as now. The speed from gravity stays until the pilot thrusts against it. So a ship drifts slowly toward the hole, speeds up as it falls, and slows as it climbs away. A ship can slingshot around the hole.
 - The black hole has a black sphere, its event horizon. Past it, you cannot turn back: you fall to the centre in a short time.
+- Bolts feel the same pull as ships. A bolt that reaches the black sphere is gone: bolts do not pass through the hole.
+- A ribbon follows its ship in and comes out at the edge with it, because the ship keeps laying it down.
 - Other players see a falling ship stretch toward the hole and shrink.
+- This level has no curved view. The view button changes only between the cockpit and the tracking view.
 - Light bends around the hole: the shader bends what is already on screen. Things off screen cannot bend into view.
 - An accretion disk circles the hole, bent as in the film Interstellar.
 
@@ -79,11 +82,9 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 
 ## Open questions
 
-- A shot reaches 300 m, so it can cross the whole ball. Should shots be shorter in this level, so that they reach from the edge to the centre and no further?
-- Should light feel a stronger pull than ships, so that shots curve more? At the ships' pull, a bolt at 160 m/s bends only when it passes very close.
-- Do bolts fall into the hole and come out at the edge, as ships do?
-- What happens to a ribbon that crosses the event horizon?
-- Does the curved view have a meaning in this level, or only the flat view?
+- A full-power shot reaches 300 m, so it can cross the whole ball. Try it, and see whether shots should be shorter in this level.
+- Bolts bend only when they pass very close to the hole. Try it, and see whether light should feel a stronger pull.
+- Which effects show a fall from outside and from inside? Ideas: a frozen ghost of the ship that reddens and fades at the black sphere; the outside turning blue and bright as you fall; sounds from outside rising in pitch; the sky closing into a circle behind you.
 
 ## Later
 
