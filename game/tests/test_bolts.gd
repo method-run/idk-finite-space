@@ -90,12 +90,12 @@ func _test_the_hole_bends_a_bolt() -> void:
 	var bolts := Bolts.new()
 	var ship := _shooter()
 	ship.shot_speed = 160.0
-	ship.position = Vector3(25.0, 0.0, 60.0)
+	ship.position = Vector3(40.0, 0.0, 60.0)
 	var bodies: Array[Body] = [ship]
 	bolts.fire(ship, ship.position)
 	_steps(bolts, bodies, 40)
 	_check(bolts.bolts.size() == 1, "a bolt that passes the hole flies on")
-	_check(bolts.bolts[0].position.x < 20.0, "the hole bends a passing bolt toward it")
+	_check(bolts.bolts[0].position.x < 39.5, "the hole bends a passing bolt toward it")
 	_check(is_equal_approx(bolts.bolts[0].speed, 160.0), "the hole does not change a bolt's speed")
 	Space.hole_strength = 0.0
 	bolts.free()
@@ -127,15 +127,15 @@ func _test_a_bolt_can_come_back_round_the_hole() -> void:
 	ship.shot_speed = 160.0
 	var bodies: Array[Body] = []
 	var came_back := false
-	# Sweep the distance that a bolt passes the hole at, and look for one that turns round within its range.
-	for i in 300:
-		ship.position = Vector3(14.0 + i * 0.02, 0.0, 100.0)
+	# Sweep the distance that a bolt passes the hole at, through the ring, and look for one that turns round.
+	for i in 15:
+		ship.position = Vector3(21.0 + i * 0.5, 0.0, 100.0)
 		bolts.fire(ship, ship.position)
 		_steps(bolts, bodies, 100)
 		for bolt in bolts.bolts:
 			came_back = came_back or bolt.direction.z > 0.9
 		bolts.bolts.clear()
-	_check(came_back, "a bolt that passes just outside the hole can come back the way it went")
+	_check(came_back, "a bolt that passes through the ring can come back the way it went")
 	Space.hole_strength = 0.0
 	bolts.free()
 	ship.free()

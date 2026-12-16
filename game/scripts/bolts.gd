@@ -25,11 +25,15 @@ const THICKNESS := 0.1
 ## A bolt can not hit the ship that fired it until it has flown this far, so that it does not hit the ship as it leaves.
 ## After that, it can: in a noodle, a bolt that goes round a short axis comes back and hits its own ship from behind.
 const SAFE_DISTANCE := 10.0
-## Bolts move like light: the black hole bends their path, but does not change their speed. The bend is this many
-## times the pull on ships. With it, a bolt aimed within about 16 m of the centre falls in, as light does into a real
-## black hole of this size. A bolt that passes just outside that turns sharply, and one that passes about 16 m out
-## can come back the way it went.
-const PULL := 12.0
+## Bolts move like light: the black hole bends their path, but does not change their speed. The bend has two parts:
+## this many times the pull on ships, as speed a bolt at Ship.SHOT_SPEED would turn by, and a ring of extra bend
+## around the hole. A bolt aimed within about 20 m of the centre falls in. One that passes 20.5 to 29 m out swings
+## round by 170 to 360 degrees, so a pilot can aim at the swing. Past 30 m, a bolt bends only a little.
+const PULL := 6.0
+## The ring of extra bend: how far out its middle is, how wide it is, and its bend in radians a metre at the middle.
+const RING_RADIUS := 18.0
+const RING_WIDTH := 8.0
+const RING_BEND := 0.05
 
 
 class Bolt:
@@ -233,13 +237,19 @@ func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
 	_draw()
 
 
-## The black hole bends a bolt's path toward it, as it bends light. The bolt keeps its speed.
+## The black hole bends a bolt's path toward it, by the bend in PULL and the ring. The bolt keeps its speed.
 func _fall(bolt: Bolt, delta: float) -> void:
-	var pull := Space.pull(bolt.position) * PULL
-	if pull == Vector3.ZERO:
+	if Space.hole_strength <= 0.0:
 		return
-	var across := pull - bolt.direction * pull.dot(bolt.direction)
-	bolt.direction = (bolt.direction + across / maxf(bolt.speed, 0.001) * delta).normalized()
+	var distance := bolt.position.length()
+	if distance < 0.001:
+		return
+	var inward := -bolt.position / distance
+	var across := inward - bolt.direction * inward.dot(bolt.direction)
+	var ring := (distance - RING_RADIUS) / RING_WIDTH
+	var bend := PULL * Space.pull(bolt.position).length() / (Ship.SHOT_SPEED * Ship.SHOT_SPEED) \
+		+ RING_BEND * exp(-ring * ring)
+	bolt.direction = (bolt.direction + across * bend * bolt.speed * delta).normalized()
 
 
 ## A bolt that reaches the ball's wall or the black sphere is gone: bolts do not pass through the hole.
