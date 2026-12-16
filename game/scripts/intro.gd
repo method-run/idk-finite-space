@@ -24,6 +24,9 @@ var _credits_scroll := ScrollContainer.new()
 func _ready() -> void:
 	Controls.register()
 	Seat.ensure_first()
+	if Benchmark.wanted():
+		Benchmark.start.call_deferred(get_tree())
+		return
 	_build()
 	_show()
 
