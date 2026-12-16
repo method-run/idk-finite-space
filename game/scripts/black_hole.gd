@@ -15,6 +15,8 @@ const GLOW_BALL := 2.2
 ## How hard the hole pulls: the pull in m/s² at 1 m from the centre. At the black sphere it is 360 m/s², and at
 ## 12 m it is 90 m/s², as strong as the afterburner. See Space.pull().
 const PULL := 12960.0
+## Ships start to stretch toward the hole this far from the centre, in metres. See stretch_at().
+const STRETCH_FROM := 40.0
 ## Half the disk's thickness, in metres. A ship that touches this slab, between the disk's edges, burns.
 const DISK_HALF_THICKNESS := 0.5
 ## Damage a second where the disk is hottest, at its inside edge. 1.0 destroys a ship.
@@ -43,6 +45,13 @@ func effects_for_view() -> Array[CompositorEffect]:
 static func past_no_return(distance: float, ship_acceleration: float) -> float:
 	var no_return := sqrt(PULL / ship_acceleration)
 	return clampf((no_return - distance) / (no_return - RADIUS), 0.0, 1.0)
+
+
+## How far a ship this far from the centre has started to stretch, from 0 to 1. It starts STRETCH_FROM metres out,
+## grows slowly at first, and is full at the black sphere. A ship that climbs back out unstretches the same way.
+static func stretch_at(distance: float) -> float:
+	var t := clampf((STRETCH_FROM - distance) / (STRETCH_FROM - RADIUS), 0.0, 1.0)
+	return t * t
 
 
 ## How hot the disk is at a point, from 0 to 1. The point is from the centre of the hole. margin widens the slab,

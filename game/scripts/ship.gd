@@ -122,6 +122,12 @@ var fall := Vector3.ZERO
 var mirrored := false
 ## The fall last shown, so that a ship far from the hole does not set it every step.
 var _shown_fall := 0.0
+## The hull and the wings, for the image that lingers after a fall. See FallImage.
+var body_parts: Array[MeshInstance3D] = []
+## The ship's radius before it shrinks in a fall.
+var _full_radius := 2.0
+## How big a ship is at the black sphere. The shaders have the same: FALL_SMALLEST.
+const STRETCH_SMALLEST := 0.25
 ## How fast the ship turns around its own x, y, and z axes.
 var turn_rate := Vector3.ZERO
 
@@ -138,6 +144,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	radius = 2.0 * size
+	_full_radius = radius
 	super()
 
 
@@ -342,10 +349,12 @@ func show_motion() -> void:
 	super()
 	var fall_amount := 0.0
 	if Space.hole_strength > 0.0 and alive:
-		fall_amount = BlackHole.past_no_return(position.length(), acceleration)
+		fall_amount = BlackHole.stretch_at(position.length())
 	if fall_amount == _shown_fall and fall_amount == 0.0:
 		return
 	_shown_fall = fall_amount
+	# The ship's ball for hits shrinks with its picture. The cone's tip is only a picture, and cannot be hit.
+	radius = _full_radius * lerpf(1.0, STRETCH_SMALLEST, fall_amount)
 	var cone := fall_amount * maxf(position.length() - BlackHole.RADIUS, 0.0) * 0.8
 	for material: ShaderMaterial in [_material, _flame_material, _sputter_material, _shield_material, beacon_material]:
 		if material != null:
@@ -375,6 +384,7 @@ func _build_shape(shape_material: Material) -> void:
 	hull.rotation.x = -PI / 2.0  # point the tip forward
 	hull.material_override = shape_material
 	add_child(hull)
+	body_parts.append(hull)
 
 	var wings := MeshInstance3D.new()
 	var wings_mesh := BoxMesh.new()
@@ -383,6 +393,7 @@ func _build_shape(shape_material: Material) -> void:
 	wings.position.z = 0.8 * size
 	wings.material_override = shape_material
 	add_child(wings)
+	body_parts.append(wings)
 
 	# The afterburner's flame: a cone behind the ship that glows while it burns. Its material is shared with the
 	# ship's copies, so they all burn together.

@@ -3,16 +3,16 @@ extends BotPilot
 ## A test pilot for the black hole level: it dives into the hole again and again, at different angles and speeds,
 ## so that players can watch a ship fall, stretch, and go through. Start the game with "divers" to use it.
 ##
-## It climbs to a random point 60 to 110 m out, then dives at the hole: aimed from dead centre to 12 m off, at
+## It climbs to a random point 45 to 75 m out, then dives at the hole: aimed from dead centre to 6 m off, at
 ## 40% to full speed, and on the afterburner one dive in three. It climbs again after it goes through, swings past,
 ## or is destroyed.
 
 enum Stage { CLIMB, DIVE }
 
-const NEAREST_START := 60.0
-const FURTHEST_START := 110.0
-## How far off the centre a dive can aim, in metres.
-const MOST_MISS := 12.0
+const NEAREST_START := 45.0
+const FURTHEST_START := 75.0
+## How far off the centre a dive can aim, in metres. Most dives fall in.
+const MOST_MISS := 6.0
 ## A dive that gets this far from the hole again, after it passed its nearest point, has swung past.
 const SWUNG_PAST := 70.0
 

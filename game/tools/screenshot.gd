@@ -155,7 +155,7 @@ func _process(_delta: float) -> bool:
 				var falling: Ship = _world.players[0]
 				var watcher: Ship = _world.players[1]
 				var side := falling.position.cross(Vector3.UP).normalized()
-				watcher.position = falling.position + side * 20.0
+				watcher.position = falling.position + side * 10.0
 				watcher.basis = Basis.looking_at(falling.position - watcher.position, Vector3.UP)
 		if _view_option == 18:
 			# The first player fires with 10% power: the laser sputters.
@@ -308,3 +308,4 @@ func _watch_diver() -> void:
 	first.velocity = Vector3.ZERO
 	first.fall = Vector3.ZERO
 	first.mirrored = false
+	first.health = 1.0  # the camera ship does not burn up in the disk
