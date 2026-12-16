@@ -11,7 +11,7 @@ aliases: ["8: Black holes and portals"]
 # Milestone 8: Black holes and portals
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 55% (5/9) · 3 deferred
+◐ 66% (6/9) · 3 deferred
 <!-- idk-plans:progress:end -->
 
 A new level replaces open space: a ball with a black hole at its centre. The ball has no way out. Its edge is a wall, but the black hole joins the centre to the edge: you fall in at the centre and come out at the edge, facing the hole again. Each pass turns the level into its mirror image.
@@ -25,7 +25,7 @@ A new level replaces open space: a ball with a black hole at its centre. The bal
 - [x] Burn ships in the accretion disk
 - [ ] Stretch ships as they fall in
 - [x] Take a ship through the wormhole to the edge, and mirror the player's picture and controls
-- [ ] Show the wormhole: a mirrored view from the place where you come out
+- [x] Show the wormhole: a mirrored view from the place where you come out
 - [ ] Play it, and tune it
 
 ## How it works
@@ -86,6 +86,8 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 ### Coming out
 
 - At the centre is a wormhole. Through it, you see the level from the place where you will come out, in miniature and mirrored.
+  - Each player has a small camera at the place where they would come out if they flew straight in, facing as they would then. Its picture fills the hole's shadow, mirrored. So the view in the hole is a small preview of what you see after you come out.
+  - Dust, drones, and ships fade out by their distance from your ship, not from that camera. So the view through the hole shows fewer of them near where you come out.
 - Say you fall in heading east. You come out at the east edge, facing west, toward the hole.
 - The level is now the mirror image of what it was. Text would read backwards after one pass, and the right way after two.
 - The game keeps one world. Your ship moves and turns as normal. Only your picture is mirrored, left to right, and your left and right controls swap, so flying still feels natural.

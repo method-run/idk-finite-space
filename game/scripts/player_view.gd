@@ -48,6 +48,11 @@ var _own_ship_images: Images.Entry
 ## Mirrors this view's picture after its ship passes through the wormhole. See Ship.mirrored.
 var _mirror := MirrorEffect.new()
 var _compositor := Compositor.new()
+## In the black hole level: a small camera at the place where this player comes out if they fall straight in, facing
+## as they would. Its picture shows in the hole's shadow. See BlackHoleEffect.
+var _hole: BlackHoleEffect
+var _wormhole_viewport: SubViewport
+var _wormhole_camera: Camera3D
 
 
 func _init(for_viewer: int, for_ship: Ship) -> void:
@@ -86,11 +91,27 @@ func draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
 
 
 ## Draws the black hole over this view: both cameras use its compositor.
-## Draws the black hole with these effects, before the mirror.
-func see_black_hole(compositor: Compositor) -> void:
-	var effects: Array[CompositorEffect] = compositor.compositor_effects.duplicate()
-	effects.append(_mirror)
-	_compositor.compositor_effects = effects
+## The size of the wormhole's picture, in pixels. It shows small, in the hole's shadow.
+const WORMHOLE_PICTURE := 256
+
+## Draws the black hole with these effects, before the mirror, and starts the wormhole's camera.
+func see_black_hole(effects: Array[CompositorEffect]) -> void:
+	var all := effects.duplicate()
+	all.append(_mirror)
+	_compositor.compositor_effects = all
+	for effect in effects:
+		if effect is BlackHoleEffect:
+			_hole = effect
+	_wormhole_viewport = SubViewport.new()
+	_wormhole_viewport.size = Vector2i.ONE * WORMHOLE_PICTURE
+	_wormhole_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_wormhole_camera = Camera3D.new()
+	_wormhole_camera.fov = COCKPIT_FOV
+	_wormhole_camera.far = 4000.0
+	_wormhole_camera.cull_mask = Images.layer_of(viewer)
+	_wormhole_viewport.add_child(_wormhole_camera)
+	_wormhole_camera.current = true
+	_viewport.add_child(_wormhole_viewport)
 
 
 ## The camera that draws this view now.
@@ -167,8 +188,26 @@ func update(delta: float) -> void:
 	hud.aura.fov = camera().fov
 	_mirror.enabled = ship.mirrored
 	hud.mirrored = ship.mirrored
+	_place_wormhole_camera()
 	if _outside_camera.current:
 		_place_outside_camera()
+
+
+## Puts the wormhole's camera where this player would come out if they flew straight from the camera into the hole,
+## facing as they would then: the camera, mirrored across the plane through the centre that its way in crosses.
+## See Wormhole.
+func _place_wormhole_camera() -> void:
+	if _hole == null:
+		return
+	var eye := camera().global_transform
+	var to_hole := _hole.hole - eye.origin
+	var way := to_hole.normalized() if to_hole.length() > 0.01 else -eye.basis.z
+	var turned := eye.basis
+	_wormhole_camera.global_transform = Transform3D(
+		Basis(-Wormhole.reflect(turned.x, way), Wormhole.reflect(turned.y, way), Wormhole.reflect(turned.z, way)).orthonormalized(),
+		_hole.hole + way * maxf(Space.ball_radius - Wormhole.EXIT_INSIDE, 0.0))
+	_wormhole_camera.fov = camera().fov
+	_hole.wormhole = RenderingServer.texture_get_rd_texture(_wormhole_viewport.get_texture().get_rid())
 
 
 ## In a noodle, the outside view looks at the whole hoop from above and to one side.

@@ -23,6 +23,9 @@ var disk_outer := 7.0
 var reach := 9.0
 ## The ships, as balls that hold their glows: x, y, z, and radius, in metres. BlackHole sets these each frame.
 var balls := PackedFloat32Array()
+## The picture from the place where a player who falls in comes out, drawn in the hole's shadow. PlayerView sets it
+## each frame. When it is not valid, the shadow is black.
+var wormhole := RID()
 
 var _rd: RenderingDevice
 ## Three passes: the first copies the picture, since the picture cannot be copied directly. The second traces light
@@ -44,6 +47,8 @@ var _light := RID()
 var _look := RID()
 var _copy_size := Vector2i.ZERO
 var _start_msec := Time.get_ticks_msec()
+## A black texture, for the shadow before there is a picture from the wormhole.
+var _blank := RID()
 
 
 func _init() -> void:
@@ -56,7 +61,7 @@ func _init() -> void:
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_PREDELETE or _rd == null:
 		return
-	for rid: RID in [_copy, _before, _light, _look, _params, _sampler, _copy_shader, _trace_shader, _bend_shader]:
+	for rid: RID in [_copy, _before, _light, _look, _blank, _params, _sampler, _copy_shader, _trace_shader, _bend_shader]:
 		if rid.is_valid():
 			_rd.free_rid(rid)
 
@@ -77,6 +82,7 @@ func _compile() -> void:
 	sampling.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_sampler = _rd.sampler_create(sampling)
 	_params = _rd.uniform_buffer_create(PARAMS_BYTES)
+	_blank = _texture(Vector2i.ONE)
 
 
 func _shader_from(code: String) -> RID:
@@ -146,6 +152,7 @@ func _render_callback(_callback_type: int, render_data: RenderData) -> void:
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 4, [_sampler, _copy]),
 		_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 5, [colour]),
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 6, [_sampler, _before]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 7, [_sampler, wormhole if wormhole.is_valid() and _rd.texture_is_valid(wormhole) else _blank]),
 	])
 	_rd.compute_list_end()
 
@@ -386,7 +393,8 @@ void main() {
 	}
 
 	vec2 bent_uv = uv;
-	float shows = 0.0;
+	// A ray that falls in marks its pixel with -1, for the wormhole's picture.
+	float shows = captured ? -1.0 : 0.0;
 	if (!captured) {
 		// Where the bent ray points in the picture. Off screen, it is dark.
 		float rest = max(ray.scene - travelled, 1.0);
@@ -414,6 +422,21 @@ layout(set = 0, binding = 3) uniform sampler2D look;
 layout(set = 0, binding = 4) uniform sampler2D picture_copy;
 layout(rgba16f, set = 0, binding = 5) uniform writeonly image2D picture;
 layout(set = 0, binding = 6) uniform sampler2D before_glows;
+layout(set = 0, binding = 7) uniform sampler2D wormhole;
+
+// Where light that falls in at this pixel looks in the wormhole's picture. The whole picture fits in the shadow, a
+// circle about 2.6 radii across, around the hole's middle on the screen. It is mirrored, as the level is after a pass.
+vec3 through_wormhole(vec2 uv, Ray ray, ivec2 size) {
+	vec4 centre = p.projection * p.world_to_cam * vec4(p.hole.xyz, 1.0);
+	if (centre.w <= 0.0) return vec3(0.0);
+	vec2 away = (uv - (centre.xy / centre.w * 0.5 + 0.5)) * vec2(size);
+	vec2 way = length(away) > 0.001 ? normalize(away) : vec2(0.0);
+	float out_by = clamp(ray.miss / 2.598, 0.0, 1.0);
+	vec2 look_up = 0.5 + way * out_by * 0.5;
+	look_up.x = 1.0 - look_up.x;
+	// The small picture is ready for the screen, and this picture is in linear light, so it is converted back.
+	return pow(texture(wormhole, look_up).rgb, vec3(2.2));
+}
 
 // The light that glows add to the picture at uv.
 vec3 glow_at(vec2 uv) {
@@ -450,7 +473,9 @@ void main() {
 		if (ball_along(p.cam[3].xyz, found_dir, ray.along * radius) > 0.0) {
 			behind -= glow_at(bent_uv);
 		}
-		behind *= mix(1.0, seen.z, seen.w);
+		// Where light falls in, the wormhole's picture shows. The edge between them blends, as the look-up blends.
+		float through = clamp(-seen.z, 0.0, 1.0) * seen.w;
+		behind = behind * mix(1.0, max(seen.z, 0.0), seen.w) + through_wormhole(uv, ray, size) * through;
 	}
 	// A ship's glow in front of the hole stays where it is, on top.
 	vec3 front = in_front ? glow_at(uv) : vec3(0.0);

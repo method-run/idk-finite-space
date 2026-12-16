@@ -16,16 +16,16 @@ static func pass_through(ship: Ship) -> void:
 	var moving := ship.velocity + ship.fall
 	var way := moving.normalized() if moving.length() > 0.1 else ship.forward()
 	ship.position = way * maxf(Space.ball_radius - EXIT_INSIDE, 0.0)
-	ship.velocity = _reflect(ship.velocity, way)
+	ship.velocity = reflect(ship.velocity, way)
 	ship.fall = Vector3.ZERO
 	# A mirror turns a right-handed ship into a left-handed one. The ship's right side flips back, so that its basis
 	# stays right-handed, and the player's picture flips instead.
 	var facing := ship.basis
-	ship.basis = Basis(-_reflect(facing.x, way), _reflect(facing.y, way), _reflect(facing.z, way)).orthonormalized()
+	ship.basis = Basis(-reflect(facing.x, way), reflect(facing.y, way), reflect(facing.z, way)).orthonormalized()
 	ship.turn_rate = Vector3(ship.turn_rate.x, -ship.turn_rate.y, -ship.turn_rate.z)
 	ship.mirrored = not ship.mirrored
 
 
 ## A direction, mirrored across the plane whose normal is way.
-static func _reflect(direction: Vector3, way: Vector3) -> Vector3:
+static func reflect(direction: Vector3, way: Vector3) -> Vector3:
 	return direction - way * 2.0 * direction.dot(way)
