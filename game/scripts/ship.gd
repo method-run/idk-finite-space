@@ -117,6 +117,9 @@ var velocity := Vector3.ZERO
 ## The speed that the black hole's gravity gives the ship. The ship's brakes do not take it away: only thrust
 ## against it does. So a ship that coasts keeps falling.
 var fall := Vector3.ZERO
+## True after an odd number of passes through the wormhole. The world stays the same, but the player sees it in a
+## mirror, left to right, and their left and right controls swap. See PlayerView and PlayerPilot.
+var mirrored := false
 ## How fast the ship turns around its own x, y, and z axes.
 var turn_rate := Vector3.ZERO
 
@@ -335,6 +338,7 @@ func _respawn() -> void:
 	super()
 	velocity = Vector3.ZERO
 	fall = Vector3.ZERO
+	mirrored = false
 	turn_rate = Vector3.ZERO
 	power = 1.0
 	boosting = false

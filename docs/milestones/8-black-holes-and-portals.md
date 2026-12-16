@@ -11,7 +11,7 @@ aliases: ["8: Black holes and portals"]
 # Milestone 8: Black holes and portals
 
 <!-- idk-plans:progress:start (generated) -->
-◐ 44% (4/9) · 3 deferred
+◐ 55% (5/9) · 3 deferred
 <!-- idk-plans:progress:end -->
 
 A new level replaces open space: a ball with a black hole at its centre. The ball has no way out. Its edge is a wall, but the black hole joins the centre to the edge: you fall in at the centre and come out at the edge, facing the hole again. Each pass turns the level into its mirror image.
@@ -24,7 +24,7 @@ A new level replaces open space: a ball with a black hole at its centre. The bal
 - [x] Add the black hole's gravity on ships and bolts
 - [x] Burn ships in the accretion disk
 - [ ] Stretch ships as they fall in
-- [ ] Take a ship through the wormhole to the edge, and mirror the player's picture and controls
+- [x] Take a ship through the wormhole to the edge, and mirror the player's picture and controls
 - [ ] Show the wormhole: a mirrored view from the place where you come out
 - [ ] Play it, and tune it
 
@@ -91,11 +91,13 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 - The game keeps one world. Your ship moves and turns as normal. Only your picture is mirrored, left to right, and your left and right controls swap, so flying still feels natural.
 - The glows at the screen edges and the stereo flip with your picture. The HUD does not flip.
 - Each player has their own flip. Two players in different flips see each other's ships as mirror images.
+- For now, the pass is instant: a ship that touches the black sphere is at once 15 m inside the wall. It keeps its own speed, mirrored, so it heads back toward the hole. It leaves the speed from gravity behind.
+- A ship's ribbon ends at the hole, and a new one starts at the edge, so no ribbon crosses the ball.
+- A ship that is destroyed comes back with its picture the right way round.
 
 ## Open questions
 
 - A full-power shot reaches 300 m, a little less than the ball is wide. Try it, and see whether that feels right.
-- Bolts bend only when they pass very close to the hole. Try it, and see whether light should feel a stronger pull.
 
 ## Later
 

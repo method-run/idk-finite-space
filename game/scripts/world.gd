@@ -355,7 +355,7 @@ func _physics_process(delta: float) -> void:
 		body.step(delta)
 		body.position = Space.wrap(body.position)
 		_hold_in_ball(body)
-		_fall_into_hole(body)
+		_pass_through_hole(body)
 		_burn_in_disk(body, delta)
 		body.motion = Space.offset(before, body.position) / delta if body.alive else Vector3.ZERO
 		if body.motion.length() > MOST_MOTION:
@@ -469,11 +469,11 @@ func _add_flat_hole() -> void:
 	_draw(disk)
 
 
-## A ship that reaches the black sphere is destroyed, until the wormhole takes it to the edge. It counts as no kill.
-func _fall_into_hole(body: Body) -> void:
+## A ship that reaches the black sphere goes through the wormhole at the centre. See Wormhole.
+func _pass_through_hole(body: Body) -> void:
 	if body is Ship and body.alive and Space.in_hole(body.position):
-		body.take_damage(INF)
-		_on_body_destroyed(null, body)
+		_ribbons.cut(body)
+		Wormhole.pass_through(body)
 
 
 ## A ship that touches the accretion disk burns, more near its inside edge. A ship that it destroys counts as no kill.

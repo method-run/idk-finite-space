@@ -149,7 +149,7 @@ static func play_at(sound: String, point: Vector3, velocity: Vector3, views: Arr
 		return
 	var view: PlayerView = views[heard["screen"]]
 	if views.size() == 1:
-		board._play_3d(sound, Space.bend(point, view.ship.position, view.curve), heard)
+		board._play_3d(sound, heard_at(view, point), heard)
 	else:
 		play(sound, heard["volume_db"], heard["pitch"])
 	if sound in COLOURS:
@@ -216,7 +216,21 @@ static func hearing(point: Vector3, velocity: Vector3, listeners: Array) -> Dict
 static func direction_on_screen(view: PlayerView, point: Vector3) -> Vector3:
 	var camera := view.camera()
 	var seen_at := Space.bend(point, view.ship.position, view.curve)
-	return camera.global_basis.inverse() * (seen_at - camera.global_position)
+	var direction := camera.global_basis.inverse() * (seen_at - camera.global_position)
+	if view.ship.mirrored:
+		direction.x = -direction.x
+	return direction
+
+
+## Where a sound at point plays, for the one player's 3D sound: through the bend, and in a mirrored view, mirrored
+## left to right around the camera, so that the stereo flips with the picture.
+static func heard_at(view: PlayerView, point: Vector3) -> Vector3:
+	var at := Space.bend(point, view.ship.position, view.curve)
+	if view.ship.mirrored:
+		var camera := view.camera()
+		var right := camera.global_basis.x.normalized()
+		at -= right * 2.0 * (at - camera.global_position).dot(right)
+	return at
 
 
 static func _ships_of(views: Array) -> Array:
@@ -279,7 +293,7 @@ func _update_engines(ships: Array, views: Array, delta: float) -> void:
 		engine.pitch_scale = maxf((ENGINE_PITCH + ENGINE_PITCH_AT_SPEED * speed) * heard["pitch"], 0.1)
 		var view: PlayerView = views[heard["screen"]]
 		if in_3d:
-			engine.global_position = Space.bend(ship.position, view.ship.position, view.curve)
+			engine.global_position = heard_at(view, ship.position)
 
 
 func _start_engine(in_3d: bool) -> Node:
