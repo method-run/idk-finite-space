@@ -11,7 +11,7 @@ aliases: ["8: Black holes and portals"]
 # Milestone 8: Black holes and portals
 
 <!-- idk-plans:progress:start (generated) -->
-○ 0% (0/9) · 3 deferred
+◐ 11% (1/9) · 3 deferred
 <!-- idk-plans:progress:end -->
 
 A new level replaces open space: a ball with a black hole at its centre. The ball has no way out. Its edge is a wall, but the black hole joins the centre to the edge: you fall in at the centre and come out at the edge, facing the hole again. Each pass turns the level into its mirror image.
@@ -19,7 +19,7 @@ A new level replaces open space: a ball with a black hole at its centre. The bal
 ## Tasks
 
 - [ ] Finish the design
-- [ ] Draw the black hole, and time it on the Steam Deck with 4 players
+- [x] Draw the black hole, and time it on the Steam Deck with 4 players
 - [ ] Build the sphere level and its wall
 - [ ] Add the black hole's gravity on ships and bolts
 - [ ] Burn ships in the accretion disk
