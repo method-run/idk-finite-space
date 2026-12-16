@@ -13,6 +13,8 @@ class Hit:
 
 ## The size of each axis. 0 means the axis is open and does not loop.
 static var size := Vector3.ZERO
+## In a ball level, the radius of the ball, around the centre. Nothing can leave it. 0 in other levels.
+static var ball_radius := 0.0
 
 ## How far a shot goes in a noodle, in metres. It is the same in every noodle, because it is part of how the game plays.
 const SHOT_RANGE := 200.0
@@ -51,6 +53,18 @@ static func wrap(point: Vector3) -> Vector3:
 		if loops(axis):
 			point[axis] -= size[axis] * floorf((point[axis] + size[axis] / 2.0) / size[axis])
 	return point
+
+
+## True if a point is further from the centre than the ball's wall, less margin. Always false outside a ball level.
+static func outside_ball(point: Vector3, margin := 0.0) -> bool:
+	return ball_radius > 0.0 and point.length() > ball_radius - margin
+
+
+## Moves a point that is past the ball's wall, less margin, back onto it. Other points stay where they are.
+static func into_ball(point: Vector3, margin := 0.0) -> Vector3:
+	if not outside_ball(point, margin):
+		return point
+	return point.normalized() * (ball_radius - margin)
 
 
 ## The size of the shortest looping axis, or 0 in open space.

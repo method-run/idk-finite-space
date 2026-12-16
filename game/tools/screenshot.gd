@@ -17,8 +17,9 @@ extends SceneTree
 ## the screenshot.
 ## 19 flies the first player toward a hue wall, firing, in one of the views that D-pad up goes through: the
 ## seventh argument is how many times to press it, from 0 to 3.
-## 20 holds every player still, facing the black hole at the centre of open space (level 3), each from another side:
-## the seventh argument is the distance in metres, 54 if it is not given. 21 does the same in the tracking view.
+## 20 holds every player still, facing the black hole at the centre of the black hole level (level 3), each from another side:
+## the seventh argument is the distance in metres, 54 if it is not given. 21 does the same in the tracking view,
+## and 22 faces each player away from the hole, toward the wall.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
@@ -130,7 +131,7 @@ func _process(_delta: float) -> bool:
 			for i in _burst_frame:
 				_world.views[0].next_view()
 			_world.views[0].curve = _world.views[0].curve_target
-		if _view_option in [20, 21]:
+		if _view_option in [20, 21, 22]:
 			if _view_option == 21 and not _world.views[0].tracking:
 				_world.views[0].use_tracking(true)
 			var distance := float(_burst_frame) if OS.get_cmdline_user_args().size() > 6 else 54.0
@@ -138,7 +139,7 @@ func _process(_delta: float) -> bool:
 				var ship: Ship = _world.players[i]
 				var angle := 0.35 + i * TAU / 4.0
 				ship.position = Vector3(sin(angle), 0.12, cos(angle)).normalized() * distance
-				ship.basis = Basis.looking_at(-ship.position, Vector3.UP)
+				ship.basis = Basis.looking_at(ship.position if _view_option == 22 else -ship.position, Vector3.UP)
 				ship.velocity = Vector3.ZERO
 		if _view_option == 18:
 			# The first player fires with 10% power: the laser sputters.

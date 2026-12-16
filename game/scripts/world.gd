@@ -32,8 +32,10 @@ const MINIMAP_SIZE := Vector2(300.0, 210.0)
 const STICK_TO_TAKE := 0.5
 ## A body that moves further than this in one step has jumped, as when it comes back, and has no motion for the shift.
 const MOST_MOTION := 500.0
-## Where the first player starts in a level with a black hole: well away from it, facing it.
-const BLACK_HOLE_START := Vector3(0.0, 0.0, 120.0)
+## How far from the black hole the players start, each from another side, facing it.
+const BLACK_HOLE_START_DISTANCE := 120.0
+## In a ball level, ships come back and drones and dust are placed no nearer the centre than this, away from the hole.
+const BALL_CLEAR_CENTRE := 40.0
 ## How many random places a ship that comes back tries, to find the one furthest from the other ships.
 const RESPAWN_TRIES := 24
 
@@ -78,6 +80,7 @@ func _ready() -> void:
 	Controls.register()
 	var level := Levels.level()
 	Space.size = level["size"]
+	Space.ball_radius = Levels.ball_radius()
 	RenderingServer.global_shader_parameter_set("noodle_size", Space.size)
 	RenderingServer.global_shader_parameter_set("noodle_draw_from", Space.DRAW_FROM)
 	RenderingServer.global_shader_parameter_set("noodle_draw_to", Space.DRAW_TO)
@@ -102,6 +105,8 @@ func _ready() -> void:
 	_add_dust()
 	if Levels.is_noodle():
 		_add_grid()
+	elif Space.ball_radius > 0.0:
+		_add_ball_wall()
 	else:
 		_add_markers()
 
@@ -155,8 +160,11 @@ func add_player(seat: Seat, pilot: Pilot = null) -> Ship:
 	if Levels.is_noodle():
 		start += NOODLE_START
 	elif Levels.has_black_hole():
-		start += BLACK_HOLE_START
+		var angle := number * TAU / Screens.MOST_PLAYERS
+		start = Vector3(sin(angle), 0.0, cos(angle)) * BLACK_HOLE_START_DISTANCE
 	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot)
+	if Levels.has_black_hole():
+		ship.basis = Basis.looking_at(-start, Vector3.UP)
 	players.append(ship)
 	_add_view(number, ship)
 	_arrange_screens()
@@ -336,6 +344,7 @@ func _physics_process(delta: float) -> void:
 		var before := body.position
 		body.step(delta)
 		body.position = Space.wrap(body.position)
+		_hold_in_ball(body)
 		body.motion = Space.offset(before, body.position) / delta if body.alive else Vector3.ZERO
 		if body.motion.length() > MOST_MOTION:
 			body.motion = Vector3.ZERO
@@ -368,6 +377,20 @@ func _physics_process(delta: float) -> void:
 			_show_menu_items(view)
 	if _minimap != null:
 		_minimap.show_ships(ships, players)
+
+
+## Nothing can leave a ball level. A body that reaches the wall stops there, and a ship loses the speed that takes it
+## outward, so it slides along the wall.
+func _hold_in_ball(body: Body) -> void:
+	if not Space.outside_ball(body.position, body.radius):
+		return
+	var outward := body.position.normalized()
+	body.position = Space.into_ball(body.position, body.radius)
+	if body is Ship:
+		var ship := body as Ship
+		ship.velocity -= outward * maxf(ship.velocity.dot(outward), 0.0)
+	elif body is Drone:
+		body.home = Space.into_ball(body.home, body.radius)
 
 
 ## While the pilot holds fire, the ship fires a bolt each time it has reloaded.
@@ -620,7 +643,8 @@ func _add_dust() -> void:
 	specks.mesh = speck
 	specks.instance_count = DUST_COUNT
 	for i in DUST_COUNT:
-		var at := _random_point(OPEN_DUST_REACH)
+		# In a ball level, dust fills the ball up to the black sphere, so that the bent light shows it.
+		var at := _random_point(OPEN_DUST_REACH, BlackHole.RADIUS * 1.5)
 		specks.set_instance_transform(i, Transform3D(Basis.IDENTITY, at))
 
 	var dust := MultiMeshInstance3D.new()
@@ -680,6 +704,18 @@ func _add_long_line(lines: PackedVector3Array, x: float, z: float) -> void:
 		y += GRID_PIECE
 
 
+## The wall of a ball level. See BallWall.
+func _add_ball_wall() -> void:
+	var wall := MeshInstance3D.new()
+	wall.mesh = BallWall.mesh(Space.ball_radius)
+	_grid_material = Looks.glow(GRID_COLOUR, BallWall.STRENGTH)
+	_grid_material.set_shader_parameter("is_grid", true)
+	_grid_material.set_shader_parameter("ball_radius", Space.ball_radius)
+	wall.material_override = _grid_material
+	add_child(wall)
+	_draw(wall)
+
+
 ## One big block far out on each axis: red for x, green for y, blue for z. The dark block is the minus side.
 ## Only open space has these. In a noodle, the grid shows where you are.
 func _add_markers() -> void:
@@ -704,7 +740,14 @@ func _random_drone_position() -> Vector3:
 
 
 ## A random point in the noodle. In open space, a random point in a box that reaches open_reach each way.
-func _random_point(open_reach: float) -> Vector3:
+## In a ball level, a random point in the ball, within open_reach of the centre and at least clear from it.
+func _random_point(open_reach: float, clear := BALL_CLEAR_CENTRE) -> Vector3:
+	if Space.ball_radius > 0.0:
+		var reach := minf(open_reach, Space.ball_radius - 5.0)
+		while true:
+			var inside := Vector3(_random.randf_range(-reach, reach), _random.randf_range(-reach, reach), _random.randf_range(-reach, reach))
+			if inside.length() <= reach and inside.length() >= clear:
+				return inside
 	var point := Vector3.ZERO
 	for axis in 3:
 		var half := Space.size[axis] / 2.0 if Space.loops(axis) else open_reach

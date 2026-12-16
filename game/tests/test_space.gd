@@ -19,7 +19,9 @@ func _init() -> void:
 	_test_fade_curve()
 	_test_beam_gets_weaker_with_distance()
 	_test_beam_hits_a_copy_two_noodles_out()
+	_test_a_point_stays_in_the_ball()
 	Space.size = Vector3.ZERO
+	Space.ball_radius = 0.0
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -34,6 +36,18 @@ func _drone_at(at: Vector3) -> Drone:
 	var drone := Drone.new()
 	drone.position = at
 	return drone
+
+
+func _test_a_point_stays_in_the_ball() -> void:
+	Space.size = Vector3.ZERO
+	Space.ball_radius = 170.0
+	_check(not Space.outside_ball(Vector3(0.0, 0.0, 160.0), 5.0), "a point well inside the ball is inside")
+	_check(Space.outside_ball(Vector3(0.0, 0.0, 168.0), 5.0), "a point within the margin of the wall is outside")
+	var held := Space.into_ball(Vector3(300.0, 0.0, 0.0), 5.0)
+	_check(held.is_equal_approx(Vector3(165.0, 0.0, 0.0)), "a point past the wall moves back onto it, toward the centre")
+	_check(Space.into_ball(Vector3(10.0, 20.0, 30.0)) == Vector3(10.0, 20.0, 30.0), "a point inside the ball stays")
+	Space.ball_radius = 0.0
+	_check(not Space.outside_ball(Vector3(0.0, 0.0, 10000.0)), "outside a ball level, nothing is outside the ball")
 
 
 func _test_open_space_does_not_loop() -> void:
