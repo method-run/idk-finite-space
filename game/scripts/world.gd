@@ -113,7 +113,7 @@ func _ready() -> void:
 	Space.hole_strength = BlackHole.PULL if Levels.has_black_hole() else 0.0
 	Space.hole_radius = BlackHole.RADIUS
 	# The benchmark can leave the hole's picture out, to compare. See Benchmark. Gravity stays.
-	# For play tests, flat-hole draws a plain black sphere with no bent light, so that bent bolts are easy to see.
+	# For play tests, flat-hole draws a black sphere with a faint rim and no bent light, so that bent bolts are easy to see.
 	var args := OS.get_cmdline_user_args()
 	if Levels.has_black_hole() and "flat-hole" in args:
 		_add_flat_hole()
@@ -401,14 +401,26 @@ func _hold_in_ball(body: Body) -> void:
 		body.home = Space.into_ball(body.home, body.radius)
 
 
-## A plain black sphere where the black hole is, with no bent light. Only for play tests.
+## The flat hole's look: black, with a faint warm rim, so that it shows against the dark.
+const FLAT_HOLE_SHADER := """
+shader_type spatial;
+render_mode unshaded;
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 8.0);
+	ALBEDO = vec3(1.0, 0.55, 0.2) * rim;
+}
+"""
+
+
+## A plain black sphere with a faint rim where the black hole is, with no bent light. Only for play tests.
 func _add_flat_hole() -> void:
 	var sphere := SphereMesh.new()
 	sphere.radius = BlackHole.RADIUS
 	sphere.height = BlackHole.RADIUS * 2.0
-	var black := StandardMaterial3D.new()
-	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	black.albedo_color = Color.BLACK
+	var shader := Shader.new()
+	shader.code = FLAT_HOLE_SHADER
+	var black := ShaderMaterial.new()
+	black.shader = shader
 	sphere.material = black
 	var hole := MeshInstance3D.new()
 	hole.mesh = sphere
