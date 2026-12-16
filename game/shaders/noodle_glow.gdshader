@@ -41,6 +41,7 @@ varying vec3 tint;
 varying float fade_near_camera;
 
 void vertex() {
+	VERTEX = noodle_fall_stretch(VERTEX);
 	tint = COLOR.rgb;
 	vec3 moving = velocity;
 	if (is_bolt) {

@@ -38,6 +38,13 @@ func effects_for_view() -> Array[CompositorEffect]:
 	return [BlackHoleSnapshot.new(effect), effect]
 
 
+## How far a ship this far from the centre has fallen past the point of no return, from 0 to 1. At 0, the hole
+## pulls as hard as the ship's thrust, so that only the afterburner can pull it out. At 1, it is at the black sphere.
+static func past_no_return(distance: float, ship_acceleration: float) -> float:
+	var no_return := sqrt(PULL / ship_acceleration)
+	return clampf((no_return - distance) / (no_return - RADIUS), 0.0, 1.0)
+
+
 ## How hot the disk is at a point, from 0 to 1. The point is from the centre of the hole. margin widens the slab,
 ## so that a ship's ball can touch it. The heat follows the disk's picture in BlackHoleEffect: it fades in over the
 ## inside edge, is brightest there, dims outward, and fades out over the outer half.

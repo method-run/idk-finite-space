@@ -226,3 +226,29 @@ vec3 noodle_rainbow(float hue) {
 	vec3 k = vec3(0.0, 2.0 / 3.0, 1.0 / 3.0);
 	return clamp(abs(fract(hue + k) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
 }
+
+// A ship that falls into the black hole, at the centre, stretches into a cone that points at the hole, and shrinks.
+// The ship sets these. fall goes from 0, where it can still fly out, to 1 at the black sphere.
+uniform float fall = 0.0;
+uniform vec3 fall_centre = vec3(0.0);
+// How far the cone's tip reaches toward the hole, in metres, and the ship's radius.
+uniform float fall_length = 0.0;
+uniform float fall_reach = 1.0;
+// How big the ship is at the black sphere.
+const float FALL_SMALLEST = 0.25;
+
+vec3 noodle_fall_stretch(vec3 point) {
+	float to_hole = length(fall_centre);
+	if (fall <= 0.0 || to_hole < 0.001) {
+		return point;
+	}
+	vec3 way = -fall_centre / to_hole;
+	vec3 offset = (point - fall_centre) * mix(1.0, FALL_SMALLEST, fall);
+	float along = dot(offset, way);
+	vec3 across = offset - way * along;
+	// 0 at the back of the ship, seen from the hole, and 1 at the front. The front reaches out and narrows to a tip.
+	float front = clamp(along / fall_reach * 0.5 + 0.5, 0.0, 1.0);
+	along += front * front * fall_length;
+	across *= 1.0 - front * fall;
+	return fall_centre + way * along + across;
+}
