@@ -27,13 +27,14 @@ const THICKNESS := 0.1
 const SAFE_DISTANCE := 10.0
 ## Bolts move like light: the black hole bends their path, but does not change their speed. The bend has two parts:
 ## this many times the pull on ships, as speed a bolt at Ship.SHOT_SPEED would turn by, and a ring of extra bend
-## around the hole. A bolt aimed within about 20 m of the centre falls in. One that passes 20.5 to 29 m out swings
-## round by 170 to 360 degrees, so a pilot can aim at the swing. Past 30 m, a bolt bends only a little.
-const PULL := 6.0
+## around the hole. As with light, the edge of the hole's shadow is where bolts circle it: a bolt aimed inside the
+## shadow, within about 15.5 m of the centre, falls in. One that passes 15.5 to 19 m out swings round by 170 to
+## 360 degrees. Past 30 m, a bolt bends only a little.
+const PULL := 3.6
 ## The ring of extra bend: how far out its middle is, how wide it is, and its bend in radians a metre at the middle.
-const RING_RADIUS := 18.0
-const RING_WIDTH := 8.0
-const RING_BEND := 0.05
+const RING_RADIUS := 11.0
+const RING_WIDTH := 7.0
+const RING_BEND := 0.06
 
 
 class Bolt:

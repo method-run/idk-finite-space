@@ -65,12 +65,12 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 
 - A ship's own brakes do not take away the speed that gravity gives it. The ship brakes its own speed toward what the stick asks for, as now. The speed from gravity stays until the pilot thrusts against it. So a ship drifts slowly toward the hole, speeds up as it falls, and slows as it climbs away. A ship can slingshot around the hole.
 - The black hole has a black sphere, its event horizon. Past it, you cannot turn back: you fall to the centre in a short time.
-- Bolts bend like light: the hole bends their path, but does not change their speed. A bolt aimed within about 20 m of the centre falls in. One that passes 20.5 to 29 m out swings round by 170 to 360 degrees, so a pilot can aim a shot round the hole. Past 30 m, a bolt bends only a little. A bolt that reaches the black sphere is gone: bolts do not pass through the hole.
+- Bolts bend like light: the hole bends their path, but does not change their speed. As with light, the edge of the hole's shadow is where bolts circle it. A bolt aimed inside the shadow, within about 15.5 m of the centre, falls in. One that passes 15.5 to 19 m out swings round by 170 to 360 degrees, so a pilot can aim a shot round the hole. Past 30 m, a bolt bends only a little. A bolt that reaches the black sphere is gone: bolts do not pass through the hole.
 
   <details>
   <summary>Why bolts have a ring of extra bend</summary>
 
-  Bolts bent by the pull alone, or like real light, swing round only in a band half a metre wide, which no pilot can aim at. A ring of extra bend 18 m out widens that band to 9 m. The project owner chose the wide band, and the bigger zone that swallows shots, after a play test.
+  Bolts bent by the pull alone, or like real light, swing round only in a band half a metre wide, which no pilot can aim at. A ring of extra bend 11 m out widens that band to about 3.5 m. A wider band needs a ring further out, which swallows shots outside the shadow and swings them round further out than the shadow's edge. The project owner tried a 9 m band, 20 to 29 m out, and found the swing too far out.
 
   </details>
 - A ribbon follows its ship in and comes out at the edge with it, because the ship keeps laying it down.
