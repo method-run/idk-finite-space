@@ -34,6 +34,8 @@ const STICK_TO_TAKE := 0.5
 const MOST_MOTION := 500.0
 ## How far from the black hole the players start, each from another side, facing it.
 const BLACK_HOLE_START_DISTANCE := 120.0
+## How far above or below the accretion disk's plane the players start, seen from the hole.
+const BLACK_HOLE_START_ABOVE := deg_to_rad(20.0)
 ## In a ball level, ships come back and drones and dust are placed no nearer the centre than this, away from the hole.
 const BALL_CLEAR_CENTRE := 40.0
 ## How many random places a ship that comes back tries, to find the one furthest from the other ships.
@@ -167,7 +169,9 @@ func add_player(seat: Seat, pilot: Pilot = null) -> Ship:
 		start += NOODLE_START
 	elif Levels.has_black_hole():
 		var angle := number * TAU / Screens.MOST_PLAYERS
-		start = Vector3(sin(angle), 0.0, cos(angle)) * BLACK_HOLE_START_DISTANCE
+		# Above or below the disk's plane, in turn, so that each player sees the disk as an oval, not edge on.
+		var up := BLACK_HOLE_START_ABOVE * (1.0 if number % 2 == 0 else -1.0)
+		start = Vector3(sin(angle) * cos(up), sin(up), cos(angle) * cos(up)) * BLACK_HOLE_START_DISTANCE
 	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot)
 	if Levels.has_black_hole():
 		ship.basis = Basis.looking_at(-start, Vector3.UP)
@@ -429,7 +433,7 @@ void fragment() {
 	float edge = smoothstep(inner, inner + 0.35, r) * (1.0 - smoothstep(outer - (outer - inner) * 0.45, outer, r));
 	float t = clamp(1.0 - (r - inner) / (outer - inner), 0.0, 1.0);
 	float heat = r < inner || r > outer ? 0.0 : edge * (0.35 + 1.4 * t * t) / 1.75;
-	ALBEDO = vec3(1.0, 0.55, 0.22) * heat * 0.4;
+	ALBEDO = vec3(1.0, 0.55, 0.22) * heat * 0.7;
 }
 """
 
