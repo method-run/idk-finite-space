@@ -112,7 +112,11 @@ var reload := 0.0
 
 var pilot: Pilot
 var command := ShipCommand.new()
+## The speed that the ship's engines give it. The ship moves at velocity plus fall.
 var velocity := Vector3.ZERO
+## The speed that the black hole's gravity gives the ship. The ship's brakes do not take it away: only thrust
+## against it does. So a ship that coasts keeps falling.
+var fall := Vector3.ZERO
 ## How fast the ship turns around its own x, y, and z axes.
 var turn_rate := Vector3.ZERO
 
@@ -145,15 +149,16 @@ func _move(delta: float) -> void:
 	sputter = move_toward(sputter, 0.0, delta / SPUTTER_FADE)
 	if _sputter_material != null:
 		_sputter_material.set_shader_parameter("strength", sputter * randf_range(0.35, 0.6))
+	fall += Space.pull(position) * delta
 	if boosting:
 		var wanted_boost := basis * Vector3(command.thrust.x * max_speed, command.thrust.y * max_speed, -max_speed * boost_speed)
-		velocity = velocity.move_toward(wanted_boost, boost_acceleration * delta)
+		velocity = velocity.move_toward(wanted_boost, _thrust_against_fall(wanted_boost, boost_acceleration * delta))
 	elif command.thrust.length() < 0.01:
 		velocity = velocity.move_toward(Vector3.ZERO, coast_slowing * delta)
 	else:
 		var wanted_velocity: Vector3 = basis * (command.thrust * max_speed)
-		velocity = velocity.move_toward(wanted_velocity, acceleration * delta)
-	position += velocity * delta
+		velocity = velocity.move_toward(wanted_velocity, _thrust_against_fall(wanted_velocity, acceleration * delta))
+	position += (velocity + fall) * delta
 
 	turn_rate = turn_rate.move_toward(command.turn * max_turn_rate, turn_acceleration * delta)
 	var turned: Basis = basis \
@@ -161,6 +166,20 @@ func _move(delta: float) -> void:
 		* Basis(Vector3.UP, turn_rate.y * delta) \
 		* Basis(Vector3.BACK, turn_rate.z * delta)
 	basis = turned.orthonormalized()
+
+
+## Thrust toward wanted first takes away the part of the fall that goes against it. Returns the change in speed
+## that is left for the ship's own velocity.
+func _thrust_against_fall(wanted: Vector3, change: float) -> float:
+	if fall == Vector3.ZERO or wanted.length() < 0.01:
+		return change
+	var way := wanted.normalized()
+	var against := -fall.dot(way)
+	if against <= 0.0:
+		return change
+	var used := minf(against, change)
+	fall += way * used
+	return change - used
 
 
 ## Burns or refills the afterburner's power, and lights the flame.
@@ -315,6 +334,7 @@ func _draw_shield() -> void:
 func _respawn() -> void:
 	super()
 	velocity = Vector3.ZERO
+	fall = Vector3.ZERO
 	turn_rate = Vector3.ZERO
 	power = 1.0
 	boosting = false

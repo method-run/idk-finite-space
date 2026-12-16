@@ -15,6 +15,10 @@ func _init() -> void:
 	_test_ship_turns()
 	_test_beam_hits_the_nearest_body_in_front()
 	_test_bot_turns_toward_its_target()
+	_test_a_coasting_ship_falls_toward_the_hole()
+	_test_a_ship_circles_the_hole()
+	_test_thrust_takes_away_the_fall()
+	Space.hole_strength = 0.0
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -207,3 +211,52 @@ func _test_the_shield_flows() -> void:
 		ship.update_shield()
 	_check(ship.shield_front == 0.0 and ship.shield_blocks(ship.forward()), "after the burn, the shield flows back to the front")
 	ship.free()
+
+
+func _with_hole() -> void:
+	Space.size = Vector3.ZERO
+	Space.hole_strength = BlackHole.PULL
+	Space.hole_radius = BlackHole.RADIUS
+
+
+func _test_a_coasting_ship_falls_toward_the_hole() -> void:
+	_with_hole()
+	var ship := Ship.new()
+	ship.position = Vector3(0.0, 0.0, 30.0)
+	_steps(ship, 60)
+	_check(ship.position.z < 25.0, "a coasting ship falls toward the hole")
+	_check(ship.fall.z < -12.0, "the ship's brakes do not take away the speed that gravity gives it")
+	_check(ship.velocity.length() < 0.001, "gravity does not change the ship's own velocity")
+	ship.free()
+	Space.hole_strength = 0.0
+
+
+func _test_a_ship_circles_the_hole() -> void:
+	_with_hole()
+	var ship := Ship.new()
+	ship.position = Vector3(0.0, 0.0, 30.0)
+	ship.fall = Vector3(sqrt(BlackHole.PULL / 30.0), 0.0, 0.0)
+	var nearest := INF
+	var furthest := 0.0
+	for i in 600:
+		ship.step(STEP)
+		nearest = minf(nearest, ship.position.length())
+		furthest = maxf(furthest, ship.position.length())
+	_check(nearest > 28.0 and furthest < 32.0, "a ship at the right speed circles the hole: %.1f to %.1f m" % [nearest, furthest])
+	ship.free()
+	Space.hole_strength = 0.0
+
+
+func _test_thrust_takes_away_the_fall() -> void:
+	_with_hole()
+	var ship := Ship.new()
+	ship.position = Vector3(0.0, 0.0, 60.0)
+	ship.basis = Basis.looking_at(Vector3.BACK)
+	_steps(ship, 60)
+	var falling := -ship.fall.z
+	ship.command.thrust = Vector3(0.0, 0.0, -1.0)
+	_steps(ship, 30)
+	_check(-ship.fall.z < falling * 0.2, "thrust away from the hole takes away the fall: %.1f to %.1f m/s" % [falling, -ship.fall.z])
+	_check(ship.velocity.z > 0.0, "the thrust left over moves the ship away")
+	ship.free()
+	Space.hole_strength = 0.0
