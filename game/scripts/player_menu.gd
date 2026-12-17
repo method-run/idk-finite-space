@@ -1,6 +1,6 @@
 class_name PlayerMenu
 extends CanvasLayer
-## One player's menu, over their own part of the screen. The game does not pause.
+## One player's menu, over their own part of the screen. The game pauses while half or more of the players have it open.
 ##
 ## The D-pad or arrow keys move up and down, and left and right change a setting.
 ## A or Enter chooses. B, Backspace, Start, or Esc closes the menu. The world does what the player chooses.

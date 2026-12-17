@@ -403,7 +403,32 @@ func _unhandled_input(event: InputEvent) -> void:
 			pilot.next_layout()
 
 
+## The game stops while half or more of the players have their menu open. With one player, the menu stops it.
+var paused := false
+
+
+## How many players have their menu open.
+func menus_open() -> int:
+	return views.filter(func(view: PlayerView) -> bool: return view.menu.is_open).size()
+
+
+## The game stops while half or more of the players have their menu open.
+static func should_pause(open_menus: int, player_count: int) -> bool:
+	return player_count > 0 and open_menus * 2 >= player_count
+
+
 func _physics_process(delta: float) -> void:
+	var was_paused := paused
+	paused = should_pause(menus_open(), players.size())
+	if paused and not was_paused:
+		Sounds.stop_engines()
+	if not paused:
+		_step_game(delta)
+	_show_views(delta)
+
+
+## Moves the game on by delta seconds: ships, drones, bolts, ribbons, and sounds.
+func _step_game(delta: float) -> void:
 	for ship in ships:
 		ship.command = ship.pilot.read(ship)
 	for body in bodies:
@@ -432,11 +457,17 @@ func _physics_process(delta: float) -> void:
 		ship.update_shield()
 	Sounds.update_engines(ships, views, delta)
 
+
+func _show_views(delta: float) -> void:
+	var open_menus := menus_open()
 	for view in views:
-		view.update(delta)
-		view.hud.show_status(view.ship, _seat_of(view.ship), _where_text(view))
+		_circle_while_paused(view, delta)
+		view.update(0.0 if paused else delta)
+		view.hud.show_status(view.ship, _seat_of(view.ship), _pause_text(open_menus) + _where_text(view))
 		view.hud.show_hit_bars(delta, view.camera(), view.ship.position, view.curve)
-		view.hud.show_aim(view.camera(), view.ship, view.curve, not view.is_outside(), view.tracking)
+		view.hud.show_aim(view.camera(), view.ship, view.curve, not view.is_outside() and not view.circling, view.tracking)
+		if view.circling:
+			view.hud.reticle.visible = false
 		var pilot := view.ship.pilot as PlayerPilot
 		if pilot != null:
 			pilot.menu_open = view.menu.is_open
@@ -445,6 +476,32 @@ func _physics_process(delta: float) -> void:
 			_show_menu_items(view)
 	if _minimap != null:
 		_minimap.show_ships(ships, players)
+
+
+## While the game is paused, a player whose menu is closed turns the camera around their ship with their sticks.
+## When the game goes on, the camera goes back to their own view.
+const CIRCLE_SPEED := 2.0
+
+
+func _circle_while_paused(view: PlayerView, delta: float) -> void:
+	var circling := paused and not view.menu.is_open
+	if circling and not view.circling:
+		view.circle_turn = Vector2.ZERO
+	view.circling = circling
+	if circling:
+		var turn := view.ship.pilot.read(view.ship).turn
+		view.circle_turn += Vector2(turn.x, turn.y) * CIRCLE_SPEED * delta
+		view.circle_turn.x = clampf(view.circle_turn.x, -1.4, 1.4)
+
+
+## A line for the HUD about the pause, when any player has their menu open.
+func _pause_text(open_menus: int) -> String:
+	if open_menus == 0:
+		return ""
+	if paused:
+		return "Paused: %d of %d players have the menu open\n" % [open_menus, players.size()]
+	var needed := ceili(players.size() / 2.0)
+	return "Menus open: %d of %d. At %d, the game pauses\n" % [open_menus, players.size(), needed]
 
 
 ## Nothing can leave a ball level. A body that reaches the wall stops there, and a ship loses the speed that takes it

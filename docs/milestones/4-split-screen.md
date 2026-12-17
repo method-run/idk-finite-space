@@ -67,7 +67,7 @@ Players can still join during play, and the menu still changes the level.
 
 ### The menu
 
-Start, or Esc on the keyboard, opens a menu over that player's own screen. The game does not pause. While the menu is open, the player's ship stops and does not fire, but others can still hit it.
+Start, or Esc on the keyboard, opens a menu over that player's own screen. The game pauses while half or more of the players have their menu open: see [Game setup](./11-game-setup.md "game-setup"). Until then, a player whose menu is open has their ship stop and not fire, but others can still hit it.
 
 - **Resume**
 - **Controls help** for that player's own controller, and the keyboard for player 1, below the items. The screen during play shows only the player's status and how to open the menu.
