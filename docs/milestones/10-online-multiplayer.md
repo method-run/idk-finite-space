@@ -1,7 +1,7 @@
 ---
 id: online-multiplayer
 title: "10: Online multiplayer"
-summary: Players on different machines fly in one game. One player hosts, and the others join over a LAN, by address, or through Steam. Each machine can still have split screen.
+summary: Players on different machines fly in one game, with one player on each machine and up to 4 ships. One player hosts, and the others join over a LAN, by address, or through Steam. Every machine shows the same moment of the game, so a bolt that hits on your screen counts.
 parent: milestones
 kind: plan
 order: 10
@@ -10,108 +10,203 @@ aliases: ["10: Online multiplayer"]
 ---
 # Milestone 10: Online multiplayer
 
-Players on different machines fly in one game. One player's machine hosts the game, and the other machines join it. Each machine can still have up to 4 players in split screen.
+Players on different machines fly in one game. One player's machine hosts the game, and the other machines join it. Online, each machine has one player, and the game has up to 4 ships.
+
+**The first rule:** a player who aims well at what their screen shows must hit, while both ships move. Lag must not make a good shot miss. Lag must not make a shot miss on the screen and then count. This rule comes before cost, and before the number of players.
+
+So every machine shows the same moment of the game, and each player's own machine decides whether their bolt hits. The host checks each hit, and keeps the damage and the scores.
 
 ## Tasks
 
-- [ ] Split the game from the screens: one part steps the game, and another part draws each player's view
-- [ ] Number each step of the game, and name each player by their machine and their seat on it
+- [x] Split the game from what the players see
+- [ ] Step a ship from a saved state and a command, with no drawing
+- [ ] Number each step of the game, and keep a quarter second of commands and ship states
+- [ ] Check a bolt against only the nearest copy of each body, and test that the hits stay the same
 - [ ] Add a lag tool for tests: it delays, shakes, and drops the messages between machines
-- [ ] Fly two machines on a LAN: one hosts, one joins, and both see the ships and the bolts
-- [ ] Predict your own ship on your own machine, and correct it when the host's answer comes
-- [ ] Show your own bolts at once, and let the host make up for your lag when it decides hits
+- [ ] Run a host and a joiner in one Godot, without a window, with the lag tool between them
+- [ ] Give every machine the host's clock, so that every machine shows the same step at the same moment
+- [ ] Send each player's commands to every machine, with the last few commands again in each message
+- [ ] Run the host's game a few steps behind now, and send a picture of each step
+- [ ] Draw every ship at now on every machine, from the newest picture and the commands, and blend the corrections
+- [ ] Add the thrust delay
+- [ ] Fly bolts on every machine, and move each new bolt forward to now
+- [ ] Decide hits on the shooter's machine, and check each hit in the host's game
+- [ ] Build the shooting test: one bot leads its shots, one bot dodges, with and without lag
+- [ ] Pass the shooting test at 100 ms and at 150 ms of lag
+- [ ] Fly two machines on a LAN with added lag, and choose the thrust delay by feel
 - [ ] Send the rest of the game: ribbons, drones, bursts, hue walls, the black hole, and the wormhole
-- [ ] Play split screen on each machine, with up to 8 ships in the game
+- [ ] Predict your own ship against ribbons and hue walls
+- [ ] Fly bots online, as players that sit at the host's machine
+- [ ] Fly 3 and 4 machines, with the host passing commands between joiners
 - [ ] Make the menu, the settings, the scores, and the pause work across machines
 - [ ] Add Host and Join to the start screen, with the start screen rework of milestone 11
 - [ ] Join over the internet by address, with UPnP to open the host's port
 - [ ] Handle players who leave, lose their connection, or join during play
 - [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays
-- [ ] Measure the traffic, and the frame rate of a Steam Deck that hosts 8 ships
+- [ ] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
 - [ ] Play it over the internet, and tune it
 
 ## How it works
 
-### The host
+### Words
 
-- One player's machine hosts the game. It runs the whole game, as one machine does today: the pilots, the ships, the bolts, the ribbons, the drones, the bots, and the black hole.
-- The other machines join the host. Each one sends its players' commands to the host, and shows what the host sends back.
-- The host decides every hit, every kill, and every score. So two machines never disagree about who won.
-- The project runs no servers, so online play costs nothing to run. A free game can not pay for servers that grow with its players.
+- **Machine:** a computer or a Steam Deck that runs the game.
+- **Host:** the machine that holds the true game. A **joiner** is a machine that joins the host.
+- **Step:** the game moves 60 times a second. Each move is a step of 16.7 ms, and each step has a number.
+- **Lag:** the time for a message to reach another machine, and for the answer to come back. A lag of 100 ms is 50 ms each way.
+- **Command:** what a pilot asks of a ship in one step: thrust, turn, fire, afterburner, and colour.
+- **Now:** the step that every screen shows at this moment.
+- **The host's game:** the true game. It decides damage, kills, and scores.
+- **Picture:** what the host sends about one step of the host's game.
+- **Hit ball:** the ball around a ship that a bolt must touch. Its radius is 2 m.
+
+### Why the first plan missed
+
+This plan replaces the first plan for online play, because the first plan broke the first rule.
+
+- The first plan drew other ships 100 ms in the past, to make them move smoothly. Half the lag came on top of that.
+- The host checked each bolt against the true ship, not against the ship on the shooter's screen.
+- At a lag of 100 ms, the shooter saw the target where it was 150 ms before. A ship at 45 m/s moves 6.75 m in that time.
+- The hit ball is 2 m. So a perfect shot at the ship on the screen passed 6.75 m behind the true ship.
+- With the afterburner, at 90 m/s, the gap was 13.5 m.
+
+### The numbers
+
+The table shows each design at a lag of 50, 100, and 150 ms. The hit rates are a share of the hit rate with no lag. They come from a model of 8000 shots for each case.
+
+| Design | The screen draws the target wrong by | Hits on a steady target | Hits on a dodging target | The cost |
+|---|---|---|---|---|
+| The first plan | 5.6 / 6.8 / 7.9 m | 32 / 25 / 20 % | 44 / 36 / 30 % | Most good shots miss. |
+| The host rewinds the target | 5.3 / 7.5 / 9.8 m, and the host allows for it | About 100 % | About 100 % | The target sees each bolt that counts pass 5 to 10 m behind it. |
+| Draw the target ahead from its speed, and let the host decide | 0.25 / 0.6 / 1.1 m | 93 / 85 / 73 % | 90 / 78 / 65 % | 5 to 29 % of the hits on the shooter's screen do not count. |
+| This plan, with no thrust delay | At most 0.2 / 0.33 / 0.7 m | 99.5 / 98.8 / 97.0 % | 99.0 / 94.5 / 86.1 % | A bolt that counts passes at most 1 m outside the target's hit ball. |
+| This plan, with thrust 2 steps late | At most 0.03 / 0.1 / 0.33 m | 99.9 / 99.8 / 98.8 % | 99.7 / 99.0 / 94.5 % | The same, and thrust acts 33 ms late. |
+
+- The first two rows are for a target at 45 m/s. With the afterburner, at 90 m/s, the gaps double.
+- The third row is for a target that speeds up at full thrust.
+- The last two rows give the worst case: the pilot reverses full thrust at the worst moment.
+- With the afterburner, the worst case at 150 ms is 1.14 m with no thrust delay, and 0.54 m with it.
+- A target that uses the afterburner half of the time is hit at 99.8 % or more, with the thrust delay, at each lag.
+- The model is a calculation, not a measurement. The shooting test measures the same numbers in the game.
+
+### One shared now
+
+- Every machine keeps the host's clock. So every machine shows the same step at the same moment. That step is now.
+- Each machine sends its player's command for each step to every other machine at once.
+- The host's game runs a few steps behind now. So it has each command before it needs it.
+- Every machine draws every ship at now. It starts from the newest picture, and steps each ship forward with the commands it has.
+- For the last few steps of another ship, the commands are still on their way. The machine uses that ship's last command again.
+- A ship is fast, but it changes its speed slowly. So its last command is almost right for a few steps.
+
+This is why the error is centimetres, not metres:
+
+- The first plan was wrong by the ship's speed times the delay: 45 m/s × 0.15 s is 6.75 m.
+- This plan is wrong only by what a change of thrust does in the guessed steps.
+- A pilot who reverses full thrust changes the push by 120 m/s each second. In 4 steps, that moves the ship 0.33 m.
+- A guess from the ship's speed alone is not enough. A ship that thrusts is not where its speed says, so that guess is 0.6 m wrong at 100 ms.
+
+### The host's game
+
+- The host's game is the true game: the ships, the bolts, the ribbons, the drones, the damage, the kills, and the scores.
+- It runs behind now by half of the largest lag, plus 2 steps. At a lag of 50, 100, or 150 ms, that is 4, 5, or 7 steps.
+- So each player's command is there before the host's game needs it. The 2 extra steps cover a late or lost message.
+- When a command is still missing, the host's game uses that player's last command again.
+- The host's game steps each step once, and never goes back. So it does not save and restore the bolts, the ribbons, or the drones.
+- Each step, the host sends a picture of that step to every joiner.
+- The host's player gets no head start. The host's machine draws now from the host's game, as a joiner's machine does.
+- The project runs no servers, so online play costs nothing to run.
 - When the host quits, the game ends for everyone. A new host does not take over.
 
-### The first step: two machines on a LAN
+### Commands
 
-The first step proves the approach before the rest is built.
-
-- Two machines on one LAN, with one player on each.
-- One machine starts with `host` on the command line. The other starts with `join=ADDRESS`.
-- The noodle level, with no drones and no bots.
-- Both players see both ships move and fire. The host decides the hits.
-- The lag tool adds 100 ms each way, so that the step tests a real internet connection, not only a LAN.
-
-The step succeeds when your own ship feels the same as it does alone, and other ships move smoothly.
-
-### Commands and steps
-
-- The game steps 60 times a second, on every machine. Each step has a number.
-- Each pilot already turns its input into a ship command each step. Online, a player's machine sends that command to the host, with its step number.
-- Each message also carries the last few commands again, so that one lost message loses no command.
-- On the host, a player on another machine is one more pilot. Its command is the one that came from their machine for that step. If none came, the host uses the last command again.
-- Bots run only on the host. Their commands do not travel.
-
-### What the host sends
-
-- 30 times a second, the host sends each machine a picture of the game, with the step number.
-- For each ship: its place, its facing, its speed, its fall speed, its turn, its colour, its health, its power, its shield, and whether it is alive, burns its afterburner, or is mirrored.
-- For each drone: its place, its colour, and its health.
-- New points of each ribbon, as the ship lays them.
-- Events, as they happen: a bolt fires, a ship or drone is hit, a ship is destroyed, a drone bursts, and a ship comes back.
-- Scores and settings, when they change.
-- The host also sends the last step of each player's command that it has used. A machine needs this to correct its own ship.
-
-With 8 ships and 30 drones, a picture is about 1 KB. At 30 a second, each machine gets about 30 KB a second. A host with 7 other machines sends about 2 Mbit a second. A home connection can send this. Packed numbers can make it smaller if the tests show a need.
+- Each step, each machine reads its player's command, and sends it with the step number.
+- A joiner sends to the host. The host passes the command on to the other joiners at once.
+- Each message also carries the commands of the last few steps again. So one lost message loses no command.
+- Each joiner measures its lag, and sets its clock to the host's clock. It keeps the clock right with small changes of speed, not with jumps.
 
 ### Your own ship
 
-- Your own machine moves your own ship at once, from your own commands. It does not wait for the host. So your ship feels the same online as it does alone.
-- Your machine keeps the commands that the host has not used yet.
-- When a picture comes, your machine puts your ship where the host says, and steps it again with each command that the host has not used yet. Most of the time, the ship ends where it already was, and you see nothing.
-- When they differ, as after a bump with another ship, your machine eases your ship to the right place over a few frames, so that it does not jump.
-- The ship's physics, gravity, and the wormhole depend only on the ship and its commands. So the prediction is right most of the time, in the black hole level too.
+- Your machine moves your own ship at once, from your own commands. So it turns and fires online as it does alone.
+- Your machine knows every command of your own ship. So it draws your ship where the host's game puts it.
+- Only something that your machine did not know can change that: a hit, a crash into another ship's ribbon, or a bump from a drone.
+- Then your machine eases your ship to the right place over a few frames.
+- The ship's physics, gravity, and the wormhole depend only on the ship and its commands. So this works in the black hole level too.
 
 ### Other ships
 
-- Your machine shows other ships 100 ms in the past, between the last two pictures from the host. So they move smoothly, even when a message is late.
-- This blend goes the short way across the edges of looping space, as hits and distances do now.
+- At a lag of 100 ms, a command takes 50 ms to arrive. That is 3 steps, and 1 more when it just misses a frame.
+- So your machine guesses 3, 4, or 6 steps of another ship's commands, at a lag of 50, 100, or 150 ms.
+- When a true command arrives and differs from the guess, your machine steps the ship again from the newest picture.
+- Then the ship on your screen moves by at most the error in the table. Your machine blends that move over 0.1 s, so the ship does not twitch.
+- The blend goes the short way across the edges of looping space, as hits and distances do now.
 - When a ship comes back, or passes through the wormhole, it jumps. It does not blend.
 
-### Bolts and hits
+### Thrust delay
 
-- When you fire, your machine shows your bolt at once, and plays its sound. The host fires its own bolt, which decides the hit.
-- Your bolt and the host's bolt fly the same way, and bend the same way near the black hole, because both start from the same place. A bolt that you see miss can still hit, and the other way round, when lag is high.
-- The host moves your bolt forward by your lag, up to 150 ms, before it flies. So the bolt is where you saw it, not behind your ship.
-- The host does not move ships back in time to check hits. Bolts are slow enough that players lead their shots, so the gain is small, and it is costly to build.
-- Hit bars, damage, and kills on your screen come only from the host's events.
+- Your thrust and your afterburner act 2 steps after you ask for them. That is 33 ms.
+- Your machine sends them at once. So every other machine knows them 2 steps sooner, and guesses 2 steps fewer.
+- Your turns and your fire act at once, so your aim never waits.
+- A turn that another machine does not know yet moves your ship by about 1 cm at most on its screen.
+- A ship takes 0.75 s to reach its top speed, so 33 ms more is hard to feel. The prototype tests this with real players.
+- The delay is the same for every player, and the host's player has it too. Offline, there is no thrust delay.
+
+### Bolts
+
+- A bolt flies straight at 160 m/s, and only the black hole bends it. So its path depends only on where it starts.
+- So every machine flies each bolt by itself, and no machine steps a bolt again.
+- Your own bolt starts at once, at your muzzle, with its sound.
+- Another ship's bolt starts on your machine when its fire command arrives. Your machine starts it where that ship fired, and moves it forward to now.
+- So a bolt is at the same place on every screen at the same moment.
+- You first see another ship's bolt about 8, 11, or 16 m from its muzzle, at a lag of 50, 100, or 150 ms. A flash at the muzzle shows where it came from.
+- The host's game says where each bolt starts. A machine that started the bolt somewhere else moves it.
+
+### Hits
+
+- Your machine decides whether your own bolt hits. It checks the bolt against each ship as your screen draws it.
+- When your bolt hits, your machine shows the sparks at once. It tells the host which bolt hit which ship, at which step.
+- The host's game checks the hit when it reaches that step. The message is there by then, because the host's game runs behind now.
+- The check asks three things. Is the bolt real and still in flight? Is the ship alive? Does the bolt pass within 1 m of the ship's true hit ball?
+- If so, the host's game deals the damage, with the ship's true shield and colour. Every machine shows the result.
+- If not, the ship takes no damage, and the bolt ends.
+- The host's game never looks by itself for a hit of a player's bolt on a ship. So a bolt that misses on your screen never counts.
+- Every machine stops a bolt where it meets a ship on its own screen.
+- Hits on drones work the same way.
+- The host's game decides by itself what a bolt does at a ribbon or a hue wall. They do not move, so every machine draws them at the same place.
+- The host keeps a quarter second of ship places. So it can check a hit that arrives late.
+- Damage, kills, and scores on your screen come only from the host's game. They show 0.1 to 0.2 s after the sparks.
+
+### What the target sees
+
+- Your own ship is exact on your own screen.
+- A bolt that counts touches your hit ball on your screen, or passes at most 1 m outside it.
+- In the model, at 150 ms with no thrust delay, 4 of 1000 bolts that count pass more than 0.25 m outside. The furthest is 0.84 m.
+- With the thrust delay, 1 of 1000 does, and the furthest is 0.39 m.
+- You see a bolt that comes at you 3 to 6 steps after its shooter fires it. At a lag of 100 ms, that is 67 ms.
+- Your damage shows 0.1 to 0.2 s after the bolt reaches you.
+
+### Limits
+
+- **Lag:** the design is built for a lag of up to 150 ms, and it holds to about 200 ms.
+- Above 200 ms, a pilot who reverses thrust can move their ship more than 1 m on another screen. Then the host refuses some hits on that ship.
+- The host's game runs at most 8 steps behind now. A joiner with more than 200 ms of lag has their own ship corrected often.
+- **Players:** online, each machine has one player. The game has up to 4 ships, bots included.
+- **Two machines** are the first aim, and the most exact.
+- **Three and four machines:** two joiners see each other by way of the host, so their lags add. Two joiners at 75 ms each see each other as two machines at 150 ms do.
+- So the player with the best connection hosts.
+- On one machine alone, split screen stays as it is, with up to 4 players.
+- The idea on the Later list, where a beaten player gets some say over the winner's controls, still fits. Every machine mixes the two players' commands in the same way.
 
 ### The rest of the game
 
-- **Ribbons:** the host sends each new point. Your own ribbon starts at once from your own ship, and the host's points replace it.
-- **Drones:** the host moves them. Your machine blends them, as it blends other ships.
-- **Bursts and sparks:** the host sends the event. Each machine throws its own shards and sparks, because they are only for the picture.
-- **Random places:** only the host picks them, for drones and for ships that come back. So the game does not need to be the same on every machine.
-- **The black hole:** each machine draws the hole's bent light for its own players from the ships it shows. The hole has no state to send.
-- **The wormhole:** a ship's mirror flag travels with the ship. Your machine flips your picture and your controls when your own ship passes through, at once.
+- **Ribbons:** the host's game lays them, and sends each new point. Your machine also draws the newest part from the ship that it shows.
+- **Drones:** the host's game moves them. A drone has no pilot, so every machine steps it to now from the newest picture.
+- **Bots:** a bot is a player that sits at the host's machine. The host's machine reads the bot's command at now, and sends it as a player's command.
+- **Bursts and sparks:** the host sends the event. Each machine throws its own sparks, because they are only for the picture.
+- **Shards:** the host sends the shards of a drone that bursts, because they do damage. The host's game decides what they hit.
+- **Random places:** only the host's game picks them, for drones and for ships that come back.
+- **The black hole:** each machine draws the hole's bent light for its own player. The hole has no state to send.
+- **The wormhole:** a ship's mirror flag travels with the ship. Your machine flips your picture and your controls at once, when your own ship passes through.
 - **Sounds:** each machine plays sounds from the events and the ships that it shows.
-
-### Players on each machine
-
-- Each machine can have up to 4 players in split screen, as today. Each player keeps their own seat: controller, colour, layout, and handicap.
-- A player is named by their machine and their seat on that machine.
-- The game holds up to 8 ships, bots included. The start places, today for 4 players, grow to 8.
-- Each machine draws views only for its own players. Other machines' players are other ships.
-- Six colours are not enough for 8 players. See the open questions.
-- The idea on the Later list, where a beaten player gets some say over the winner's controls, fits this design. The host mixes two players' commands into one command for one ship.
 
 ### Settings and the pause
 
@@ -122,10 +217,10 @@ With 8 ships and 30 drones, a picture is about 1 KB. At 30 a second, each machin
 
 ### Host, join, and the start screen
 
-- The start screen of milestone 11 gets two more choices: Host and Join.
+- The start screen of [Game setup](./11-game-setup.md "game-setup") gets two more choices: Host and Join.
 - Host opens the game to other machines. The start screen shows every player who has joined, from every machine, in the same panels.
 - Join finds a game on the LAN, takes an address, or, on Steam, opens the friends list.
-- A machine can join during play. Its players come in as players do when they press A.
+- A machine can join during play. Its player comes in as a player does when they press A.
 
 ### Finding each other
 
@@ -139,40 +234,194 @@ With 8 ships and 30 drones, a picture is about 1 KB. At 30 a second, each machin
 - The game uses Godot's own network layer, ENet, for LAN and address play. Steam play uses the same game code, with Steam's network layer under it.
 - So the game code does not change with the way the players found each other.
 
+### The prototype
+
+The prototype is the first 16 tasks. It proves the first rule before the rest is built.
+
+- Two machines, with one player on each, fly in the noodle level. There are no drones, bots, ribbons, menus, or start screen.
+- One machine starts with `host` on the command line. The other starts with `join=ADDRESS`.
+- `lag=100` adds 100 ms of lag: 50 ms each way. `shake=10` changes each delay by up to 10 ms. `lost=1` drops 1 message in 100.
+- `thrust-delay=2` sets the thrust delay in steps, from 0 to 3.
+- The lag tool is part of the game. So two windows on one machine can test lag, and so can two machines on a LAN.
+
+The prototype succeeds when the shooting test passes, and when two players with `lag=150` see their good shots hit.
+
+### The shooting test
+
+- The test runs a host and a joiner in one Godot, without a window, with the lag tool between them.
+- The test moves the clock itself. So it runs faster than real time, and it gives the same result each time.
+- One ship has a bot that leads its shots at the ship that its machine draws.
+- The other ship has a bot that dodges: it picks a new thrust every 0.2 to 0.6 s.
+- The test fires at least 2000 bolts for each case, from 20 to 120 m away.
+- It runs with no lag, and then at 50, 100, and 150 ms of lag. Each run with lag has 10 ms of shake, and 1 lost message in 100.
+
+The test passes when all of these are true:
+
+| Measure | Pass |
+|---|---|
+| Hits that count, as a share of the hits with no lag | At least 95 % at 100 ms, and at least 90 % at 150 ms |
+| Hits on the shooter's screen that do not count | At most 1 % at 100 ms, and at most 2 % at 150 ms |
+| Hits that count, but miss on the shooter's screen | None |
+| Hits that count, but pass more than 1 m outside the hit ball on the target's machine | None |
+| Two ships circle 18 m apart for a full lap: each machine draws the other ship near its true place | Within 0.1 m at 150 ms |
+| Your own ship, with no hit and no crash | No correction over 1 cm |
+| The time to draw 4 ships at now | Under 1 ms a frame on a Steam Deck |
+
+The circling test also saves a picture of each machine's view, with Godot's own screenshots.
+
+### Cost
+
+- **Traffic:** the host sends 60 pictures a second. A picture of 4 ships is about 300 bytes. With the other players' commands, each joiner gets about 25 KB a second.
+- A host with 3 joiners sends about 0.6 Mbit a second, and a joiner sends about 4 KB a second. A home connection can do this.
+- **Work for ships:** one step of one ship takes 13.5 µs on an Apple M1. To draw 4 ships at now, over 12 steps, takes 0.33 ms a frame.
+- No machine steps bolts, ribbons, or drones again. So the work stays small in GDScript.
+- **Work for hits:** today a bolt checks 27 copies of each body in looping space. One check of a bolt against 4 ships takes 59 to 75 µs.
+- A check against only the nearest copy takes 10 µs, and finds the same hits. It helps the game offline too.
+- The host's machine flies each bolt twice: once in the host's game, and once at now for its own screen.
+- The Steam Deck is not measured yet. The estimate is half the speed of the M1.
+
+### Libraries
+
+| Library | What it gives | Licence | State | In this plan |
+|---|---|---|---|---|
+| Godot's network layer: ENet, `MultiplayerPeer`, and UPnP | It carries messages between machines. | MIT, with Godot | Part of Godot 4.8 | Use it. It carries the game's own messages. |
+| Godot's `MultiplayerSynchronizer` and `MultiplayerSpawner` | They copy node properties to other machines. | MIT, with Godot | Part of Godot 4.8 | Do not use them. They have no step numbers and no prediction, and bolts and ribbons are lists, not nodes. |
+| netfox | A shared clock, rollback and prediction for nodes, an input delay, and a weapon helper | MIT | Active. Godot 4. About 1200 stars. Its page lists 5 games on Steam. | Study it. Do not build on it. See below. |
+| noray | A server that helps two machines reach each other, and relays for them when they can not | MIT | Small. Someone must run the server. | Use it only if the game gets join codes. |
+| GodotSteam, with its `MultiplayerPeer` | Steam lobbies, friends, invites, and relays | MIT. The Steamworks SDK under it is closed. | Active. Godot 4. Its last change is from November 2026. | Use it for Steam play, after the prototype. |
+| steam-multiplayer-peer | Steam's network layer alone | MIT | Its author paused it, and points to GodotSteam. | Do not use it. |
+| Godot Rollback Netcode, with SG Physics 2D | True rollback between equal machines, with exact maths | MIT | The exact maths is for 2D only. | Do not use it. This game is 3D, and this plan needs no exact maths. |
+| GGPO and GGRS, through GDExtension | True rollback, in C++ or in Rust | MIT. GGRS: MIT or Apache 2.0. | Both need native code that the game compiles. | Do not use them. They need a game that is exactly the same on every machine. |
+
+- Every library here suits an open-source game. The game's licence already allows a build with the Steamworks SDK: see [Licensing](../../LICENSING.md "licensing").
+- **netfox is the nearest library to this plan.** Its clock gives every machine the same step. It can step another player's node ahead with a guessed input. It has an input delay.
+- The weapon helper in netfox starts a projectile at once on the shooter's machine, and lets the host check its start. It has no rule for hits, so the game builds the hit rule of this plan in any case.
+- The host in netfox steps back, and steps the game again, when a late input arrives. The host in this plan never steps back.
+- The clock in netfox is an autoload, so one Godot holds one machine. The shooting test needs a host and a joiner in one Godot.
+- The game needs only a small part of netfox: the clock, and the repeated commands. netfox is MIT, so the game can take ideas and code from it, with its notice.
+
+### Language
+
+- The game stays in GDScript. It needs no C#, no C++, and no Rust.
+- The host's game is the truth, and its pictures correct every machine at each step. So the machines do not need to compute exactly the same numbers.
+- Only ships are stepped again, and that takes 0.33 ms a frame. So GDScript is fast enough.
+- True rollback is the design that needs native code. It needs exact maths on every CPU, and it steps the whole game again many times a frame. This plan does not use it.
+- C# also stops the web build: see [Why Godot](../engine-choice.md "engine-choice").
+- GodotSteam is native code, but it comes built. The game does not compile it.
+
+### Risks
+
+- **The numbers come from a model, not from the game.** The shooting test comes before most of the work. If it fails, the work stops there, and the plan changes.
+- **This exact mix is new.** Other games prove each part, but no game that we found mixes them with flying bolts.
+- **The thrust delay can feel wrong.** With no delay the plan still works, but a dodging target at 150 ms is hit at 86 % of the offline rate.
+- **Other ships can twitch when their pilot changes thrust.** olmod's players see this in Overload. Here the move is at most 0.33 m at 100 ms, and 0.1 m with the thrust delay.
+- **Three and four machines add their lags.** Two joiners at 100 ms each hit a dodging target at 90 % of the offline rate.
+- **Wi-Fi delays and drops messages in bursts.** The 2 extra steps cover one lost message. A longer gap moves a ship on other screens, and corrects the player's own ship.
+- **The Steam Deck is not measured.** The work is small on an M1, but the host's machine flies each bolt twice.
+- **A changed game can cheat.** A joiner can claim hits up to 1 m outside the hit ball, and a host can do anything. This is fair enough among friends.
+- **Different CPUs can compute slightly different numbers.** The host's pictures correct each machine at each step, so the differences stay tiny. The 1 m of the hit check covers them.
+- **Damage shows after the sparks.** A hit that the host refuses shows sparks and no damage. The shooting test limits how often this happens.
+
 ### Tests
 
-- The lag tool runs on any machine. It adds a delay, a shake to the delay, and lost messages. So every test can run as if over the internet.
-- An automatic test starts a host and a client in one Godot, without a window. It flies scripted commands, and checks that the client's ships end where the host's ships are.
+- The lag tool adds a delay, a shake to the delay, and lost messages. So every test can run as if over the internet.
+- The parts that send, predict, and check are plain classes. They take the time and the messages as input, so a test runs them without a window and without a clock.
+- A test steps a ship from a saved state with the same commands as the game. The ship must end where the game's ship ends.
+- A test checks bolts against the nearest copy of each body, and against all 27 copies. The hits must be the same.
+- A test flies scripted commands through a host and a joiner, with lag, shake, and lost messages. Each machine's own ship must match the host's game.
+- The shooting test and the circling test measure the first rule. See the shooting test above.
 - The play tests use two machines. One of them is a Steam Deck.
 
 <details>
 <summary>Why these choices</summary>
 
-**One player hosts, not a server.** A server costs money each month, and more as players come. The game is free, so it can not pay for that. A host costs nothing. Its drawback is that the host's player has no lag, and the others do. That is fair enough among friends. A server can come later from the same code: the host's code runs without a window. Anyone can run one, at their own cost.
+**The shooter's machine decides the hit.** Then a hit is what the shooter sees, and a bolt that misses on the screen can not count. The host still checks each hit against the true ship, so a changed game gains at most 1 m. Battlefield 3 decides hits on the shooter's machine for the same reason: its bullets fly for a time, and a check in the past for each bullet costs too much.
 
-**The host decides, not every machine.** The other choice is rollback: every machine runs the whole game from every player's commands, and steps back when a late command comes. Rollback needs a game that runs exactly the same on every machine. This game does not: it uses random numbers, and Godot's maths can differ a little between machines. Rollback also steps the whole game again, several steps at a time. With ribbons, bolts, and 30 drones, that is too much work for a Steam Deck in GDScript. Rollback suits fighting games with 2 players. A shooter with 8 ships suits a host.
+**The host does not rewind the target.** Rewind gives the shooter every hit, but the target pays. Each bolt that counts passes 5 to 10 m behind their ship on their own screen, and 10 to 20 m with the afterburner. Two ships that circle 18 m apart see each other 16 to 28 degrees from the true direction. Rewind suits instant shots. Half-Life uses it for instant shots, and not for projectiles.
 
-**Predict only your own ship.** Your own ship is what you feel. Other ships, a few steps late, look smooth and feel right. To predict one ship costs little.
+**Joiners do not run ahead of the host.** In the usual design, the host's player sees the true game, and each joiner guesses the whole lag. In the model, a joiner then hits a dodging target at 79 % of the offline rate at 100 ms, and the host's player at 100 %. One shared now halves the guess, and makes it the same for both players.
 
-**No moving back in time for hits.** Games with instant shots need it, because the shot hits where you point. Here bolts fly for up to 2 seconds, and players aim ahead of a ship. The host moves only your bolt forward by your lag. This is simple, and it gets most of the gain.
+**The host's game runs behind now.** So each command is there before the host's game needs it, and the host's game never steps back. A host that steps back must save and restore the bolts, the ribbons, and the drones. The cost is that damage shows 0.1 to 0.2 s after the sparks.
+
+**Not true rollback.** In true rollback, no machine holds the truth. Every machine runs the whole game from the commands, so every machine must compute exactly the same numbers. The GGPO guide says: "The game simulation must be fully deterministic." Godot's maths can differ between a Mac and a Steam Deck, and the game uses random numbers. True rollback also steps the whole game again each frame, with its bolts and ribbons. This plan takes the good part of rollback: every machine gets every command, and guesses the late ones. The host's game stays the truth, so small differences never grow.
+
+**Only thrust waits.** Fighting games delay every input by a few frames, to shrink the guess. Here only thrust moves the hit ball. So only thrust waits, and aim stays sharp.
+
+**One player on each machine.** The first rule is hard enough with one view on each machine, and 2 to 4 ships are enough for the first version. Split screen on a machine that plays online can come later, with the same messages.
+
+**One player hosts, not a server.** A server costs money each month, and more as players come. The game is free, so it can not pay for that. A host costs nothing. In this plan the host's player gets no head start. A server can come later from the same code, because the host's game runs without a window.
 
 **No pause online.** The pause rule lets half the players stop the game. Online, a player on one machine would stop a game for players on another, who do not see their menu. That feels broken. On one machine, the players sit together, so the rule works.
 
-**ENet first, then Steam.** ENet comes with Godot, and works on a LAN with no account. So the first step needs nothing else. Steam comes later, through the GodotSteam add-on. Its lobbies, friends, and relays solve the hard part of the internet: routers that block a host. Its relays cost the project nothing.
+**ENet first, then Steam.** ENet comes with Godot, and works on a LAN with no account. So the prototype needs nothing else. Steam comes later, through the GodotSteam add-on. Its lobbies, friends, and relays solve the hard part of the internet: routers that block a host. Its relays cost the project nothing.
 
 **Not WebRTC.** WebRTC needs a server to start each connection, and a relay server for players whose routers block it. Both cost money. It is right only if the game comes to the web. See the open questions.
 
-**Our own messages, not Godot's synchronizer nodes.** Godot can copy node properties across the network by itself. But this game keeps its bolts and ribbons in plain lists, not in nodes, and it needs step numbers for prediction. So the game sends its own picture of the game. Add-ons such as netfox do prediction, but they expect their own step loop and node layout. The game needs only a small part of that.
+**Our own messages, not Godot's synchronizer nodes.** Godot can copy node properties across the network by itself. But this game keeps its bolts and ribbons in plain lists, not in nodes, and it needs step numbers for every message. So the game sends its own commands, pictures, and events.
 
 </details>
 
+<details>
+<summary>How other games do it</summary>
+
+- **Half-Life and Source.** Other players are drawn 100 ms in the past. For instant shots, the server moves the targets back in time. For projectiles it does not: "we simply don't lag compensate projectile objects". The cost of rewind is the player who is "shot around a corner". The same paper says that QuakeWorld guessed ahead by at most 100 ms. Sources: [Bernier, 2001](https://developer.valvesoftware.com/wiki/Latency_Compensating_Methods_in_Client/Server_In-game_Protocol_Design_and_Optimization), [a copy of it](https://www.gamedevs.org/uploads/latency-compensation-in-client-server-protocols.pdf), and [Gambetta's account of lag compensation](https://www.gabrielgambetta.com/lag-compensation.html).
+- **MechWarrior Online.** The server decides hits. It starts a projectile ahead by the shooter's lag, and checks the skipped part against the target's past places. Its maker says that this works because mechs turn slowly. Source: [Teymory, 2016](https://www.gamedeveloper.com/programming/why-making-multiplayer-games-is-hard-lag-compensating-weapons-in-mechwarrior-online).
+- **Battlefield 3.** Its bullets fly for up to 1.5 s. So "the client does the hit detection, not the server", and the server does "a basic plausibility check". Source: [Ronacher, 2011](https://kotaku.com/networking-how-a-shooter-shoots-5869564).
+- **Descent 1 and 2.** The machines are equals. Each machine sends its ship's place and its shots, and flies its own copy of every shot. The machine of the ship that is hit decides the hit. Nothing corrects for lag. Source: [the DXX-Rebirth code](https://github.com/dxx-rebirth/dxx-rebirth).
+- **Overload, with olmod.** Overload is the nearest game to this one, and olmod is an add-on that its players made. It draws enemy ships ahead by the player's lag, "at the expense of ships jumping around when ships change direction". Its "sniper packets" let the server fire each shot where the shooter's machine says. Source: [olmod](https://github.com/overload-development-community/olmod).
+- **Rocket League.** A player's machine draws the ball and the other cars ahead, at the time when its own input reaches the server. "The server never re-simulates", and it "will repeat the last known inputs" when an input is late. Sources: [Cone, GDC 2018](https://www.gdcvault.com/play/1024972/), and [his answer to a player](https://devtrackers.gg/rocket-league/p/bb42f194-rocket-league-netcode-question-is-your-local-client-constantly-extrapolating-the-ball-other-players).
+- **Fighting games, with GGPO.** Every machine runs the whole game from every input, and steps back when a late input arrives. "The game simulation must be fully deterministic." Source: [the GGPO guide](https://github.com/pond3r/ggpo/blob/master/doc/DeveloperGuide.md).
+- **Guesses ahead.** A simple guess ahead "works well for short time periods (50-250ms or so)", for things that move in mostly straight lines, such as spaceships. It breaks when things collide. Source: [Fiedler, Snapshot Interpolation](https://gafferongames.com/post/snapshot_interpolation/).
+- **Exact maths.** Floating point gives the same result only from the same compiler on the same kind of CPU. Sources: [Fiedler, Floating Point Determinism](https://gafferongames.com/post/floating_point_determinism/), and [SG Physics 2D](https://gitlab.com/snopek-games/sg-physics-2d).
+- **Godot libraries.** Sources: [Godot's multiplayer](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html), [netfox](https://github.com/foxssake/netfox) and [its guides](https://foxssake.github.io/netfox/), [noray](https://github.com/foxssake/noray), [GodotSteam](https://codeberg.org/godotsteam/godotsteam), [steam-multiplayer-peer](https://github.com/expressobits/steam-multiplayer-peer), [Godot Rollback Netcode](https://gitlab.com/snopek-games/godot-rollback-netcode), [GGPO](https://github.com/pond3r/ggpo), and [GGRS](https://github.com/gschup/ggrs).
+
+This plan mixes parts that these games prove:
+
+- From Rocket League and olmod: draw every ship at one moment, ahead of the last word from the host.
+- From rollback: give every machine every command, and use the last command again for the late ones.
+- From Battlefield 3: the shooter's machine says what it hit, and the host checks it.
+
+</details>
+
+<details>
+<summary>How the numbers are worked out</summary>
+
+- A small program flies one target with the game's own rule for speed. The speed moves toward the speed that the pilot asks for, by 60 m/s each second.
+- The afterburner asks for 90 m/s, and changes the speed by 135 m/s each second.
+- A shooter with perfect aim leads the target that its screen draws. It fires one bolt at 160 m/s, from 20 to 120 m away.
+- The program asks three things. Does the bolt hit on the shooter's screen? Does the hit count? Where does the bolt pass on the target's screen?
+- It runs 8000 shots for each design, each lag, and each kind of target.
+- A steady target picks a new thrust every 0.5 to 1.5 s. A dodging target picks one every 0.2 to 0.6 s. A third target uses the afterburner half of the time.
+- With no lag, the shooter hits the steady target with 45 % of the shots, the dodging target with 40 %, and the third target with 34 %. The target changes course while the bolt flies, so perfect aim also misses.
+- The table gives each hit rate as a share of those rates.
+- The worst error of this plan is worked out by hand. A pilot who reverses full thrust changes the push by 120 m/s each second.
+- Over n guessed steps of 1/60 s, that moves the ship 120 × n × (n + 1) / 2 / 3600 m.
+- A machine guesses 3, 4, or 6 steps at a lag of 50, 100, or 150 ms. With the thrust delay, it guesses 1, 2, or 4 steps of thrust.
+- With the afterburner, the worst change of push is 195 m/s each second.
+- The model blends each correction over 0.1 s, as the plan does.
+- The model has no lost messages and no shake. It fires single bolts, not streams. The shooting test measures the game with all of these.
+- The times in the Cost section are from Godot 4.8 on an Apple M1, without a window.
+
+</details>
+
+## Later
+
+- [>] Direct links between joiners, so that their lags do not add
+- [>] Split screen on a machine that plays online
+- [>] More than 4 ships online
+- [>] Draw another ship's bolt from its muzzle, and let it catch up with its true place
+
 ## Open questions
 
+- How long is the thrust delay? This plan starts at 2 steps. The prototype lets you feel 0 to 3 steps.
+- How far does the host favour the shooter? This plan allows 1 m outside the hit ball. A smaller number refuses more good shots at high lag.
+- What is the highest lag that a game allows? This plan is built for 150 ms, and holds to about 200 ms. Does the host refuse a joiner above that, or warn them?
+- Is one player on each machine enough online, with up to 4 ships?
+- Do bots fly online in the first version? In this plan they come after the prototype.
+- Do joiners connect to each other directly when 3 or 4 machines play? It halves the lag between two joiners. Steam's relays allow it, but ENet needs an open port on each machine.
 - Is Steam the main way to play online? If so, the game needs a Steam page first, and Steam asks a one-time fee.
 - Do players without Steam need a join code? That needs a small server, which costs a little each month. Or is a LAN and an address enough for them?
-- How many ships can a game have? This plan says 8. Six colours are not enough for 8 players: more colours, or teams?
 - Does the game pause online at all? This plan says no. Another choice: only the host can pause, for everyone.
 - Who can change the settings online: only the host, or any player, as on one machine?
 - Does the game come to the web, or to the iPad, with players on other machines? Then WebRTC, and its servers, come back into the plan.
 - Do we publish a host build without a window, so that players can run their own servers?
-- How far does the host favour the shooter? This plan moves a bolt forward by up to 150 ms of the shooter's lag.
