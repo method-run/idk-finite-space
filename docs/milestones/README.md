@@ -18,5 +18,6 @@ When a milestone is finished, its facts move to the pages about [the game](../..
 - [4: Split screen](./4-split-screen.md "split-screen"): Two to four players fly in one noodle, each on their own part of the screen, with their own colour, health, and kill count.
 - [9: Structures](./9-structures.md "structures"): More structures in the levels. The design comes later.
 - [10: Online multiplayer](./10-online-multiplayer.md "online-multiplayer"): Players on different machines fly in one game over the internet. The design comes later.
+- [11: Game setup](./11-game-setup.md "game-setup"): Settings before and during a game, a true pause, ship stats with handicaps, controller presets, and a start screen that treats every player the same.
 - [Later](./later.md "later"): Ideas for after the looping sandbox. They have no order and no design yet.
 <!-- idk-plans:children:end -->
