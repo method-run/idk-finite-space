@@ -27,6 +27,8 @@ const BLACK_HOLE_START_ABOVE := deg_to_rad(20.0)
 const BALL_CLEAR_CENTRE := 40.0
 ## How many random places a ship that comes back tries, to find the one furthest from the other ships.
 const RESPAWN_TRIES := 24
+## How far a random place for a ship, a drone, or the dust keeps from structures, in metres.
+const STRUCTURE_CLEARANCE := 5.0
 
 ## A new ship is about to enter the game. It is not in the tree yet, so World can add to its looks before it is drawn.
 signal ship_made(ship: Ship)
@@ -63,6 +65,8 @@ var paused := false
 var bolts := Bolts.new()
 var ribbons := Ribbons.new()
 var hue_walls := HueWalls.new()
+## The solid structures of the level, such as asteroids.
+var structures := Structures.new()
 var _drones: Array[Drone] = []
 ## The level's own number of drones, before players join.
 var _level_drones := 0
@@ -82,8 +86,15 @@ func set_up_level() -> void:
 	add_child(bolts)
 	add_child(ribbons)
 	ribbons.body_destroyed.connect(_on_body_destroyed)
-	if Levels.is_noodle():
+	add_child(structures)
+	if Levels.is_noodle() and Levels.level().get("hue_walls", true):
 		_add_hue_walls()
+	var rocks: int = Levels.level().get("asteroids", 0)
+	if rocks > 0:
+		var starts: Array[Vector3] = []
+		for number in Screens.MOST_PLAYERS:
+			starts.append(Space.wrap(NOODLE_START + Vector3(0.0, number * START_SPACING, 0.0)))
+		Asteroids.scatter(structures, rocks, _random, starts)
 	bolts.body_destroyed.connect(_on_body_destroyed)
 	bolts.body_hit.connect(body_hit.emit)
 
@@ -210,6 +221,7 @@ func step(delta: float) -> void:
 		var before := body.position
 		body.step(delta)
 		body.position = Space.wrap(body.position)
+		structures.hold_out(body, before)
 		_hold_in_ball(body)
 		_pass_through_hole(body)
 		_burn_in_disk(body, delta)
@@ -225,7 +237,7 @@ func step(delta: float) -> void:
 	hue_walls.step(delta, ships)
 	for ship in ships:
 		_fire(ship, delta)
-	bolts.step(delta, bodies, [ribbons, hue_walls])
+	bolts.step(delta, bodies, [ribbons, hue_walls], structures)
 	var in_flight := bolts.in_flight()
 	for ship in ships:
 		ship.bolts_in_flight = in_flight.get(ship, 0)
@@ -251,7 +263,16 @@ func respawn_place(ship: Ship) -> Vector3:
 ## A random point in the noodle. In open space, a random point in a box that reaches open_reach each way.
 ## In a ball level, a random point in the ball, within open_reach of the centre and at least clear from it.
 ## The game's own random numbers give it, so that the drones and the dust are in the same places each time.
+## It is never inside a structure: it keeps STRUCTURE_CLEARANCE from them.
 func random_point(open_reach: float, clear := BALL_CLEAR_CENTRE) -> Vector3:
+	for i in 50:
+		var point := _random_point(open_reach, clear)
+		if structures.is_clear(point, STRUCTURE_CLEARANCE):
+			return point
+	return _random_point(open_reach, clear)
+
+
+func _random_point(open_reach: float, clear: float) -> Vector3:
 	if Space.ball_radius > 0.0:
 		var reach := minf(open_reach, Space.ball_radius - 5.0)
 		while true:

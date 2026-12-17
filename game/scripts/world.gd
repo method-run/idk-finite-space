@@ -74,8 +74,10 @@ func _ready() -> void:
 	# Shards fade within 25 m, so their copies reach only the nearest noodles: 9 copies, not 25.
 	_draw(game.bolts.shard_drawing, 0.0, 1)
 	_draw(game.ribbons.drawing)
-	if Levels.is_noodle():
+	if game.hue_walls.is_inside_tree():
 		_draw(game.hue_walls.drawing)
+	if game.structures.count > 0:
+		_draw(game.structures.drawing)
 	_add_light()
 	_add_dust()
 	if Levels.is_noodle():
