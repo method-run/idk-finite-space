@@ -6,6 +6,10 @@ extends Node3D
 ## Each source keeps its own meshes but does not draw them. This node draws every copy instead,
 ## and puts the copies around the player each frame.
 ##
+## The nearest copy is a plain copy of each mesh. The far copies of a mesh are one MultiMesh, so that they cost one
+## draw call, not 24. Each of its instances holds its step to its own noodle in its custom data, and the shader adds
+## the step. So the far copies move, turn, and change with the nearest copy, and need no work of their own each frame.
+##
 ## Each player has their own Images, because each player's picture bends around their own ship.
 ## The copies are on that player's own layers, so only that player's cameras see them,
 ## and they tell the shader which player they are for. See game/shaders/noodle_bend.gdshaderinc.
@@ -45,11 +49,48 @@ class Entry:
 	var source: Node3D
 	## Do not draw the copy that is nearest to the player. The player's own ship uses this in the cockpit.
 	var hide_nearest := false
-	## Do not draw a copy that is further than this from the player, in metres. 0 draws every copy.
-	## The shader fades it out before this distance. The outside view draws every copy.
+	## Do not draw the far copies when they are all further than this from the player, in metres. 0 draws every copy.
+	## The shader fades each copy out before this distance. The outside view draws only the nearest copy.
 	var draw_distance := 0.0
-	var copies: Array[Node3D] = []
+	## Every copy moves with this node, which stands where the nearest copy is.
+	var holder := Node3D.new()
+	## The nearest copy, and the far copies.
+	var nearest := Node3D.new()
+	var far := Node3D.new()
+	## The steps from the nearest copy to each far copy, in the order of the far copies.
 	var steps: Array[Vector3] = []
+	## The longest step.
+	var far_reach := 0.0
+	## A mesh that is already a MultiMesh can not go in another MultiMesh. So each far copy of it is a node of its own,
+	## and these are those nodes, in the order of steps, with the transform of each mesh in the source.
+	var step_copies: Array[Node3D] = []
+	var step_parts: Array[Transform3D] = []
+	## Where the holder was put last, and how it was turned. They start as no transform at all, so that the first
+	## update places every copy.
+	var _last_transform := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
+	var _last_basis := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+
+	## Draws the copies where the source is now, around the player.
+	func update(player_position: Vector3, only_nearest: bool) -> void:
+		var source_transform := source.global_transform
+		var near_origin := player_position + Space.offset(player_position, source_transform.origin)
+		var source_is_visible := source.is_visible_in_tree()
+		nearest.visible = source_is_visible and not hide_nearest
+		far.visible = source_is_visible and not only_nearest and not steps.is_empty()
+		if far.visible and draw_distance > 0.0:
+			far.visible = near_origin.distance_to(player_position) - far_reach <= draw_distance
+		var placed := Transform3D(source_transform.basis, near_origin)
+		if placed == _last_transform:
+			return
+		holder.transform = placed
+		_last_transform = placed
+		if step_copies.is_empty() or placed.basis == _last_basis:
+			return
+		# Steps are along the noodle's axes, so a far copy that is a child of the turned holder turns them back.
+		var back := placed.basis.inverse()
+		for i in step_copies.size():
+			step_copies[i].transform = Transform3D(Basis.IDENTITY, back * steps[i % steps.size()]) * step_parts[i]
+		_last_basis = placed.basis
 
 
 ## Starts to draw copies of the meshes of source and its children.
@@ -59,17 +100,29 @@ func add(source: Node3D, hide_nearest := false, draw_distance := 0.0, copy_reach
 	entry.source = source
 	entry.hide_nearest = hide_nearest
 	entry.draw_distance = draw_distance
-	var geometries := _geometries(source)
 	for step in _steps(reach if copy_reach < 0 else copy_reach):
-		var copy := Node3D.new()
-		for geometry in geometries:
-			copy.add_child(_copy_of(geometry, source))
-		add_child(copy)
-		entry.copies.append(copy)
-		entry.steps.append(step)
-	for geometry in geometries:
+		if step != Vector3.ZERO:
+			entry.steps.append(step)
+			entry.far_reach = maxf(entry.far_reach, step.length())
+	add_child(entry.holder)
+	entry.holder.add_child(entry.nearest)
+	entry.holder.add_child(entry.far)
+	for geometry in _geometries(source):
+		var part := source.global_transform.affine_inverse() * geometry.global_transform
+		entry.nearest.add_child(_copy_of(geometry, part))
+		if entry.steps.is_empty():
+			pass
+		elif geometry is MultiMeshInstance3D:
+			for step in entry.steps:
+				var copy := _copy_of(geometry, part)
+				entry.far.add_child(copy)
+				entry.step_copies.append(copy)
+				entry.step_parts.append(part)
+		else:
+			entry.far.add_child(_far_copies_of(geometry, part, entry.steps))
 		geometry.set_meta(LAYERS_META, _source_layers(geometry))
 		geometry.layers = 0  # the source does not draw itself
+	entry.update(Vector3.ZERO, only_nearest)
 	_entries.append(entry)
 	return entry
 
@@ -78,29 +131,17 @@ func add(source: Node3D, hide_nearest := false, draw_distance := 0.0, copy_reach
 func forget(source: Node3D) -> void:
 	for entry in _entries:
 		if entry.source == source:
-			for copy in entry.copies:
-				copy.queue_free()
+			entry.holder.queue_free()
 	_entries = _entries.filter(func(entry: Entry) -> bool: return entry.source != source)
 
 
 func update(player_position: Vector3) -> void:
 	for entry in _entries:
-		var source_transform := entry.source.global_transform
-		var near_origin := player_position + Space.offset(player_position, source_transform.origin)
-		var source_is_visible := entry.source.is_visible_in_tree()
-		for i in entry.copies.size():
-			var copy := entry.copies[i]
-			var step := entry.steps[i]
-			var is_nearest := step == Vector3.ZERO
-			if is_nearest:
-				copy.visible = source_is_visible and not entry.hide_nearest
-			else:
-				copy.visible = source_is_visible and not only_nearest
-				if copy.visible and entry.draw_distance > 0.0:
-					copy.visible = (near_origin + step).distance_to(player_position) <= entry.draw_distance
-			copy.transform = Transform3D(source_transform.basis, near_origin + step)
+		entry.update(player_position, only_nearest)
 
 
+## The steps to each copy of the noodle, from the furthest to the nearest. The far copies are drawn in this order,
+## so that a nearer copy that is see-through shows over a further one.
 func _steps(copy_reach: int) -> Array[Vector3]:
 	var steps: Array[Vector3] = []
 	var x_reach := copy_reach if Space.loops(0) else 0
@@ -108,6 +149,7 @@ func _steps(copy_reach: int) -> Array[Vector3]:
 	for x in range(-x_reach, x_reach + 1):
 		for z in range(-z_reach, z_reach + 1):
 			steps.append(Vector3(x * Space.size.x, 0.0, z * Space.size.z))
+	steps.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.length() > b.length())
 	return steps
 
 
@@ -120,7 +162,8 @@ func _geometries(node: Node) -> Array[GeometryInstance3D]:
 	return found
 
 
-func _copy_of(geometry: GeometryInstance3D, source: Node3D) -> GeometryInstance3D:
+## A copy of geometry, at part: where it is in its source.
+func _copy_of(geometry: GeometryInstance3D, part: Transform3D) -> GeometryInstance3D:
 	var copy: GeometryInstance3D
 	if geometry is MultiMeshInstance3D:
 		copy = MultiMeshInstance3D.new()
@@ -128,6 +171,32 @@ func _copy_of(geometry: GeometryInstance3D, source: Node3D) -> GeometryInstance3
 	else:
 		copy = MeshInstance3D.new()
 		copy.mesh = geometry.mesh
+	_draw_like(copy, geometry)
+	copy.transform = part
+	return copy
+
+
+## The far copies of the mesh of geometry, in one MultiMesh: one instance for each step. The custom data of each
+## holds its step, and 1 in its alpha, which tells the shader to add the step. See noodle_copy_step() in
+## game/shaders/noodle_bend.gdshaderinc.
+func _far_copies_of(geometry: GeometryInstance3D, part: Transform3D, steps: Array[Vector3]) -> MultiMeshInstance3D:
+	var copies := MultiMesh.new()
+	copies.transform_format = MultiMesh.TRANSFORM_3D
+	copies.use_custom_data = true
+	copies.mesh = geometry.mesh
+	copies.instance_count = steps.size()
+	for i in steps.size():
+		copies.set_instance_transform(i, Transform3D.IDENTITY)
+		copies.set_instance_custom_data(i, Color(steps[i].x, steps[i].y, steps[i].z, 1.0))
+	var copy := MultiMeshInstance3D.new()
+	copy.multimesh = copies
+	_draw_like(copy, geometry)
+	copy.transform = part
+	return copy
+
+
+## Gives copy the material of geometry, and puts it on this player's layers.
+func _draw_like(copy: GeometryInstance3D, geometry: GeometryInstance3D) -> void:
 	copy.material_override = geometry.material_override
 	var layers := _source_layers(geometry)
 	copy.layers = 0
@@ -139,8 +208,6 @@ func _copy_of(geometry: GeometryInstance3D, source: Node3D) -> GeometryInstance3
 	copy.cast_shadow = geometry.cast_shadow
 	# The bend moves meshes far from where Godot thinks they are, so Godot must never skip one as off screen.
 	copy.extra_cull_margin = 16384.0
-	copy.transform = source.global_transform.affine_inverse() * geometry.global_transform
-	return copy
 
 
 ## The layers that the source drew on, before any Images took them away.
