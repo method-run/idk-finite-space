@@ -14,10 +14,10 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 
 ## Tasks
 
-- [ ] Make solid shapes: ships slide along them, and bolts stop on them
-- [ ] Draw structures in the curved view, with copies in the neighbour noodles, as ships have
+- [x] Make solid shapes: ships slide along them, and bolts stop on them
+- [x] Draw structures in the curved view, with copies in the neighbour noodles, as ships have
 - [ ] Place structures safely across a noodle's looping edges, or keep them away from the edges
-- [ ] Add asteroids, made by code
+- [x] Add asteroids, made by code
 - [ ] Build a kit of parts for temples and stations, in Godot's editor
 - [ ] Build one temple or station as a test level
 - [ ] Measure the frame rate on the Steam Deck with 4 players
@@ -30,6 +30,10 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - Structures are solid. A ship that flies into one slides along its surface. A bolt that hits one stops.
 - Structures hide what is behind them, so players can hide, and surprise each other.
 - Ships move up to 1.5 m in each step on the afterburner. So a ship's move is checked along its whole path, and a ship cannot pass through a thin wall.
+- A ship that meets a structure stops at its surface, slides along it for the rest of its move, and loses the speed that took it into the structure. Drones do the same.
+- A bolt that meets a structure stops there, with a few sparks.
+- Ships come back, and drones start, only at places clear of structures.
+- The structures' shapes live in a physics space of their own. Godot's physics only answers where a move or a bolt meets a structure. The game still moves everything itself.
 
 ### Drawing
 
@@ -38,7 +42,9 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 
 ### Asteroids
 
-- Code makes the asteroids: lumpy rocks of many sizes, so that each level can have its own field of them.
+- Code makes the asteroids: lumpy rocks from 4 to 14 m in radius, so that each level can have its own field of them.
+- The test level "Asteroids" is the Noodle with 60 rocks and no hue walls. The rocks keep 40 m from where the players start.
+- For now, rocks keep away from the noodle's looping edges, because collision does not yet reach across an edge.
 
 ### Temples and stations
 

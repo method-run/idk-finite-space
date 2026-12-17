@@ -10,6 +10,7 @@ const ALL := [
 	{"name": "Thin noodle", "size": Vector3(40.0, 1000.0, 40.0), "drones": 6},
 	{"name": "Fat noodle", "size": Vector3(160.0, 2400.0, 160.0), "drones": 16},
 	{"name": "Black hole", "size": Vector3.ZERO, "drones": 5, "black_hole": true, "ball_radius": 170.0},
+	{"name": "Asteroids", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "asteroids": 60, "hue_walls": false},
 ]
 
 static var current := 0

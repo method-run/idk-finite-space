@@ -194,7 +194,8 @@ func forget(ship: Ship) -> void:
 ## Ribbons, if given, stop bolts.
 ## barriers are things that block a share of a bolt by colour, as ribbons and hue walls: each has
 ## first_hit(origin, direction, max_range, passed).
-func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
+## structures, if given, stop bolts, with a few sparks.
+func step(delta: float, bodies: Array[Body], barriers: Array = [], structures: Structures = null) -> void:
 	var flying: Array[Bolt] = []
 	for bolt in bolts:
 		_fall(bolt, delta)
@@ -206,7 +207,12 @@ func step(delta: float, bodies: Array[Body], barriers: Array = []) -> void:
 			if bolt.travelled < bolt.range and _stays(bolt):
 				flying.append(bolt)
 			continue
-		var hit := Space.first_hit(bolt.position, bolt.direction, move, bodies, ignore)
+		var wall := structures.first_hit(bolt.position, bolt.direction, move) if structures != null else INF
+		var hit := Space.first_hit(bolt.position, bolt.direction, minf(move, wall), bodies, ignore)
+		if wall < move and hit.body == null:
+			# The bolt stops on a structure.
+			sparks(Space.wrap(bolt.position + bolt.direction * wall), -bolt.direction, Vector3.ZERO, bolt.hue)
+			continue
 		for barrier: Object in barriers:
 			var ribbon: Dictionary = barrier.first_hit(bolt.position, bolt.direction, hit.distance, bolt.passed)
 			while not ribbon.is_empty():

@@ -22,6 +22,7 @@ extends SceneTree
 ## and 22 faces each player away from the hole, toward the wall. 23 is like 20, from 35 degrees above the disk.
 ## 24 is like 20, with each player's picture mirrored, as after a pass through the wormhole.
 ## 25 is like 20, with player 2 watching player 1 fall in, from the side. Use 2 players.
+## 27 holds the first player 25 m from the nearest structure's surface, facing it. Use level 4, Asteroids.
 ## 26 has the first player follow the bot from the side, 30 m off its way to the hole, looking at it. Run it with
 ## "divers", so that the bot dives into the hole again and again. With --write-movie, it makes a video.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
@@ -122,6 +123,8 @@ func _process(_delta: float) -> bool:
 			Sounds.play_at("drone_explosion", first.position + first.basis.x * 8.0, Vector3.ZERO, _world.views)
 		if _view_option == 26:
 			_watch_diver()
+		if _view_option == 27:
+			_face_a_rock()
 		if _view_option == 16 and _world.game.players.size() >= 4:
 			_demo()
 		if _view_option == 17:
@@ -309,3 +312,19 @@ func _watch_diver() -> void:
 	first.fall = Vector3.ZERO
 	first.mirrored = false
 	first.health = 1.0  # the camera ship does not burn up in the disk
+
+
+## Holds the first player 25 m from the surface of the nearest structure, facing it.
+func _face_a_rock() -> void:
+	var first: Ship = _world.game.players[0]
+	var nearest: MeshInstance3D = null
+	for rock: MeshInstance3D in _world.game.structures.drawing.get_children():
+		if nearest == null or Space.offset(first.position, rock.position).length() < Space.offset(first.position, nearest.position).length():
+			nearest = rock
+	if nearest == null:
+		return
+	var size := nearest.mesh.get_aabb().size.length() / 2.0
+	var way := Vector3(1.0, 0.3, 0.2).normalized()
+	first.position = Space.wrap(nearest.position + way * (size + 25.0))
+	first.basis = Basis.looking_at(-way, Vector3.UP)
+	first.velocity = Vector3.ZERO
