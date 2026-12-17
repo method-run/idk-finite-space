@@ -1,28 +1,19 @@
 ---
 id: sound
-title: "5: Sound"
+title: Sound
 summary: Sound effects for shots, explosions, engines, joining, and the menus. 3D sound with one player, and glowing screen edges that show where sounds come from in split screen.
-parent: milestones
-kind: plan
-order: 5
-tags: [system/milestones/sound]
-aliases: ["5: Sound"]
+parent: game
+kind: system
+code:
+  - game/scripts/sound.gd
+  - game/scripts/aura.gd
+  - game/tools/make_sounds.gd
+aliases: [Sound, the glow]
+tags: [system/game/sound]
 ---
-# Milestone 5: Sound
+# Sound
 
-## Tasks
-
-- [x] Play shots, explosions, menu clicks, and Begin, with the sounds made in jsfxr
-- [x] Make join sounds and engine hums by code, in three versions each
-- [x] Make each ship's engine hum louder with thrust and higher with speed
-- [x] Make sounds higher as they come closer and lower as they go away, as the blue and red shift
-- [x] Play 3D sound with one player
-- [x] Show where sounds come from, with a glow on the screen's edges, with one player and in split screen
-- [x] Choose the join sound and the engine hum from the three versions of each: join 3, the rising sweep, and engine 1, the soft low hum
-- [x] Test two ships circling each other at about 18 m, where a ship takes up a tenth of the view
-- [ ] Play it, and tune the volumes and the glow
-
-## How it works
+The game plays sound effects for shots, explosions, engines, joining, and the menus. With one player, sound is 3D. In split screen, glowing screen edges show where sounds come from.
 
 - **The sounds:** shots, explosions, Begin, and the menu clicks are made in jsfxr. Their jsfxr settings are in `game/sounds/sfxr`, to open in jsfxr and change. The join sounds and the engine hums are made by `game/tools/make_sounds.gd`.
 - **Who hears a sound:** the player nearest to it. A sound is at full volume within 20 m, and fades out to the draw distance, 300 m.

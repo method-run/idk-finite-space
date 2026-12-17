@@ -27,7 +27,8 @@ Up to four players fly in one noodle on one screen. Each player has their own pa
 - [x] Make the grid a faint rainbow, with the blue and red shift over it as you fly
 - [x] Shift things bluer as they come closer and redder as they go away
 - [x] Measure the frame rate with 1 and 4 players in every level
-- [ ] Play it with real controllers on the Mac and the Steam Deck
+- [x] Play it with real controllers on the Mac
+- [ ] Play it with real controllers on the Steam Deck
 
 ## How it works
 

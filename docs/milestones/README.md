@@ -16,7 +16,7 @@ When a milestone is finished, its facts move to the pages about [the game](../..
 <!-- idk-plans:children:start (generated) -->
 - [3: The plan as a site](./3-plan-site.md "plan-site"): The plan is in Markdown files in this repository. idk-plans checks the files and builds a site from them.
 - [4: Split screen](./4-split-screen.md "split-screen"): Two to four players fly in one noodle, each on their own part of the screen, with their own colour, health, and kill count.
-- [5: Sound](./5-sound.md "sound"): Sound effects for shots, explosions, engines, joining, and the menus. 3D sound with one player, and glowing screen edges that show where sounds come from in split screen.
 - [9: Structures](./9-structures.md "structures"): More structures in the levels. The design comes later.
+- [10: Online multiplayer](./10-online-multiplayer.md "online-multiplayer"): Players on different machines fly in one game over the internet. The design comes later.
 - [Later](./later.md "later"): Ideas for after the looping sandbox. They have no order and no design yet.
 <!-- idk-plans:children:end -->
