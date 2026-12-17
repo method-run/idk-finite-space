@@ -77,7 +77,8 @@ func _ready() -> void:
 	if game.hue_walls.is_inside_tree():
 		_draw(game.hue_walls.drawing)
 	if game.structures.count > 0:
-		_draw(game.structures.drawing)
+		# Only the nearest neighbour noodles, as for the dust: more copies of a big field cost too much.
+		_draw(game.structures.drawing, 0.0, 1)
 	_add_light()
 	_add_dust()
 	if Levels.is_noodle():

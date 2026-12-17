@@ -11,8 +11,8 @@ const LARGEST := 14.0
 const LUMPS := 0.28
 ## How many pieces the rock's surface is cut into, around and from top to bottom. Pieces must stay small, so that
 ## the rock bends smoothly in the curved view.
-const AROUND := 28
-const DOWN := 14
+const AROUND := 20
+const DOWN := 10
 ## How far a rock keeps from a noodle's looping edges, in metres, past its own radius. Collision does not yet reach
 ## across an edge, so a rock near one could be flown through from the other side.
 const EDGE_CLEARANCE := 6.0
@@ -22,8 +22,10 @@ const START_CLEARANCE := 40.0
 
 ## Scatters count rocks in the noodle, clear of the looping edges, of each other, and of the given places.
 static func scatter(structures: Structures, count: int, random: RandomNumberGenerator, keep_clear: Array[Vector3]) -> void:
-	var material := Looks.solid(ROCK)
 	var placed: Array[Vector4] = []  # xyz is the centre, w the radius
+	# All the rocks share one mesh, so that each view draws them all at once.
+	var field := SurfaceTool.new()
+	field.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tries := 0
 	while placed.size() < count and tries < count * 40:
 		tries += 1
@@ -37,7 +39,11 @@ static func scatter(structures: Structures, count: int, random: RandomNumberGene
 		placed.append(Vector4(centre.x, centre.y, centre.z, radius))
 		var rock := make(radius, random)
 		var turn := Basis.from_euler(Vector3(random.randf() * TAU, random.randf() * TAU, random.randf() * TAU))
-		structures.add(rock["mesh"], rock["hull"], Transform3D(turn, centre), material)
+		var place := Transform3D(turn, centre)
+		field.append_from(rock["mesh"], 0, place)
+		structures.add_solid(rock["hull"], place)
+	if not placed.is_empty():
+		structures.add_picture(field.commit(), Looks.solid(ROCK))
 
 
 static func _crowded(centre: Vector3, radius: float, placed: Array[Vector4], keep_clear: Array[Vector3]) -> bool:

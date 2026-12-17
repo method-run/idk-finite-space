@@ -12,6 +12,8 @@ extends Node
 var drawing := Node3D.new()
 ## How many structures there are.
 var count := 0
+## Each solid's centre and the radius of a ball around it, as xyz and w. Tools use them to find structures.
+var balls: Array[Vector4] = []
 
 var _space := RID()
 var _bodies: Array[RID] = []
@@ -40,12 +42,22 @@ func _notification(what: int) -> void:
 
 ## Adds a structure: a mesh to draw, and the points of its solid hull, at a place.
 func add(mesh: Mesh, hull: PackedVector3Array, place: Transform3D, material: Material) -> void:
+	add_picture(mesh, material, place)
+	add_solid(hull, place)
+
+
+## Adds a picture to draw, with no solid shape. Many structures can share one picture: each picture is drawn in
+## every view and every neighbour noodle, so fewer pictures draw much faster.
+func add_picture(mesh: Mesh, material: Material, place := Transform3D.IDENTITY) -> void:
 	var picture := MeshInstance3D.new()
 	picture.mesh = mesh
 	picture.material_override = material
 	picture.transform = place
 	drawing.add_child(picture)
 
+
+## Adds a solid shape, with no picture: the points of its hull, at a place.
+func add_solid(hull: PackedVector3Array, place: Transform3D) -> void:
 	var shape := PhysicsServer3D.convex_polygon_shape_create()
 	PhysicsServer3D.shape_set_data(shape, hull)
 	var body := PhysicsServer3D.body_create()
@@ -55,6 +67,10 @@ func add(mesh: Mesh, hull: PackedVector3Array, place: Transform3D, material: Mat
 	PhysicsServer3D.body_set_space(body, _space)
 	_shapes.append(shape)
 	_bodies.append(body)
+	var reach := 0.0
+	for point in hull:
+		reach = maxf(reach, point.length())
+	balls.append(Vector4(place.origin.x, place.origin.y, place.origin.z, reach))
 	count += 1
 
 
