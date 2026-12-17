@@ -5,6 +5,8 @@ extends Node
 ## Add "no-hole" to time the same view without the black hole.
 ## Add "asteroids" to time the Asteroids level instead, with the players in the same places, among the rocks.
 ## Add "level=N" to time level N of Levels.ALL instead, counted from 0.
+## Add "screen=1920x1080" to draw the 3D pictures with as many pixels as a screen of that size, as on a TV.
+## It scales each view's 3D picture up, so that it works when the window can not be that big.
 ## It opens the level with the black hole, adds 4 players who face the hole from 30 m, waits for things to settle,
 ## then counts frames for MEASURE_SECONDS. It prints the result, saves it to user://benchmark.txt, and quits.
 
@@ -52,16 +54,43 @@ func _process(delta: float) -> void:
 		ship.velocity = Vector3.ZERO
 	_elapsed += delta
 	if _elapsed < SETTLE_SECONDS:
+		_scale_views()
 		return
 	_frames += 1
 	_slowest = maxf(_slowest, delta)
 	if _elapsed < SETTLE_SECONDS + MEASURE_SECONDS:
 		return
 	var size := get_viewport().get_visible_rect().size
-	var report := "%d players at %dx%d: %.1f frames a second, %.1f ms a frame on average, slowest %.1f ms" % [
-		_world.game.players.size(), size.x, size.y, _frames / MEASURE_SECONDS, 1000.0 * MEASURE_SECONDS / _frames, 1000.0 * _slowest]
+	var report := "%d players at %dx%d%s: %.1f frames a second, %.1f ms a frame on average, slowest %.1f ms" % [
+		_world.game.players.size(), size.x, size.y, _screen_text(), _frames / MEASURE_SECONDS, 1000.0 * MEASURE_SECONDS / _frames, 1000.0 * _slowest]
 	print(report)
+	print("In the last frame: %d draw calls, %d objects, %d primitives" % [
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	var file := FileAccess.open("user://benchmark.txt", FileAccess.WRITE)
 	if file != null:
 		file.store_line(report)
 	get_tree().quit()
+
+
+## Scales each player's 3D picture to the "screen=WxH" argument, if there is one.
+func _scale_views() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("screen="):
+			continue
+		var wanted := arg.trim_prefix("screen=").split("x")
+		var screen := get_viewport().get_visible_rect().size
+		var scale := sqrt(wanted[0].to_float() * wanted[1].to_float() / (screen.x * screen.y))
+		for view in _world.views:
+			for child in view.get_children():
+				if child is SubViewport:
+					child.scaling_3d_scale = scale
+
+
+## The words for the report about the "screen=WxH" argument, if there is one.
+func _screen_text() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("screen="):
+			return " (3D drawn as on a %s screen)" % arg.trim_prefix("screen=")
+	return ""
