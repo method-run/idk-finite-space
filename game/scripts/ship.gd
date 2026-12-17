@@ -310,39 +310,57 @@ func _draw_shield() -> void:
 	var width := shield_back - shield_front
 	if width < 0.02 or not alive:
 		return
-	var rings := 12
-	var segments := 24
+	if _shield_corners.is_empty():
+		_make_shield_tables()
 	var points := PackedVector3Array()
 	var shades := PackedColorArray()
+	points.resize((SHIELD_RINGS + 1) * SHIELD_SEGMENTS)
+	shades.resize(points.size())
 	# The bands show strongly while the field pours into the laser or the ribbon, and faintly at rest.
 	var flowing := 0.3 if boosting or spooling or command.fire else 0.08
-	for ring in rings + 1:
-		var along := float(ring) / rings
+	var reach := SHIELD_RADIUS * size
+	var at := 0
+	for ring in SHIELD_RINGS + 1:
+		var along := float(ring) / SHIELD_RINGS
 		var theta := shield_front + width * along
 		# An edge at the nose or the tail is no edge: the field closes there.
 		var front_rim := 0.0 if shield_front < 0.02 else pow(1.0 - along, 4.0)
 		var back_rim := 0.0 if shield_back > PI - 0.02 else pow(along, 4.0)
 		var band := 0.5 + 0.5 * sin(theta * SHIELD_BANDS * TAU - _shield_flow)
 		var shade := clampf(0.02 + 0.98 * maxf(front_rim, back_rim) + flowing * band, 0.0, 1.0)
-		for segment in segments:
-			var phi := TAU * segment / segments
-			var on_shell := Vector3(sin(theta) * cos(phi), sin(theta) * sin(phi), -cos(theta))
-			points.append(on_shell * SHIELD_RADIUS * size)
-			shades.append(Color(shade, shade, shade))
-	var triangles := PackedVector3Array()
-	var colours := PackedColorArray()
-	for ring in rings:
-		for segment in segments:
-			var a := ring * segments + segment
-			var b := ring * segments + (segment + 1) % segments
-			for corner in [a, a + segments, b, b, a + segments, b + segments]:
-				triangles.append(points[corner])
-				colours.append(shades[corner])
+		var colour := Color(shade, shade, shade)
+		var across := sin(theta) * reach
+		var back := -cos(theta) * reach
+		for segment in SHIELD_SEGMENTS:
+			var round_point := _shield_round[segment]
+			points[at] = Vector3(round_point.x * across, round_point.y * across, back)
+			shades[at] = colour
+			at += 1
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = triangles
-	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_COLOR] = shades
+	arrays[Mesh.ARRAY_INDEX] = _shield_corners
 	_shield_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+## The shield's shell is SHIELD_RINGS + 1 rings of SHIELD_SEGMENTS points. These tables do not change: the points
+## around one ring, and the corners of the shell's triangles. Every ship shares them.
+const SHIELD_RINGS := 12
+const SHIELD_SEGMENTS := 24
+static var _shield_round := PackedVector2Array()
+static var _shield_corners := PackedInt32Array()
+
+
+static func _make_shield_tables() -> void:
+	for segment in SHIELD_SEGMENTS:
+		var phi := TAU * segment / SHIELD_SEGMENTS
+		_shield_round.append(Vector2(cos(phi), sin(phi)))
+	for ring in SHIELD_RINGS:
+		for segment in SHIELD_SEGMENTS:
+			var a := ring * SHIELD_SEGMENTS + segment
+			var b := ring * SHIELD_SEGMENTS + (segment + 1) % SHIELD_SEGMENTS
+			_shield_corners.append_array([a, a + SHIELD_SEGMENTS, b, b, a + SHIELD_SEGMENTS, b + SHIELD_SEGMENTS])
 
 
 ## Tells the shaders how far the ship has fallen into the black hole, so that others see it stretch into a cone that
