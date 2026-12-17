@@ -45,6 +45,7 @@ Players can set up a game before it starts, and change it while they play. This 
 - A bot's aim wanders, so it misses some shots, the hardest too: about 3.5 degrees off at Easiest, and about 1 degree at Hardest. Bots also do not lead their shots. Their tactics stay simple: turn toward the nearest player, keep a distance, circle, and fire.
 - A change of difficulty takes effect at once: the bots start again with their new ships.
 - Smarter bots are a different idea, on the Later list.
+- Another setting for everyone makes bots attack the nearest ship, other bots too, not only players. With players away, bots fight each other, which helps test the bots.
 
 ### Pause
 

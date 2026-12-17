@@ -275,7 +275,7 @@ func _add_drone() -> void:
 func _add_bot() -> void:
 	var diving := Levels.has_black_hole() and "divers" in OS.get_cmdline_user_args()
 	var pilot := DiverPilot.new() if diving else BotPilot.new()
-	pilot.targets = players
+	pilot.targets = ships if Setup.bots_fight else players
 	var skill := Setup.skill()
 	pilot.skill = skill
 	var start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
@@ -646,6 +646,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"bots": "Bots: %d (for everyone)" % Setup.bots,
 		"drones": "%s (for everyone)" % Setup.drones_text(),
 		"difficulty": "Bots: %s (for everyone)" % Setup.DIFFICULTIES[Setup.difficulty],
+		"bots_fight": "Bots attack: %s (for everyone)" % ("everyone, other bots too" if Setup.bots_fight else "players"),
 		"next_level": "Next level (for everyone)",
 		"quit": "End the match (back to the start screen)" if view.viewer == 0 else "Drop out",
 	}
@@ -694,6 +695,11 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 				_remove_bot()
 			for i in Setup.bots:
 				_add_bot()
+			_show_all_menu_items()
+		"bots_fight":
+			Setup.bots_fight = not Setup.bots_fight
+			for bot in bots:
+				(bot.pilot as BotPilot).targets = ships if Setup.bots_fight else players
 			_show_all_menu_items()
 		"drones":
 			Setup.step_drones(direction if direction != 0 else 1)
