@@ -16,7 +16,7 @@ When a milestone is finished, its facts move to the pages about [the game](../..
 <!-- idk-plans:children:start (generated) -->
 - [3: The plan as a site](./3-plan-site.md "plan-site"): The plan is in Markdown files in this repository. idk-plans checks the files and builds a site from them.
 - [4: Split screen](./4-split-screen.md "split-screen"): Two to four players fly in one noodle, each on their own part of the screen, with their own colour, health, and kill count.
-- [9: Structures](./9-structures.md "structures"): More structures in the levels. The design comes later.
+- [9: Structures](./9-structures.md "structures"): Solid structures in the levels, for cover and line of sight. Asteroids, and a first temple or station to fly through.
 - [10: Online multiplayer](./10-online-multiplayer.md "online-multiplayer"): Players on different machines fly in one game. One player hosts, and the others join over a LAN, by address, or through Steam. Each machine can still have split screen.
 - [11: Game setup](./11-game-setup.md "game-setup"): Settings before and during a game, a true pause, ship stats with handicaps, controller presets, and a start screen that treats every player the same.
 - [Later](./later.md "later"): Ideas for after the looping sandbox. They have no order and no design yet.
