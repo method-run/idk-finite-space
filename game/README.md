@@ -20,7 +20,7 @@ The game is a Godot 4 project in this folder.
 
 The npm commands find Godot in this order: the `GODOT` environment variable, `/Applications/Godot.app`, then `godot` on the `PATH`. CI uses the variable.
 
-The game is now a test range: your ship, a bot, and target drones, in a noodle. See [Flight](../docs/flight.md "flight"), [The noodle](../docs/noodle.md "noodle"), [Power, shields, and colour](../docs/power.md "power"), and [Controls](../docs/controls.md "controls").
+The game is now a test range: your ship, a bot, and target drones, in a noodle or in the black hole level. See [Flight](../docs/flight.md "flight"), [The noodle](../docs/noodle.md "noodle"), [The black hole](../docs/black-hole.md "black-hole"), [Power, shields, and colour](../docs/power.md "power"), and [Controls](../docs/controls.md "controls").
 
 ## The scripts
 

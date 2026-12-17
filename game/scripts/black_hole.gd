@@ -1,7 +1,7 @@
 class_name BlackHole
 extends Node3D
 ## The black hole at the centre of the sphere level. Each player's camera draws it with BlackHoleEffect.
-## See docs/milestones/8-black-holes-and-portals.md.
+## See docs/black-hole.md.
 
 ## The radius of the black sphere, in metres.
 const RADIUS := 6.0

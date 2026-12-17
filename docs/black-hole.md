@@ -1,30 +1,22 @@
 ---
-id: black-holes-and-portals
-title: "8: Black holes and portals"
-summary: A sphere level with a black hole at its centre. You fall in, pass through a wormhole, and come out at the edge, in a mirror image of the level. Other holes and portals come later.
-parent: milestones
-kind: plan
-order: 8
-tags: [system/milestones/black-holes-and-portals]
-aliases: ["8: Black holes and portals"]
+id: black-hole
+title: The black hole
+summary: The black hole level is a ball with a black hole at its centre. You fall in, pass through a wormhole, and come out at the edge, in a mirror image of the level.
+parent: game
+kind: system
+code:
+  - game/scripts/black_hole.gd
+  - game/scripts/black_hole_effect.gd
+  - game/scripts/wormhole.gd
+  - game/scripts/mirror_effect.gd
+  - game/scripts/fall_image.gd
+  - game/scripts/diver_pilot.gd
+aliases: [black hole level, wormhole, The black hole]
+tags: [system/game/black-hole]
 ---
-# Milestone 8: Black holes and portals
+# The black hole
 
-A new level replaces open space: a ball with a black hole at its centre. The ball has no way out. Its edge is a wall, but the black hole joins the centre to the edge: you fall in at the centre and come out at the edge, facing the hole again. Each pass turns the level into its mirror image.
-
-## Tasks
-
-- [ ] Finish the design
-- [x] Draw the black hole, and time it on the Steam Deck with 4 players
-- [x] Build the sphere level and its wall
-- [x] Add the black hole's gravity on ships and bolts
-- [x] Burn ships in the accretion disk
-- [x] Stretch ships as they fall in
-- [x] Take a ship through the wormhole to the edge, and mirror the player's picture and controls
-- [x] Show the wormhole: a mirrored view from the place where you come out
-- [ ] Play it, and tune it
-
-## How it works
+The black hole level is a ball with a black hole at its centre. The ball has no way out. Its edge is a wall, but the black hole joins the centre to the edge: you fall in at the centre and come out at the edge, facing the hole again. Each pass turns the level into its mirror image.
 
 ### The level
 
@@ -45,7 +37,7 @@ Each seam is a band of lines that meet at the corners:
 | Lines in a seam | 9 |
 | Space between lines | 0.22 radians at the widest |
 
-The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wall. Open it from disk in a browser and fly around inside.
+The prototype in [sphere-wall.html](./prototypes/sphere-wall.html) shows the wall. Open it from disk in a browser and fly around inside.
 
 ### Falling in
 
@@ -70,18 +62,13 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 
   </details>
 - A ribbon follows its ship in and comes out at the edge with it, because the ship keeps laying it down.
-- Other players see a falling ship stretch into a cone that points at the hole. The cone narrows and the ship shrinks as it falls, so it reaches the black sphere small. As the ship comes out at the edge, the cone collapses into the hole.
-- The stretch starts 40 m out and grows slowly at first. A ship that climbs back out unstretches the same way. Its ball for hits shrinks with it, to a quarter at the black sphere. The cone's tip is only a picture, and cannot be hit.
+- Other players see a falling ship stretch into a cone that points at the hole, and shrink. The stretch starts 40 m out and grows slowly at first. A ship that climbs back out unstretches the same way. Its ball for hits shrinks with it, to a quarter at the black sphere. The cone's tip is only a picture, and cannot be hit.
 - After a ship goes through, others see its image linger at the black sphere for 1 second. It shrinks into the hole, reddens and fades, as light from a falling ship does.
-- A ship comes out of the wormhole with all its speed, the speed from gravity too, up to the afterburner's 60 m/s. Its brakes then slow it.
 - To watch ships fall in, start the game with `divers`. The bot then dives into the hole again and again, at different angles and speeds.
 - This level has no curved view. The view button changes only between the cockpit and the tracking view.
-- Light bends around the hole: the shader bends what is already on screen. Things off screen cannot bend into view. The closer you are, the more of your screen it fills.
-- Colours shift with gravity and speed. Light gains energy as it falls into the well, which shifts it blue. Moving away from something shifts it red, as the game's speed shift already does. So a ship that falls freely sees the level behind it turn red, a ship that thrusts to hold still near the hole sees everything turn blue, and a ship that climbs out sees colours in between.
-- Past the black sphere, the view of the level closes into a bright circle behind you, while the wormhole ahead fills your view.
-- An accretion disk circles the hole, bent as in the film Interstellar. Light from the back of the disk bends over and under the black sphere, which makes a halo. The disk is streaky and messy, turns faster near the inside, and is brighter on the side that turns toward you. The prototype in [black-hole.html](../prototypes/black-hole.html) traces the bent light. Open it from disk in a browser. Its first settings are the chosen ones.
+- Light bends around the hole: the shader bends what is already on screen. To stay fast with 4 players, it traces light only in the part of the screen around the hole, at half size. Things off screen cannot bend into view. The closer you are, the more of your screen it fills.
+- An accretion disk circles the hole, bent as in the film Interstellar. Light from the back of the disk bends over and under the black sphere, which makes a halo. The disk is streaky and messy, turns faster near the inside, and is brighter on the side that turns toward you. The prototype in [black-hole.html](./prototypes/black-hole.html) traces the bent light. Open it from disk in a browser. Its first settings are the chosen ones.
 - The disk burns ships. A ship within the disk's thickness, between its inside and outside edges, takes damage each second it stays there. The burn is hotter near the inside edge. With the chosen settings, the disk runs from about 16 m to 42 m from the centre, and is about 1 m thick. It overlaps the slingshot zone, so a slingshot in the disk's plane burns, and one that crosses the plane at an angle only touches it. Bolts pass through the disk. A ship burns while its ball touches the disk. At the inside edge, a ship burns up in 1 second. Further out, the burn follows the disk's brightness: about a third as hot in the middle, and fading to nothing at the outside edge. A ship that the disk destroys counts as no kill.
-- To keep the black hole fast with 4 players, the game traces light only in the part of the screen around the hole, at half resolution, and looks up how much a ray bends in a table made before play. The black hole is built first, and timed on the Steam Deck with 4 players before the rest of the milestone.
 
 ### Coming out
 
@@ -94,16 +81,10 @@ The prototype in [sphere-wall.html](../prototypes/sphere-wall.html) shows the wa
 - The game keeps one world. Your ship moves and turns as normal. Only your picture is mirrored, left to right, and your left and right controls swap, so flying still feels natural.
 - The glows at the screen edges and the stereo flip with your picture. The HUD does not flip.
 - Each player has their own flip. Two players in different flips see each other's ships as mirror images.
-- For now, the pass is instant: a ship that touches the black sphere is at once 15 m inside the wall. It keeps its own speed, mirrored, so it heads back toward the hole. It leaves the speed from gravity behind.
+- The pass is instant: a ship that touches the black sphere is at once 15 m inside the wall. It keeps all its speed, the speed from gravity too, up to the afterburner's 60 m/s, mirrored, so it heads back toward the hole. Its brakes then slow it.
 - A ship's ribbon ends at the hole, and a new one starts at the edge, so no ribbon crosses the ball.
 - A ship that is destroyed comes back with its picture the right way round.
 
 ## Open questions
 
 - A full-power shot reaches 300 m, a little less than the ball is wide. Try it, and see whether that feels right.
-
-## Later
-
-- [>] White holes, black holes and white holes as wormhole pairs that shots cannot pass through
-- [>] Mirror-ball portals, without gravity, that shots can pass through
-- [>] Black holes that only pull you in and destroy you

@@ -9,7 +9,7 @@ tags: [system/milestones/later]
 ---
 # Later
 
-These ideas come after the looping sandbox. They have no order and no design yet. Wormholes, gravity, and curving shots moved to [Black holes and portals](./8-black-holes-and-portals.md).
+These ideas come after the looping sandbox. They have no order and no design yet. Wormholes, gravity, and curving shots are now in [the black hole level](../black-hole.md).
 
 ## Views
 
@@ -59,3 +59,11 @@ These ideas come after the looping sandbox. They have no order and no design yet
 
 - [>] Online play across platforms
 - [>] Releases for Steam, Mac, Windows, Linux, Steam Deck, and the web
+
+## Black holes and portals
+
+- [>] White holes, black holes and white holes as wormhole pairs that shots cannot pass through
+- [>] Mirror-ball portals, without gravity, that shots can pass through
+- [>] Black holes that only pull you in and destroy you
+- [>] Colours that shift with gravity: blue for a ship that holds still near the hole, red behind a ship that falls
+- [>] Past the black sphere, the level closes into a bright circle behind you, with time to steer toward a smaller wormhole inside
