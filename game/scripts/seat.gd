@@ -21,6 +21,8 @@ var layout := Controls.layout
 var kills := 0
 ## Drones that this player destroyed in this match.
 var drones := 0
+## How many steps of handicap the player takes, from 0 to ShipStats.MOST_HANDICAP: more health and firepower.
+var handicap := 0
 
 
 func _init(for_device := -1, keyboard := false, colour_index := 0) -> void:

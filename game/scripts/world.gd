@@ -11,11 +11,6 @@ const MUZZLE := Ship.MUZZLE
 ## How far apart along the noodle a vertical hue wall and the horizontal one after it are, in metres.
 const WALL_GAP := 100.0
 ## How big a bot's ship is, compared with the player's ship.
-## The easiest bot: a big ship, slow, slow to turn, and weak. See Setup.difficulty.
-const BOT_SIZE := 2.5
-const BOT_SPEED := 18.0
-const BOT_TURN_RATE := 1.2
-const BOT_DAMAGE := 0.05
 ## The grid takes its colours from the shader: a rainbow at rest, and the blue and red shift in flight.
 const GRID_COLOUR := Color.WHITE
 ## Each wall is drawn twice, once by each copy of the noodle that it touches.
@@ -169,6 +164,7 @@ func add_player(seat: Seat, pilot: Pilot = null) -> Ship:
 		var up := BLACK_HOLE_START_ABOVE * (1.0 if number % 2 == 0 else -1.0)
 		start = Vector3(sin(angle) * cos(up), sin(up), cos(angle) * cos(up)) * BLACK_HOLE_START_DISTANCE
 	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot)
+	ShipStats.for_player().with_handicap(seat.handicap).apply(ship)
 	if Levels.has_black_hole():
 		ship.basis = Basis.looking_at(-start, Vector3.UP)
 	players.append(ship)
@@ -278,17 +274,17 @@ func _add_bot() -> void:
 	pilot.targets = ships if Setup.bots_fight else players
 	var skill := Setup.skill()
 	pilot.skill = skill
+	var stats := ShipStats.for_bot(skill)
+	if diving:
+		# A diver flies as fast as a player, to fall in at any speed.
+		var player := ShipStats.for_player()
+		stats.max_speed = player.max_speed
+		stats.max_turn_rate = player.max_turn_rate
 	var start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
-	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, lerpf(BOT_SIZE, 1.0, skill))
+	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, stats.size)
+	stats.apply(bot)
 	if not bots.is_empty():
 		bot.position = respawn_place(bot)
-	# From the easiest bot to a ship that can do all that a player's can. Damage grows by the same factor at each step.
-	var player_ship := Ship.new()
-	if not diving:
-		bot.max_speed = lerpf(BOT_SPEED, player_ship.max_speed, skill)
-		bot.max_turn_rate = lerpf(BOT_TURN_RATE, player_ship.max_turn_rate, skill)
-	bot.damage_per_second = BOT_DAMAGE * pow(player_ship.damage_per_second / BOT_DAMAGE, skill)
-	player_ship.free()
 	bots.append(bot)
 
 
@@ -700,6 +696,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"split": "Two players: %s" % ("side by side" if side_by_side else "stacked"),
 		"colour": "Colour: %s" % Palette.NAMES[seat.colour],
 		"layout": "Controller layout: %s" % Controls.LAYOUT_NAMES[seat.layout],
+		"handicap": _handicap_text(seat.handicap),
 		"bots": "Bots: %d (for everyone)" % Setup.bots,
 		"drones": "%s (for everyone)" % Setup.drones_text(),
 		"difficulty": "Bots: %s (for everyone)" % Setup.DIFFICULTIES[Setup.difficulty],
@@ -737,6 +734,11 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 		"layout":
 			if pilot != null:
 				pilot.next_layout()
+		"handicap":
+			if pilot != null:
+				pilot.seat.handicap = posmod(pilot.seat.handicap + (direction if direction != 0 else 1), ShipStats.MOST_HANDICAP + 1)
+				ShipStats.for_player().with_handicap(pilot.seat.handicap).apply(view.ship)
+				_show_menu_items(view)
 		"bots":
 			var wanted := clampi(Setup.bots + (direction if direction != 0 else 1), 0, Setup.MOST_BOTS)
 			Setup.bots = wanted
@@ -771,6 +773,12 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 				end_match.call_deferred()
 			else:
 				drop_out.call_deferred(number)
+
+
+func _handicap_text(steps: int) -> String:
+	if steps == 0:
+		return "Handicap: none"
+	return "Handicap: %s times the health and firepower" % String.num(ShipStats.handicap_factor(steps), 2)
 
 
 ## Shows the new settings in every open menu, since some settings are for everyone.

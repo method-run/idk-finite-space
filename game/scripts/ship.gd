@@ -105,6 +105,8 @@ var fire_rate := 10.0
 var shot_speed := SHOT_SPEED
 ## The damage that a full second of fire does at full strength. 1.0 destroys a body.
 var damage_per_second := 1.0
+## Damage to the ship is divided by this. See ShipStats.
+var toughness := 1.0
 ## The colour of the ship's energy now. set_hue() sets it.
 var shot_colour := Energy.colour(0.0)
 ## Seconds until the ship can fire its next bolt.
@@ -362,6 +364,11 @@ func show_motion() -> void:
 			material.set_shader_parameter("fall_centre", position)
 			material.set_shader_parameter("fall_length", cone)
 			material.set_shader_parameter("fall_reach", radius)
+
+
+## A tougher ship takes less from each hit. See ShipStats.
+func take_damage(amount: float) -> bool:
+	return super(amount / maxf(toughness, 0.01))
 
 
 func _respawn() -> void:

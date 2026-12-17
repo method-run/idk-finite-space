@@ -17,7 +17,8 @@ Players can set up a game before it starts, and change it while they play. This 
 - [x] Set the number of bots and drones, in the menu and on the command line
 - [x] Set the bots' difficulty
 - [x] Pause the whole game when half or more of the players have their menu open
-- [ ] Give each ship a set of stats, and let each player take a handicap
+- [x] Give each ship a set of stats, and let each player take a handicap
+- [>] Add more stats: momentum, shield strength, tail length, fire rate, and fire range
 - [ ] Add controller presets for each player, and a cheat sheet of the controls
 - [ ] Rework the start screen, so that every player joins, leaves, and sets up the same way
 - [ ] Play it, and tune it
@@ -56,8 +57,8 @@ Players can set up a game before it starts, and change it while they play. This 
 
 ### Ship stats and handicaps
 
-- Each ship has a set of stats: speed, momentum, handling, shield strength, tail length, fire rate, fire range, and fire strength.
-- A handicap is a weaker set of stats. Players and bots each take a set, so the same stats can later make new kinds of ship.
+- Each ship has a set of stats: size, top speed, turn rate, damage, and toughness. Damage to a ship is divided by its toughness. A player's ship, a bot at each difficulty, and a handicap are each a set. Later, more stats join the set, and new kinds of ship are new sets.
+- Each player sets their own handicap in their menu, in 5 steps. Each step gives 25% more health and firepower, up to twice as much. The health bar looks the same, but drains more slowly.
 
 ### Controls
 
