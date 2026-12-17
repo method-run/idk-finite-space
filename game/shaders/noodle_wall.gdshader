@@ -10,6 +10,7 @@ varying float brightness;
 varying vec4 tint;
 
 void vertex() {
+	VERTEX = noodle_copy_step(VERTEX, INSTANCE_CUSTOM);
 	tint = COLOR;
 	brightness = noodle_visibility(VERTEX) * noodle_distance_fade(VERTEX);
 	VERTEX = noodle_bend(VERTEX, NORMAL);

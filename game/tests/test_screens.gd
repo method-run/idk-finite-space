@@ -29,6 +29,7 @@ func _run() -> void:
 	_test_copies_go_on_the_player_layers()
 	_test_far_copies_are_not_drawn()
 	_test_dust_draws_fewer_copies()
+	_test_far_copies_of_a_multimesh_stay_in_their_noodles()
 	_test_shots_reach_as_far_in_every_noodle()
 	_test_health_bars_go_in_the_outer_corners()
 	_test_the_bend_matches_the_shader()
@@ -126,13 +127,15 @@ func _test_copies_go_on_the_player_layers() -> void:
 	third.add(source)  # after the first Images has taken the source's own layers away
 
 	_check(hull.layers == 0 and beacon.layers == 0, "the source does not draw itself")
-	var copy: Node3D = third.get_child(0)
-	var copied_hull: GeometryInstance3D = copy.get_child(0)
-	var copied_beacon: GeometryInstance3D = copy.get_child(1)
-	_check(copied_hull.layers == Images.layer_of(2), "the third player's copy of the hull is on their layer")
-	_check(copied_beacon.layers == Images.outside_layer_of(2), "the third player's copy of the beacon is on their outside layer")
-	_check(copied_hull.get_instance_shader_parameter("noodle_viewer") == 2, "the copy tells the shader that it is for the third player")
-	_check(third.get_child_count() == 25, "each player has 25 copies in a noodle")
+	var entry: Images.Entry = third._entries[0]
+	for copies: Node3D in [entry.nearest, entry.far]:
+		var copied_hull: GeometryInstance3D = copies.get_child(0)
+		var copied_beacon: GeometryInstance3D = copies.get_child(1)
+		_check(copied_hull.layers == Images.layer_of(2), "the third player's copy of the hull is on their layer")
+		_check(copied_beacon.layers == Images.outside_layer_of(2), "the third player's copy of the beacon is on their outside layer")
+		_check(copied_hull.get_instance_shader_parameter("noodle_viewer") == 2, "the copy tells the shader that it is for the third player")
+	var far_hulls: MultiMeshInstance3D = entry.far.get_child(0)
+	_check(far_hulls.multimesh.instance_count == 24, "each player has 25 copies in a noodle: the nearest, and 24 far ones")
 	source.free()
 	first.free()
 	third.free()
@@ -140,7 +143,7 @@ func _test_copies_go_on_the_player_layers() -> void:
 
 
 func _test_far_copies_are_not_drawn() -> void:
-	Space.size = Vector3(40.0, 1000.0, 40.0)  # thin: 2 copies on each side are 80 m away
+	Space.size = Vector3(40.0, 1000.0, 40.0)  # thin: the furthest copies are 2 steps of 40 m away on each axis
 	var source := Node3D.new()
 	var hull := MeshInstance3D.new()
 	hull.mesh = BoxMesh.new()
@@ -149,17 +152,16 @@ func _test_far_copies_are_not_drawn() -> void:
 	var images := Images.new(0)
 	root.add_child(images)
 	var entry := images.add(source, false, 60.0)
+	_check(is_equal_approx(entry.far_reach, Vector2(80.0, 80.0).length()), "the far copies reach 2 steps on each axis")
 	images.update(Vector3.ZERO)
-	var drawn := 0
-	for i in entry.copies.size():
-		if entry.copies[i].visible:
-			drawn += 1
-			_check(entry.steps[i].length() <= 60.0, "a copy within the draw distance is drawn")
-	_check(drawn == 9, "only the 9 copies within 60 m are drawn, not all 25 (drew %d)" % drawn)
+	_check(entry.nearest.visible and entry.far.visible, "near the player, every copy is drawn")
+	source.position = Vector3(0.0, 60.0 + entry.far_reach + 1.0, 0.0)
+	images.update(Vector3.ZERO)
+	_check(entry.nearest.visible and not entry.far.visible, "when every far copy is past the draw distance, they are not drawn")
+	source.position = Vector3.ZERO
 	images.only_nearest = true
 	images.update(Vector3.ZERO)
-	_check(entry.copies.filter(func(copy: Node3D) -> bool: return copy.visible).size() == 1,
-		"the outside view draws only the nearest copy")
+	_check(entry.nearest.visible and not entry.far.visible, "the outside view draws only the nearest copy")
 	source.free()
 	images.free()
 	Space.size = Vector3.ZERO
@@ -173,8 +175,32 @@ func _test_dust_draws_fewer_copies() -> void:
 	var images := Images.new(0)
 	root.add_child(images)
 	var entry := images.add(dust, false, 0.0, 1)
-	_check(entry.copies.size() == 9, "with a reach of 1, there are 9 copies, not 25")
+	var far_dust: MultiMeshInstance3D = entry.far.get_child(0)
+	_check(far_dust.multimesh.instance_count == 8, "with a reach of 1, there are 9 copies, not 25")
 	dust.free()
+	images.free()
+	Space.size = Vector3.ZERO
+
+
+## A MultiMesh, such as the bolts, can not go in another MultiMesh. So each of its far copies is a node, and the
+## copies must stay one step of the noodle apart while the source turns.
+func _test_far_copies_of_a_multimesh_stay_in_their_noodles() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var source := MultiMeshInstance3D.new()
+	source.multimesh = MultiMesh.new()
+	root.add_child(source)
+	var images := Images.new(0)
+	root.add_child(images)
+	var entry := images.add(source, false, 0.0, 1)
+	_check(entry.step_copies.size() == 8, "a MultiMesh has 8 far copies, each a node of its own")
+	source.position = Vector3(5.0, 10.0, -3.0)
+	source.basis = Basis(Vector3.UP, 0.7).scaled(Vector3.ONE * 2.0)
+	images.update(Vector3.ZERO)
+	for i in entry.step_copies.size():
+		var copy := entry.step_copies[i]
+		_check(copy.global_position.is_equal_approx(source.position + entry.steps[i]), "a far copy stays one step away")
+		_check(copy.global_basis.is_equal_approx(source.basis), "a far copy turns with the source")
+	source.free()
 	images.free()
 	Space.size = Vector3.ZERO
 

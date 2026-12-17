@@ -45,6 +45,13 @@ global uniform float noodle_draw_to;
 global uniform float noodle_grid_draw_from;
 global uniform float noodle_grid_draw_to;
 
+// The far copies of a mesh are one MultiMesh, with the step to each copy's own noodle in its custom data, and 1 in
+// its alpha. This moves a point of the copy by its step. Call it first in vertex(), with INSTANCE_CUSTOM.
+// Other MultiMeshes, such as bolts, keep 0 in the alpha. See game/scripts/images.gd.
+vec3 noodle_copy_step(vec3 world, vec4 custom) {
+	return custom.a > 0.5 ? world + custom.xyz : world;
+}
+
 // The ship of the player that this copy is drawn for.
 vec3 noodle_player() {
 	if (noodle_viewer == 1) {
