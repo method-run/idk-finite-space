@@ -10,10 +10,6 @@ tags: [system/milestones/plan-site]
 ---
 # Milestone 3: The plan as a site
 
-<!-- idk-plans:progress:start (generated) -->
-● 100% (6/6)
-<!-- idk-plans:progress:end -->
-
 The plan is in Markdown files in this repository. [idk-plans](https://www.npmjs.com/package/@method-run/idk-plans) checks the files, calculates the progress, and builds a site from them.
 
 idk-plans is an npm package, and the game is a Godot project. They do not touch each other. The npm files are in the repository root, and [the game](../../game/README.md "game") is in its own folder.

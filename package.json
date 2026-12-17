@@ -16,6 +16,6 @@
     "deck": "sh scripts/deck.sh"
   },
   "devDependencies": {
-    "@method-run/idk-plans": "^0.5.1"
+    "@method-run/idk-plans": "^0.6.0"
   }
 }

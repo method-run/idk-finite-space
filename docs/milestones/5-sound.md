@@ -10,10 +10,6 @@ aliases: ["5: Sound"]
 ---
 # Milestone 5: Sound
 
-<!-- idk-plans:progress:start (generated) -->
-◐ 88% (8/9)
-<!-- idk-plans:progress:end -->
-
 ## Tasks
 
 - [x] Play shots, explosions, menu clicks, and Begin, with the sounds made in jsfxr
