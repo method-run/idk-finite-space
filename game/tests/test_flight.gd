@@ -272,7 +272,7 @@ func _test_the_wormhole() -> void:
 	ship.position = Vector3(-5.0, 0.0, 0.0)
 	ship.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
 	ship.velocity = Vector3(20.0, 0.0, 0.0)
-	ship.fall = Vector3(40.0, 0.0, 0.0)
+	ship.fall = Vector3(100.0, 0.0, 0.0)
 	Wormhole.pass_through(ship)
 	_check(ship.position.is_equal_approx(Vector3(170.0 - Wormhole.EXIT_INSIDE, 0.0, 0.0)), "a ship that falls in heading east comes out at the east edge")
 	_check(ship.forward().is_equal_approx(Vector3.LEFT), "it faces west, toward the hole")

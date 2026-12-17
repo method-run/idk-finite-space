@@ -30,7 +30,9 @@ const SAFE_DISTANCE := 10.0
 ## around the hole. As with light, the edge of the hole's shadow is where bolts circle it: a bolt aimed inside the
 ## shadow, within about 15.5 m of the centre, falls in. One that passes 15.5 to 19 m out swings round by 170 to
 ## 360 degrees. Past 30 m, a bolt bends only a little.
-const PULL := 3.6
+## The pull on ships was made 1.5 times stronger when ships got 1.5 times faster, so this is 3.6 / 1.5, which keeps
+## the bend the same.
+const PULL := 2.4
 ## The ring of extra bend: how far out its middle is, how wide it is, and its bend in radians a metre at the middle.
 const RING_RADIUS := 11.0
 const RING_WIDTH := 7.0

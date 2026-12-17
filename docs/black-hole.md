@@ -45,11 +45,11 @@ The prototype in [sphere-wall.html](./prototypes/sphere-wall.html) shows the wal
 
   | Distance from the centre | Pull |
   |---|---|
-  | 6 m, the black sphere | 360 m/s² |
-  | 12 m | 90 m/s², as strong as the afterburner |
-  | 30 m | 14 m/s²: a ship at 21 m/s circles here |
-  | 75 m | 2.3 m/s² |
-  | 170 m, the wall | 0.45 m/s² |
+  | 6 m, the black sphere | 540 m/s² |
+  | 12 m | 135 m/s², as strong as the afterburner |
+  | 30 m | 22 m/s²: a ship at 25 m/s circles here |
+  | 75 m | 3.5 m/s² |
+  | 170 m, the wall | 0.67 m/s² |
 
 - A ship's own brakes do not take away the speed that gravity gives it. The ship brakes its own speed toward what the stick asks for, as now. The speed from gravity stays until the pilot thrusts against it. So a ship drifts slowly toward the hole, speeds up as it falls, and slows as it climbs away. A ship can slingshot around the hole.
 - The black hole has a black sphere, its event horizon. Past it, you cannot turn back: you fall to the centre in a short time.
@@ -81,7 +81,7 @@ The prototype in [sphere-wall.html](./prototypes/sphere-wall.html) shows the wal
 - The game keeps one world. Your ship moves and turns as normal. Only your picture is mirrored, left to right, and your left and right controls swap, so flying still feels natural.
 - The glows at the screen edges and the stereo flip with your picture. The HUD does not flip.
 - Each player has their own flip. Two players in different flips see each other's ships as mirror images.
-- The pass is instant: a ship that touches the black sphere is at once 15 m inside the wall. It keeps all its speed, the speed from gravity too, up to the afterburner's 60 m/s, mirrored, so it heads back toward the hole. Its brakes then slow it.
+- The pass is instant: a ship that touches the black sphere is at once 15 m inside the wall. It keeps all its speed, the speed from gravity too, up to the afterburner's 90 m/s, mirrored, so it heads back toward the hole. Its brakes then slow it.
 - A ship's ribbon ends at the hole, and a new one starts at the edge, so no ribbon crosses the ball.
 - A ship that is destroyed comes back with its picture the right way round.
 

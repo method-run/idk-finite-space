@@ -12,9 +12,9 @@ const DISK_OUTER := 7.0
 const REACH := 9.0
 ## A ship's shield fits in a ball this many times its size. The afterburner's flame reaches past it, but it is small.
 const GLOW_BALL := 2.2
-## How hard the hole pulls: the pull in m/s² at 1 m from the centre. At the black sphere it is 360 m/s², and at
-## 12 m it is 90 m/s², as strong as the afterburner. See Space.pull().
-const PULL := 12960.0
+## How hard the hole pulls: the pull in m/s² at 1 m from the centre. At the black sphere it is 540 m/s², and at
+## 12 m it is 135 m/s², as strong as the afterburner. See Space.pull().
+const PULL := 19440.0
 ## Ships start to stretch toward the hole this far from the centre, in metres. See stretch_at().
 const STRETCH_FROM := 40.0
 ## Half the disk's thickness, in metres. A ship that touches this slab, between the disk's edges, burns.

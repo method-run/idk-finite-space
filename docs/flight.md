@@ -16,12 +16,12 @@ tags: [system/game/flight]
 
 A ship moves along three axes and turns around three axes. You fly it with a controller, or with a keyboard and mouse. See [Controls](./controls.md "controls").
 
-The ship flies as the ships in Descent do. It reaches its top speed, 30 m a second, quickly. It stops soon after the pilot lets go, and it does not drift.
+The ship flies as the ships in Descent do. It reaches its top speed, 45 m a second, quickly. It stops soon after the pilot lets go, and it does not drift.
 
 ## The afterburner
 
 - **Controls:** click the left stick on a controller, in every layout. On the keyboard and mouse: the right mouse button, or Ctrl.
-- **Speed:** while it burns, the ship pushes forward to twice its top speed, 60 m a second, and the pilot can still slide. When it stops, momentum carries the extra speed for a moment, and the ship slows back to its top speed.
+- **Speed:** while it burns, the ship pushes forward to twice its top speed, 90 m a second, and the pilot can still slide. When it stops, momentum carries the extra speed for a moment, and the ship slows back to its top speed.
 - **Power:** the afterburner spends the ship's power. See [Power, shields, and colour](./power.md "power").
 - **Look and sound:** a flame in the ship's energy colour glows behind it, for every player to see. The pilot's cockpit view widens by 12 degrees. A whoosh plays when it lights, and the engine is louder and higher while it burns.
 
