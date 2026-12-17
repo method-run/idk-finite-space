@@ -4,7 +4,9 @@ extends Node3D
 ## It runs the game, which is in Game, and shows it. Each player has their own view, on their own part of the screen,
 ## with their HUD and their menu. See PlayerView and Screens. World also sends each input to its player.
 
-const DUST_COUNT := 3000
+## The number of dust specks. Each player draws 9 copies of them in a noodle, so they cost a lot on a small
+## computer. 1500 specks still show the motion well at full speed.
+const DUST_COUNT := 1500
 ## How big a bot's ship is, compared with the player's ship.
 ## The grid takes its colours from the shader: a rainbow at rest, and the blue and red shift in flight.
 const GRID_COLOUR := Color.WHITE
