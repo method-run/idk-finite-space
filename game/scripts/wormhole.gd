@@ -11,7 +11,7 @@ extends RefCounted
 ## How far inside the wall a ship comes out, in metres.
 const EXIT_INSIDE := 15.0
 ## The fastest a ship comes out, in metres a second: as fast as the afterburner.
-const EXIT_FASTEST := 60.0
+const EXIT_FASTEST := 90.0
 
 
 static func pass_through(ship: Ship) -> void:

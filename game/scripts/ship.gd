@@ -8,17 +8,17 @@ signal afterburner_lit
 ## How fast every ship's bolts fly, in metres a second.
 const SHOT_SPEED := 160.0
 
-var max_speed := 30.0
+var max_speed := 45.0
 ## How fast the ship reaches the speed that the pilot asks for, in metres a second, each second.
 ## Lower is more momentum: the ship takes longer to speed up and to change direction.
-var acceleration := 40.0
+var acceleration := 60.0
 ## How fast the ship slows down while it coasts, with no thrust, in metres a second, each second.
 ## It is much lower than acceleration, so that the ship drifts for a moment after the pilot lets go.
-var coast_slowing := 10.0
+var coast_slowing := 15.0
 ## The afterburner: while the pilot holds it, the ship pushes forward up to this many times its top speed.
 ## It burns power. When the pilot lets go, the ship's momentum carries the extra speed for a moment.
 var boost_speed := 2.0
-var boost_acceleration := 90.0
+var boost_acceleration := 135.0
 ## The ship's power that the afterburner has not spent, from 0 to 1. A full burn spends it in power_burn_time
 ## seconds. It refills in power_refill_time seconds, from power_refill_delay seconds after the afterburner stops.
 var power := 1.0

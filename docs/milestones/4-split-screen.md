@@ -114,7 +114,7 @@ On a Mac, with every change of this milestone in, each level runs at more than 1
 
 ### Blue and red shift
 
-Things that come closer look bluer, and things that go away look redder. The shift comes from the speed along the line of sight, between the thing and the viewer. The game has its own "speed of light", 40 m a second, so that a ship at full speed, 30 m a second, shows a clear shift, and a bolt, 160 m a second, the full shift.
+Things that come closer look bluer, and things that go away look redder. The shift comes from the speed along the line of sight, between the thing and the viewer. The game has its own "speed of light", 60 m a second, so that a ship at full speed, 45 m a second, shows a clear shift, and a bolt, 160 m a second, the full shift.
 
 - The grid and dust stand still, so their shift comes from your own motion: walls ahead turn bluer and walls behind redder.
 - Bolts are fast, so incoming fire looks clearly bluer.

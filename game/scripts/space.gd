@@ -35,9 +35,9 @@ const DRAW_TO := 300.0
 const GRID_DRAW_FROM := 400.0
 const GRID_DRAW_TO := 800.0
 ## The game's own "speed of light", in metres a second, for the blue and red shift. A speed of this much toward
-## or away from a player gives the full shift. A ship at full speed, 30 m a second, gives a clear shift,
+## or away from a player gives the full shift. A ship at full speed, 45 m a second, gives a clear shift,
 ## and a bolt, at 160 m a second, the full shift.
-const LIGHT_SPEED := 40.0
+const LIGHT_SPEED := 60.0
 
 
 static func loops(axis: int) -> bool:
