@@ -37,6 +37,7 @@ func _run() -> void:
 	_test_the_menu_changes_the_split_for_everyone()
 	await _test_the_menu_sets_bots_and_drones()
 	_test_half_the_menus_pause_the_game()
+	_test_a_handicap_gives_health_and_firepower()
 	_test_sounds_in_split_screen()
 	_test_two_ships_circling_close()
 	_test_shields_while_circling()
@@ -175,7 +176,9 @@ func _test_the_menu_sets_bots_and_drones() -> void:
 	_check(_world.bots.size() == 1, "a bot comes back")
 
 	var easiest: Ship = _world.bots[0]
-	_check(easiest.max_speed == World.BOT_SPEED and easiest.damage_per_second == World.BOT_DAMAGE and easiest.size == World.BOT_SIZE,
+	var easiest_stats := ShipStats.easiest_bot()
+	_check(easiest.max_speed == easiest_stats.max_speed and easiest.damage_per_second == easiest_stats.damage_per_second
+			and easiest.size == easiest_stats.size,
 			"the easiest bot is big, slow, and weak")
 	for i in Setup.DIFFICULTIES.size() - 1:
 		_world._on_menu_chosen("difficulty", 1, _world.views[1])
@@ -212,6 +215,24 @@ func _test_the_menu_sets_bots_and_drones() -> void:
 		_world._on_menu_chosen("drones", -1, _world.views[1])
 	_check(Setup.drones == -1 and _active_drones() == World.drone_count(Levels.level()["drones"], _world.players.size()),
 			"back to the level's own number of drones")
+
+
+func _test_a_handicap_gives_health_and_firepower() -> void:
+	var view: PlayerView = _world.views[1]
+	var ship: Ship = view.ship
+	var seat := (ship.pilot as PlayerPilot).seat
+	_check(seat.handicap == 0 and ship.toughness == 1.0 and ship.damage_per_second == 1.0, "players start with no handicap")
+	for i in ShipStats.MOST_HANDICAP:
+		_world._on_menu_chosen("handicap", 1, view)
+	_check(seat.handicap == ShipStats.MOST_HANDICAP and ship.toughness == 2.0 and ship.damage_per_second == 2.0,
+			"the most handicap gives twice the health and firepower")
+	_check(_world.players[0].toughness == 1.0, "a handicap is for one player only")
+	ship.health = 1.0
+	ship.take_damage(0.5)
+	_check(is_equal_approx(ship.health, 0.75), "a ship with twice the health loses half as much from a hit")
+	ship.health = 1.0
+	_world._on_menu_chosen("handicap", 1, view)
+	_check(seat.handicap == 0 and ship.toughness == 1.0, "after the most, the handicap goes back to none")
 
 
 func _test_half_the_menus_pause_the_game() -> void:
