@@ -31,6 +31,7 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - Structures hide what is behind them, so players can hide, and surprise each other.
 - Ships move up to 1.5 m in each step on the afterburner. So a ship's move is checked along its whole path, and a ship cannot pass through a thin wall.
 - A ship that meets a structure stops at its surface, slides along it for the rest of its move, and loses the speed that took it into the structure. Drones do the same.
+- A ship that hits a structure hard takes damage. Only the speed straight into the surface counts. Under 15 m/s does nothing. Head-on at top speed takes a quarter of health, and on the afterburner about 60%. Nobody gets the kill.
 - A bolt that meets a structure stops there, with a few sparks.
 - Ships come back, and drones start, only at places clear of structures.
 - The structures' shapes live in a physics space of their own. Godot's physics only answers where a move or a bolt meets a structure. The game still moves everything itself.

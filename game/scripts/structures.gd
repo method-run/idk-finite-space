@@ -88,10 +88,11 @@ func first_hit(origin: Vector3, direction: Vector3, max_range: float) -> float:
 ## Moves a body that went from before to its position now, so that it does not go into a structure. It stops at
 ## the structure, slides along it for the rest of the move, and loses the speed that took it into the structure.
 ## Returns true when the body touched a structure.
-func hold_out(body: Body, before: Vector3) -> bool:
+func hold_out(body: Body, before: Vector3) -> float:
 	if count == 0 or not body.alive:
-		return false
+		return 0.0
 	var touched := false
+	var hardest := 0.0
 	var start := before
 	var move := Space.offset(before, body.position)
 	# Two tries: up to the first wall, then along it. A corner can need the second.
@@ -107,11 +108,11 @@ func hold_out(body: Body, before: Vector3) -> bool:
 		start += move * safe
 		var normal := _normal_at(start + move * minf(safe + 0.02, 1.0), body.radius, move)
 		move = (move * (1.0 - safe)).slide(normal)
-		_lose_speed_into(body, normal)
+		hardest = maxf(hardest, _lose_speed_into(body, normal))
 	start += move
 	if touched:
 		body.position = Space.wrap(start)
-	return touched
+	return hardest
 
 
 ## True when a ball of this radius at point touches no structure.
@@ -150,11 +151,15 @@ func _normal_at(point: Vector3, radius: float, move: Vector3) -> Vector3:
 	return -normal if normal.dot(move) > 0.0 else normal
 
 
-static func _lose_speed_into(body: Body, normal: Vector3) -> void:
-	if body is Ship:
-		var ship := body as Ship
-		ship.velocity -= normal * minf(ship.velocity.dot(normal), 0.0)
-		ship.fall -= normal * minf(ship.fall.dot(normal), 0.0)
+## Returns the speed the body lost: how fast it was going straight into the surface.
+static func _lose_speed_into(body: Body, normal: Vector3) -> float:
+	if not body is Ship:
+		return 0.0
+	var ship := body as Ship
+	var into := -minf((ship.velocity + ship.fall).dot(normal), 0.0)
+	ship.velocity -= normal * minf(ship.velocity.dot(normal), 0.0)
+	ship.fall -= normal * minf(ship.fall.dot(normal), 0.0)
+	return into
 
 
 func _state() -> PhysicsDirectSpaceState3D:
