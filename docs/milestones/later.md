@@ -4,7 +4,7 @@ title: Later
 summary: Ideas for after the looping sandbox. They have no order and no design yet.
 parent: milestones
 kind: reference
-order: 10
+order: 100
 tags: [system/milestones/later]
 ---
 # Later
