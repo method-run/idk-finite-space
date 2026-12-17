@@ -38,7 +38,7 @@ var rumble := 0.0
 ## The pilot sweeps it. See Energy.
 var hue := 0.0
 ## How hard the laser sputters, from 0 to 1: 1 while the pilot fires with almost no power, then it fades. The
-## muzzle glows softly, and throws sparks. See World._fire().
+## muzzle glows softly, and throws sparks. See Game._fire().
 var sputter := 0.0
 ## The colour of the last bolt, shard, ribbon, or wall that struck the ship, and how fresh that is: 1 when it
 ## struck, falling to 0 over THREAT_MEMORY seconds. Bots defend against it.

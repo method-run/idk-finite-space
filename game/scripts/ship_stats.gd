@@ -6,7 +6,7 @@ extends RefCounted
 ## To make another number part of the stats, add it here, read it in for_player(), and set it in apply().
 
 ## How big the ship is. A bigger ship is an easier target. It shapes the ship, so it is given when the ship is made:
-## see World._add_ship().
+## see Game._add_ship().
 var size := 1.0
 var max_speed := 45.0
 var max_turn_rate := 2.5
