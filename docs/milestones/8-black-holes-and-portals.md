@@ -10,10 +10,6 @@ aliases: ["8: Black holes and portals"]
 ---
 # Milestone 8: Black holes and portals
 
-<!-- idk-plans:progress:start (generated) -->
-◐ 77% (7/9) · 3 deferred
-<!-- idk-plans:progress:end -->
-
 A new level replaces open space: a ball with a black hole at its centre. The ball has no way out. Its edge is a wall, but the black hole joins the centre to the edge: you fall in at the centre and come out at the edge, facing the hole again. Each pass turns the level into its mirror image.
 
 ## Tasks

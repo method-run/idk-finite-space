@@ -11,10 +11,6 @@ tags: [system/engine-choice]
 ---
 # Why Godot
 
-<!-- idk-plans:progress:start (generated) -->
-● 100% (1/1)
-<!-- idk-plans:progress:end -->
-
 The game uses Godot 4, and the game logic is in GDScript.
 
 - **Licence.** Godot has the MIT licence, so anyone can build the game and the engine without a fee or an account.

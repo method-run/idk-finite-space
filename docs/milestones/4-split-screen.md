@@ -10,10 +10,6 @@ tags: [system/milestones/split-screen]
 ---
 # Milestone 4: Split screen
 
-<!-- idk-plans:progress:start (generated) -->
-◐ 92% (13/14)
-<!-- idk-plans:progress:end -->
-
 Up to four players fly in one noodle on one screen. Each player has their own part of the screen, their own view, and their own menu.
 
 ## Tasks

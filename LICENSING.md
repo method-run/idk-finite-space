@@ -10,10 +10,6 @@ tags: [system/licensing]
 ---
 # Licensing
 
-<!-- idk-plans:progress:start (generated) -->
-● 100% (1/1)
-<!-- idk-plans:progress:end -->
-
 Finite Space is free and open source. You can play it, study it, change it, and share it, on two conditions:
 
 - **Give credit.** Keep the copyright notices, and say that your work is based on Finite Space.
