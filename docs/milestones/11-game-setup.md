@@ -15,7 +15,7 @@ Players can set up a game before it starts, and change it while they play. This 
 ## Tasks
 
 - [x] Set the number of bots and drones, in the menu and on the command line
-- [ ] Set the bots' difficulty
+- [x] Set the bots' difficulty
 - [ ] Pause the whole game: with one player, when the menu opens; with several, by a vote
 - [ ] Give each ship a set of stats, and let each player take a handicap
 - [ ] Add controller presets for each player, and a cheat sheet of the controls
@@ -31,7 +31,20 @@ Players can set up a game before it starts, and change it while they play. This 
 - Drones go from the level's own number, which drops as players join, to any number from 0 to 30, which does not drop.
 - On the command line, `bots=N` and `drones=N` set them, after `--`.
 - The settings last until the game quits. A new level keeps them.
-- A bot's difficulty sets its top speed, turn rate, aim, and fire rate. Smarter bots are a different idea, on the Later list.
+- The bots' difficulty has five steps, from Easiest to Hardest, for everyone. Each step brings the bot's ship closer to a player's:
+
+  | | Easiest | Hardest, the same as a player |
+  |---|---|---|
+  | Size | 2.5, an easy target | 1 |
+  | Top speed | 18 m/s | 45 m/s |
+  | Turn rate | 1.2 | 2.5 |
+  | Damage | 0.05 a second of fire | 1.0, grown by the same factor at each step |
+  | Colour sweep | half a player's | a player's |
+  | Afterburner | never | to close in on a far target |
+
+- A bot's aim wanders, so it misses some shots, the hardest too: about 3.5 degrees off at Easiest, and about 1 degree at Hardest. Bots also do not lead their shots. Their tactics stay simple: turn toward the nearest player, keep a distance, circle, and fire.
+- A change of difficulty takes effect at once: the bots start again with their new ships.
+- Smarter bots are a different idea, on the Later list.
 
 ### Pause
 
