@@ -39,6 +39,8 @@ func _process(_delta: float) -> bool:
 	_test_a_fast_ship_cannot_pass_through()
 	_test_asteroids_are_lumpy_rocks()
 	_test_a_hard_crash_hurts()
+	_test_a_moving_structure_pushes_a_ship()
+	_test_a_ship_can_fly_through_the_big_rock()
 	_check(not _structures.is_clear(Vector3(0.0, 0.0, 11.0), 2.0) and _structures.is_clear(Vector3(0.0, 0.0, 14.0), 2.0),
 			"a place touching the rock is not clear, and one beside it is")
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -125,3 +127,42 @@ func _test_a_hard_crash_hurts() -> void:
 	_check(not ship.alive, "one more crash at top speed destroys the ship")
 	ship.free()
 	game.free()
+
+
+func _test_a_moving_structure_pushes_a_ship() -> void:
+	var structures := Structures.new()
+	root.add_child(structures)
+	var number := structures.add_mover(Station.make(), Looks.solid(Color.GRAY))
+	# The ring's tube runs through (30, 0, 0). A ship rests just outside it, and the station moves 1 m toward it.
+	var ship := _ship_at(Vector3(30.0, 0.0, Station.TUBE_RADIUS + 1.6))
+	structures.move(number, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 1.0)), Vector3(0.0, 0.0, 12.0))
+	structures.push_out(ship)
+	_check(ship.position.z >= 1.0 + Station.TUBE_RADIUS + ship.radius - 0.1, "the station pushes the ship out of its way (at z %.2f)" % ship.position.z)
+	_check(ship.velocity.z >= 11.9, "the ship takes the station's speed away from it (%.1f m/s)" % ship.velocity.z)
+	ship.free()
+	structures.free()
+
+
+func _test_a_ship_can_fly_through_the_big_rock() -> void:
+	var structures := Structures.new()
+	root.add_child(structures)
+	var number := structures.add_mover(BigRock.make(5), Looks.solid(Color.GRAY))
+	structures.move(number, Transform3D.IDENTITY, Vector3.ZERO)
+	var mouth: Vector3 = BigRock.TUNNELS[0][0]
+	var ship := _ship_at(mouth)
+	var path := PackedVector3Array()
+	for n in 41:
+		var t := n / 40.0
+		var tunnel: Array = BigRock.TUNNELS[0]
+		path.append(tunnel[0].lerp(tunnel[1], t).lerp(tunnel[1].lerp(tunnel[2], t), t))
+	var touched := false
+	for n in range(1, path.size()):
+		var before := ship.position
+		ship.position = path[n]
+		if structures.hold_out(ship, before) > 0.0 or ship.position.distance_to(path[n]) > 0.01:
+			touched = true
+	_check(not touched, "a ship can fly along the big rock's tunnel without touching it")
+	var outside := structures.first_hit(Vector3(0.0, 0.0, 80.0), Vector3.FORWARD, 200.0)
+	_check(outside < 80.0, "a bolt aimed at the rock away from the tunnels hits it")
+	ship.free()
+	structures.free()

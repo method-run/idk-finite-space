@@ -21,6 +21,12 @@ const START_SPACING := 60.0
 const MOST_MOTION := 500.0
 ## How far from the black hole the players start, each from another side, facing it.
 const BLACK_HOLE_START_DISTANCE := 120.0
+## How far from the hole the big rock and the station orbit, in metres.
+const ORBIT_RADIUS := 150.0
+## How far the orbit tilts from the disk's plane.
+const ORBIT_TILT := deg_to_rad(12.0)
+## Where on the orbit the station and the big rock start: between the players' starts, and opposite each other.
+const ORBIT_STARTS := [PI * 0.25, PI * 1.25]
 ## How far above or below the accretion disk's plane the players start, seen from the hole.
 const BLACK_HOLE_START_ABOVE := deg_to_rad(20.0)
 ## In a ball level, ships come back and drones and dust are placed no nearer the centre than this, away from the hole.
@@ -53,6 +59,8 @@ signal body_destroyed(shooter: Ship, body: Body)
 signal drone_burst(drone: Drone)
 ## A ship touches the black sphere. It is still where it touched, and goes through the wormhole next.
 signal passing_wormhole(ship: Ship)
+## A structure that moves joined the level. Its picture is the node.
+signal mover_added(picture: Node3D)
 
 var bodies: Array[Body] = []
 var ships: Array[Ship] = []
@@ -76,6 +84,8 @@ var _drones: Array[Drone] = []
 ## The level's own number of drones, before players join.
 var _level_drones := 0
 var _random := RandomNumberGenerator.new()
+## How long the game has run, in seconds, not counting pauses. The orbits follow it.
+var _clock := 0.0
 
 
 ## Gets the level ready: the size of space, the pull of the black hole, the bolts, the ribbons, and the hue walls.
@@ -100,6 +110,10 @@ func set_up_level() -> void:
 		for number in Screens.MOST_PLAYERS:
 			starts.append(Space.wrap(NOODLE_START + Vector3(0.0, number * START_SPACING, 0.0)))
 		Asteroids.scatter(structures, rocks, _random, starts)
+	if Levels.level().get("orbiters", false):
+		# On a Mac, with Metal, making these meshes before the first frame turns the hole's bent light black. So they
+		# come just after it. Vulkan, as on the Steam Deck, does not need this.
+		_add_orbiters.call_deferred()
 	bolts.body_destroyed.connect(_on_body_destroyed)
 	bolts.body_hit.connect(body_hit.emit)
 
@@ -220,9 +234,12 @@ func seat_of(ship: Ship) -> Seat:
 func step(delta: float) -> void:
 	if paused:
 		return
+	_clock += delta
+	_move_orbiters()
 	for ship in ships:
 		ship.command = ship.pilot.read(ship)
 	for body in bodies:
+		structures.push_out(body)
 		var before := body.position
 		body.step(delta)
 		body.position = Space.wrap(body.position)
@@ -358,6 +375,30 @@ func _pass_through_hole(body: Body) -> void:
 
 
 ## A ship that touches the accretion disk burns, more near its inside edge. A ship that it destroys counts as no kill.
+## Adds the station and the big rock that orbit the hole. A ship or a drone inside either of them moves away.
+func _add_orbiters() -> void:
+	structures.add_mover(Station.make(), Looks.solid(Color(0.72, 0.74, 0.78)))
+	structures.add_mover(BigRock.make(5), Looks.solid(Asteroids.ROCK))
+	_move_orbiters()
+	for picture in structures.movers:
+		mover_added.emit(picture)
+	for body in bodies:
+		if not structures.is_clear(body.position, body.radius):
+			body.position = random_point(OPEN_DUST_REACH * 0.5)
+
+
+## Moves the structures that orbit the hole to where they are at this time. Each keeps one face to the hole.
+## They go as fast as the hole's pull asks for their distance.
+func _move_orbiters() -> void:
+	var turn_rate := sqrt(Space.hole_strength / pow(ORBIT_RADIUS, 3.0))
+	var plane := Basis(Vector3.RIGHT, ORBIT_TILT)
+	for number in structures.movers.size():
+		var angle: float = ORBIT_STARTS[number % ORBIT_STARTS.size()] + turn_rate * _clock
+		var place := plane * Vector3(cos(angle), 0.0, sin(angle)) * ORBIT_RADIUS
+		var velocity := plane * Vector3(-sin(angle), 0.0, cos(angle)) * ORBIT_RADIUS * turn_rate
+		structures.move(number, Transform3D(Basis.looking_at(-place, plane.y), place), velocity)
+
+
 ## A ship that hits a structure hard takes damage. Only the speed straight into the surface counts, so a ship that
 ## slides along a structure at a shallow angle takes little. Nobody gets the kill.
 func _crash(body: Body, speed: float) -> void:

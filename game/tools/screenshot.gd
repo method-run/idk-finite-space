@@ -23,6 +23,9 @@ extends SceneTree
 ## 24 is like 20, with each player's picture mirrored, as after a pass through the wormhole.
 ## 25 is like 20, with player 2 watching player 1 fall in, from the side. Use 2 players.
 ## 27 holds the first player 25 m from the nearest structure's surface, facing it. Use level 4, Asteroids.
+## 28 holds the first player 90 m from the station that orbits the hole, facing it. 29 looks into the big rock's
+## first tunnel from 90 m.
+## Use level 3, Black hole.
 ## 26 has the first player follow the bot from the side, 30 m off its way to the hole, looking at it. Run it with
 ## "divers", so that the bot dives into the hole again and again. With --write-movie, it makes a video.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
@@ -125,6 +128,8 @@ func _process(_delta: float) -> bool:
 			_watch_diver()
 		if _view_option == 27:
 			_face_a_rock()
+		if _view_option == 28 or _view_option == 29:
+			_face_a_mover(_view_option - 28)
 		if _view_option == 16 and _world.game.players.size() >= 4:
 			_demo()
 		if _view_option == 17:
@@ -326,5 +331,21 @@ func _face_a_rock() -> void:
 			nearest = ball
 	var way := Vector3(1.0, 0.3, 0.2).normalized()
 	first.position = Space.wrap(Vector3(nearest.x, nearest.y, nearest.z) + way * (nearest.w + 25.0))
+	first.basis = Basis.looking_at(-way, Vector3.UP)
+	first.velocity = Vector3.ZERO
+
+
+## Holds the first player 90 m from a structure that moves, a little off its axis, facing it.
+func _face_a_mover(number: int) -> void:
+	var movers: Array[Node3D] = _world.game.structures.movers
+	if number >= movers.size():
+		return
+	var first: Ship = _world.game.players[0]
+	var mover := movers[number]
+	var way := (mover.basis * Vector3(0.25, 0.3, 1.0)).normalized()
+	if number == 1:
+		# Look into the big rock's first tunnel, from in front of its mouth.
+		way = (mover.basis * BigRock.TUNNELS[0][0]).normalized()
+	first.position = mover.position + way * (60.0 if number == 1 else 90.0)
 	first.basis = Basis.looking_at(-way, Vector3.UP)
 	first.velocity = Vector3.ZERO
