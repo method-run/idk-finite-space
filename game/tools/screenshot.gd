@@ -94,7 +94,7 @@ func _process(_delta: float) -> bool:
 			_intro._credits.visible = true
 	else:
 		# The world is ready only once the tree runs, so the players join on the first frame.
-		while _world.players.size() < _players:
+		while _world.game.players.size() < _players:
 			_world.add_player(Seat.join(-1), Pilot.new())
 		if _view_option == 8 and not _world.views[0].is_outside():
 			_world._use_outside_view(_world.views[0], true)
@@ -104,9 +104,9 @@ func _process(_delta: float) -> bool:
 			_world._open_menu(_world.views[0])
 		if _view_option == 10:
 			# The bot sits close beside the first player, to the right, and the aura's blobs are printed.
-			var first: Ship = _world.players[0]
-			for ship in _world.ships:
-				if not ship in _world.players:
+			var first: Ship = _world.game.players[0]
+			for ship in _world.game.ships:
+				if not ship in _world.game.players:
 					ship.position = first.position + first.basis.x * 12.0
 			if _frames % 30 == 0:
 				var aura: Aura = _world.views[0].hud.aura
@@ -114,20 +114,20 @@ func _process(_delta: float) -> bool:
 					print("blob %s: strength %.2f, direction %s" % [key, aura._blobs[key]["strength"], aura._blobs[key]["direction"]])
 		if _view_option == 12 and _frames == 12:
 			# A drone explodes 8 m behind the first player, 0.2 seconds before the screenshot.
-			var first: Ship = _world.players[0]
+			var first: Ship = _world.game.players[0]
 			Sounds.play_at("drone_explosion", first.position - first.forward() * 8.0, Vector3.ZERO, _world.views)
 		if _view_option == 13 and _frames == 12:
 			# The same, 8 m to the first player's right.
-			var first: Ship = _world.players[0]
+			var first: Ship = _world.game.players[0]
 			Sounds.play_at("drone_explosion", first.position + first.basis.x * 8.0, Vector3.ZERO, _world.views)
 		if _view_option == 26:
 			_watch_diver()
-		if _view_option == 16 and _world.players.size() >= 4:
+		if _view_option == 16 and _world.game.players.size() >= 4:
 			_demo()
 		if _view_option == 17:
 			_hue_wall_scene()
-		if _view_option == 19 and not _world.players[0].pilot is ForwardPilot:
-			var first: Ship = _world.players[0]
+		if _view_option == 19 and not _world.game.players[0].pilot is ForwardPilot:
+			var first: Ship = _world.game.players[0]
 			var pilot := ForwardPilot.new()
 			pilot.fire = true
 			first.pilot = pilot
@@ -141,8 +141,8 @@ func _process(_delta: float) -> bool:
 			if _view_option == 21 and not _world.views[0].tracking:
 				_world.views[0].use_tracking(true)
 			var distance := float(_burst_frame) if OS.get_cmdline_user_args().size() > 6 else 54.0
-			for i in _world.players.size():
-				var ship: Ship = _world.players[i]
+			for i in _world.game.players.size():
+				var ship: Ship = _world.game.players[i]
 				var angle := 0.35 + i * TAU / 4.0
 				var up := 0.7 if _view_option == 23 else 0.12
 				ship.position = Vector3(sin(angle), up, cos(angle)).normalized() * distance
@@ -150,16 +150,16 @@ func _process(_delta: float) -> bool:
 				ship.velocity = Vector3.ZERO
 				ship.fall = Vector3.ZERO
 				ship.mirrored = _view_option == 24
-			if _view_option == 25 and _world.players.size() > 1:
+			if _view_option == 25 and _world.game.players.size() > 1:
 				# Player 2 watches player 1 fall in, from the side.
-				var falling: Ship = _world.players[0]
-				var watcher: Ship = _world.players[1]
+				var falling: Ship = _world.game.players[0]
+				var watcher: Ship = _world.game.players[1]
 				var side := falling.position.cross(Vector3.UP).normalized()
 				watcher.position = falling.position + side * 10.0
 				watcher.basis = Basis.looking_at(falling.position - watcher.position, Vector3.UP)
 		if _view_option == 18:
 			# The first player fires with 10% power: the laser sputters.
-			var first: Ship = _world.players[0]
+			var first: Ship = _world.game.players[0]
 			var pilot := ForwardPilot.new() if not first.pilot is ForwardPilot else first.pilot
 			if not first.pilot is ForwardPilot:
 				pilot.fire = true
@@ -167,16 +167,16 @@ func _process(_delta: float) -> bool:
 				first.add_child(pilot)
 			first.power = 0.1
 			first.velocity = Vector3.ZERO
-		if _view_option in [11, 14] and _world.players.size() > 1:
+		if _view_option in [11, 14] and _world.game.players.size() > 1:
 			# The first two players circle each other at 18 m (see tests/circling.gd), both flying forward.
 			# The bot goes far away, so that every blob comes from the other player.
-			var first: Ship = _world.players[0]
-			var second: Ship = _world.players[1]
+			var first: Ship = _world.game.players[0]
+			var second: Ship = _world.game.players[1]
 			if _circle_plane == Basis():
 				_circle_plane = first.basis
 				_circle_centre = first.position
-			for ship in _world.ships:
-				if not ship in _world.players:
+			for ship in _world.game.ships:
+				if not ship in _world.game.players:
 					# Halfway around the hoop: the short axes loop every 80 m, so only the long one gets it far away.
 					ship.position = first.position + Vector3(0.0, Space.size.y / 2.0, 0.0)
 			for ship: Ship in [first, second]:
@@ -194,15 +194,15 @@ func _process(_delta: float) -> bool:
 				print("lap %3d%%: player 2 from player 1's cockpit %s, glow %.2f, blob at %s" % [
 					roundi(100.0 * _elapsed / (60.0 * Circling.LAP_TIME)) % 100, seen.normalized(), aura.strength_of(key) * shown,
 					Aura.edge_point(seen, aura.size) if shown > 0.0 else "none (on screen)"])
-		if _view_option == 9 and _world.players.size() > 1:
+		if _view_option == 9 and _world.game.players.size() > 1:
 			# The second player sits just behind the first and looks the same way, to watch the flame.
-			var first: Ship = _world.players[0]
-			var second: Ship = _world.players[1]
+			var first: Ship = _world.game.players[0]
+			var second: Ship = _world.game.players[1]
 			second.basis = first.basis
 			second.position = first.position + first.basis.z * 9.0 + first.basis.y * 1.5
 			second.velocity = first.velocity
-		if _view_option in [5, 7, 8, 9, 15] and not _world.players[0].pilot is ForwardPilot:
-			var ship: Ship = _world.players[0]
+		if _view_option in [5, 7, 8, 9, 15] and not _world.game.players[0].pilot is ForwardPilot:
+			var ship: Ship = _world.game.players[0]
 			ship.pilot = ForwardPilot.new()
 			ship.pilot.boost = _view_option != 5
 			if _view_option == 15:
@@ -222,7 +222,7 @@ func _process(_delta: float) -> bool:
 				aura.hold("engine", Sounds.COLOURS["engine"], Vector3(-6.0, -2.0, 0.0), 0.25, 1.0 / 60.0)
 				aura.hold("engine 2", Sounds.COLOURS["engine"], Vector3(0.0, 0.0, 1.0), loud * 0.6, 1.0 / 60.0)
 		if _view_option == 4 and _frames == 20:
-			for body: Body in _world.bodies:
+			for body: Body in _world.game.bodies:
 				if body is Drone and body.alive:
 					body.health = 0.5
 					_world.views[0].hud.note_hit(body)
@@ -241,7 +241,7 @@ func _process(_delta: float) -> bool:
 
 ## The demo for 4 players. See option 16 at the top.
 func _demo() -> void:
-	var players := _world.players
+	var players := _world.game.players
 	var first: Ship = players[0]
 	if _circle_plane == Basis():
 		_circle_plane = first.basis
@@ -257,7 +257,7 @@ func _demo() -> void:
 		players[3].position = players[2].position - _circle_plane.x * 14.0 + _circle_plane.y * 2.0 + _circle_plane.z * 4.0
 		for ship in players:
 			ship.velocity = ship.forward() * 20.0
-	for ship in _world.ships:
+	for ship in _world.game.ships:
 		if not ship in players:
 			ship.position = _circle_centre + Vector3(0.0, Space.size.y / 2.0, 0.0)
 	Circling.place(players[0], players[1], _circle_centre, _circle_plane, _elapsed / (60.0 * Circling.LAP_TIME))
@@ -269,15 +269,15 @@ func _demo() -> void:
 ## Option 17: the first player faces a hue wall 30 m ahead, and a drone 14 m ahead, to the right, bursts 8 frames
 ## before the screenshot.
 func _hue_wall_scene() -> void:
-	var first: Ship = _world.players[0]
+	var first: Ship = _world.game.players[0]
 	first.pilot = Pilot.new()
 	first.velocity = Vector3.ZERO
 	first.basis = Basis.looking_at(Vector3.UP, Vector3.BACK)
 	first.position = Vector3(8.0, Space.size.y / 4.0 - 30.0, -8.0)
-	for ship in _world.ships:
-		if not ship in _world.players:
+	for ship in _world.game.ships:
+		if not ship in _world.game.players:
 			ship.position = first.position + Vector3(0.0, Space.size.y / 2.0, 0.0)
-	var drone: Drone = _world._drones[0]
+	var drone: Drone = _world.game._drones[0]
 	if _frames > _burst_frame:
 		drone.wander = 0.0
 		drone.home = first.position + Vector3(9.0, 14.0, 4.0)
@@ -285,16 +285,16 @@ func _hue_wall_scene() -> void:
 	elif _frames == _burst_frame:
 		drone.take_damage(INF)
 	elif _frames == 1:
-		print("bolts and shards in flight: %d" % _world._bolts.bolts.size())
+		print("bolts and shards in flight: %d" % _world.game.bolts.bolts.size())
 
 
 ## Keeps the first player beside the bot, 30 m off its line to the hole and a little above, looking at it. The player
 ## does not fall, and keeps its picture the right way round.
 func _watch_diver() -> void:
-	var first: Ship = _world.players[0]
+	var first: Ship = _world.game.players[0]
 	var bot: Ship = null
-	for ship in _world.ships:
-		if not ship in _world.players:
+	for ship in _world.game.ships:
+		if not ship in _world.game.players:
 			bot = ship
 	if bot == null or not bot.alive:
 		return

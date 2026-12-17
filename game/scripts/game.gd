@@ -1,0 +1,426 @@
+class_name Game
+extends Node3D
+## The game itself: the ships, the bots, the target drones, the bolts, the ribbons, the hue walls, and the pull of the
+## black hole. It keeps the kills and the scores, and it knows when the game is paused.
+## Each step, every pilot gives a command, every body moves, every ship fires, and every bolt flies. See step().
+##
+## The game shows nothing on its own: it has no views, cameras, HUD, or menus. World shows it to the players.
+## World reads the game's lists, and the game tells World what happens through its signals.
+
+## Where bolts leave the ship, in the ship's own directions.
+const MUZZLE := Ship.MUZZLE
+## How far ships come back from the centre in open space, in metres. The dust reaches as far.
+const OPEN_DUST_REACH := 250.0
+## How far apart along the noodle a vertical hue wall and the horizontal one after it are, in metres.
+const WALL_GAP := 100.0
+## Where the first player starts in a noodle: off the centre line, where the grid lines of every copy line up.
+const NOODLE_START := Vector3(7.0, 0.0, -11.0)
+## How far apart along the noodle the players start.
+const START_SPACING := 60.0
+## A body that moves further than this in one step has jumped, as when it comes back, and has no motion for the shift.
+const MOST_MOTION := 500.0
+## How far from the black hole the players start, each from another side, facing it.
+const BLACK_HOLE_START_DISTANCE := 120.0
+## How far above or below the accretion disk's plane the players start, seen from the hole.
+const BLACK_HOLE_START_ABOVE := deg_to_rad(20.0)
+## In a ball level, ships come back and drones and dust are placed no nearer the centre than this, away from the hole.
+const BALL_CLEAR_CENTRE := 40.0
+## How many random places a ship that comes back tries, to find the one furthest from the other ships.
+const RESPAWN_TRIES := 24
+
+## A new ship is about to enter the game. It is not in the tree yet, so World can add to its looks before it is drawn.
+signal ship_made(ship: Ship)
+## A body enters the game: a ship or a drone.
+signal body_added(body: Body)
+## A player's ship leaves the game, because the player drops out.
+signal player_removed(ship: Ship)
+## A bot's ship leaves the game.
+signal bot_removed(bot: Ship)
+## A ship fires a bolt.
+signal fired(ship: Ship)
+## A bolt hits a body. The shooter is the ship that fired it.
+signal body_hit(shooter: Ship, body: Body)
+## A body is destroyed. The shooter is null when no ship did it, as when the accretion disk burns a ship.
+signal body_destroyed(shooter: Ship, body: Body)
+## A drone bursts into shards.
+signal drone_burst(drone: Drone)
+## A ship touches the black sphere. It is still where it touched, and goes through the wormhole next.
+signal passing_wormhole(ship: Ship)
+
+var bodies: Array[Body] = []
+var ships: Array[Ship] = []
+## The players' ships, in player order.
+var players: Array[Ship] = []
+## The first player. The keyboard and mouse fly this ship.
+var player: Ship:
+	get:
+		return players[0]
+## The ships that bots fly. See Setup.bots.
+var bots: Array[Ship] = []
+## The game stands still while this is true. World pauses it while half or more of the players have the menu open.
+var paused := false
+
+var bolts := Bolts.new()
+var ribbons := Ribbons.new()
+var hue_walls := HueWalls.new()
+var _drones: Array[Drone] = []
+## The level's own number of drones, before players join.
+var _level_drones := 0
+var _random := RandomNumberGenerator.new()
+
+
+## Gets the level ready: the size of space, the pull of the black hole, the bolts, the ribbons, and the hue walls.
+## The game must be in the tree first, so that the bodies are ready when they are added.
+func set_up_level() -> void:
+	var level := Levels.level()
+	Space.size = level["size"]
+	Space.ball_radius = Levels.ball_radius()
+	# The benchmark and the play tests can leave out the hole's picture, but its pull stays. See World.
+	Space.hole_strength = BlackHole.PULL if Levels.has_black_hole() else 0.0
+	Space.hole_radius = BlackHole.RADIUS
+	_random.seed = 1
+	add_child(bolts)
+	add_child(ribbons)
+	ribbons.body_destroyed.connect(_on_body_destroyed)
+	if Levels.is_noodle():
+		_add_hue_walls()
+	bolts.body_destroyed.connect(_on_body_destroyed)
+	bolts.body_hit.connect(body_hit.emit)
+
+
+## Adds the bots and the drones that the level and the settings ask for. Call it after the first players join.
+func add_bots_and_drones() -> void:
+	Setup.read_command_line()
+	_level_drones = Levels.level()["drones"]
+	for i in Setup.bots:
+		_add_bot()
+	retire_drones()
+
+
+## Adds a player's ship, flown by pilot, in the colour and with the handicap of seat.
+## Each new player means fewer drones. See retire_drones().
+## Returns the new ship, or null when there are already Screens.MOST_PLAYERS players.
+func add_player(seat: Seat, pilot: Pilot) -> Ship:
+	if players.size() >= Screens.MOST_PLAYERS:
+		return null
+	var number := players.size()
+	var start := Vector3(0.0, number * START_SPACING, 0.0)
+	if Levels.is_noodle():
+		start += NOODLE_START
+	elif Levels.has_black_hole():
+		var angle := number * TAU / Screens.MOST_PLAYERS
+		# Above or below the disk's plane, in turn, so that each player sees the disk as an oval, not edge on.
+		var up := BLACK_HOLE_START_ABOVE * (1.0 if number % 2 == 0 else -1.0)
+		start = Vector3(sin(angle) * cos(up), sin(up), cos(angle) * cos(up)) * BLACK_HOLE_START_DISTANCE
+	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot)
+	ShipStats.for_player().with_handicap(seat.handicap).apply(ship)
+	if Levels.has_black_hole():
+		ship.basis = Basis.looking_at(-start, Vector3.UP)
+	players.append(ship)
+	retire_drones()
+	return ship
+
+
+## Takes a player's ship out of the game. The players after them move up a number.
+func remove_player(ship: Ship) -> void:
+	players.erase(ship)
+	ships.erase(ship)
+	bodies.erase(ship)
+	bolts.forget(ship)
+	ribbons.forget(ship)
+	player_removed.emit(ship)
+	ship.queue_free()
+	retire_drones()
+
+
+## How many drones are in the game with this many players: each extra player takes away a quarter of the level's drones,
+## unless a player set the number. See Setup.drone_count().
+static func drone_count(level_drones: int, player_count: int) -> int:
+	return Setup.drone_count(level_drones, player_count)
+
+
+## Makes as many drones as the game needs now, and retires the rest. A retired drone flies off and stays away.
+func retire_drones() -> void:
+	var keep := drone_count(_level_drones, players.size())
+	while _drones.size() < keep:
+		_add_drone()
+	for i in _drones.size():
+		_drones[i].retire(i >= keep)
+
+
+## Sets how many bots there are, adds bots or takes them out to match, and keeps the number in Setup.bots.
+func set_bot_count(count: int) -> void:
+	Setup.bots = count
+	while bots.size() < count:
+		_add_bot()
+	while bots.size() > count:
+		_remove_bot()
+
+
+## Sets how hard the bots are. The bots start again with their new ships.
+func set_difficulty(difficulty: int) -> void:
+	Setup.difficulty = difficulty
+	for i in bots.size():
+		_remove_bot()
+	for i in Setup.bots:
+		_add_bot()
+
+
+## Sets whether bots attack every ship, other bots too, or only the players.
+func set_bots_fight(fight: bool) -> void:
+	Setup.bots_fight = fight
+	for bot in bots:
+		(bot.pilot as BotPilot).targets = ships if Setup.bots_fight else players
+
+
+## Changes the number of drones by one step, up or down. See Setup.step_drones().
+func step_drones(direction: int) -> void:
+	Setup.step_drones(direction)
+	retire_drones()
+
+
+## Gives a player's ship the health and firepower of this handicap. See ShipStats.
+func set_handicap(ship: Ship, steps: int) -> void:
+	ShipStats.for_player().with_handicap(steps).apply(ship)
+
+
+## Gives a ship a new colour: its body and its shots.
+func paint(ship: Ship, colour: Color) -> void:
+	ship.set_colour(colour)
+	ship.set_hue(Energy.hue_of(colour))
+
+
+## The seat of a player's ship. A ship that has none, such as a test's, gets a seat that belongs to no one.
+func seat_of(ship: Ship) -> Seat:
+	var pilot := ship.pilot as PlayerPilot
+	if pilot != null:
+		return pilot.seat
+	if not ship.has_meta(&"seat"):
+		ship.set_meta(&"seat", Seat.new())
+	return ship.get_meta(&"seat")
+
+
+## Moves the game on by delta seconds: ships, drones, bolts, and ribbons. While the game is paused, nothing moves.
+func step(delta: float) -> void:
+	if paused:
+		return
+	for ship in ships:
+		ship.command = ship.pilot.read(ship)
+	for body in bodies:
+		var before := body.position
+		body.step(delta)
+		body.position = Space.wrap(body.position)
+		_hold_in_ball(body)
+		_pass_through_hole(body)
+		_burn_in_disk(body, delta)
+		body.motion = Space.offset(before, body.position) / delta if body.alive else Vector3.ZERO
+		if body.motion.length() > MOST_MOTION:
+			body.motion = Vector3.ZERO
+		body.show_motion()
+	for drone in _drones:
+		drone.sense(ships, delta)
+		for ship in ships:
+			Drone.bump(ship, drone)
+	ribbons.step(delta, ships, bodies)
+	hue_walls.step(delta, ships)
+	for ship in ships:
+		_fire(ship, delta)
+	bolts.step(delta, bodies, [ribbons, hue_walls])
+	var in_flight := bolts.in_flight()
+	for ship in ships:
+		ship.bolts_in_flight = in_flight.get(ship, 0)
+		ship.update_shield()
+
+
+## A place for a ship that comes back: of a few random places in the level, the one furthest from the other ships.
+func respawn_place(ship: Ship) -> Vector3:
+	var best := ship.home
+	var best_distance := -1.0
+	for i in RESPAWN_TRIES:
+		var place := random_point(OPEN_DUST_REACH * 0.5)
+		var nearest := INF
+		for other in ships:
+			if other != ship and other.alive:
+				nearest = minf(nearest, Space.offset(place, other.position).length())
+		if nearest > best_distance:
+			best = place
+			best_distance = nearest
+	return best
+
+
+## A random point in the noodle. In open space, a random point in a box that reaches open_reach each way.
+## In a ball level, a random point in the ball, within open_reach of the centre and at least clear from it.
+## The game's own random numbers give it, so that the drones and the dust are in the same places each time.
+func random_point(open_reach: float, clear := BALL_CLEAR_CENTRE) -> Vector3:
+	if Space.ball_radius > 0.0:
+		var reach := minf(open_reach, Space.ball_radius - 5.0)
+		while true:
+			var inside := Vector3(_random.randf_range(-reach, reach), _random.randf_range(-reach, reach), _random.randf_range(-reach, reach))
+			if inside.length() <= reach and inside.length() >= clear:
+				return inside
+	var point := Vector3.ZERO
+	for axis in 3:
+		var half := Space.size[axis] / 2.0 if Space.loops(axis) else open_reach
+		point[axis] = _random.randf_range(-half, half)
+	return point
+
+
+func _add_drone() -> void:
+	var drone := Drone.new()
+	drone.position = _random_drone_position()
+	drone.burst.connect(_on_drone_burst)
+	_add_body(drone)
+	_drones.append(drone)
+
+
+## Adds a bot. The first starts at a fixed place, and the others at random places, away from other ships.
+## For tests of the black hole, "divers" makes bots dive into the hole again and again. See DiverPilot.
+func _add_bot() -> void:
+	var diving := Levels.has_black_hole() and "divers" in OS.get_cmdline_user_args()
+	var pilot := DiverPilot.new() if diving else BotPilot.new()
+	pilot.targets = ships if Setup.bots_fight else players
+	var skill := Setup.skill()
+	pilot.skill = skill
+	var stats := ShipStats.for_bot(skill)
+	if diving:
+		# A diver flies as fast as a player, to fall in at any speed.
+		var player := ShipStats.for_player()
+		stats.max_speed = player.max_speed
+		stats.max_turn_rate = player.max_turn_rate
+	var start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
+	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, stats.size)
+	stats.apply(bot)
+	if not bots.is_empty():
+		bot.position = respawn_place(bot)
+	bots.append(bot)
+
+
+## Takes the last bot out of the game.
+func _remove_bot() -> void:
+	if bots.is_empty():
+		return
+	var bot: Ship = bots.pop_back()
+	ships.erase(bot)
+	bodies.erase(bot)
+	bolts.forget(bot)
+	ribbons.forget(bot)
+	bot_removed.emit(bot)
+	bot.queue_free()
+
+
+## Nothing can leave a ball level. A body that reaches the wall stops there, and a ship loses the speed that takes it
+## outward, so it slides along the wall.
+func _hold_in_ball(body: Body) -> void:
+	if not Space.outside_ball(body.position, body.radius):
+		return
+	var outward := body.position.normalized()
+	body.position = Space.into_ball(body.position, body.radius)
+	if body is Ship:
+		var ship := body as Ship
+		ship.velocity -= outward * maxf(ship.velocity.dot(outward), 0.0)
+		ship.fall -= outward * maxf(ship.fall.dot(outward), 0.0)
+	elif body is Drone:
+		body.home = Space.into_ball(body.home, body.radius)
+
+
+## A ship that reaches the black sphere goes through the wormhole at the centre. See Wormhole.
+func _pass_through_hole(body: Body) -> void:
+	if body is Ship and body.alive and Space.in_hole(body.position):
+		ribbons.cut(body)
+		passing_wormhole.emit(body)
+		Wormhole.pass_through(body)
+
+
+## A ship that touches the accretion disk burns, more near its inside edge. A ship that it destroys counts as no kill.
+func _burn_in_disk(body: Body, delta: float) -> void:
+	if not (body is Ship and body.alive and Space.hole_strength > 0.0):
+		return
+	var heat := BlackHole.disk_heat(body.position, body.radius)
+	if heat > 0.0 and body.take_damage(BlackHole.DISK_BURN * heat * delta):
+		_on_body_destroyed(null, body)
+
+
+## While the pilot holds fire, the ship fires a bolt each time it has reloaded.
+func _fire(ship: Ship, delta: float) -> void:
+	ship.reload = maxf(ship.reload - delta, 0.0)
+	if not (ship.alive and ship.command.fire) or ship.reload > 0.0:
+		return
+	if ship.laser_range() < Ship.SPUTTER_RANGE:
+		# The laser sputters: it glows softly, and throws sparks, so that the pilot sees that it goes nowhere.
+		ship.sputter = 1.0
+		bolts.sparks(ship.position + ship.basis * MUZZLE * ship.size, ship.forward(), ship.velocity, ship.hue)
+	if ship.laser_range() < 1.0:
+		return  # with no power, there is no laser
+	bolts.fire(ship, ship.position + ship.basis * MUZZLE * ship.size)
+	fired.emit(ship)
+	ship.reload = 1.0 / ship.fire_rate
+
+
+## Counts kills: a ship that a player destroys is a kill for them, and destroying yourself takes one away.
+## A drone counts on its own.
+func _on_body_destroyed(shooter: Ship, body: Body) -> void:
+	body_destroyed.emit(shooter, body)
+	if not shooter in players:
+		return
+	var seat := seat_of(shooter)
+	if body is Drone:
+		seat.drones += 1
+	elif body == shooter:
+		seat.kills -= 1
+	elif body is Ship:
+		seat.kills += 1
+
+
+## A drone bursts: it throws shards of its colour.
+func _on_drone_burst(drone: Drone) -> void:
+	drone_burst.emit(drone)
+	bolts.spray(drone.position, drone.hue, drone.pieces(), Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
+
+
+## Hue walls across the noodle, for testing how ships and bolts meet energy of a colour. Each covers the middle
+## half of the noodle's width. A quarter of the way around the hoop each way there is a vertical wall, and
+## WALL_GAP further on, a horizontal one of the same colour: red one way, and the opposite colour the other.
+func _add_hue_walls() -> void:
+	add_child(hue_walls)
+	hue_walls.body_destroyed.connect(_on_body_destroyed)
+	for way in [1.0, -1.0]:
+		var hue := 0.0 if way > 0.0 else 0.5
+		var y: float = way * Space.size.y / 4.0
+		hue_walls.add(y, hue, 2, 0.0, Space.size.z / 4.0)
+		hue_walls.add(y + way * WALL_GAP, hue, 0, 0.0, Space.size.x / 4.0)
+
+
+func _add_ship(at: Vector3, colour: Color, hue: float, pilot: Pilot, size := 1.0) -> Ship:
+	var ship := Ship.new()
+	ship.size = size
+	ship.position = at
+	ship.colour = colour
+	ship.set_hue(hue)
+	ship.pilot = pilot
+	if Levels.is_noodle():
+		ship.shot_range = Space.SHOT_RANGE
+		# Face along the noodle, with the middle of the hoop above.
+		ship.basis = Basis.looking_at(Vector3.UP, Vector3.LEFT)
+	ship.add_child(pilot)
+	ship.respawn_place = respawn_place.bind(ship)
+	ship_made.emit(ship)
+	_add_body(ship)
+	ships.append(ship)
+	return ship
+
+
+func _add_body(body: Body) -> void:
+	add_child(body)
+	bodies.append(body)
+	body_added.emit(body)
+
+
+func _random_drone_position() -> Vector3:
+	if Levels.is_noodle():
+		return random_point(0.0)
+	return _random_direction() * _random.randf_range(30.0, 120.0)
+
+
+func _random_direction() -> Vector3:
+	var direction := Vector3(_random.randfn(), _random.randfn(), _random.randfn())
+	return direction.normalized() if direction.length() > 0.001 else Vector3.FORWARD

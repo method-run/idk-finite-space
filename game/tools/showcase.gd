@@ -53,11 +53,11 @@ func _process(delta: float) -> bool:
 
 
 func _set_up() -> void:
-	if _world.players.is_empty():
+	if _world.game.players.is_empty():
 		_world.add_player(Seat.join(-1), Pilot.new())
-	_holder = _world.players[0]
-	for ship in _world.ships:
-		if not ship in _world.players:
+	_holder = _world.game.players[0]
+	for ship in _world.game.ships:
+		if not ship in _world.game.players:
 			_subject = ship
 	_start = _holder.position
 	# The ship flies along the long axis. Along a short one, which loops every 80 m, a full burn meets the tip of
@@ -76,7 +76,7 @@ func _set_up() -> void:
 	_holder.pilot = Pilot.new()
 	_holder.add_child(_holder.pilot)
 	# The drones go halfway around the hoop, out of the picture.
-	for body in _world.bodies:
+	for body in _world.game.bodies:
 		if body is Drone:
 			body.home = _start + Vector3(0.0, Space.size.y / 2.0, 0.0)
 			body.position = body.home

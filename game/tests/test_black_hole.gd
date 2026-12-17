@@ -49,7 +49,7 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _test_a_ship_goes_through_the_wormhole() -> void:
-	var ship: Ship = _world.players[0]
+	var ship: Ship = _world.game.players[0]
 	var pilot := BurnPilot.new()
 	ship.add_child(pilot)
 	ship.pilot = pilot
@@ -74,7 +74,7 @@ func _test_a_ship_goes_through_the_wormhole() -> void:
 	_world.views[0].update(STEP)
 	_check(_world.views[0].hud.mirrored, "the player's view is mirrored")
 	var widest := 0.0
-	for strand in _world._ribbons.strands:
+	for strand in _world.game.ribbons.strands:
 		for i in strand.points.size() - 1:
 			widest = maxf(widest, strand.points[i].distance_to(strand.points[i + 1]))
 	_check(widest > 0.0 and widest < 20.0, "the ribbon does not cross the gap from the hole to the edge: widest step %.0f m" % widest)
