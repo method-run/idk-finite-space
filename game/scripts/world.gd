@@ -11,7 +11,11 @@ const MUZZLE := Ship.MUZZLE
 ## How far apart along the noodle a vertical hue wall and the horizontal one after it are, in metres.
 const WALL_GAP := 100.0
 ## How big a bot's ship is, compared with the player's ship.
+## The easiest bot: a big ship, slow, slow to turn, and weak. See Setup.difficulty.
 const BOT_SIZE := 2.5
+const BOT_SPEED := 18.0
+const BOT_TURN_RATE := 1.2
+const BOT_DAMAGE := 0.05
 ## The grid takes its colours from the shader: a rainbow at rest, and the blue and red shift in flight.
 const GRID_COLOUR := Color.WHITE
 ## Each wall is drawn twice, once by each copy of the noodle that it touches.
@@ -272,14 +276,19 @@ func _add_bot() -> void:
 	var diving := Levels.has_black_hole() and "divers" in OS.get_cmdline_user_args()
 	var pilot := DiverPilot.new() if diving else BotPilot.new()
 	pilot.targets = players
+	var skill := Setup.skill()
+	pilot.skill = skill
 	var start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
-	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, BOT_SIZE)
+	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, lerpf(BOT_SIZE, 1.0, skill))
 	if not bots.is_empty():
 		bot.position = respawn_place(bot)
+	# From the easiest bot to a ship that can do all that a player's can. Damage grows by the same factor at each step.
+	var player_ship := Ship.new()
 	if not diving:
-		bot.max_speed = 18.0
-		bot.max_turn_rate = 1.2
-	bot.damage_per_second = 0.05
+		bot.max_speed = lerpf(BOT_SPEED, player_ship.max_speed, skill)
+		bot.max_turn_rate = lerpf(BOT_TURN_RATE, player_ship.max_turn_rate, skill)
+	bot.damage_per_second = BOT_DAMAGE * pow(player_ship.damage_per_second / BOT_DAMAGE, skill)
+	player_ship.free()
 	bots.append(bot)
 
 
@@ -636,6 +645,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"layout": "Controller layout: %s" % Controls.LAYOUT_NAMES[seat.layout],
 		"bots": "Bots: %d (for everyone)" % Setup.bots,
 		"drones": "%s (for everyone)" % Setup.drones_text(),
+		"difficulty": "Bots: %s (for everyone)" % Setup.DIFFICULTIES[Setup.difficulty],
 		"next_level": "Next level (for everyone)",
 		"quit": "End the match (back to the start screen)" if view.viewer == 0 else "Drop out",
 	}
@@ -676,6 +686,14 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 				_add_bot()
 			while bots.size() > wanted:
 				_remove_bot()
+			_show_all_menu_items()
+		"difficulty":
+			Setup.difficulty = posmod(Setup.difficulty + (direction if direction != 0 else 1), Setup.DIFFICULTIES.size())
+			# The bots start again with their new ships.
+			for i in bots.size():
+				_remove_bot()
+			for i in Setup.bots:
+				_add_bot()
 			_show_all_menu_items()
 		"drones":
 			Setup.step_drones(direction if direction != 0 else 1)

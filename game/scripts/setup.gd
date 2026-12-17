@@ -2,7 +2,7 @@ class_name Setup
 extends RefCounted
 ## Settings for the whole game, which any player can change in their menu. They last until the game quits.
 ##
-## For tests, the command line sets them too: "bots=0" or "drones=20", after "--".
+## For tests, the command line sets them too: "bots=0", "drones=20", or "difficulty=4", after "--".
 
 ## The most bots, and the most drones, that a game can have.
 const MOST_BOTS := 4
@@ -12,6 +12,10 @@ const MOST_DRONES := 30
 static var bots := 1
 ## How many drones float in the game. -1 means the level's own number, with fewer as players join.
 static var drones := -1
+
+## How hard the bots are, from 0 to the last of DIFFICULTIES. See skill().
+static var difficulty := 0
+const DIFFICULTIES: Array[String] = ["Easiest", "Easy", "Medium", "Hard", "Hardest"]
 
 static var _read := false
 
@@ -24,6 +28,8 @@ static func read_command_line() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("bots="):
 			bots = clampi(arg.trim_prefix("bots=").to_int(), 0, MOST_BOTS)
+		elif arg.begins_with("difficulty="):
+			difficulty = clampi(arg.trim_prefix("difficulty=").to_int(), 0, DIFFICULTIES.size() - 1)
 		elif arg.begins_with("drones="):
 			drones = clampi(arg.trim_prefix("drones=").to_int(), 0, MOST_DRONES)
 
@@ -33,6 +39,11 @@ static func drone_count(level_drones: int, player_count: int) -> int:
 	if drones >= 0:
 		return drones
 	return roundi(level_drones * (Screens.MOST_PLAYERS + 1 - clampi(player_count, 1, Screens.MOST_PLAYERS)) / float(Screens.MOST_PLAYERS))
+
+
+## How skilled the bots are, from 0 to 1. At 1, a bot's ship can do all that a player's ship can.
+static func skill() -> float:
+	return difficulty / float(DIFFICULTIES.size() - 1)
 
 
 ## The text for the drones setting.

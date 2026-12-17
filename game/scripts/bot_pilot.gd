@@ -15,8 +15,19 @@ var targets: Array[Ship] = []
 var keep_distance := 40.0
 ## The bot fires when its aim is this close to the target. 1.0 is exact.
 var aim_to_fire := 0.995
-## How fast the bot sweeps its colour, as a share of a player's sweep.
-const SWEEP := 0.5
+## How skilled the bot is, from 0 to 1. See Setup.skill(). Skill makes it sweep its colour faster, aim better, and use
+## the afterburner. Its ship's speed, turning, damage, and size come from skill too: see World.
+var skill := 0.0
+## How fast the bot sweeps its colour, as a share of a player's sweep: at the least skill, and at the most.
+const LEAST_SWEEP := 0.5
+## How far off the bot's aim wanders, in radians: at the least skill, and at the most. Even the best bot misses some.
+const WORST_AIM := 0.06
+const BEST_AIM := 0.015
+## The bot burns the afterburner to close in on a target further than this many times keep_distance.
+const BURN_FROM := 2.5
+
+## The bot's aim wanders slowly, so that its misses come in runs, as a person's do.
+var _wander := 0.0
 ## Below this health, the bot defends even while it fires.
 const LOW_HEALTH := 0.4
 
@@ -33,7 +44,10 @@ func read(ship: Ship) -> ShipCommand:
 	var distance := to_target.length()
 	if distance < 0.001:
 		return command
-	var aim := to_target / distance
+	_wander += 1.0 / 60.0
+	var miss := lerpf(WORST_AIM, BEST_AIM, skill)
+	var off := Vector3(sin(_wander * 1.3) + sin(_wander * 3.1) * 0.5, cos(_wander * 1.7) + sin(_wander * 2.3) * 0.5, 0.0) / 1.5
+	var aim := (to_target / distance + off * miss).normalized()
 
 	command.turn.x = clampf(aim.y * 3.0, -1.0, 1.0)
 	command.turn.y = clampf(-aim.x * 3.0, -1.0, 1.0)
@@ -46,6 +60,8 @@ func read(ship: Ship) -> ShipCommand:
 	elif distance < keep_distance * 0.5:
 		command.thrust.z = 1.0
 	command.thrust.x = 0.3  # circle the target slowly
+	# A skilled bot burns the afterburner to close in, while it has power to spare.
+	command.boost = skill > 0.0 and distance > keep_distance * BURN_FROM and -aim.z > 0.9 and ship.power > 1.0 - skill * 0.7
 
 	command.fire = -aim.z >= aim_to_fire and distance <= ship.shot_range
 	command.hue = steer_hue(ship.hue, want_hue(ship, command.fire))
@@ -63,9 +79,10 @@ func want_hue(ship: Ship, firing: bool) -> float:
 
 
 ## The sweep command that moves a hue toward another, the short way around the wheel, and stops on it.
-static func steer_hue(from: float, to: float) -> float:
+func steer_hue(from: float, to: float) -> float:
 	var apart := fposmod(to - from + 0.5, 1.0) - 0.5
-	return clampf(apart * 40.0, -SWEEP, SWEEP)
+	var sweep := lerpf(LEAST_SWEEP, 1.0, skill)
+	return clampf(apart * 40.0, -sweep, sweep)
 
 
 func _nearest(ship: Ship) -> Ship:

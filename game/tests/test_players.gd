@@ -173,6 +173,21 @@ func _test_the_menu_sets_bots_and_drones() -> void:
 	_world._on_menu_chosen("bots", 1, _world.views[1])
 	_check(_world.bots.size() == 1, "a bot comes back")
 
+	var easiest: Ship = _world.bots[0]
+	_check(easiest.max_speed == World.BOT_SPEED and easiest.damage_per_second == World.BOT_DAMAGE and easiest.size == World.BOT_SIZE,
+			"the easiest bot is big, slow, and weak")
+	for i in Setup.DIFFICULTIES.size() - 1:
+		_world._on_menu_chosen("difficulty", 1, _world.views[1])
+	var hardest: Ship = _world.bots[0]
+	var player: Ship = _world.players[0]
+	_check(Setup.difficulty == Setup.DIFFICULTIES.size() - 1 and _world.bots.size() == 1, "any player can make the bots hardest")
+	_check(is_equal_approx(hardest.max_speed, player.max_speed) and is_equal_approx(hardest.max_turn_rate, player.max_turn_rate)
+			and is_equal_approx(hardest.damage_per_second, player.damage_per_second) and hardest.size == player.size,
+			"the hardest bot's ship can do all that a player's can")
+	_check((hardest.pilot as BotPilot).steer_hue(0.0, 0.4) == 1.0, "the hardest bot sweeps its colour as fast as a player")
+	_world._on_menu_chosen("difficulty", 1, _world.views[1])
+	_check(Setup.difficulty == 0, "after the hardest, the bots go back to the easiest")
+
 	_world._on_menu_chosen("drones", 1, _world.views[1])
 	_check(Setup.drones == 0 and _active_drones() == 0, "after the level's own number, the drones go to none")
 	for i in 20:
