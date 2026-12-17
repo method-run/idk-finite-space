@@ -19,13 +19,13 @@ func _process(_delta: float) -> bool:
 	_frame += 1
 	var world := current_scene as World
 	if _frame == 5:
-		_check(world != null and world.players.size() == 2, "the match starts with two players")
-		for ship in world.players:
+		_check(world != null and world.game.players.size() == 2, "the match starts with two players")
+		for ship in world.game.players:
 			ship.command.fire = true
 	if _frame > 5 and _frame < 90 and world != null:
-		for ship in world.ships:
-			world._fire(ship, 1.0 / 60.0)
-		for body in world.bodies:
+		for ship in world.game.ships:
+			world.game._fire(ship, 1.0 / 60.0)
+		for body in world.game.bodies:
 			if body is Drone and body.alive:
 				world.views[0].hud.note_hit(body)
 				world.views[1].hud.note_hit(body)

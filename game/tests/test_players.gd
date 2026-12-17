@@ -68,25 +68,25 @@ func _press(device: int, button: JoyButton) -> void:
 
 
 func _pilot(number: int) -> PlayerPilot:
-	return _world.players[number].pilot as PlayerPilot
+	return _world.game.players[number].pilot as PlayerPilot
 
 
 func _test_the_first_player_takes_the_first_controller() -> void:
-	_check(_world.players.size() == 1 and _pilot(0).with_keyboard and _pilot(0).device == -1,
+	_check(_world.game.players.size() == 1 and _pilot(0).with_keyboard and _pilot(0).device == -1,
 		"the game starts with one player, on the keyboard, with no controller yet")
 	_press(5, JOY_BUTTON_X)
-	_check(_world.players.size() == 1 and _pilot(0).device == 5, "the first controller that is used goes to the first player")
+	_check(_world.game.players.size() == 1 and _pilot(0).device == 5, "the first controller that is used goes to the first player")
 
 
 func _test_a_to_join() -> void:
 	_press(7, JOY_BUTTON_X)
-	_check(_world.players.size() == 1, "a button other than A does not join")
+	_check(_world.game.players.size() == 1, "a button other than A does not join")
 	_press(7, JOY_BUTTON_A)
-	_check(_world.players.size() == 2 and _pilot(1).device == 7 and not _pilot(1).with_keyboard,
+	_check(_world.game.players.size() == 2 and _pilot(1).device == 7 and not _pilot(1).with_keyboard,
 		"A on a new controller joins as player 2, without the keyboard")
 	_check(_world.views.size() == 2, "player 2 gets their own screen")
 	_press(7, JOY_BUTTON_A)
-	_check(_world.players.size() == 2, "A again on the same controller does not join twice")
+	_check(_world.game.players.size() == 2, "A again on the same controller does not join twice")
 
 
 func _test_each_controller_drives_its_own_player() -> void:
@@ -101,13 +101,13 @@ func _test_each_controller_drives_its_own_player() -> void:
 
 
 func _active_drones() -> int:
-	return _world.bodies.filter(func(body: Body) -> bool: return body is Drone and not body.retired).size()
+	return _world.game.bodies.filter(func(body: Body) -> bool: return body is Drone and not body.retired).size()
 
 
 func _test_fewer_drones_as_players_join() -> void:
 	var level_drones: int = Levels.level()["drones"]
-	_check(_active_drones() == World.drone_count(level_drones, 2), "with 2 players there are fewer drones")
-	_check(World.drone_count(16, 1) == 16 and World.drone_count(16, 2) == 12 and World.drone_count(16, 3) == 8 and World.drone_count(16, 4) == 4,
+	_check(_active_drones() == Game.drone_count(level_drones, 2), "with 2 players there are fewer drones")
+	_check(Game.drone_count(16, 1) == 16 and Game.drone_count(16, 2) == 12 and Game.drone_count(16, 3) == 8 and Game.drone_count(16, 4) == 4,
 		"each extra player takes away a quarter of the drones")
 
 
@@ -115,20 +115,20 @@ func _test_no_more_than_four_players() -> void:
 	_press(8, JOY_BUTTON_A)
 	_press(9, JOY_BUTTON_A)
 	_press(10, JOY_BUTTON_A)
-	_check(_world.players.size() == 4, "no more than 4 players can join")
+	_check(_world.game.players.size() == 4, "no more than 4 players can join")
 	_check(_world.player_of_device(10) == -1, "the fifth controller has no player")
-	_check(_active_drones() == World.drone_count(Levels.level()["drones"], 4), "with 4 players there are a quarter of the drones")
+	_check(_active_drones() == Game.drone_count(Levels.level()["drones"], 4), "with 4 players there are a quarter of the drones")
 
 
 func _test_the_bot_aims_at_the_nearest_player() -> void:
 	var bot: Ship = null
-	for ship in _world.ships:
+	for ship in _world.game.ships:
 		if ship.pilot is BotPilot:
 			bot = ship
 	var pilot := bot.pilot as BotPilot
-	_world.players[2].position = bot.position + Vector3(0.0, 30.0, 0.0)
+	_world.game.players[2].position = bot.position + Vector3(0.0, 30.0, 0.0)
 	pilot.read(bot)
-	_check(pilot.target == _world.players[2], "the bot aims at the nearest player")
+	_check(pilot.target == _world.game.players[2], "the bot aims at the nearest player")
 
 
 func _test_players_have_different_colours() -> void:
@@ -136,7 +136,7 @@ func _test_players_have_different_colours() -> void:
 	for seat in Seat.all:
 		colours[seat.colour] = true
 	_check(colours.size() == Seat.all.size(), "every player has their own colour")
-	_check(_world.players[1].colour == Palette.COLOURS[Seat.all[1].colour], "a ship has its player's colour")
+	_check(_world.game.players[1].colour == Palette.COLOURS[Seat.all[1].colour], "a ship has its player's colour")
 	var first := Seat.all[0]
 	var next := Seat.next_free_colour(first.colour, 1)
 	_check(not Seat.all.any(func(seat: Seat) -> bool: return seat != first and seat.colour == next),
@@ -148,7 +148,7 @@ func _test_the_menu_stops_the_ship() -> void:
 	_check(_world.views[1].menu.is_open and not _world.views[0].menu.is_open, "Start opens only that player's menu")
 	_world._physics_process(1.0 / 60.0)
 	_check(_pilot(1).menu_open, "while the menu is open, the pilot knows")
-	_check(_pilot(1).read(_world.players[1]).thrust == Vector3.ZERO, "while the menu is open, the ship gets no thrust")
+	_check(_pilot(1).read(_world.game.players[1]).thrust == Vector3.ZERO, "while the menu is open, the ship gets no thrust")
 	var curve_before: float = _world.views[1].curve_target
 	_press(7, JOY_BUTTON_DPAD_UP)
 	_check(_world.views[1].curve_target == curve_before, "in the menu, D-pad up moves in the menu, and does not change the view")
@@ -164,27 +164,27 @@ func _test_the_menu_changes_the_split_for_everyone() -> void:
 
 
 func _test_the_menu_sets_bots_and_drones() -> void:
-	var ships_before: int = _world.ships.size()
+	var ships_before: int = _world.game.ships.size()
 	_world._on_menu_chosen("bots", 1, _world.views[1])
-	_check(_world.bots.size() == 2 and Setup.bots == 2 and _world.ships.size() == ships_before + 1, "any player can add a bot")
+	_check(_world.game.bots.size() == 2 and Setup.bots == 2 and _world.game.ships.size() == ships_before + 1, "any player can add a bot")
 	_world._on_menu_chosen("bots", -1, _world.views[1])
 	_world._on_menu_chosen("bots", -1, _world.views[1])
-	_check(_world.bots.is_empty() and Setup.bots == 0 and _world.ships.size() == ships_before - 1, "the bots can go down to none")
+	_check(_world.game.bots.is_empty() and Setup.bots == 0 and _world.game.ships.size() == ships_before - 1, "the bots can go down to none")
 	await process_frame
-	_check(_world.views.size() == _world.players.size(), "taking a bot out keeps every player's screen")
+	_check(_world.views.size() == _world.game.players.size(), "taking a bot out keeps every player's screen")
 	_world._on_menu_chosen("bots", 1, _world.views[1])
-	_check(_world.bots.size() == 1, "a bot comes back")
+	_check(_world.game.bots.size() == 1, "a bot comes back")
 
-	var easiest: Ship = _world.bots[0]
+	var easiest: Ship = _world.game.bots[0]
 	var easiest_stats := ShipStats.easiest_bot()
 	_check(easiest.max_speed == easiest_stats.max_speed and easiest.damage_per_second == easiest_stats.damage_per_second
 			and easiest.size == easiest_stats.size,
 			"the easiest bot is big, slow, and weak")
 	for i in Setup.DIFFICULTIES.size() - 1:
 		_world._on_menu_chosen("difficulty", 1, _world.views[1])
-	var hardest: Ship = _world.bots[0]
-	var player: Ship = _world.players[0]
-	_check(Setup.difficulty == Setup.DIFFICULTIES.size() - 1 and _world.bots.size() == 1, "any player can make the bots hardest")
+	var hardest: Ship = _world.game.bots[0]
+	var player: Ship = _world.game.players[0]
+	_check(Setup.difficulty == Setup.DIFFICULTIES.size() - 1 and _world.game.bots.size() == 1, "any player can make the bots hardest")
 	_check(is_equal_approx(hardest.max_speed, player.max_speed) and is_equal_approx(hardest.max_turn_rate, player.max_turn_rate)
 			and is_equal_approx(hardest.damage_per_second, player.damage_per_second) and hardest.size == player.size,
 			"the hardest bot's ship can do all that a player's can")
@@ -193,13 +193,13 @@ func _test_the_menu_sets_bots_and_drones() -> void:
 	_check(Setup.difficulty == 0, "after the hardest, the bots go back to the easiest")
 
 	_world._on_menu_chosen("bots", 1, _world.views[1])
-	var first_bot: Ship = _world.bots[0]
-	var second_bot: Ship = _world.bots[1]
+	var first_bot: Ship = _world.game.bots[0]
+	var second_bot: Ship = _world.game.bots[1]
 	second_bot.position = first_bot.position + Vector3(0.0, 0.0, 10.0)
-	for ship in _world.players:
+	for ship in _world.game.players:
 		ship.position = first_bot.position + Vector3(0.0, 0.0, 300.0)
 	first_bot.pilot.read(first_bot)
-	_check((first_bot.pilot as BotPilot).target in _world.players, "bots attack only players at first")
+	_check((first_bot.pilot as BotPilot).target in _world.game.players, "bots attack only players at first")
 	_world._on_menu_chosen("bots_fight", 0, _world.views[1])
 	first_bot.pilot.read(first_bot)
 	_check(Setup.bots_fight and (first_bot.pilot as BotPilot).target == second_bot, "with bots fighting, a bot attacks the nearest bot")
@@ -213,7 +213,7 @@ func _test_the_menu_sets_bots_and_drones() -> void:
 	_check(Setup.drones == 20 and _active_drones() == 20, "a player can set more drones than the level has")
 	for i in 21:
 		_world._on_menu_chosen("drones", -1, _world.views[1])
-	_check(Setup.drones == -1 and _active_drones() == World.drone_count(Levels.level()["drones"], _world.players.size()),
+	_check(Setup.drones == -1 and _active_drones() == Game.drone_count(Levels.level()["drones"], _world.game.players.size()),
 			"back to the level's own number of drones")
 
 
@@ -226,7 +226,7 @@ func _test_a_handicap_gives_health_and_firepower() -> void:
 		_world._on_menu_chosen("handicap", 1, view)
 	_check(seat.handicap == ShipStats.MOST_HANDICAP and ship.toughness == 2.0 and ship.damage_per_second == 2.0,
 			"the most handicap gives twice the health and firepower")
-	_check(_world.players[0].toughness == 1.0, "a handicap is for one player only")
+	_check(_world.game.players[0].toughness == 1.0, "a handicap is for one player only")
 	ship.health = 1.0
 	ship.take_damage(0.5)
 	_check(is_equal_approx(ship.health, 0.75), "a ship with twice the health loses half as much from a hit")
@@ -239,34 +239,34 @@ func _test_half_the_menus_pause_the_game() -> void:
 	_check(World.should_pause(1, 1) and not World.should_pause(0, 1), "with one player, the menu pauses the game")
 	_check(not World.should_pause(1, 4) and World.should_pause(2, 4) and World.should_pause(2, 3) and not World.should_pause(1, 3),
 			"with several players, the game pauses when half or more have the menu open")
-	var count: int = _world.players.size()
+	var count: int = _world.game.players.size()
 	for i in ceili(count / 2.0):
 		_world.views[i].menu.open()
-	var bot: Ship = _world.bots[0]
+	var bot: Ship = _world.game.bots[0]
 	bot.velocity = Vector3(10.0, 0.0, 0.0)
 	var before := bot.position
 	_world._physics_process(0.1)
-	_check(_world.paused and bot.position == before, "while paused, the game stands still")
+	_check(_world.game.paused and bot.position == before, "while paused, the game stands still")
 	var last: PlayerView = _world.views[count - 1]
 	_check(last.circling, "a player whose menu is closed can turn the camera around their ship")
 	for i in ceili(count / 2.0):
 		_world.views[i].menu.close()
 	_world._physics_process(0.1)
-	_check(not _world.paused and bot.position != before and not last.circling, "when the menus close, the game goes on")
+	_check(not _world.game.paused and bot.position != before and not last.circling, "when the menus close, the game goes on")
 
 
 func _test_a_player_drops_out() -> void:
-	var count: int = _world.players.size()
-	var fourth: Ship = _world.players[3]
+	var count: int = _world.game.players.size()
+	var fourth: Ship = _world.game.players[3]
 	_world._on_menu_chosen("quit", 0, _world.views[1])
-	_check(_world.players.size() == count, "dropping out waits until the button press is fully handled")
+	_check(_world.game.players.size() == count, "dropping out waits until the button press is fully handled")
 	await process_frame  # Godot runs the waiting calls after this signal, so check on the frame after
 	await process_frame
-	_check(_world.players.size() == count - 1 and Seat.all.size() == count - 1, "Quit for player 2 drops them out")
+	_check(_world.game.players.size() == count - 1 and Seat.all.size() == count - 1, "Quit for player 2 drops them out")
 	_check(_world.views.size() == count - 1, "their screen goes away")
-	_check(_world.players[2] == fourth and _world.views[2].viewer == 2, "the players after them move up a number")
+	_check(_world.game.players[2] == fourth and _world.views[2].viewer == 2, "the players after them move up a number")
 	_check(_world.player_of_device(7) == -1, "the controller of the player who dropped out has no player")
-	_check(_active_drones() == World.drone_count(Levels.level()["drones"], count - 1), "a drone comes back when a player drops out")
+	_check(_active_drones() == Game.drone_count(Levels.level()["drones"], count - 1), "a drone comes back when a player drops out")
 
 
 func _test_the_credits_have_the_godot_notice() -> void:
@@ -276,37 +276,37 @@ func _test_the_credits_have_the_godot_notice() -> void:
 
 
 func _test_kills_count_ships() -> void:
-	var shooter: Ship = _world.players[0]
+	var shooter: Ship = _world.game.players[0]
 	var seat := Seat.all[0]
 	seat.kills = 0
 	seat.drones = 0
-	var other: Ship = _world.players[1]
-	var drone: Drone = _world.bodies.filter(func(body: Body) -> bool: return body is Drone)[0]
-	_world._on_body_destroyed(shooter, other)
+	var other: Ship = _world.game.players[1]
+	var drone: Drone = _world.game.bodies.filter(func(body: Body) -> bool: return body is Drone)[0]
+	_world.game._on_body_destroyed(shooter, other)
 	_check(seat.kills == 1, "destroying another player is a kill")
-	_world._on_body_destroyed(shooter, drone)
+	_world.game._on_body_destroyed(shooter, drone)
 	_check(seat.kills == 1 and seat.drones == 1, "a drone counts on its own, not as a kill")
-	_world._on_body_destroyed(shooter, shooter)
+	_world.game._on_body_destroyed(shooter, shooter)
 	_check(seat.kills == 0, "destroying yourself takes a kill away")
-	var bot: Ship = _world.ships.filter(func(ship: Ship) -> bool: return ship.pilot is BotPilot)[0]
-	_world._on_body_destroyed(shooter, bot)
+	var bot: Ship = _world.game.ships.filter(func(ship: Ship) -> bool: return ship.pilot is BotPilot)[0]
+	_world.game._on_body_destroyed(shooter, bot)
 	_check(seat.kills == 1, "destroying the bot is a kill")
-	_world._on_body_destroyed(bot, shooter)
+	_world.game._on_body_destroyed(bot, shooter)
 	_check(seat.kills == 1, "the bot's kills count for no player")
 
 
 func _test_a_hit_shows_only_on_the_shooter_screen() -> void:
-	var target: Ship = _world.players[1]
-	_world._on_body_hit(_world.players[0], target)
+	var target: Ship = _world.game.players[1]
+	_world._on_body_hit(_world.game.players[0], target)
 	_check(_world.views[0].hud._hits.has(target), "the player who hit sees the target's health")
 	_check(not _world.views[1].hud._hits.has(target), "the player who was hit does not see a bar under themselves")
 
 
 func _test_a_ship_comes_back_away_from_others() -> void:
-	var ship: Ship = _world.players[0]
-	var place: Vector3 = _world.respawn_place(ship)
+	var ship: Ship = _world.game.players[0]
+	var place: Vector3 = _world.game.respawn_place(ship)
 	var nearest := INF
-	for other: Ship in _world.ships:
+	for other: Ship in _world.game.ships:
 		if other != ship:
 			nearest = minf(nearest, Space.offset(place, other.position).length())
 	_check(nearest > 20.0, "a ship comes back at least 20 m from every other ship (%.0f m)" % nearest)
@@ -315,10 +315,10 @@ func _test_a_ship_comes_back_away_from_others() -> void:
 
 func _test_sounds_in_split_screen() -> void:
 	var board := root.get_node("Sound") as Sounds
-	Sounds.update_engines(_world.ships, _world.views, 1.0 / 60.0)
-	_check(board._engines.size() == _world.ships.size(), "every ship has an engine sound")
+	Sounds.update_engines(_world.game.ships, _world.views, 1.0 / 60.0)
+	_check(board._engines.size() == _world.game.ships.size(), "every ship has an engine sound")
 	_check(not board._engines_in_3d, "in split screen, sounds are not 3D")
-	var still: Ship = _world.players[0]
+	var still: Ship = _world.game.players[0]
 	_check(still.command.thrust == Vector3.ZERO and board._engines[still].volume_db <= -80.0, "an engine with no thrust is silent")
 	var view: PlayerView = _world.views[1]
 	var right_of_them := view.ship.position + view.camera().global_basis.x * 2.0
@@ -346,7 +346,7 @@ func _test_two_ships_circling_close() -> void:
 	var b: Ship = _world.views[1].ship
 	var plane := a.basis
 	var centre := a.position
-	for ship in _world.ships:
+	for ship in _world.game.ships:
 		if ship != a and ship != b:
 			# Out of the way, halfway around the hoop: the short axes loop every 80 m, so only the long one is far.
 			ship.position = centre + Vector3(0.0, Space.size.y / 2.0, 0.0)
@@ -357,7 +357,7 @@ func _test_two_ships_circling_close() -> void:
 	var on_screen_steps := 0
 	var off_screen_steps := 0
 	var sides := {}
-	for ship in _world.ships:
+	for ship in _world.game.ships:
 		if ship != a and ship != b:
 			_check(Space.offset(centre, ship.position).length() > Space.DRAW_TO, "circling, every other ship is out of hearing")
 	for step in STEPS:
@@ -366,7 +366,7 @@ func _test_two_ships_circling_close() -> void:
 		b.command.thrust = Vector3(0.0, 0.0, -1.0)
 		for frame in 12:
 			watcher.update(1.0 / 60.0)
-			Sounds.update_engines(_world.ships, _world.views, 1.0 / 60.0)
+			Sounds.update_engines(_world.game.ships, _world.views, 1.0 / 60.0)
 			watcher.hud.aura._process(1.0 / 60.0)
 		_check(absf(Space.offset(a.position, b.position).length() - Circling.DISTANCE) < 0.01, "the circling ships stay 18 m apart")
 		heard_every_step = heard_every_step and board._engines[b].volume_db > -20.0
@@ -399,12 +399,12 @@ func _test_a_drone_shot_through_the_loop_explodes_behind() -> void:
 	var watcher: PlayerView = _world.views[0]
 	var a := watcher.ship
 	var drone: Drone = null
-	for body in _world.bodies:
+	for body in _world.game.bodies:
 		if body is Drone and body.alive:
 			drone = body
 			break
 	# Everything else goes halfway around the hoop, out of the way of the bolt.
-	for body in _world.bodies:
+	for body in _world.game.bodies:
 		if body != a and body != drone:
 			body.position = a.position + Vector3(0.0, Space.size.y / 2.0, 0.0)
 			if body is Drone:
@@ -416,9 +416,9 @@ func _test_a_drone_shot_through_the_loop_explodes_behind() -> void:
 	drone.position = drone.home
 	drone.health = 0.01
 	board.played.clear()
-	_world._bolts.fire(a, a.position + a.forward() * 3.0)
+	_world.game.bolts.fire(a, a.position + a.forward() * 3.0)
 	for frame in 60:
-		_world._bolts.step(1.0 / 60.0, _world.bodies)
+		_world.game.bolts.step(1.0 / 60.0, _world.game.bodies)
 		if not drone.alive:
 			break
 	_check(not drone.alive, "a bolt through the loop destroys the drone just behind the player")
@@ -442,11 +442,11 @@ func _test_a_drone_just_ahead_explodes_on_screen() -> void:
 	var watcher: PlayerView = _world.views[0]
 	var a := watcher.ship
 	var drone: Drone = null
-	for body in _world.bodies:
+	for body in _world.game.bodies:
 		if body is Drone and body.alive:
 			drone = body
 			break
-	for body in _world.bodies:
+	for body in _world.game.bodies:
 		if body != a and body != drone:
 			body.position = a.position + Vector3(0.0, Space.size.y / 2.0, 0.0)
 			if body is Drone:
@@ -457,9 +457,9 @@ func _test_a_drone_just_ahead_explodes_on_screen() -> void:
 	drone.position = drone.home
 	drone.health = 0.01
 	board.played.clear()
-	_world._bolts.fire(a, a.position + a.forward() * 3.0)
+	_world.game.bolts.fire(a, a.position + a.forward() * 3.0)
 	for frame in 30:
-		_world._bolts.step(1.0 / 60.0, _world.bodies)
+		_world.game.bolts.step(1.0 / 60.0, _world.game.bodies)
 		if not drone.alive:
 			break
 	_check(not drone.alive, "a bolt at the drone's next copy hits the drone itself, just ahead")
@@ -480,10 +480,10 @@ func _test_shields_while_circling() -> void:
 	var b: Ship = _world.views[1].ship
 	var plane := a.basis
 	var centre := a.position
-	for ship in _world.ships:
+	for ship in _world.game.ships:
 		if ship != a and ship != b:
 			ship.position = centre + Vector3(0.0, Space.size.y / 2.0, 0.0)
-	for body in _world.bodies:
+	for body in _world.game.bodies:
 		if body is Drone:
 			body.home = centre + Vector3(0.0, Space.size.y / 2.0, 0.0)
 			body.position = body.home
@@ -491,8 +491,8 @@ func _test_shields_while_circling() -> void:
 	var hurt := []
 	var on_block := func(_shooter: Ship, ship: Ship) -> void: blocked.append(ship)
 	var on_hit := func(_shooter: Ship, body: Body) -> void: hurt.append(body)
-	_world._bolts.shield_blocked.connect(on_block)
-	_world._bolts.body_hit.connect(on_hit)
+	_world.game.bolts.shield_blocked.connect(on_block)
+	_world.game.bolts.body_hit.connect(on_hit)
 	a.health = 1.0
 	b.health = 1.0
 	b.power = 1.0
@@ -511,9 +511,9 @@ func _test_shields_while_circling() -> void:
 		b.health = 1.0  # so that it is never destroyed in the test
 		blocked.clear()
 		hurt.clear()
-		_world._fire(a, 1.0 / 60.0)
-		_world._bolts.step(1.0 / 60.0, _world.bodies)
-		var in_flight := _world._bolts.in_flight()
+		_world.game._fire(a, 1.0 / 60.0)
+		_world.game.bolts.step(1.0 / 60.0, _world.game.bodies)
+		var in_flight := _world.game.bolts.in_flight()
 		for ship: Ship in [a, b]:
 			ship.bolts_in_flight = in_flight.get(ship, 0)
 			ship.update_shield()
@@ -525,8 +525,8 @@ func _test_shields_while_circling() -> void:
 			blocked_in_front = blocked_in_front and off_nose <= 60.0
 		if b in hurt:
 			hurt_from_side = hurt_from_side and off_nose > 0.9 * rad_to_deg(b.shield_angle())
-	_world._bolts.shield_blocked.disconnect(on_block)
-	_world._bolts.body_hit.disconnect(on_hit)
+	_world.game.bolts.shield_blocked.disconnect(on_block)
+	_world.game.bolts.body_hit.disconnect(on_hit)
 	_check(a.shield < 0.2, "a ship that fires all the time has almost no shield")
 	print("  circling and firing: %d bolts blocked, %d hit" % [blocks, hits])
 	_check(blocks > 0 and hits > 0, "circling and firing, some bolts are blocked and some hit")

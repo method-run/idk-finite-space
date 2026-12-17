@@ -33,13 +33,13 @@ static func start(tree: SceneTree) -> void:
 
 func _process(delta: float) -> void:
 	_world = get_tree().current_scene as World
-	if _world == null or _world.players.is_empty():
+	if _world == null or _world.game.players.is_empty():
 		return
-	while _world.players.size() < Screens.MOST_PLAYERS:
+	while _world.game.players.size() < Screens.MOST_PLAYERS:
 		_world.add_player(Seat.join(-1), Pilot.new())
-	for i in _world.players.size():
-		var ship := _world.players[i]
-		var angle := 0.35 + i * TAU / _world.players.size()
+	for i in _world.game.players.size():
+		var ship := _world.game.players[i]
+		var angle := 0.35 + i * TAU / _world.game.players.size()
 		ship.position = Vector3(sin(angle), 0.12, cos(angle)).normalized() * DISTANCE
 		ship.basis = Basis.looking_at(-ship.position, Vector3.UP)
 		ship.velocity = Vector3.ZERO
@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 		return
 	var size := get_viewport().get_visible_rect().size
 	var report := "%d players at %dx%d: %.1f frames a second, %.1f ms a frame on average, slowest %.1f ms" % [
-		_world.players.size(), size.x, size.y, _frames / MEASURE_SECONDS, 1000.0 * MEASURE_SECONDS / _frames, 1000.0 * _slowest]
+		_world.game.players.size(), size.x, size.y, _frames / MEASURE_SECONDS, 1000.0 * MEASURE_SECONDS / _frames, 1000.0 * _slowest]
 	print(report)
 	var file := FileAccess.open("user://benchmark.txt", FileAccess.WRITE)
 	if file != null:
