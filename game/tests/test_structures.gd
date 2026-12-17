@@ -38,6 +38,7 @@ func _process(_delta: float) -> bool:
 	_test_a_ship_slides_along_a_structure()
 	_test_a_fast_ship_cannot_pass_through()
 	_test_asteroids_are_lumpy_rocks()
+	_test_a_hard_crash_hurts()
 	_check(not _structures.is_clear(Vector3(0.0, 0.0, 11.0), 2.0) and _structures.is_clear(Vector3(0.0, 0.0, 14.0), 2.0),
 			"a place touching the rock is not clear, and one beside it is")
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -69,8 +70,8 @@ func _test_a_ship_cannot_fly_into_a_structure() -> void:
 	ship.velocity = Vector3(0.0, 0.0, -45.0)
 	var before := ship.position
 	ship.position += ship.velocity * 0.2
-	var touched := _structures.hold_out(ship, before)
-	_check(touched, "a ship that flies at the rock touches it")
+	var speed := _structures.hold_out(ship, before)
+	_check(absf(speed - 45.0) < 6.0, "a ship that flies at the rock at 45 m/s hits it at about that speed (got %.1f)" % speed)
 	_check(ship.position.length() >= 10.0 + ship.radius - 0.8, "the ship stops at the rock's surface (at %.2f m)" % ship.position.length())
 	var inward := -ship.velocity.dot(ship.position.normalized())
 	_check(inward < 1.0, "the ship loses the speed that took it into the rock (still %.2f m/s inward)" % inward)
@@ -109,3 +110,18 @@ func _test_asteroids_are_lumpy_rocks() -> void:
 		furthest = maxf(furthest, point.length())
 	_check(furthest - nearest > 2.0, "a rock is lumpy, not a ball")
 	_check(rock["mesh"].get_surface_count() == 1, "a rock is one mesh")
+
+
+func _test_a_hard_crash_hurts() -> void:
+	var game := Game.new()
+	var ship := _ship_at(Vector3.ZERO)
+	game._crash(ship, 14.0)
+	_check(ship.health == 1.0, "a slow bump does no damage")
+	game._crash(ship, 45.0)
+	_check(absf(ship.health - 0.75) < 0.01, "a head-on crash at top speed takes a quarter of health (left %.2f)" % ship.health)
+	game._crash(ship, 90.0)
+	_check(absf(ship.health - 0.125) < 0.01, "a head-on crash on the afterburner takes 62.5%% more (left %.2f)" % ship.health)
+	game._crash(ship, 45.0)
+	_check(not ship.alive, "one more crash at top speed destroys the ship")
+	ship.free()
+	game.free()

@@ -27,6 +27,11 @@ const BLACK_HOLE_START_ABOVE := deg_to_rad(20.0)
 const BALL_CLEAR_CENTRE := 40.0
 ## How many random places a ship that comes back tries, to find the one furthest from the other ships.
 const RESPAWN_TRIES := 24
+## A ship that hits a structure slower than this, in metres a second straight into it, takes no damage.
+const CRASH_SAFE_SPEED := 15.0
+## The share of health a crash takes for each metre a second over CRASH_SAFE_SPEED. Head-on at top speed, 45 m/s,
+## takes a quarter. Head-on on the afterburner, 90 m/s, takes about 60%.
+const CRASH_DAMAGE := 0.25 / 30.0
 ## How far a random place for a ship, a drone, or the dust keeps from structures, in metres.
 const STRUCTURE_CLEARANCE := 5.0
 
@@ -221,7 +226,7 @@ func step(delta: float) -> void:
 		var before := body.position
 		body.step(delta)
 		body.position = Space.wrap(body.position)
-		structures.hold_out(body, before)
+		_crash(body, structures.hold_out(body, before))
 		_hold_in_ball(body)
 		_pass_through_hole(body)
 		_burn_in_disk(body, delta)
@@ -353,6 +358,14 @@ func _pass_through_hole(body: Body) -> void:
 
 
 ## A ship that touches the accretion disk burns, more near its inside edge. A ship that it destroys counts as no kill.
+## A ship that hits a structure hard takes damage. Only the speed straight into the surface counts, so a ship that
+## slides along a structure at a shallow angle takes little. Nobody gets the kill.
+func _crash(body: Body, speed: float) -> void:
+	if body is Ship and body.alive and speed > CRASH_SAFE_SPEED:
+		if body.take_damage((speed - CRASH_SAFE_SPEED) * CRASH_DAMAGE):
+			_on_body_destroyed(null, body)
+
+
 func _burn_in_disk(body: Body, delta: float) -> void:
 	if not (body is Ship and body.alive and Space.hole_strength > 0.0):
 		return
