@@ -74,6 +74,15 @@ func add(source: Node3D, hide_nearest := false, draw_distance := 0.0, copy_reach
 	return entry
 
 
+## Stops drawing source, and frees its copies. Do it before source itself is freed.
+func forget(source: Node3D) -> void:
+	for entry in _entries:
+		if entry.source == source:
+			for copy in entry.copies:
+				copy.queue_free()
+	_entries = _entries.filter(func(entry: Entry) -> bool: return entry.source != source)
+
+
 func update(player_position: Vector3) -> void:
 	for entry in _entries:
 		var source_transform := entry.source.global_transform

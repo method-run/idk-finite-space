@@ -14,7 +14,8 @@ Players can set up a game before it starts, and change it while they play. This 
 
 ## Tasks
 
-- [ ] Set the number of bots and drones, and the bots' difficulty, before a game, in the menu, and on the command line
+- [x] Set the number of bots and drones, in the menu and on the command line
+- [ ] Set the bots' difficulty
 - [ ] Pause the whole game: with one player, when the menu opens; with several, by a vote
 - [ ] Give each ship a set of stats, and let each player take a handicap
 - [ ] Add controller presets for each player, and a cheat sheet of the controls
@@ -25,7 +26,11 @@ Players can set up a game before it starts, and change it while they play. This 
 
 ### Bots, drones, and difficulty
 
-- The number of bots and the number of drones are settings. They help measure performance, on the Steam Deck too.
+- The number of bots and the number of drones are settings for everyone, in each player's menu. Left and right change them, and the game changes at once. They also help measure performance, on the Steam Deck too.
+- Bots go from 0 to 4. With 0, players can test physics alone, or fly against each other.
+- Drones go from the level's own number, which drops as players join, to any number from 0 to 30, which does not drop.
+- On the command line, `bots=N` and `drones=N` set them, after `--`.
+- The settings last until the game quits. A new level keeps them.
 - A bot's difficulty sets its top speed, turn rate, aim, and fire rate. Smarter bots are a different idea, on the Later list.
 
 ### Pause
