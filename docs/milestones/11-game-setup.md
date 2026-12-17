@@ -68,6 +68,7 @@ Players can set up a game before it starts, and change it while they play. This 
 
 - Any player can change the game's settings, such as the level.
 - Every player, the first too, joins, leaves, and picks their colour, controls, and ship in the same kind of panel.
+- Player 1 can play on the keyboard while a controller joins as player 2. Today the first controller always goes to player 1, so one keyboard and one controller cannot be two players.
 
 ## Open questions
 
