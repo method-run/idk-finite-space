@@ -188,6 +188,20 @@ func _test_the_menu_sets_bots_and_drones() -> void:
 	_world._on_menu_chosen("difficulty", 1, _world.views[1])
 	_check(Setup.difficulty == 0, "after the hardest, the bots go back to the easiest")
 
+	_world._on_menu_chosen("bots", 1, _world.views[1])
+	var first_bot: Ship = _world.bots[0]
+	var second_bot: Ship = _world.bots[1]
+	second_bot.position = first_bot.position + Vector3(0.0, 0.0, 10.0)
+	for ship in _world.players:
+		ship.position = first_bot.position + Vector3(0.0, 0.0, 300.0)
+	first_bot.pilot.read(first_bot)
+	_check((first_bot.pilot as BotPilot).target in _world.players, "bots attack only players at first")
+	_world._on_menu_chosen("bots_fight", 0, _world.views[1])
+	first_bot.pilot.read(first_bot)
+	_check(Setup.bots_fight and (first_bot.pilot as BotPilot).target == second_bot, "with bots fighting, a bot attacks the nearest bot")
+	_world._on_menu_chosen("bots_fight", 0, _world.views[1])
+	_world._on_menu_chosen("bots", -1, _world.views[1])
+
 	_world._on_menu_chosen("drones", 1, _world.views[1])
 	_check(Setup.drones == 0 and _active_drones() == 0, "after the level's own number, the drones go to none")
 	for i in 20:

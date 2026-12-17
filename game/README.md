@@ -20,6 +20,7 @@ The game is a Godot 4 project in this folder.
 - **Options for play tests:** add them after `--`, as in `npm run game -- -- bots=0 drones=20`.
   - `bots=N`: this many bots, from 0 to 4. The menu changes it too.
   - `difficulty=N`: how hard the bots are, from 0, the easiest, to 4, the hardest. The menu changes it too.
+  - `bots-fight`: bots attack the nearest ship, other bots too, not only players. The menu changes it too.
   - `drones=N`: this many drones, from 0 to 30, whatever the level and the number of players. The menu changes it too.
   - `divers`: in the black hole level, the bots dive into the hole again and again.
   - `flat-hole`: in the black hole level, draw the hole as a plain black sphere, without bent light.

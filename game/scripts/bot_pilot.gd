@@ -10,7 +10,8 @@ extends Pilot
 ## even while it fires.
 
 var target: Body
-## When this is not empty, the bot picks its target from these each step: the nearest one that is alive.
+## When this is not empty, the bot picks its target from these each step: the nearest one that is alive, other than
+## its own ship.
 var targets: Array[Ship] = []
 var keep_distance := 40.0
 ## The bot fires when its aim is this close to the target. 1.0 is exact.
@@ -90,7 +91,7 @@ func _nearest(ship: Ship) -> Ship:
 	var nearest_distance := INF
 	for candidate in targets:
 		var distance := Space.offset(ship.position, candidate.position).length()
-		if candidate.alive and distance < nearest_distance:
+		if candidate != ship and candidate.alive and distance < nearest_distance:
 			nearest = candidate
 			nearest_distance = distance
 	return nearest

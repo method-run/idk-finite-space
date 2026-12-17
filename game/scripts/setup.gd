@@ -2,7 +2,7 @@ class_name Setup
 extends RefCounted
 ## Settings for the whole game, which any player can change in their menu. They last until the game quits.
 ##
-## For tests, the command line sets them too: "bots=0", "drones=20", or "difficulty=4", after "--".
+## For tests, the command line sets them too: "bots=0", "drones=20", "difficulty=4", or "bots-fight", after "--".
 
 ## The most bots, and the most drones, that a game can have.
 const MOST_BOTS := 4
@@ -16,6 +16,8 @@ static var drones := -1
 ## How hard the bots are, from 0 to the last of DIFFICULTIES. See skill().
 static var difficulty := 0
 const DIFFICULTIES: Array[String] = ["Easiest", "Easy", "Medium", "Hard", "Hardest"]
+## When this is true, bots attack the nearest ship, other bots too. Otherwise they attack only players.
+static var bots_fight := false
 
 static var _read := false
 
@@ -26,6 +28,8 @@ static func read_command_line() -> void:
 		return
 	_read = true
 	for arg in OS.get_cmdline_user_args():
+		if arg == "bots-fight":
+			bots_fight = true
 		if arg.begins_with("bots="):
 			bots = clampi(arg.trim_prefix("bots=").to_int(), 0, MOST_BOTS)
 		elif arg.begins_with("difficulty="):
