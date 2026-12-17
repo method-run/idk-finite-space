@@ -7,6 +7,9 @@ extends Node
 ## it asks this space only where a move meets a wall. So the game runs the same without any views.
 ##
 ## drawing holds the pictures of the structures, in the curved view's materials. The world draws it in every view.
+##
+## Some structures move, such as the station that orbits the black hole. Each has its own picture in movers, so that
+## the views can follow it. Before the bodies move, push_out() moves bodies out of the way of the structures.
 
 ## The pictures of the structures. The world draws this in every view, with its copies in the neighbour noodles.
 var drawing := Node3D.new()
@@ -14,12 +17,19 @@ var drawing := Node3D.new()
 var count := 0
 ## Each solid's centre and the radius of a ball around it, as xyz and w. Tools use them to find structures.
 var balls: Array[Vector4] = []
+## The pictures of the structures that move, one for each. The world draws each of them in every view.
+var movers: Array[Node3D] = []
 
 var _space := RID()
 var _bodies: Array[RID] = []
 var _shapes: Array[RID] = []
 ## A ball the size of the body that moves, for the sweeps. Its radius changes for each body.
 var _ball := RID()
+## The body and the velocity of each structure that moves, in the same order as movers.
+var _mover_bodies: Array[RID] = []
+var _mover_velocities: Array[Vector3] = []
+## The radius of a ball around each structure that moves. Nothing new starts inside it.
+var _mover_reaches: Array[float] = []
 
 
 func _init() -> void:
@@ -74,6 +84,60 @@ func add_solid(hull: PackedVector3Array, place: Transform3D) -> void:
 	count += 1
 
 
+## Adds a structure that moves: a mesh to draw, with a solid shape made from the mesh's own faces. The faces can
+## have holes and tunnels, which a hull cannot. Returns its number, for move().
+func add_mover(mesh: Mesh, material: Material) -> int:
+	var node := Node3D.new()
+	var picture := MeshInstance3D.new()
+	picture.mesh = mesh
+	picture.material_override = material
+	node.add_child(picture)
+	add_child(node)
+	movers.append(node)
+	var shape := PhysicsServer3D.concave_polygon_shape_create()
+	PhysicsServer3D.shape_set_data(shape, {"faces": mesh.get_faces(), "backface_collision": true})
+	var body := PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_add_shape(body, shape)
+	PhysicsServer3D.body_set_space(body, _space)
+	_shapes.append(shape)
+	_bodies.append(body)
+	_mover_bodies.append(body)
+	_mover_velocities.append(Vector3.ZERO)
+	_mover_reaches.append(mesh.get_aabb().size.length() / 2.0)
+	count += 1
+	return movers.size() - 1
+
+
+## Puts the structure that moves with this number at a place, going at this velocity.
+func move(number: int, place: Transform3D, velocity: Vector3) -> void:
+	movers[number].transform = place
+	_mover_velocities[number] = velocity
+	PhysicsServer3D.body_set_state(_mover_bodies[number], PhysicsServer3D.BODY_STATE_TRANSFORM, place)
+
+
+## Moves a body out of any structure that moved into it, and gives it at least the structure's speed away from
+## that structure. Call it before the body moves. A structure that moves is slow, so this does no damage.
+func push_out(body: Body) -> void:
+	if movers.is_empty() or not body.alive:
+		return
+	for i in 2:
+		var info := _rest_info(body.position, body.radius)
+		if info.is_empty():
+			return
+		var away: Vector3 = body.position - info["point"]
+		var distance := away.length()
+		if distance >= body.radius:
+			return
+		var normal: Vector3 = away / distance if distance > 0.001 else info["normal"]
+		body.position += normal * (body.radius - distance + 0.01)
+		if body is Ship:
+			var ship := body as Ship
+			var closing := (ship.velocity - _velocity_of(info["rid"])).dot(normal)
+			if closing < 0.0:
+				ship.velocity -= normal * closing
+
+
 ## How far along a line the first structure is, up to max_range. INF when the line meets none.
 func first_hit(origin: Vector3, direction: Vector3, max_range: float) -> float:
 	if count == 0:
@@ -106,9 +170,10 @@ func hold_out(body: Body, before: Vector3) -> float:
 			break
 		touched = true
 		start += move * safe
-		var normal := _normal_at(start + move * minf(safe + 0.02, 1.0), body.radius, move)
+		var info := _rest_info(start + move * minf(safe + 0.02, 1.0), body.radius)
+		var normal := _normal_from(info, move)
 		move = (move * (1.0 - safe)).slide(normal)
-		hardest = maxf(hardest, _lose_speed_into(body, normal))
+		hardest = maxf(hardest, _lose_speed_into(body, normal, _velocity_of(info.get("rid", RID()))))
 	start += move
 	if touched:
 		body.position = Space.wrap(start)
@@ -123,7 +188,14 @@ func is_clear(point: Vector3, radius: float) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape_rid = _ball
 	query.transform = Transform3D(Basis.IDENTITY, point)
-	return _state().intersect_shape(query, 1).is_empty()
+	if not _state().intersect_shape(query, 1).is_empty():
+		return false
+	# A solid made of faces is hollow to the physics space, so a point deep inside a structure that moves is
+	# checked by its distance.
+	for i in movers.size():
+		if point.distance_to(movers[i].position) < _mover_reaches[i] + radius:
+			return false
+	return true
 
 
 ## The share of the move, from 0 to 1, that a ball of this radius can make from start before it meets a structure.
@@ -137,13 +209,17 @@ func _sweep(start: Vector3, move: Vector3, radius: float) -> float:
 	return result[0]
 
 
-## The way out of the structure that a ball of this radius touches near point. If it finds none, the way back.
-func _normal_at(point: Vector3, radius: float, move: Vector3) -> Vector3:
+## What the physics space knows about the structure that a ball of this radius touches at point.
+func _rest_info(point: Vector3, radius: float) -> Dictionary:
 	PhysicsServer3D.shape_set_data(_ball, radius)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape_rid = _ball
 	query.transform = Transform3D(Basis.IDENTITY, point)
-	var info := _state().get_rest_info(query)
+	return _state().get_rest_info(query)
+
+
+## The way out of the structure that _rest_info() found, from a move that met it. If it found none, the way back.
+func _normal_from(info: Dictionary, move: Vector3) -> Vector3:
 	if info.is_empty():
 		return -move.normalized()
 	# The way out faces against the move, whichever way the physics space gives it.
@@ -151,13 +227,20 @@ func _normal_at(point: Vector3, radius: float, move: Vector3) -> Vector3:
 	return -normal if normal.dot(move) > 0.0 else normal
 
 
-## Returns the speed the body lost: how fast it was going straight into the surface.
-static func _lose_speed_into(body: Body, normal: Vector3) -> float:
+## The velocity of the structure with this physics body. Zero for one that does not move.
+func _velocity_of(body: RID) -> Vector3:
+	var i := _mover_bodies.find(body)
+	return _mover_velocities[i] if i >= 0 else Vector3.ZERO
+
+
+## Returns the speed the body lost: how fast it was going straight into the surface, against the structure's own
+## velocity.
+static func _lose_speed_into(body: Body, normal: Vector3, structure_velocity := Vector3.ZERO) -> float:
 	if not body is Ship:
 		return 0.0
 	var ship := body as Ship
-	var into := -minf((ship.velocity + ship.fall).dot(normal), 0.0)
-	ship.velocity -= normal * minf(ship.velocity.dot(normal), 0.0)
+	var into := -minf((ship.velocity + ship.fall - structure_velocity).dot(normal), 0.0)
+	ship.velocity -= normal * minf((ship.velocity - structure_velocity).dot(normal), 0.0)
 	ship.fall -= normal * minf(ship.fall.dot(normal), 0.0)
 	return into
 

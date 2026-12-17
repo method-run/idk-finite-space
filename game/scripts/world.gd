@@ -53,6 +53,7 @@ func _ready() -> void:
 	add_child(game)
 	game.ship_made.connect(_on_ship_made)
 	game.body_added.connect(_on_body_added)
+	game.mover_added.connect(func(picture: Node3D) -> void: _draw(picture))
 	game.player_removed.connect(_on_player_removed)
 	game.bot_removed.connect(_on_bot_removed)
 	game.fired.connect(func(ship: Ship) -> void: Sounds.play_at("laser", ship.position, ship.velocity, views, ship))
@@ -76,7 +77,7 @@ func _ready() -> void:
 	_draw(game.ribbons.drawing)
 	if game.hue_walls.is_inside_tree():
 		_draw(game.hue_walls.drawing)
-	if game.structures.count > 0:
+	if game.structures.drawing.get_child_count() > 0:
 		# Only the nearest neighbour noodles, as for the dust: more copies of a big field cost too much.
 		_draw(game.structures.drawing, 0.0, 1)
 	_add_light()
