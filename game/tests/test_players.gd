@@ -36,6 +36,7 @@ func _run() -> void:
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
 	await _test_the_menu_sets_bots_and_drones()
+	_test_half_the_menus_pause_the_game()
 	_test_sounds_in_split_screen()
 	_test_two_ships_circling_close()
 	_test_shields_while_circling()
@@ -211,6 +212,26 @@ func _test_the_menu_sets_bots_and_drones() -> void:
 		_world._on_menu_chosen("drones", -1, _world.views[1])
 	_check(Setup.drones == -1 and _active_drones() == World.drone_count(Levels.level()["drones"], _world.players.size()),
 			"back to the level's own number of drones")
+
+
+func _test_half_the_menus_pause_the_game() -> void:
+	_check(World.should_pause(1, 1) and not World.should_pause(0, 1), "with one player, the menu pauses the game")
+	_check(not World.should_pause(1, 4) and World.should_pause(2, 4) and World.should_pause(2, 3) and not World.should_pause(1, 3),
+			"with several players, the game pauses when half or more have the menu open")
+	var count: int = _world.players.size()
+	for i in ceili(count / 2.0):
+		_world.views[i].menu.open()
+	var bot: Ship = _world.bots[0]
+	bot.velocity = Vector3(10.0, 0.0, 0.0)
+	var before := bot.position
+	_world._physics_process(0.1)
+	_check(_world.paused and bot.position == before, "while paused, the game stands still")
+	var last: PlayerView = _world.views[count - 1]
+	_check(last.circling, "a player whose menu is closed can turn the camera around their ship")
+	for i in ceili(count / 2.0):
+		_world.views[i].menu.close()
+	_world._physics_process(0.1)
+	_check(not _world.paused and bot.position != before and not last.circling, "when the menus close, the game goes on")
 
 
 func _test_a_player_drops_out() -> void:

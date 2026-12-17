@@ -16,7 +16,7 @@ Players can set up a game before it starts, and change it while they play. This 
 
 - [x] Set the number of bots and drones, in the menu and on the command line
 - [x] Set the bots' difficulty
-- [ ] Pause the whole game: with one player, when the menu opens; with several, by a vote
+- [x] Pause the whole game when half or more of the players have their menu open
 - [ ] Give each ship a set of stats, and let each player take a handicap
 - [ ] Add controller presets for each player, and a cheat sheet of the controls
 - [ ] Rework the start screen, so that every player joins, leaves, and sets up the same way
@@ -49,9 +49,10 @@ Players can set up a game before it starts, and change it while they play. This 
 
 ### Pause
 
-- With one player, opening the menu pauses the whole game.
-- With several players, the game pauses when half or more of the players ask for a pause. Until then, a player whose menu is open sees the menu, and the others fly on, as now.
-- Player 1 can force a pause, and force the game to go on, so that one player cannot hold up the rest.
+- The game stops while half or more of the players have their menu open: with one player, when the menu opens; with 3 players, when 2 have it open. Start opens the menu. There is no vote.
+- While the game stops, nothing moves, and the engines go quiet.
+- Each player's screen shows how many menus are open, and how many it takes to pause.
+- While the game stops, a player whose menu is closed sees their own ship from outside. Their sticks turn the camera around it. When the game goes on, their own view comes back.
 
 ### Ship stats and handicaps
 
@@ -71,4 +72,3 @@ Players can set up a game before it starts, and change it while they play. This 
 ## Open questions
 
 - The start screen changes how joining works. Design it before building it.
-- What does the pause vote look like on screen?
