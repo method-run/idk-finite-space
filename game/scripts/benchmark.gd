@@ -3,6 +3,8 @@ extends Node
 ## Times the game with the black hole in view, for 4 players. Start the game with the user argument "benchmark":
 ##   finite-space.x86_64 -- benchmark
 ## Add "no-hole" to time the same view without the black hole.
+## Add "asteroids" to time the Asteroids level instead, with the players in the same places, among the rocks.
+## Add "level=N" to time level N of Levels.ALL instead, counted from 0.
 ## It opens the level with the black hole, adds 4 players who face the hole from 30 m, waits for things to settle,
 ## then counts frames for MEASURE_SECONDS. It prints the result, saves it to user://benchmark.txt, and quits.
 
@@ -23,9 +25,14 @@ static func wanted() -> bool:
 
 ## Starts the benchmark from the start screen.
 static func start(tree: SceneTree) -> void:
+	var args := OS.get_cmdline_user_args()
+	var key := "asteroids" if "asteroids" in args else "black_hole"
 	for i in Levels.ALL.size():
-		if Levels.ALL[i].get("black_hole", false):
+		if Levels.ALL[i].get(key, false):
 			Levels.current = i
+	for arg in args:
+		if arg.begins_with("level="):
+			Levels.current = clampi(arg.trim_prefix("level=").to_int(), 0, Levels.ALL.size() - 1)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	tree.change_scene_to_file("res://world.tscn")
 	tree.root.add_child.call_deferred(Benchmark.new())

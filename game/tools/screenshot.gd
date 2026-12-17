@@ -317,14 +317,14 @@ func _watch_diver() -> void:
 ## Holds the first player 25 m from the surface of the nearest structure, facing it.
 func _face_a_rock() -> void:
 	var first: Ship = _world.game.players[0]
-	var nearest: MeshInstance3D = null
-	for rock: MeshInstance3D in _world.game.structures.drawing.get_children():
-		if nearest == null or Space.offset(first.position, rock.position).length() < Space.offset(first.position, nearest.position).length():
-			nearest = rock
-	if nearest == null:
+	var balls: Array[Vector4] = _world.game.structures.balls
+	if balls.is_empty():
 		return
-	var size := nearest.mesh.get_aabb().size.length() / 2.0
+	var nearest := balls[0]
+	for ball in balls:
+		if Space.offset(first.position, Vector3(ball.x, ball.y, ball.z)).length() < Space.offset(first.position, Vector3(nearest.x, nearest.y, nearest.z)).length():
+			nearest = ball
 	var way := Vector3(1.0, 0.3, 0.2).normalized()
-	first.position = Space.wrap(nearest.position + way * (size + 25.0))
+	first.position = Space.wrap(Vector3(nearest.x, nearest.y, nearest.z) + way * (nearest.w + 25.0))
 	first.basis = Basis.looking_at(-way, Vector3.UP)
 	first.velocity = Vector3.ZERO
