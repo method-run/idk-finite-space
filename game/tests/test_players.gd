@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_players_have_different_colours()
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
+	await _test_the_menu_sets_bots_and_drones()
 	_test_sounds_in_split_screen()
 	_test_two_ships_circling_close()
 	_test_shields_while_circling()
@@ -158,6 +159,29 @@ func _test_the_menu_changes_the_split_for_everyone() -> void:
 	_world._on_menu_chosen("split", 1, _world.views[2])
 	_check(_world.side_by_side != before and Seat.side_by_side != before, "any player can change the split, for everyone")
 	_world._on_menu_chosen("split", 1, _world.views[2])
+
+
+func _test_the_menu_sets_bots_and_drones() -> void:
+	var ships_before: int = _world.ships.size()
+	_world._on_menu_chosen("bots", 1, _world.views[1])
+	_check(_world.bots.size() == 2 and Setup.bots == 2 and _world.ships.size() == ships_before + 1, "any player can add a bot")
+	_world._on_menu_chosen("bots", -1, _world.views[1])
+	_world._on_menu_chosen("bots", -1, _world.views[1])
+	_check(_world.bots.is_empty() and Setup.bots == 0 and _world.ships.size() == ships_before - 1, "the bots can go down to none")
+	await process_frame
+	_check(_world.views.size() == _world.players.size(), "taking a bot out keeps every player's screen")
+	_world._on_menu_chosen("bots", 1, _world.views[1])
+	_check(_world.bots.size() == 1, "a bot comes back")
+
+	_world._on_menu_chosen("drones", 1, _world.views[1])
+	_check(Setup.drones == 0 and _active_drones() == 0, "after the level's own number, the drones go to none")
+	for i in 20:
+		_world._on_menu_chosen("drones", 1, _world.views[1])
+	_check(Setup.drones == 20 and _active_drones() == 20, "a player can set more drones than the level has")
+	for i in 21:
+		_world._on_menu_chosen("drones", -1, _world.views[1])
+	_check(Setup.drones == -1 and _active_drones() == World.drone_count(Levels.level()["drones"], _world.players.size()),
+			"back to the level's own number of drones")
 
 
 func _test_a_player_drops_out() -> void:

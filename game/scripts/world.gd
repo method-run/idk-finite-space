@@ -68,7 +68,10 @@ var _drawn: Array = []
 var _screens := Control.new()
 var _grid_material: ShaderMaterial
 var _drones: Array[Drone] = []
-var _bot_pilot: BotPilot
+## The ships that bots fly. See Setup.bots.
+var bots: Array[Ship] = []
+## The level's own number of drones, before players join.
+var _level_drones := 0
 ## The black hole at the centre, in a level that has one.
 var _black_hole: BlackHole
 ## In the black hole level, each ship's image that lingers at the black sphere after it goes through, by ship.
@@ -131,26 +134,10 @@ func _ready() -> void:
 		add_player(seat)
 	Input.joy_connection_changed.connect(_on_controller_connection)
 
-	# For tests of the black hole, "divers" makes the bot dive into the hole again and again. See DiverPilot.
-	var diving := Levels.has_black_hole() and "divers" in OS.get_cmdline_user_args()
-	var bot_pilot := DiverPilot.new() if diving else BotPilot.new()
-	bot_pilot.targets = players
-	_bot_pilot = bot_pilot
-	var bot_start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
-	var bot := _add_ship(bot_start, Palette.BOT, Palette.BOT_HUE, bot_pilot, BOT_SIZE)
-	if not diving:
-		bot.max_speed = 18.0
-		bot.max_turn_rate = 1.2
-	bot.damage_per_second = 0.05
-
-	for i in level["drones"]:
-		var drone := Drone.new()
-		drone.position = _random_drone_position()
-		drone.burst.connect(_on_drone_burst)
-		drone.ticked.connect(func(d: Drone) -> void: Sounds.play_at("tick", d.position, d.motion, views, d))
-		drone.dinged.connect(func(d: Drone) -> void: Sounds.play_at("ding", d.position, d.motion, views, d))
-		_add_body(drone)
-		_drones.append(drone)
+	Setup.read_command_line()
+	_level_drones = level["drones"]
+	for i in Setup.bots:
+		_add_bot()
 	_retire_drones()
 
 	if Levels.is_noodle():
@@ -254,15 +241,70 @@ func player_of_device(device: int) -> int:
 	return -1
 
 
-## How many drones are in the game with this many players: each extra player takes away a quarter of the level's drones.
+## How many drones are in the game with this many players: each extra player takes away a quarter of the level's drones,
+## unless a player set the number. See Setup.drone_count().
 static func drone_count(level_drones: int, player_count: int) -> int:
-	return roundi(level_drones * (Screens.MOST_PLAYERS + 1 - clampi(player_count, 1, Screens.MOST_PLAYERS)) / float(Screens.MOST_PLAYERS))
+	return Setup.drone_count(level_drones, player_count)
 
 
+## Makes as many drones as the game needs now, and retires the rest. A retired drone flies off and stays away.
 func _retire_drones() -> void:
-	var keep := drone_count(_drones.size(), players.size())
+	var keep := drone_count(_level_drones, players.size())
+	while _drones.size() < keep:
+		_add_drone()
 	for i in _drones.size():
 		_drones[i].retire(i >= keep)
+
+
+func _add_drone() -> void:
+	var drone := Drone.new()
+	drone.position = _random_drone_position()
+	drone.burst.connect(_on_drone_burst)
+	drone.ticked.connect(func(d: Drone) -> void: Sounds.play_at("tick", d.position, d.motion, views, d))
+	drone.dinged.connect(func(d: Drone) -> void: Sounds.play_at("ding", d.position, d.motion, views, d))
+	_add_body(drone)
+	_drones.append(drone)
+
+
+## Adds a bot. The first starts at a fixed place, and the others at random places, away from other ships.
+## For tests of the black hole, "divers" makes bots dive into the hole again and again. See DiverPilot.
+func _add_bot() -> void:
+	var diving := Levels.has_black_hole() and "divers" in OS.get_cmdline_user_args()
+	var pilot := DiverPilot.new() if diving else BotPilot.new()
+	pilot.targets = players
+	var start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
+	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, BOT_SIZE)
+	if not bots.is_empty():
+		bot.position = respawn_place(bot)
+	if not diving:
+		bot.max_speed = 18.0
+		bot.max_turn_rate = 1.2
+	bot.damage_per_second = 0.05
+	bots.append(bot)
+
+
+## Takes the last bot out of the game.
+func _remove_bot() -> void:
+	if bots.is_empty():
+		return
+	var bot: Ship = bots.pop_back()
+	ships.erase(bot)
+	bodies.erase(bot)
+	_drawn = _drawn.filter(func(drawn: Array) -> bool: return drawn[0] != bot)
+	_bolts.forget(bot)
+	_ribbons.forget(bot)
+	if _minimap != null:
+		_minimap.forget(bot)
+	for view in views:
+		view.images.forget(bot)
+	if _fall_images.has(bot):
+		var image: Node3D = _fall_images[bot]
+		_drawn = _drawn.filter(func(drawn: Array) -> bool: return drawn[0] != image)
+		for view in views:
+			view.images.forget(image)
+		image.queue_free()
+		_fall_images.erase(bot)
+	bot.queue_free()
 
 
 ## The player that an input comes from: the owner of the controller, or the first player for the keyboard and mouse.
@@ -592,6 +634,8 @@ func _show_menu_items(view: PlayerView) -> void:
 		"split": "Two players: %s" % ("side by side" if side_by_side else "stacked"),
 		"colour": "Colour: %s" % Palette.NAMES[seat.colour],
 		"layout": "Controller layout: %s" % Controls.LAYOUT_NAMES[seat.layout],
+		"bots": "Bots: %d (for everyone)" % Setup.bots,
+		"drones": "%s (for everyone)" % Setup.drones_text(),
 		"next_level": "Next level (for everyone)",
 		"quit": "End the match (back to the start screen)" if view.viewer == 0 else "Drop out",
 	}
@@ -625,6 +669,18 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 		"layout":
 			if pilot != null:
 				pilot.next_layout()
+		"bots":
+			var wanted := clampi(Setup.bots + (direction if direction != 0 else 1), 0, Setup.MOST_BOTS)
+			Setup.bots = wanted
+			while bots.size() < wanted:
+				_add_bot()
+			while bots.size() > wanted:
+				_remove_bot()
+			_show_all_menu_items()
+		"drones":
+			Setup.step_drones(direction if direction != 0 else 1)
+			_retire_drones()
+			_show_all_menu_items()
 		"next_level":
 			_next_level.call_deferred()  # after the button press is fully handled, as for "quit"
 		"quit":
@@ -634,6 +690,13 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 				end_match.call_deferred()
 			else:
 				drop_out.call_deferred(number)
+
+
+## Shows the new settings in every open menu, since some settings are for everyone.
+func _show_all_menu_items() -> void:
+	for view in views:
+		if view.menu.is_open:
+			_show_menu_items(view)
 
 
 func _next_level() -> void:
