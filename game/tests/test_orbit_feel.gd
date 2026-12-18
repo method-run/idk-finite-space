@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks how ships coast in the black hole level, in the running game without a window. See Game._set_frame().
+## Checks how ships coast in the black hole level, in the running game without a window. See Game.set_frame().
 ## Run from the repository root: npm test
 
 const STEP := 1.0 / 60.0

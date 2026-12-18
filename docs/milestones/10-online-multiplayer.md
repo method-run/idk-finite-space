@@ -19,7 +19,7 @@ So every machine shows the same moment of the game, and each player's own machin
 ## Tasks
 
 - [x] Split the game from what the players see
-- [ ] Step a ship from a saved state and a command, with no drawing
+- [x] Step a ship from a saved state and a command, with no drawing
 - [ ] Number each step of the game, and keep a quarter second of commands and ship states
 - [ ] Check a bolt against only the nearest copy of each body, and test that the hits stay the same
 - [ ] Add a lag tool for tests: it delays, shakes, and drops the messages between machines
@@ -144,6 +144,19 @@ This is why the error is centimetres, not metres:
 - Then the ship on your screen moves by at most the error in the table. Your machine blends that move over 0.1 s, so the ship does not twitch.
 - The blend goes the short way across the edges of looping space, as hits and distances do now.
 - When a ship comes back, or passes through the wormhole, it jumps. It does not blend.
+
+### Stepping a ship again
+
+- A ship's flight is a saved state: its place, its facing, its speed, its fall, its turn, its mirror flag, its afterburner's power, and its shield's edges.
+- The game steps each ship through the same state and the same code. So a machine saves a state, steps it with the same commands, and ends where the game's ship ends.
+- A test checks this over a quarter second, in the Asteroids level and the Black hole level, beside a big rock that orbits the hole, and with real inertia. The two agree to 0.1 mm.
+- The step covers thrust, turns, the afterburner, the hole's pull, the edges of looping space, sliding along structures, a push from a structure that moves, riding along with a big rock, real inertia, the ball's wall, and the wormhole.
+- The big rocks that orbit the hole move with the game's clock. So a machine that steps a ship again must first put each rock where it was in that step. If it does not, the ship ends up to 2 m away, at 9 m/s apart, after a quarter second beside a rock. The step number gives the clock.
+- The step does not cover damage, a death, or a ship that comes back. The host's game decides them, and its picture carries them.
+- The step does not cover a push from a drone, a ribbon, or a hue wall. Only the host's game knows them, and its next picture corrects the ship.
+- The shield's charge stays as it was saved, because the bolts in flight change it. The charge decides when the afterburner can start, so a guess can start it a step early or late. The next picture corrects it.
+- The step needs the ship only for its numbers, such as its top speed. It draws nothing.
+- One step of a saved state takes about 4 µs on an Apple M1, away from structures. The game's own ship step now takes about 5.3 µs, in place of 3.7 µs, because it copies its state in and out.
 
 ### Thrust delay
 

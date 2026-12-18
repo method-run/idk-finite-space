@@ -124,7 +124,8 @@ func move(number: int, place: Transform3D, velocity: Vector3) -> void:
 
 ## Moves a body out of any structure that moved into it, and gives it at least the structure's speed away from
 ## that structure. Call it before the body moves. A structure that moves is slow, so this does no damage.
-func push_out(body: Body) -> void:
+## The body is a Body or a ShipState.
+func push_out(body: Object) -> void:
 	if movers.is_empty() or not body.alive:
 		return
 	for i in 2:
@@ -137,9 +138,9 @@ func push_out(body: Body) -> void:
 			return
 		var normal: Vector3 = away / distance if distance > 0.001 else info["normal"]
 		body.position += normal * (body.radius - distance + 0.01)
-		if body is Ship:
-			var ship := body as Ship
-			var closing := (ship.velocity - _velocity_of(info["rid"])).dot(normal)
+		if body is Ship or body is ShipState:
+			var ship = body
+			var closing: float = (ship.velocity - _velocity_of(info["rid"])).dot(normal)
 			if closing < 0.0:
 				ship.velocity -= normal * closing
 
@@ -157,8 +158,9 @@ func first_hit(origin: Vector3, direction: Vector3, max_range: float) -> float:
 
 ## Moves a body that went from before to its position now, so that it does not go into a structure. It stops at
 ## the structure, slides along it for the rest of the move, and loses the speed that took it into the structure.
-## Returns true when the body touched a structure.
-func hold_out(body: Body, before: Vector3) -> float:
+## Returns how fast the body went straight into the structure, or 0 when it touched none.
+## body is a Body, or a ShipState that a machine steps by itself.
+func hold_out(body: Object, before: Vector3) -> float:
 	if count == 0 or not body.alive:
 		return 0.0
 	var touched := false
@@ -240,11 +242,11 @@ func _velocity_of(body: RID) -> Vector3:
 
 
 ## Returns the speed the body lost: how fast it was going straight into the surface, against the structure's own
-## velocity.
-static func _lose_speed_into(body: Body, normal: Vector3, structure_velocity := Vector3.ZERO) -> float:
-	if not body is Ship:
+## velocity. The body is a Ship or a ShipState.
+static func _lose_speed_into(body: Object, normal: Vector3, structure_velocity := Vector3.ZERO) -> float:
+	if not (body is Ship or body is ShipState):
 		return 0.0
-	var ship := body as Ship
+	var ship = body
 	var into := -minf((ship.velocity + ship.fall - structure_velocity).dot(normal), 0.0)
 	ship.velocity -= normal * minf((ship.velocity - structure_velocity).dot(normal), 0.0)
 	ship.fall -= normal * minf(ship.fall.dot(normal), 0.0)
