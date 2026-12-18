@@ -23,7 +23,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Number each step of the game, and keep a quarter second of commands and ship states
 - [x] Check a bolt against only the nearest copy of each body, and test that the hits stay the same
 - [x] Add a lag tool for tests: it delays, shakes, and drops the messages between machines
-- [ ] Run a host and a joiner in one Godot, without a window, with the lag tool between them
+- [x] Run a host and a joiner in one Godot, without a window, with the lag tool between them
 - [ ] Give every machine the host's clock, so that every machine shows the same step at the same moment
 - [ ] Send each player's commands to every machine, with the last few commands again in each message
 - [ ] Run the host's game a few steps behind now, and send a picture of each step
@@ -280,6 +280,18 @@ The game warns every player about a slow connection, and keeps out a connection 
 - `shake=10` moves each delay by up to 10 ms either way, so some messages arrive out of order. `lost=1` loses 1 message in 100, either way.
 - The tool reads the time from a clock that it is given. A test moves that clock itself, so the test runs faster than real time and gives the same result each time.
 - The game must ask for messages each step. The tool starts the delay of a message that came in when the game asks, so a later ask adds to the delay.
+
+### Machines in one Godot
+
+- A machine holds its own game, its connection, and its player. It steps its game 60 times a second, by the time that it is given, and reads its messages before each step.
+- The host's machine starts its game at once, and its player is player 1. A joiner asks the host to join. The host adds a player for it, and welcomes it with the level, its player number, and how many players there are. The joiner then starts its own game, with every player's ship in the same order.
+- A message can be lost. So a joiner asks again every 0.1 s until the welcome arrives. A joiner that asks again gets the same welcome, and the host adds no second player for it.
+- The host takes up to 4 players. It does not answer a joiner when the game is full. Later, it will say no, and why.
+- A machine ignores a message that is broken, that comes from a game of another version, or that does not make sense, such as a welcome from a machine that is not the host.
+- Each machine's game has its own ships, and its own physics space for the structures. The level builds its rocks from a fixed seed, so every machine builds the same rocks.
+- The level, the size of space, and the hole's pull are the same for the whole Godot. So the machines in one Godot must play the same level. This is true in every test, and on real machines each Godot has its own.
+- Until the machines send their commands, each machine flies only its own player's ship. The other ships stay where they started.
+- A test runs a host and up to 4 joiners in one Godot, with a lag tool on each joiner, and moves the clock itself. At 150 ms of lag, a joiner joins after 150 ms, give or take the shake and one step of the host's game. With half the messages lost, it still joins.
 
 ### The prototype
 
