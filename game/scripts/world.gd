@@ -561,28 +561,32 @@ func _on_body_added(body: Body) -> void:
 		_fall_images[body] = image
 
 
-## Stops drawing a player who drops out, and makes every view again for the players who stay.
+## Stops drawing a player who drops out, takes away their fall image, and makes every view again for the players
+## who stay.
 func _on_player_removed(ship: Ship) -> void:
-	_drawn = _drawn.filter(func(drawn: Array) -> bool: return drawn[0] != ship)
-	if _minimap != null:
-		_minimap.forget(ship)
+	_forget_ship(ship)
 	_rebuild_views()
 
 
 ## Stops drawing a bot that leaves the game, and takes away its fall image.
 func _on_bot_removed(bot: Ship) -> void:
-	_drawn = _drawn.filter(func(drawn: Array) -> bool: return drawn[0] != bot)
+	_forget_ship(bot)
+
+
+## Stops drawing a ship that leaves the game, and its fall image.
+func _forget_ship(ship: Ship) -> void:
+	_drawn = _drawn.filter(func(drawn: Array) -> bool: return drawn[0] != ship)
 	if _minimap != null:
-		_minimap.forget(bot)
+		_minimap.forget(ship)
 	for view in views:
-		view.images.forget(bot)
-	if _fall_images.has(bot):
-		var image: Node3D = _fall_images[bot]
+		view.images.forget(ship)
+	if _fall_images.has(ship):
+		var image: Node3D = _fall_images[ship]
 		_drawn = _drawn.filter(func(drawn: Array) -> bool: return drawn[0] != image)
 		for view in views:
 			view.images.forget(image)
 		image.queue_free()
-		_fall_images.erase(bot)
+		_fall_images.erase(ship)
 
 
 ## A big light around a player's ship, so that the outside view can show where the player is.

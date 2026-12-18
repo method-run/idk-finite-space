@@ -44,7 +44,8 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - Near a big rock, in the black hole level, a ship that coasts rides along with the rock: it slows to the rock's speed, the hole does not pull it, and it turns as the rock turns. So a player can hold still beside a rock, and the rock does not turn in front of them. The carrying is full within 50 m of the rock's centre, and fades out by 110 m. Thrust adds to the rock's speed. Without the carrying, a ship beside a rock fell behind, because coasting slows a ship to a stop while the rock goes on. Players tried four ways to coast, and chose this one.
 - Real inertia stays as a test option, on the command line only: `real-inertia`. A ship keeps its speed when it coasts, and the hole's pull adds to it. Thrust adds speed only up to top speed in its own direction. It is fun but hard to fly, and bots do not fly well with it.
 - A structure that moves pushes ships out of its way and gives them its speed. Crash damage counts the speed between ship and structure.
-- On a Mac, with Metal, making these meshes before the first frame turns the hole's bent light black. So the game makes them just after it. Vulkan, as on the Steam Deck, works either way.
+- Each big rock takes most of a second to make. Other threads make them while the level opens, and the game adds them when they are ready, a moment after the level starts. The game keeps them, so they are ready at once the next time the level opens.
+- On a Mac, with Metal, making these meshes before the first frame turns the hole's bent light black. So the game adds them after the first frame. Vulkan, as on the Steam Deck, works either way.
 - Ships come back, and drones start, only at places clear of structures.
 - The structures' shapes live in a physics space of their own. Godot's physics only answers where a move or a bolt meets a structure. The game still moves everything itself.
 
