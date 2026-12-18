@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks each way to coast in the black hole level, in the running game without a window. See Setup.orbit_feel.
+## Checks how ships coast in the black hole level, in the running game without a window. See Game._set_frame().
 ## Run from the repository root: npm test
 
 const STEP := 1.0 / 60.0
@@ -26,9 +26,8 @@ func _process(_delta: float) -> bool:
 	_check(_world.game.structures.movers.size() == 2, "two big rocks orbit the hole")
 	_test_holding_still_falls_in()
 	_test_a_rock_carries_a_ship()
-	_test_space_flows_round_the_hole()
 	_test_real_inertia_keeps_an_orbit()
-	Setup.orbit_feel = Setup.HOLD_STILL
+	Setup.real_inertia = false
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 	return true
@@ -68,8 +67,8 @@ func _on_the_orbit() -> Array[Vector3]:
 	return [place, plane * Vector3(-sin(angle), 0.0, cos(angle)) * speed]
 
 
+## Far from the rocks, a ship that coasts slows to a stop, and the hole pulls it in.
 func _test_holding_still_falls_in() -> void:
-	Setup.orbit_feel = Setup.HOLD_STILL
 	var ship := _ship_at(_on_the_orbit()[0])
 	_run(10.0)
 	_check(ship.position.length() < Game.ORBIT_RADIUS - 20.0, "a ship that holds still falls toward the hole (at %.0f m)" % ship.position.length())
@@ -82,35 +81,24 @@ func _seen_from(rock: Node3D, ship: Ship) -> Vector3:
 
 func _test_a_rock_carries_a_ship() -> void:
 	var rock: Node3D = _world.game.structures.movers[0]
-	for feel in [Setup.ROCKS_CARRY, Setup.HOLD_STILL]:
-		Setup.orbit_feel = feel
-		var ship := _ship_at(rock.position + rock.basis * Vector3(0.0, 45.0, 0.0), _world.game.structures.mover_velocity(0))
+	# Beside the rock, and then too far from it to be carried.
+	for away in [45.0, Game.CARRY_FAR + 10.0]:
+		var ship := _ship_at(rock.position + rock.basis * Vector3(0.0, away, 0.0), _world.game.structures.mover_velocity(0))
 		var before := _seen_from(rock, ship)
 		var facing_before := rock.basis.inverse() * ship.forward()
 		_run(10.0)
 		var moved := before.distance_to(_seen_from(rock, ship))
 		var turned := rad_to_deg(facing_before.angle_to(rock.basis.inverse() * ship.forward()))
-		if feel == Setup.ROCKS_CARRY:
+		if away < Game.CARRY_NEAR:
 			_check(moved < 3.0, "a rock carries a ship that coasts beside it (moved %.1f m from it)" % moved)
 			_check(turned < 2.0, "the ship turns with the rock, so it keeps its facing to it (turned %.1f degrees)" % turned)
 		else:
-			_check(moved > 10.0, "without the carrying, the same ship drifts from the rock (moved %.1f m)" % moved)
-			_check(turned > 20.0, "without the carrying, the rock turns in front of the ship (turned %.1f degrees)" % turned)
-
-
-func _test_space_flows_round_the_hole() -> void:
-	Setup.orbit_feel = Setup.SPACE_FLOWS
-	var ship := _ship_at(_on_the_orbit()[0])
-	_run(3.0)
-	var start := ship.position
-	_run(20.0)
-	var distance := ship.position.length()
-	_check(absf(distance - Game.ORBIT_RADIUS) < 8.0, "a ship that coasts flows round the hole, and keeps its distance (%.0f m)" % distance)
-	_check(start.distance_to(ship.position) > 100.0, "it goes round with the flow (%.0f m on)" % start.distance_to(ship.position))
+			_check(moved > 10.0, "further from the rock, a ship drifts from it (moved %.1f m)" % moved)
+			_check(turned > 20.0, "further from the rock, the rock turns in front of the ship (turned %.1f degrees)" % turned)
 
 
 func _test_real_inertia_keeps_an_orbit() -> void:
-	Setup.orbit_feel = Setup.REAL_INERTIA
+	Setup.real_inertia = true
 	var orbit := _on_the_orbit()
 	var ship := _ship_at(orbit[0], orbit[1])
 	var nearest := INF

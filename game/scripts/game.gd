@@ -404,38 +404,31 @@ func _move_orbiters() -> void:
 		structures.move(number, Transform3D(Basis.looking_at(-place, plane.y), place), velocity)
 
 
-## How near a big rock's centre a ship rides along with it fully, with Setup.ROCKS_CARRY, and how far from it the
+## How near a big rock's centre a ship rides along with it fully, and how far from it the
 ## carrying stops, in metres.
 const CARRY_NEAR := 50.0
 const CARRY_FAR := 110.0
-## With Setup.SPACE_FLOWS, space stops flowing round the hole this near its centre, so that ships can still fall in.
-## It flows fully from FLOW_FROM out.
-const FLOW_UNTIL := 15.0
-const FLOW_FROM := 45.0
 
 
-## Sets how a ship coasts, from Setup.orbit_feel. Only the black hole level has a way other than holding still.
+## Sets how a ship coasts. In the black hole level, a ship near a big rock rides along with it, so that the player
+## can hold still beside it: see CARRY_NEAR. Elsewhere, and far from the rocks, a ship that coasts slows to a stop.
+## With Setup.real_inertia, a ship in the black hole level keeps its speed instead.
 func _set_frame(ship: Ship) -> void:
 	ship.frame = Vector3.ZERO
 	ship.frame_hold = 0.0
 	ship.frame_spin = Vector3.ZERO
-	ship.inertia = Space.hole_strength > 0.0 and Setup.orbit_feel == Setup.REAL_INERTIA
-	if Space.hole_strength <= 0.0:
+	ship.inertia = Space.hole_strength > 0.0 and Setup.real_inertia
+	if Space.hole_strength <= 0.0 or ship.inertia:
 		return
-	if Setup.orbit_feel == Setup.ROCKS_CARRY:
-		for number in structures.movers.size():
-			var centre := structures.movers[number].position
-			var hold := 1.0 - smoothstep(CARRY_NEAR, CARRY_FAR, ship.position.distance_to(centre))
-			if hold > ship.frame_hold:
-				# The rock turns as it orbits, to keep one face to the hole, so a ship beside it moves with that turn too.
-				ship.frame = (structures.mover_velocity(number) + _orbit_spin(ORBIT_RADIUS).cross(ship.position - centre)) * hold
-				ship.frame_hold = hold
-				# The ship turns with the rock too, so that the rock does not slowly turn in front of the player.
-				ship.frame_spin = _orbit_spin(ORBIT_RADIUS) * hold
-	elif Setup.orbit_feel == Setup.SPACE_FLOWS:
-		var distance := ship.position.length()
-		ship.frame_hold = smoothstep(FLOW_UNTIL, FLOW_FROM, distance)
-		ship.frame = _orbit_spin(distance).cross(ship.position) * ship.frame_hold
+	for number in structures.movers.size():
+		var centre := structures.movers[number].position
+		var hold := 1.0 - smoothstep(CARRY_NEAR, CARRY_FAR, ship.position.distance_to(centre))
+		if hold > ship.frame_hold:
+			# The rock turns as it orbits, to keep one face to the hole, so a ship beside it moves with that turn too.
+			ship.frame = (structures.mover_velocity(number) + _orbit_spin(ORBIT_RADIUS).cross(ship.position - centre)) * hold
+			ship.frame_hold = hold
+			# The ship turns with the rock too, so that the rock does not slowly turn in front of the player.
+			ship.frame_spin = _orbit_spin(ORBIT_RADIUS) * hold
 
 
 ## The spin of an orbit this far from the hole, in the big rocks' plane: its axis, as long as its turn rate in radians
