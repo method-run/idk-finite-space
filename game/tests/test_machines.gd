@@ -11,6 +11,11 @@ var _now := 0.0
 ## 0.1 % faster. Real clocks are about 0.005 % apart. Real machines' clocks start at different times, and run at slightly different speeds.
 var _offsets: Array[float] = []
 var _drifts: Array[float] = []
+## How long the test waits for the Mine's rock to bake, in milliseconds.
+const BAKE_WAIT_MSEC := 20000
+## A host and a joiner that wait for the Mine's rock to bake.
+var _rock_machines: Array[Machine] = []
+var _waited_since := 0
 const STEP := Machine.STEP_MSEC
 
 
@@ -42,9 +47,9 @@ class WanderPilot extends Pilot:
 		return command
 
 
-## A pilot that slides sideways, rolls, and boosts, on a pattern. The players' ships start one above the other, and face
-## the same way. So each ship with this pilot flies in its own flat layer, and the ships do not meet. It does not fire,
-## because each ship would hit the ship ahead of it.
+## A pilot that slides sideways, rolls, and boosts, on a pattern. Each player's ship starts at its own place, so the
+## ships with this pilot do not meet in the test's few seconds. It does not fire, so that no bolt hits another ship:
+## each machine's game would see a different hit.
 ##
 ## It waits half a second before it moves. The host's game hears a joiner's first commands only after the host's game
 ## has made those steps, because the host does not know the joiner's lag yet. See the plan, "The host's game runs
@@ -65,13 +70,17 @@ class FormationPilot extends Pilot:
 		return command
 
 
+## The machines play in the Mine. Godot bakes the Mine's rock once a game is in the tree, so the rock is there only from
+## the second frame. The checks of the messages run in the first frame, so their ships fly without the rock. The check
+## of the rock on each machine waits for it.
+##
 ## The physics space of the structures answers questions only once the tree runs, so the checks start on the first
 ## frame.
 func _process(_delta: float) -> bool:
 	if _started:
-		return false
+		return _check_rock_when_baked()
 	_started = true
-	Levels.current = _level_named("Asteroids")
+	Levels.current = _level_named("Mine")
 	_test_a_joiner_joins_through_the_lag_tool()
 	_test_lost_messages_ask_again_and_add_one_player()
 	_test_each_machine_steps_its_own_game()
@@ -87,6 +96,22 @@ func _process(_delta: float) -> bool:
 	_test_the_host_game_flies_each_ship_as_its_player_does()
 	_test_lost_messages_make_few_guesses()
 	_test_a_joiner_ignores_bad_pictures()
+	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
+	_waited_since = Time.get_ticks_msec()
+	return false
+
+
+## Checks the rock on each machine once both have baked it, and then ends the test.
+func _check_rock_when_baked() -> bool:
+	var host: Machine = _rock_machines[0]
+	var joiner: Machine = _rock_machines[1]
+	var baked := joiner.is_playing() and host.game._interior_baked and joiner.game._interior_baked
+	if not baked and Time.get_ticks_msec() - _waited_since < BAKE_WAIT_MSEC:
+		return false
+	_check(baked, "the Mine's rock bakes on both machines")
+	if baked:
+		_test_each_machine_has_its_own_rock(host, joiner)
+	_leave(_rock_machines)
 	Levels.current = 0
 	Space.hole_strength = 0.0
 	Space.ball_radius = 0.0
@@ -135,8 +160,8 @@ func _test_lost_messages_ask_again_and_add_one_player() -> void:
 	_leave(machines)
 
 
-## Each machine steps its own game, 60 times a second. On each machine, only its own player's ship flies: the other
-## ship has no commands yet. The two games build the same rocks, each in its own physics space.
+## Each machine steps 60 times a second. The host's game runs behind now, and the joiner's game runs at now. Every ship
+## flies on every machine, with its player's commands.
 func _test_each_machine_steps_its_own_game() -> void:
 	var machines := _play(2, 100.0, 10.0, 1.0, 2000.0, true)
 	var host: Machine = machines[0]
@@ -156,16 +181,19 @@ func _test_each_machine_steps_its_own_game() -> void:
 			% [joiner.game.step_number, host.step_now])
 	_check(_moved(host, 0) and _moved(host, 1) and _moved(joiner, 0) and _moved(joiner, 1),
 			"every ship flies on every machine, with its player's commands")
-	_check(host.game.structures.balls == joiner.game.structures.balls, "both machines build the same rocks")
-	_check(host.game.structures != joiner.game.structures and not host.game.structures.balls.is_empty(),
-			"each machine has its own rocks")
-	var rock: Vector4 = host.game.structures.balls[0]
-	var from := Vector3(rock.x, rock.y, rock.z) + Vector3.UP * (rock.w + 20.0)
-	var on_host := host.game.structures.first_hit(from, Vector3.DOWN, rock.w + 40.0)
-	var on_joiner := joiner.game.structures.first_hit(from, Vector3.DOWN, rock.w + 40.0)
-	_check(on_host < INF and absf(on_host - on_joiner) < 0.001, "a line meets the same rock on both machines (%.3f m, %.3f m)"
-			% [on_host, on_joiner])
 	_leave(machines)
+
+
+## Each machine's game has its own rock, in its own physics space, and both are the same.
+func _test_each_machine_has_its_own_rock(host: Machine, joiner: Machine) -> void:
+	_check(host.game.structures != joiner.game.structures and host.game.structures.count > 0
+			and host.game.structures.count == joiner.game.structures.count, "each machine has its own rock, and both are the same")
+	for spawn in host.game.interior.spawns:
+		var ahead := -spawn.basis.z
+		var on_host := host.game.structures.first_hit(spawn.origin, ahead, 1000.0)
+		var on_joiner := joiner.game.structures.first_hit(spawn.origin, ahead, 1000.0)
+		_check(on_host < INF and absf(on_host - on_joiner) < 0.001,
+				"a line from a start meets the same wall on both machines (%.3f m, %.3f m)" % [on_host, on_joiner])
 
 
 ## Every machine shows the same step at the same moment, at 0 to 150 ms of lag, with shake and lost messages. The
@@ -742,7 +770,10 @@ func _sized(start: Array, size: int) -> PackedByteArray:
 func _moved(machine: Machine, number: int) -> bool:
 	var ship := machine.game.players[number]
 	var start := Vector3(0.0, number * Game.START_SPACING, 0.0)
-	if Levels.is_noodle():
+	if machine.game.interior != null:
+		var spawns := machine.game.interior.spawns
+		start = spawns[number % spawns.size()].origin
+	elif Levels.is_noodle():
 		start += Game.NOODLE_START
 	return Space.offset(Space.wrap(start), ship.position).length() > 1.0
 
