@@ -22,6 +22,9 @@ const JUMP_MSEC := 500.0
 
 ## The time there and back to the host, in milliseconds: the middle of the last few answers. Zero before the first.
 var lag_msec := 0.0
+## The longest time there and back of the last few answers, in milliseconds. The host's game runs far enough behind
+## now for half of it.
+var longest_trip_msec := 0.0
 
 ## The host's time minus this machine's time, as the clock shows it, and as the best answer says it is.
 var _shown := 0.0
@@ -56,6 +59,7 @@ func add_answer(asked_at: float, host_time: float, now: float) -> void:
 	var sorted := _trips.duplicate()
 	sorted.sort()
 	lag_msec = sorted[sorted.size() / 2]
+	longest_trip_msec = sorted.back()
 	if not _set:
 		_set = true
 		_shown = _wanted

@@ -42,6 +42,16 @@ var frame_spin := Vector3.ZERO
 var inertia := false
 
 
+## How many bytes a state takes in a picture: 6 vectors and a basis as 32-bit floats, 9 numbers as 32-bit floats, and
+## a byte of flags. The vectors and the basis are 32-bit floats in the game too, so they arrive exactly. The other
+## numbers lose a little, and the next picture corrects it.
+const PACKED_SIZE := 6 * 12 + 36 + 9 * 4 + 1
+const _VECTORS: Array[StringName] = [&"position", &"velocity", &"fall", &"turn_rate", &"frame", &"frame_spin"]
+const _NUMBERS: Array[StringName] = [&"radius", &"hue", &"power", &"since_boost", &"shield", &"laser_share",
+		&"shield_front", &"shield_back", &"frame_hold"]
+const _FLAGS: Array[StringName] = [&"mirrored", &"alive", &"boosting", &"spooling", &"exhausted", &"inertia"]
+
+
 ## The state of a ship now.
 static func of(ship: Ship) -> ShipState:
 	var state := ShipState.new()
@@ -101,6 +111,56 @@ func copy() -> ShipState:
 			&"shield_back", &"frame", &"frame_hold", &"frame_spin", &"inertia"]:
 		state.set(property, get(property))
 	return state
+
+
+## Writes the state into bytes, at the byte at.
+func pack_into(bytes: PackedByteArray, at: int) -> void:
+	var place := at
+	for name in _VECTORS:
+		place = _pack_vector(bytes, place, get(name))
+	for column in 3:
+		place = _pack_vector(bytes, place, basis[column])
+	for name in _NUMBERS:
+		bytes.encode_float(place, get(name))
+		place += 4
+	var flags := 0
+	for i in _FLAGS.size():
+		if get(_FLAGS[i]):
+			flags |= 1 << i
+	bytes[place] = flags
+
+
+## Reads the state from bytes, at the byte at. Returns false, and keeps the state as it was, when the bytes do not
+## make a state: a number that is not finite, or a flag that no state has.
+func unpack_from(bytes: PackedByteArray, at: int) -> bool:
+	if at + PACKED_SIZE > bytes.size() or bytes[at + PACKED_SIZE - 1] >> _FLAGS.size() != 0:
+		return false
+	for place in range(at, at + PACKED_SIZE - 1, 4):
+		if not is_finite(bytes.decode_float(place)):
+			return false
+	var place := at
+	for name in _VECTORS:
+		set(name, _vector(bytes, place))
+		place += 12
+	for column in 3:
+		basis[column] = _vector(bytes, place)
+		place += 12
+	for name in _NUMBERS:
+		set(name, bytes.decode_float(place))
+		place += 4
+	for i in _FLAGS.size():
+		set(_FLAGS[i], bytes[place] & (1 << i) != 0)
+	return true
+
+
+static func _pack_vector(bytes: PackedByteArray, at: int, vector: Vector3) -> int:
+	for i in 3:
+		bytes.encode_float(at + i * 4, vector[i])
+	return at + 12
+
+
+static func _vector(bytes: PackedByteArray, at: int) -> Vector3:
+	return Vector3(bytes.decode_float(at), bytes.decode_float(at + 4), bytes.decode_float(at + 8))
 
 
 func forward() -> Vector3:
