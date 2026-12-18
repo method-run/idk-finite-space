@@ -18,6 +18,7 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - [x] Draw structures in the curved view, with copies in the neighbour noodles, as ships have
 - [ ] Place structures safely across a noodle's looping edges, or keep them away from the edges
 - [x] Add asteroids, made by code
+- [ ] Take out the Asteroids level, once no test uses it
 - [ ] Build a kit of parts for temples and stations, in Godot's editor
 - [x] Build one temple or station as a test level: the Mine, rooms and tunnels inside rock, with wormholes
 - [ ] Play the Mine with 2 to 4 players, and change its layout until the fights are good
@@ -60,7 +61,9 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 ### Asteroids
 
 - Code makes the asteroids: lumpy rocks from 4 to 14 m in radius, so that each level can have its own field of them.
-- The test level "Asteroids" is the Noodle with 60 rocks and no hue walls. The rocks keep 40 m from where the players start.
+- The levels are now the Noodleverse, the Mine, and the Black hole. The Thin noodle and the Fat noodle are gone.
+- The Noodleverse has two rocks of about 10 m radius on its centre line. Each is halfway between the hue walls, on opposite sides of the ring. The players start 45 m along the noodle, clear of the first rock.
+- The level "Asteroids" is deprecated: the Noodleverse with 60 rocks and no hue walls. Only tests use it, and it goes once no test does. The rocks keep 40 m from where the players start.
 - For now, rocks keep away from the noodle's looping edges, because collision does not yet reach across an edge.
 - All the rocks share one mesh, and they show only in the nearest neighbour noodles. Each rock is one mesh in many copies, in every view, so separate rocks drew too slowly.
 - On the Steam Deck with 4 players, the Asteroids level runs at about 60 frames a second: 16.7 ms a frame. The plain Noodle runs at 19.1 ms, so the rocks cost little. Time a level with `benchmark level=N`.

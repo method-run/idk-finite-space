@@ -56,6 +56,20 @@ static func _crowded(centre: Vector3, radius: float, placed: Array[Vector4], kee
 	return false
 
 
+## Puts a rock of about this radius at each centre. The rocks share one mesh, as in scatter().
+static func place(structures: Structures, centres: Array[Vector3], radius: float, random: RandomNumberGenerator) -> void:
+	var field := SurfaceTool.new()
+	field.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for centre in centres:
+		var rock := make(radius, random)
+		var turn := Basis.from_euler(Vector3(random.randf() * TAU, random.randf() * TAU, random.randf() * TAU))
+		var where := Transform3D(turn, centre)
+		field.append_from(rock["mesh"], 0, where)
+		structures.add_solid(rock["hull"], where)
+	if not centres.is_empty():
+		structures.add_picture(field.commit(), Looks.solid(ROCK))
+
+
 ## A lumpy rock of about this radius: a mesh to draw, and the points of its hull for collision.
 ## Returns {"mesh": ArrayMesh, "hull": PackedVector3Array}.
 static func make(radius: float, random: RandomNumberGenerator) -> Dictionary:

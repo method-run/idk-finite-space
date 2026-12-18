@@ -14,7 +14,8 @@ const OPEN_DUST_REACH := 250.0
 ## How far apart along the noodle a vertical hue wall and the horizontal one after it are, in metres.
 const WALL_GAP := 100.0
 ## Where the first player starts in a noodle: off the centre line, where the grid lines of every copy line up.
-const NOODLE_START := Vector3(7.0, 0.0, -11.0)
+## The players start a little along the noodle, clear of the rock halfway between the walls. See Levels.
+const NOODLE_START := Vector3(7.0, 45.0, -11.0)
 ## How far apart along the noodle the players start.
 const START_SPACING := 60.0
 ## A body that moves further than this in one step has jumped, as when it comes back, and has no motion for the shift.
@@ -120,6 +121,11 @@ func set_up_level() -> void:
 		for number in Screens.MOST_PLAYERS:
 			starts.append(Space.wrap(NOODLE_START + Vector3(0.0, number * START_SPACING, 0.0)))
 		Asteroids.scatter(structures, rocks, _random, starts)
+	var rock_radius: float = Levels.level().get("rocks_between_walls", 0.0)
+	if rock_radius > 0.0:
+		# The walls stand a quarter of the way round the ring from the middle, on each side. So the middle, and the
+		# point opposite it, are each halfway between them.
+		Asteroids.place(structures, [Vector3.ZERO, Vector3(0.0, Space.size.y / 2.0, 0.0)] as Array[Vector3], rock_radius, _random)
 	if Levels.level().get("orbiters", false):
 		_start_orbiters()
 	if Levels.interior() != "":
@@ -373,7 +379,7 @@ func _add_bot() -> void:
 		var player := ShipStats.for_player()
 		stats.max_speed = player.max_speed
 		stats.max_turn_rate = player.max_turn_rate
-	var start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
+	var start := Vector3(0.0, NOODLE_START.y + 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
 	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, stats.size)
 	stats.apply(bot)
 	if not bots.is_empty() or interior != null:

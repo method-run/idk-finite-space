@@ -4,16 +4,17 @@ extends RefCounted
 ## x and z are the short axes, across the noodle. y is the long axis, along the noodle.
 ## A size of 0 means the axis is open and does not loop.
 ## A level with a ball radius is a ball with a wall: nothing can leave it, and nothing outside it is drawn.
+## A level with "rocks_between_walls" has two rocks of that radius, in metres, on the noodle's centre line, each
+## halfway between the hue walls, on opposite sides of the ring.
 ## A level with "crash_damage" false lets ships hit structures without harm.
 ## A level with an "interior" is rooms and tunnels inside solid rock, from that scene. See Interior.
 
 const ALL := [
-	{"name": "Noodle", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10},
-	{"name": "Thin noodle", "size": Vector3(40.0, 1000.0, 40.0), "drones": 6},
-	{"name": "Fat noodle", "size": Vector3(160.0, 2400.0, 160.0), "drones": 16},
-	{"name": "Black hole", "size": Vector3.ZERO, "drones": 5, "black_hole": true, "ball_radius": 250.0, "orbiters": true},
-	{"name": "Asteroids", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "asteroids": 60, "hue_walls": false},
+	{"name": "Noodleverse", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "rocks_between_walls": 10.0},
 	{"name": "Mine", "size": Vector3.ZERO, "drones": 6, "interior": "res://levels/mine.tscn", "crash_damage": false},
+	{"name": "Black hole", "size": Vector3.ZERO, "drones": 5, "black_hole": true, "ball_radius": 250.0, "orbiters": true},
+	# Deprecated: only tests use it. It goes once no test does.
+	{"name": "Asteroids", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "asteroids": 60, "hue_walls": false},
 ]
 
 static var current := 0

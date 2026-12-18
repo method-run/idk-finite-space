@@ -22,7 +22,7 @@ class BurnPilot:
 
 
 func _init() -> void:
-	Levels.current = 3
+	Levels.current = 2
 	_world = load("res://world.tscn").instantiate()
 	root.add_child(_world)
 
@@ -36,7 +36,7 @@ func _process(_delta: float) -> bool:
 
 
 func _run() -> void:
-	_check(Levels.has_black_hole(), "level 3 is the black hole level")
+	_check(Levels.has_black_hole(), "level 2 is the black hole level")
 	_test_a_ship_goes_through_the_wormhole()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
