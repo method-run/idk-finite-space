@@ -21,7 +21,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Split the game from what the players see
 - [ ] Step a ship from a saved state and a command, with no drawing
 - [ ] Number each step of the game, and keep a quarter second of commands and ship states
-- [ ] Check a bolt against only the nearest copy of each body, and test that the hits stay the same
+- [x] Check a bolt against only the nearest copy of each body, and test that the hits stay the same
 - [ ] Add a lag tool for tests: it delays, shakes, and drops the messages between machines
 - [ ] Run a host and a joiner in one Godot, without a window, with the lag tool between them
 - [ ] Give every machine the host's clock, so that every machine shows the same step at the same moment
@@ -294,8 +294,12 @@ The circling test also saves a picture of each machine's view, with Godot's own 
 - A host with 3 joiners sends about 0.6 Mbit a second, and a joiner sends about 4 KB a second. A home connection can do this.
 - **Work for ships:** one step of one ship takes 13.5 µs on an Apple M1. To draw 4 ships at now, over 12 steps, takes 0.33 ms a frame.
 - No machine steps bolts, ribbons, or drones again. So the work stays small in GDScript.
-- **Work for hits:** today a bolt checks 27 copies of each body in looping space. One check of a bolt against 4 ships takes 59 to 75 µs.
-- A check against only the nearest copy takes 10 µs, and finds the same hits. It helps the game offline too.
+- **Work for hits:** a bolt checked 27 copies of each body in looping space. One check of a bolt against 4 ships took 48 µs on an Apple M1.
+- Now a bolt checks only the nearest copy of each body. That takes 9 µs, and finds the same hits. It helps the game offline too.
+- This is exact, not a guess. A copy that a bolt's step hits is within the step plus the body's radius. Two copies of one body are at least the shortest loop apart.
+- A step is 2.7 m, and the biggest radius is 5 m, for the easiest bot. The thinnest noodle is 40 m across. So only one copy is ever in reach, and it is the nearest.
+- A longer line, as in some tests, still checks every copy in reach.
+- A test aims 20000 lines in each size of space, many of them across an edge. Both ways find the same hits.
 - The host's machine flies each bolt twice: once in the host's game, and once at now for its own screen.
 - The Steam Deck is not measured yet. The estimate is half the speed of the M1.
 
