@@ -11,3 +11,13 @@ var fire := false
 var boost := false
 ## -1 to 1: sweeps the colour of the ship's energy around the colour wheel, back or on.
 var hue := 0.0
+
+
+
+## Takes the values of another command, in place of this command's own.
+func take(other: ShipCommand) -> void:
+	thrust = other.thrust
+	turn = other.turn
+	fire = other.fire
+	boost = other.boost
+	hue = other.hue

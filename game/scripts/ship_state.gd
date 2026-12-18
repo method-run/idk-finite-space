@@ -29,6 +29,8 @@ var exhausted := false
 var since_boost := 0.0
 ## The shield's charge, and the angles of its front and back edges from the nose. See Ship.update_shield().
 var shield := 1.0
+## The share of the power that the bolts in flight borrow. The step keeps it as it is. See Ship.laser_share.
+var laser_share := 0.0
 var shield_front := 0.0
 var shield_back := Ship.SHIELD_ANGLE
 ## The velocity that the ship slows to while it coasts, how much it takes away the hole's pull, and how fast it turns.
@@ -64,6 +66,7 @@ func take(ship: Ship) -> void:
 	exhausted = ship.exhausted
 	since_boost = ship.since_boost
 	shield = ship.shield
+	laser_share = ship.laser_share
 	shield_front = ship.shield_front
 	shield_back = ship.shield_back
 	frame = ship.frame
@@ -94,7 +97,7 @@ func put(ship: Ship) -> void:
 func copy() -> ShipState:
 	var state := ShipState.new()
 	for property in [&"position", &"basis", &"velocity", &"fall", &"turn_rate", &"mirrored", &"alive", &"radius", &"hue",
-			&"power", &"boosting", &"spooling", &"exhausted", &"since_boost", &"shield", &"shield_front",
+			&"power", &"boosting", &"spooling", &"exhausted", &"since_boost", &"shield", &"laser_share", &"shield_front",
 			&"shield_back", &"frame", &"frame_hold", &"frame_spin", &"inertia"]:
 		state.set(property, get(property))
 	return state
@@ -107,7 +110,8 @@ func forward() -> Vector3:
 ## Steps the ship one step, as Game.step() does: structures that moved into it push it out, then it moves, loops around the edges of space, slides along structures,
 ## stays in the ball, and passes through the wormhole. ship gives the numbers: its top speed, its turn rate, and so
 ## on. It does not change. A dead ship does not move.
-## The shield's charge stays as it is, because it depends on the bolts in flight. The picture from the host sets it.
+## The bolts in flight keep the share of the power that they borrow, as when the ship fires as many bolts as expire.
+## So the shield's charge follows the power, as Ship.update_shield() does. The picture from the host corrects it.
 func step(command: ShipCommand, ship: Ship, delta: float, structures: Structures) -> void:
 	if not alive:
 		return
@@ -123,6 +127,7 @@ func step(command: ShipCommand, ship: Ship, delta: float, structures: Structures
 	if Space.in_hole(position):
 		Wormhole.pass_through(self)
 	radius = Ship.radius_at(ship.full_radius(), position)
+	shield = clampf(power - laser_share, 0.0, 1.0)
 
 
 ## Moves the ship for one step, from a command: the afterburner, the shield's edges, the colour, the pull of the
