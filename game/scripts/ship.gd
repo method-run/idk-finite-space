@@ -119,6 +119,14 @@ var velocity := Vector3.ZERO
 ## The speed that the black hole's gravity gives the ship. The ship's brakes do not take it away: only thrust
 ## against it does. So a ship that coasts keeps falling.
 var fall := Vector3.ZERO
+## The velocity that the ship slows to while it coasts, and that its thrust adds to. Zero, except in the black hole
+## level with some of Setup's ways to coast. The game sets it each step. See Game._set_frame().
+var frame := Vector3.ZERO
+## How much the frame takes away the hole's pull, from 0 to 1: a ship that moves with a rock, or with an orbit, falls
+## with it, so it feels no pull of its own.
+var frame_hold := 0.0
+## True when the ship keeps its speed while it coasts. See Setup.REAL_INERTIA.
+var inertia := false
 ## True after an odd number of passes through the wormhole. The world stays the same, but the player sees it in a
 ## mirror, left to right, and their left and right controls swap. See PlayerView and PlayerPilot.
 var mirrored := false
@@ -163,15 +171,20 @@ func _move(delta: float) -> void:
 	sputter = move_toward(sputter, 0.0, delta / SPUTTER_FADE)
 	if _sputter_material != null:
 		_sputter_material.set_shader_parameter("strength", sputter * randf_range(0.35, 0.6))
-	fall += Space.pull(position) * delta
-	if boosting:
-		var wanted_boost := basis * Vector3(command.thrust.x * max_speed, command.thrust.y * max_speed, -max_speed * boost_speed)
-		velocity = velocity.move_toward(wanted_boost, _thrust_against_fall(wanted_boost, boost_acceleration * delta))
-	elif command.thrust.length() < 0.01:
-		velocity = velocity.move_toward(Vector3.ZERO, coast_slowing * delta)
+	if inertia:
+		_move_with_inertia(delta)
 	else:
-		var wanted_velocity: Vector3 = basis * (command.thrust * max_speed)
-		velocity = velocity.move_toward(wanted_velocity, _thrust_against_fall(wanted_velocity, acceleration * delta))
+		fall += Space.pull(position) * delta * (1.0 - frame_hold)
+		# The frame falls with the ship, so it takes the ship's own fall away as the ship comes to rest in it.
+		fall = fall.move_toward(Vector3.ZERO, coast_slowing * frame_hold * delta)
+		if boosting:
+			var wanted_boost := frame + basis * Vector3(command.thrust.x * max_speed, command.thrust.y * max_speed, -max_speed * boost_speed)
+			velocity = velocity.move_toward(wanted_boost, _thrust_against_fall(wanted_boost, boost_acceleration * delta))
+		elif command.thrust.length() < 0.01:
+			velocity = velocity.move_toward(frame, coast_slowing * delta)
+		else:
+			var wanted_velocity: Vector3 = frame + basis * (command.thrust * max_speed)
+			velocity = velocity.move_toward(wanted_velocity, _thrust_against_fall(wanted_velocity, acceleration * delta))
 	position += (velocity + fall) * delta
 
 	turn_rate = turn_rate.move_toward(command.turn * max_turn_rate, turn_acceleration * delta)
@@ -180,6 +193,23 @@ func _move(delta: float) -> void:
 		* Basis(Vector3.UP, turn_rate.y * delta) \
 		* Basis(Vector3.BACK, turn_rate.z * delta)
 	basis = turned.orthonormalized()
+
+
+## With real inertia, the ship keeps all its speed, and the hole's pull adds to it. Thrust adds speed in its own
+## direction, but only up to top speed in that direction: the afterburner's top speed while it burns.
+func _move_with_inertia(delta: float) -> void:
+	velocity += fall + Space.pull(position) * delta
+	fall = Vector3.ZERO
+	var wanted: Vector3 = basis * (command.thrust * max_speed)
+	var push := acceleration
+	if boosting:
+		wanted = basis * Vector3(command.thrust.x * max_speed, command.thrust.y * max_speed, -max_speed * boost_speed)
+		push = boost_acceleration
+	if wanted.length() < 0.01:
+		return
+	var way := wanted.normalized()
+	var room := wanted.length() - velocity.dot(way)
+	velocity += way * clampf(room, 0.0, push * delta)
 
 
 ## Thrust toward wanted first takes away the part of the fall that goes against it. Returns the change in speed

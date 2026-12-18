@@ -440,6 +440,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"drones": "%s (for everyone)" % Setup.drones_text(),
 		"difficulty": "Bots: %s (for everyone)" % Setup.DIFFICULTIES[Setup.difficulty],
 		"bots_fight": "Bots attack: %s (for everyone)" % ("everyone, other bots too" if Setup.bots_fight else "players"),
+		"orbit_feel": ("Coasting: %s (for everyone)" % Setup.ORBIT_FEELS[Setup.orbit_feel]) if Levels.has_black_hole() else "",
 		"next_level": "Next level (for everyone)",
 		"quit": "End the match (back to the start screen)" if view.viewer == 0 else "Drop out",
 	}
@@ -489,6 +490,9 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 			_show_all_menu_items()
 		"drones":
 			game.step_drones(direction if direction != 0 else 1)
+			_show_all_menu_items()
+		"orbit_feel":
+			Setup.orbit_feel = posmod(Setup.orbit_feel + (direction if direction != 0 else 1), Setup.ORBIT_FEELS.size())
 			_show_all_menu_items()
 		"next_level":
 			_next_level.call_deferred()  # after the button press is fully handled, as for "quit"

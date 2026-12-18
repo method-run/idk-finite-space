@@ -2,7 +2,8 @@ class_name Setup
 extends RefCounted
 ## Settings for the whole game, which any player can change in their menu. They last until the game quits.
 ##
-## For tests, the command line sets them too: "bots=0", "drones=20", "difficulty=4", or "bots-fight", after "--".
+## For tests, the command line sets them too: "bots=0", "drones=20", "difficulty=4", "orbit-feel=2", or "bots-fight",
+## after "--".
 
 ## The most bots, and the most drones, that a game can have.
 const MOST_BOTS := 4
@@ -18,6 +19,18 @@ static var difficulty := 0
 const DIFFICULTIES: Array[String] = ["Easiest", "Easy", "Medium", "Hard", "Hardest"]
 ## When this is true, bots attack the nearest ship, other bots too. Otherwise they attack only players.
 static var bots_fight := false
+## How ships coast in the black hole level, for trying each in play. See Game._set_frame() and Ship._move().
+## - Hold still: a ship that coasts slows to a stop, as everywhere else.
+## - Rocks carry you: near a big rock, a ship that coasts slows to the rock's speed, and the hole does not pull it.
+## - Space flows: a ship that coasts slows to the speed of an orbit at its place, so all of space flows round the
+##   hole, except near the hole itself.
+## - Real inertia: a ship keeps its speed when it coasts. Thrust adds speed, up to top speed in its own direction.
+static var orbit_feel := 0
+const ORBIT_FEELS: Array[String] = ["Hold still", "Rocks carry you", "Space flows round the hole", "Real inertia"]
+const HOLD_STILL := 0
+const ROCKS_CARRY := 1
+const SPACE_FLOWS := 2
+const REAL_INERTIA := 3
 
 static var _read := false
 
@@ -34,6 +47,8 @@ static func read_command_line() -> void:
 			bots = clampi(arg.trim_prefix("bots=").to_int(), 0, MOST_BOTS)
 		elif arg.begins_with("difficulty="):
 			difficulty = clampi(arg.trim_prefix("difficulty=").to_int(), 0, DIFFICULTIES.size() - 1)
+		elif arg.begins_with("orbit-feel="):
+			orbit_feel = clampi(arg.trim_prefix("orbit-feel=").to_int(), 0, ORBIT_FEELS.size() - 1)
 		elif arg.begins_with("drones="):
 			drones = clampi(arg.trim_prefix("drones=").to_int(), 0, MOST_DRONES)
 

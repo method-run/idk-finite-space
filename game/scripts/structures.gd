@@ -110,6 +110,11 @@ func add_mover(mesh: Mesh, material: Material = null) -> int:
 	return movers.size() - 1
 
 
+## How fast the structure that moves with this number goes.
+func mover_velocity(number: int) -> Vector3:
+	return _mover_velocities[number]
+
+
 ## Puts the structure that moves with this number at a place, going at this velocity.
 func move(number: int, place: Transform3D, velocity: Vector3) -> void:
 	movers[number].transform = place
