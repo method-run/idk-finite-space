@@ -149,8 +149,9 @@ This is why the error is centimetres, not metres:
 
 - A ship's flight is a saved state: its place, its facing, its speed, its fall, its turn, its mirror flag, its afterburner's power, and its shield's edges.
 - The game steps each ship through the same state and the same code. So a machine saves a state, steps it with the same commands, and ends where the game's ship ends.
-- A test checks this over a quarter second, in the Asteroids level and the Black hole level, beside a big rock that orbits the hole, and with real inertia. The two agree to 0.1 mm.
-- The step covers thrust, turns, the afterburner, the hole's pull, the edges of looping space, sliding along structures, a push from a structure that moves, riding along with a big rock, real inertia, the ball's wall, and the wormhole.
+- A test checks this over a quarter second: in the Black hole level, beside a big rock that orbits the hole, with real inertia, along a wall of the Mine, and through a wormhole of the Mine. The two agree to 0.1 mm.
+- The Mine's rock is there only from the game's second frame, because Godot bakes it once the game is in the tree. So the test waits for it.
+- The step covers thrust, turns, the afterburner, the hole's pull, the edges of looping space, sliding along structures, a push from a structure that moves, riding along with a big rock, real inertia, the ball's wall, the black hole's wormhole, and the wormholes of the Mine.
 - The big rocks that orbit the hole move with the game's clock. So a machine that steps a ship again must first put each rock where it was in that step. If it does not, the ship ends up to 2 m away, at 9 m/s apart, after a quarter second beside a rock. The step number gives the clock.
 - The step does not cover damage, a death, or a ship that comes back. The host's game decides them, and its picture carries them.
 - The step does not cover a push from a drone, a ribbon, or a hue wall. Only the host's game knows them, and its next picture corrects the ship.

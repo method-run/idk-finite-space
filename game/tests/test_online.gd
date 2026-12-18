@@ -7,8 +7,15 @@ const STEP := 1.0 / 60.0
 ## A quarter second of steps: as far as a machine steps a ship from the host's newest picture.
 const WINDOW := 15
 
+## How long the test waits for the Mine's rock to bake, in milliseconds.
+const BAKE_WAIT_MSEC := 20000
+
 var _failures := 0
 var _started := false
+## Games in the Mine, for the checks that need its rock. Godot bakes the rock only once a game is in the tree, so the
+## rock is there from the second frame.
+var _mines: Array[Game] = []
+var _waited_since := 0
 
 
 ## A pilot that gives commands from a seeded list, and keeps each command that it gave.
@@ -33,15 +40,29 @@ class ScriptedPilot extends Pilot:
 
 
 ## The physics space of the structures answers questions only once the tree runs, so the checks start on the first
-## frame.
+## frame. The checks in the Mine wait until its rock is baked.
 func _process(_delta: float) -> bool:
-	if _started:
+	if not _started:
+		_started = true
+		for case in ["Black hole", "Orbiting rock", "Real inertia"]:
+			_check_saved_ship(case, _new_game("Black hole", case == "Real inertia"))
+		Setup.real_inertia = false
+		_test_a_history_drops_skipped_steps()
+		for i in 3:
+			_mines.append(_new_game("Mine"))
+		_waited_since = Time.get_ticks_msec()
 		return false
-	_started = true
-	_test_a_saved_ship_steps_where_the_game_steps_it()
-	Setup.real_inertia = false
-	_test_the_game_numbers_its_steps_and_keeps_a_quarter_second()
-	_test_a_history_drops_skipped_steps()
+	var baked := _mines.all(func(game: Game) -> bool: return game._interior_baked)
+	if not baked and Time.get_ticks_msec() - _waited_since < BAKE_WAIT_MSEC:
+		return false
+	_check(baked, "the Mine's rock bakes")
+	if baked:
+		_check_saved_ship("Mine hall", _mines[0])
+		_check_saved_ship("Mine wormhole", _mines[1])
+		_test_the_game_numbers_its_steps_and_keeps_a_quarter_second(_mines[2])
+	for game in _mines:
+		if is_instance_valid(game):
+			game.free()
 	Levels.current = 0
 	Space.hole_strength = 0.0
 	Space.ball_radius = 0.0
@@ -57,105 +78,118 @@ func _check(ok: bool, what: String) -> void:
 
 
 ## A machine steps a ship from a saved state with the ship's commands. Over a quarter second, the ship must end where
-## the game's ship ends: through structures, the hole's pull, the ball's wall, and the wormhole.
-func _test_a_saved_ship_steps_where_the_game_steps_it() -> void:
-	for case in ["Asteroids", "Black hole", "Orbiting rock", "Real inertia"]:
-		Levels.current = _level_named("Asteroids" if case == "Asteroids" else "Black hole")
-		var name: String = case
-		# With real inertia, a ship in the black hole level keeps its speed while it coasts.
-		Setup.real_inertia = case == "Real inertia"
-		var game := Game.new()
-		root.add_child(game)
-		game.set_up_level()
-		if game.structures.movers.is_empty() and Levels.level().get("orbiters", false):
-			# The game adds the orbiting rocks after the first frame. This test steps before any frame.
-			game._add_orbiters()
-		var pilot := ScriptedPilot.new()
-		pilot.random.seed = 7
-		if name == "Black hole" or name == "Real inertia":
-			# Turn little, so that the ship dives into the hole that it faces.
-			pilot.turning = 0.05
-		var ship := game.add_player(Seat.new(), pilot)
-		# A crash or the disk must not destroy the ship: a machine does not step damage.
-		ship.toughness = 1.0e9
-		if name == "Asteroids":
-			# Start near a rock, facing it, so that the ship meets it.
-			var rock: Vector4 = game.structures.balls[0]
-			var centre := Vector3(rock.x, rock.y, rock.z)
-			ship.position = Space.wrap(centre + Vector3(0.0, -(rock.w + 15.0), 0.0))
-			ship.basis = Basis.looking_at(Vector3.UP, Vector3.BACK)
-		if name == "Orbiting rock":
-			# Wait just ahead of the rock, with no thrust, so that the rock comes to the ship and pushes it.
-			pilot.change = 0.0
-			var rock := game.structures.movers[0]
-			var from := rock.position
-			game._clock += 1.0
+## the game's ship ends: through the hole's pull, the ball's wall, the black hole's wormhole, a rock that orbits the hole,
+## real inertia, the Mine's walls, and the Mine's wormholes. A game's ship meets each one in its own case.
+func _check_saved_ship(name: String, game: Game) -> void:
+	if game.structures.movers.is_empty() and Levels.level().get("orbiters", false):
+		# The game adds the orbiting rocks after the first frame. This test steps before any frame.
+		game._add_orbiters()
+	var pilot := ScriptedPilot.new()
+	pilot.random.seed = 7
+	if name == "Black hole" or name == "Real inertia":
+		# Turn little, so that the ship dives into the hole that it faces.
+		pilot.turning = 0.05
+	var ship := game.add_player(Seat.new(), pilot)
+	# A crash or the disk must not destroy the ship: a machine does not step damage.
+	ship.toughness = 1.0e9
+	if name == "Mine hall":
+		# Start 15 m from a wall, facing it, so that the ship meets it and slides along it.
+		var spawn := game.interior.spawns[0]
+		var ahead := -spawn.basis.z
+		var wall := game.structures.first_hit(spawn.origin, ahead, 500.0)
+		ship.position = spawn.origin + ahead * maxf(wall - 15.0, 0.0)
+		ship.basis = spawn.basis
+	if name == "Mine wormhole":
+		# Coast into the first mouth from 12 m away, at 30 m/s, from the room that it is in.
+		pilot.change = 0.0
+		var mouth: Interior.Mouth = game.interior.mouths[0]
+		var way: Vector3 = mouth.place.basis * Vector3(-1.0, 0.0, 0.0)
+		ship.position = mouth.place.origin - way * 12.0
+		ship.velocity = way * 30.0
+		ship.basis = Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.9 else Vector3.BACK)
+	if name == "Orbiting rock":
+		# Wait just ahead of the rock, with no thrust, so that the rock comes to the ship and pushes it.
+		pilot.change = 0.0
+		var rock := game.structures.movers[0]
+		var from := rock.position
+		game._clock += 1.0
+		game._move_orbiters()
+		var ahead := (rock.position - from).normalized()
+		game._clock -= 1.0
+		game._move_orbiters()
+		# A line through the middle can go down a tunnel, so try lines beside it too.
+		var side := ahead.cross(Vector3.UP).normalized()
+		var surface := INF
+		var far := Vector3.ZERO
+		for shift in [0.0, 10.0, -10.0, 20.0, -20.0]:
+			far = rock.position + ahead * 200.0 + side * shift
+			surface = game.structures.first_hit(far, -ahead, 200.0)
+			if surface < INF:
+				break
+		ship.position = far - ahead * (surface - ship.radius - 2.0)
+		ship.velocity = Vector3.ZERO
+	var states: Array[ShipState] = [ShipState.of(ship)]
+	# The game's clock after each step. The orbiting rocks follow it.
+	var clocks: Array[float] = [game._clock]
+	var touched := false
+	var passed := false
+	var steps := 120 if name == "Mine wormhole" else 900
+	for n in steps:
+		game.step(STEP)
+		states.append(ShipState.of(ship))
+		clocks.append(game._clock)
+		if not game.structures.is_clear(ship.position, ship.radius + 0.1) and Space.offset(states[-2].position, ship.position).length() > 0.0:
+			touched = true
+		if states[-1].mirrored != states[-2].mirrored:
+			passed = true
+		if Space.offset(states[-2].position, ship.position).length() > Interior.MOUTH_RADIUS * 2.0:
+			passed = true
+	var worst := 0.0
+	var worst_turn := 0.0
+	var worst_speed := 0.0
+	var worst_power := 0.0
+	for start in range(0, states.size() - WINDOW, 5):
+		var state := states[start].copy()
+		for n in WINDOW:
+			# Put the orbiting rocks back where they were in this step, as the game did before the ship moved.
+			game._clock = clocks[start + n + 1]
 			game._move_orbiters()
-			var ahead := (rock.position - from).normalized()
-			game._clock -= 1.0
-			game._move_orbiters()
-			# A line through the middle can go down a tunnel, so try lines beside it too.
-			var side := ahead.cross(Vector3.UP).normalized()
-			var surface := INF
-			var far := Vector3.ZERO
-			for shift in [0.0, 10.0, -10.0, 20.0, -20.0]:
-				far = rock.position + ahead * 200.0 + side * shift
-				surface = game.structures.first_hit(far, -ahead, 200.0)
-				if surface < INF:
-					break
-			ship.position = far - ahead * (surface - ship.radius - 2.0)
-			ship.velocity = Vector3.ZERO
-		var states: Array[ShipState] = [ShipState.of(ship)]
-		# The game's clock after each step. The orbiting rocks follow it.
-		var clocks: Array[float] = [game._clock]
-		var touched := false
-		var passed := false
-		for n in 900:
-			game.step(STEP)
-			states.append(ShipState.of(ship))
-			clocks.append(game._clock)
-			if not game.structures.is_clear(ship.position, ship.radius + 0.1) and Space.offset(states[-2].position, ship.position).length() > 0.0:
-				touched = true
-			if states[-1].mirrored != states[-2].mirrored:
-				passed = true
-		var worst := 0.0
-		var worst_turn := 0.0
-		var worst_speed := 0.0
-		var worst_power := 0.0
-		for start in range(0, states.size() - WINDOW, 5):
-			var state := states[start].copy()
-			for n in WINDOW:
-				# Put the orbiting rocks back where they were in this step, as the game did before the ship moved.
-				game._clock = clocks[start + n + 1]
-				game._move_orbiters()
-				state.step(pilot.given[start + n], ship, STEP, game.structures)
-			var truth := states[start + WINDOW]
-			worst = maxf(worst, Space.offset(truth.position, state.position).length())
-			worst_turn = maxf(worst_turn, (truth.basis.z - state.basis.z).length())
-			worst_speed = maxf(worst_speed, (truth.velocity + truth.fall - state.velocity - state.fall).length())
-			worst_power = maxf(worst_power, maxf(absf(truth.power - state.power), absf(truth.shield - state.shield)))
-		_check(worst < 0.0001, "in the %s level, a saved ship steps to where the game steps it (%.6f m apart at worst)" % [name, worst])
-		_check(worst_turn < 0.0001, "in the %s level, a saved ship turns as the game turns it (%.6f at worst)" % [name, worst_turn])
-		_check(worst_speed < 0.0001, "in the %s level, a saved ship moves as fast as the game's (%.6f m/s apart at worst)" % [name, worst_speed])
-		_check(worst_power < 0.0001, "in the %s level, a saved ship's power and shield follow the game's (%.6f apart at worst)" % [name, worst_power])
-		if name == "Asteroids":
-			_check(touched, "in the Asteroids level, the ship slides along a rock, so the test covers structures")
-		elif name == "Orbiting rock":
-			_check(touched, "in the Black hole level, an orbiting rock pushes the ship, so the test covers rocks that move")
-		elif name == "Black hole":
-			_check(passed, "in the Black hole level, the ship passes through the wormhole, so the test covers it")
-		else:
-			_check(ship.inertia, "with real inertia, the ship keeps its speed, so the test covers it")
-		game.free()
+			state.step(pilot.given[start + n], ship, STEP, game.structures, game.interior)
+		var truth := states[start + WINDOW]
+		worst = maxf(worst, Space.offset(truth.position, state.position).length())
+		worst_turn = maxf(worst_turn, (truth.basis.z - state.basis.z).length())
+		worst_speed = maxf(worst_speed, (truth.velocity + truth.fall - state.velocity - state.fall).length())
+		worst_power = maxf(worst_power, maxf(absf(truth.power - state.power), absf(truth.shield - state.shield)))
+	_check(worst < 0.0001, "in the %s case, a saved ship steps to where the game steps it (%.6f m apart at worst)" % [name, worst])
+	_check(worst_turn < 0.0001, "in the %s case, a saved ship turns as the game turns it (%.6f at worst)" % [name, worst_turn])
+	_check(worst_speed < 0.0001, "in the %s case, a saved ship moves as fast as the game's (%.6f m/s apart at worst)" % [name, worst_speed])
+	_check(worst_power < 0.0001, "in the %s case, a saved ship's power and shield follow the game's (%.6f apart at worst)" % [name, worst_power])
+	if name == "Mine hall":
+		_check(touched, "in the Mine, the ship slides along a wall, so the test covers structures that stand still")
+	elif name == "Mine wormhole":
+		_check(passed, "in the Mine, the ship passes through a wormhole, so the test covers the Mine's wormholes")
+	elif name == "Orbiting rock":
+		_check(touched, "in the Black hole level, an orbiting rock pushes the ship, so the test covers rocks that move")
+	elif name == "Black hole":
+		_check(passed, "in the Black hole level, the ship passes through the wormhole, so the test covers it")
+	else:
+		_check(ship.inertia, "with real inertia, the ship keeps its speed, so the test covers it")
+	game.free()
+
+
+## A game in a level, in the tree. real_inertia sets Setup.real_inertia for it.
+func _new_game(level: String, real_inertia := false) -> Game:
+	Levels.current = _level_named(level)
+	Setup.real_inertia = real_inertia
+	var game := Game.new()
+	root.add_child(game)
+	game.set_up_level()
+	return game
 
 
 ## The game numbers each step, and each ship keeps the command and the state of its last quarter second of steps.
 ## A machine steps the oldest state with the commands, and ends at the newest.
-func _test_the_game_numbers_its_steps_and_keeps_a_quarter_second() -> void:
-	Levels.current = _level_named("Asteroids")
-	var game := Game.new()
-	root.add_child(game)
-	game.set_up_level()
+func _test_the_game_numbers_its_steps_and_keeps_a_quarter_second(game: Game) -> void:
 	var pilot := ScriptedPilot.new()
 	pilot.random.seed = 9
 	var ship := game.add_player(Seat.new(), pilot)
@@ -189,7 +223,7 @@ func _test_the_game_numbers_its_steps_and_keeps_a_quarter_second() -> void:
 	_check(same, "the history keeps each step's command and the ship's state after it")
 	var state := history.state_at(history.oldest()).copy()
 	for number in range(history.oldest() + 1, history.newest + 1):
-		state.step(history.command_at(number), ship, STEP, game.structures)
+		state.step(history.command_at(number), ship, STEP, game.structures, game.interior)
 	var apart := Space.offset(state.position, ship.position).length()
 	_check(apart < 0.0001, "the oldest state, stepped with the history's commands, ends where the ship is (%.6f m apart)" % apart)
 	game.free()

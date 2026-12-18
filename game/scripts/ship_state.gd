@@ -167,12 +167,13 @@ func forward() -> Vector3:
 	return -basis.z
 
 
-## Steps the ship one step, as Game.step() does: structures that moved into it push it out, then it moves, loops around the edges of space, slides along structures,
-## stays in the ball, and passes through the wormhole. ship gives the numbers: its top speed, its turn rate, and so
-## on. It does not change. A dead ship does not move.
+## Steps the ship one step, as Game.step() does: structures that moved into it push it out, then it moves, loops around
+## the edges of space, slides along structures, stays in the ball, passes through the black hole's wormhole, and passes
+## through the wormholes of a level inside rock, when interior gives them. ship gives the numbers: its top speed, its
+## turn rate, and so on. It does not change. A dead ship does not move.
 ## The bolts in flight keep the share of the power that they borrow, as when the ship fires as many bolts as expire.
 ## So the shield's charge follows the power, as Ship.update_shield() does. The picture from the host corrects it.
-func step(command: ShipCommand, ship: Ship, delta: float, structures: Structures) -> void:
+func step(command: ShipCommand, ship: Ship, delta: float, structures: Structures, interior: Interior = null) -> void:
 	if not alive:
 		return
 	if structures != null:
@@ -186,6 +187,8 @@ func step(command: ShipCommand, ship: Ship, delta: float, structures: Structures
 	Game.hold_in_ball(self)
 	if Space.in_hole(position):
 		Wormhole.pass_through(self)
+	if interior != null:
+		interior.pass_through(self)
 	radius = Ship.radius_at(ship.full_radius(), position)
 	shield = clampf(power - laser_share, 0.0, 1.0)
 
