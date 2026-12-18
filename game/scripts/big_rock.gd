@@ -1,40 +1,54 @@
 class_name BigRock
-## A very large asteroid with two winding tunnels through it, big enough for ships to fly through.
+## A very large asteroid with two tunnels through it, big enough for ships to fly through.
 ##
 ## A hull cannot have holes, so code shapes this rock as a field: each point in space is inside the rock or outside
 ## it. The field is a lumpy ball with the tunnels taken away. make() then finds the surface where the field crosses
 ## zero, with surface nets: one point in each small cube that the surface passes through, joined to its neighbours.
 
-## The rock's radius before its lumps, in metres.
-const RADIUS := 28.0
 ## How much the lumps move the surface in or out, in metres.
 const LUMPS := 6.0
 ## The tunnels' radius, in metres. A ship is about 3 m across.
 const TUNNEL_RADIUS := 7.0
 ## How many small cubes the field has along each side. More gives a smoother rock, but takes longer to make.
 const CELLS := 40
-## How far the field reaches from the centre, in metres. It must hold the rock with its lumps.
+## How far the field reaches from the centre, in metres. It must hold each rock with its lumps.
 const REACH := 40.0
 ## How smoothly the tunnels' walls meet the rock's surface, in metres.
 const BLEND := 4.0
 ## How many points along each tunnel's curve the field checks.
 const TUNNEL_POINTS := 16
 
-## Each tunnel is a curve through three points: in, a middle that bends it, and out. The bends are gentle, so
-## that a player can see light through each tunnel from its mouth.
-const TUNNELS := [
-	[Vector3(-46.0, 6.0, -10.0), Vector3(0.0, -2.0, 2.0), Vector3(46.0, 3.0, -4.0)],
-	[Vector3(-8.0, -46.0, -14.0), Vector3(6.0, 2.0, -12.0), Vector3(-2.0, 46.0, -8.0)],
-]
+## Each kind of rock has:
+## - radius: its radius before its lumps, in metres, from side to side.
+## - squash: how much shorter it is up and down, and front to back. 1 is not shorter.
+## - tunnels: each tunnel is a curve that starts at its first point, ends at its last, and bends toward the points
+##   between.
+## The first rock's tunnels bend gently, so that a player can see light through each tunnel from its mouth.
+const FIRST := {
+	"radius": 28.0,
+	"squash": Vector3(1.0, 1.25, 1.1),
+	"tunnels": [
+		[Vector3(-46.0, 6.0, -10.0), Vector3(0.0, -2.0, 2.0), Vector3(46.0, 3.0, -4.0)],
+		[Vector3(-8.0, -46.0, -14.0), Vector3(6.0, 2.0, -12.0), Vector3(-2.0, 46.0, -8.0)],
+	],
+}
+## The second rock's tunnels bend so far that no straight line goes through them, and they do not meet. This rock is
+## a little bigger and rounder than the first, so that its tunnels have room to bend.
+const SECOND := {
+	"radius": 31.0,
+	"squash": Vector3(1.0, 1.05, 1.05),
+	"tunnels": [
+		[Vector3(-46.0, -8.0, 12.0), Vector3(-12.0, -8.0, -26.0), Vector3(12.0, -8.0, -26.0), Vector3(46.0, -8.0, 12.0)],
+		[Vector3(14.0, -46.0, 14.0), Vector3(-28.0, -12.0, 14.0), Vector3(-28.0, 12.0, 14.0), Vector3(14.0, 46.0, 14.0)],
+	],
+}
 
 
-## Makes the rock. Returns its mesh, with normals that follow the field so that it looks smooth.
-static func make(seed_number: int) -> ArrayMesh:
-	var noise := FastNoiseLite.new()
-	noise.seed = seed_number
-	noise.frequency = 0.045
-	noise.fractal_octaves = 3
-	var tunnels := _tunnel_points()
+## Makes a rock of the kind given, with its lumps from seed_number. Returns its mesh, with normals that follow
+## the field so that it looks smooth.
+static func make(seed_number: int, kind: Dictionary = FIRST) -> ArrayMesh:
+	var noise := lumps(seed_number)
+	var tunnels := paths(kind, TUNNEL_POINTS)
 	var size := CELLS + 1
 	var cell := 2.0 * REACH / CELLS
 	var field := PackedFloat32Array()
@@ -43,14 +57,23 @@ static func make(seed_number: int) -> ArrayMesh:
 		for j in size:
 			for i in size:
 				var point := Vector3(i, j, k) * cell - Vector3.ONE * REACH
-				field[(k * size + j) * size + i] = _field_at(point, noise, tunnels)
+				field[(k * size + j) * size + i] = field_at(point, noise, tunnels, kind)
 	return _surface(field, size, cell)
 
 
+## The noise that shapes the rock's lumps.
+static func lumps(seed_number: int) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_number
+	noise.frequency = 0.045
+	noise.fractal_octaves = 3
+	return noise
+
+
 ## How far point is outside the rock, about, in metres. Negative inside.
-static func _field_at(point: Vector3, noise: FastNoiseLite, tunnels: Array[PackedVector3Array]) -> float:
-	var squashed := point * Vector3(1.0, 1.25, 1.1)
-	var rock := squashed.length() - RADIUS + noise.get_noise_3dv(point) * LUMPS
+static func field_at(point: Vector3, noise: FastNoiseLite, tunnels: Array[PackedVector3Array], kind: Dictionary) -> float:
+	var squashed: Vector3 = point * kind.squash
+	var rock: float = squashed.length() - kind.radius + noise.get_noise_3dv(point) * LUMPS
 	if rock > BLEND:
 		return rock
 	for points in tunnels:
@@ -59,16 +82,26 @@ static func _field_at(point: Vector3, noise: FastNoiseLite, tunnels: Array[Packe
 	return rock
 
 
-## The points along each tunnel's curve.
-static func _tunnel_points() -> Array[PackedVector3Array]:
+## The points along each of a kind's tunnels.
+static func paths(kind: Dictionary, count: int) -> Array[PackedVector3Array]:
 	var all: Array[PackedVector3Array] = []
-	for tunnel: Array in TUNNELS:
-		var points := PackedVector3Array()
-		for n in TUNNEL_POINTS + 1:
-			var t := float(n) / TUNNEL_POINTS
-			points.append(tunnel[0].lerp(tunnel[1], t).lerp(tunnel[1].lerp(tunnel[2], t), t))
-		all.append(points)
+	for tunnel: Array in kind.tunnels:
+		all.append(path(tunnel, count))
 	return all
+
+
+## count + 1 points along a tunnel's curve, from its first point to its last.
+static func path(tunnel: Array, count: int) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for n in count + 1:
+		var t := float(n) / count
+		var steps: Array = tunnel.duplicate()
+		while steps.size() > 1:
+			for m in steps.size() - 1:
+				steps[m] = steps[m].lerp(steps[m + 1], t)
+			steps.pop_back()
+		points.append(steps[0])
+	return points
 
 
 static func _distance_to_line(point: Vector3, points: PackedVector3Array) -> float:

@@ -21,11 +21,11 @@ const START_SPACING := 60.0
 const MOST_MOTION := 500.0
 ## How far from the black hole the players start, each from another side, facing it.
 const BLACK_HOLE_START_DISTANCE := 120.0
-## How far from the hole the big rock and the station orbit, in metres.
+## How far from the hole the two big rocks orbit, in metres.
 const ORBIT_RADIUS := 150.0
 ## How far the orbit tilts from the disk's plane.
 const ORBIT_TILT := deg_to_rad(12.0)
-## Where on the orbit the station and the big rock start: between the players' starts, and opposite each other.
+## Where on the orbit the two big rocks start: between the players' starts, and opposite each other.
 const ORBIT_STARTS := [PI * 0.25, PI * 1.25]
 ## How far above or below the accretion disk's plane the players start, seen from the hole.
 const BLACK_HOLE_START_ABOVE := deg_to_rad(20.0)
@@ -376,10 +376,12 @@ func _pass_through_hole(body: Body) -> void:
 
 
 ## A ship that touches the accretion disk burns, more near its inside edge. A ship that it destroys counts as no kill.
-## Adds the station and the big rock that orbit the hole. A ship or a drone inside either of them moves away.
+## The kinds of big rock that orbit the hole, in the order of structures.movers.
+const ORBITERS := [BigRock.FIRST, BigRock.SECOND]
+## Adds the two big rocks that orbit the hole. A ship or a drone inside either of them moves away.
 func _add_orbiters() -> void:
-	structures.add_mover(Station.make())
-	structures.add_mover(BigRock.make(5), Looks.solid(Asteroids.ROCK))
+	for kind: Dictionary in ORBITERS:
+		structures.add_mover(BigRock.make(5, kind), Looks.solid(Asteroids.ROCK))
 	_move_orbiters()
 	for picture in structures.movers:
 		mover_added.emit(picture)
