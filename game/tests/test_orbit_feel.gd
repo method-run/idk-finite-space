@@ -13,7 +13,7 @@ var _longest_frame := 0
 
 
 func _init() -> void:
-	Levels.current = 3
+	Levels.current = 2
 	Setup.bots = 0
 	Setup.drones = 0
 	_started = Time.get_ticks_msec()

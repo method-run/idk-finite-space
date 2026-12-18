@@ -41,6 +41,7 @@ func _process(_delta: float) -> bool:
 	_test_a_hard_crash_hurts()
 	_test_a_moving_structure_pushes_a_ship()
 	_test_a_ship_can_fly_through_the_big_rocks()
+	_test_the_noodleverse_has_two_rocks_between_its_walls()
 	_check(not _structures.is_clear(Vector3(0.0, 0.0, 11.0), 2.0) and _structures.is_clear(Vector3(0.0, 0.0, 14.0), 2.0),
 			"a place touching the rock is not clear, and one beside it is")
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -52,6 +53,43 @@ func _check(ok: bool, what: String) -> void:
 	if not ok:
 		_failures += 1
 		print("FAILED: " + what)
+
+
+## The Noodleverse has two rocks on its centre line: each halfway between the hue walls, on opposite sides of the
+## ring. The players start clear of them.
+func _test_the_noodleverse_has_two_rocks_between_its_walls() -> void:
+	var size_before := Space.size
+	Levels.current = 0
+	var game := Game.new()
+	root.add_child(game)
+	game.set_up_level()
+	var balls: Array[Vector4] = game.structures.balls
+	_check(Levels.level()["name"] == "Noodleverse" and balls.size() == 2, "the Noodleverse has two rocks (%d)" % balls.size())
+	var walls: Array[float] = []
+	for wall in game.hue_walls.walls:
+		walls.append(wall.y)
+	for ball in balls:
+		var centre := Vector3(ball.x, ball.y, ball.z)
+		var nearest := INF
+		var furthest := 0.0
+		for side in [1.0, -1.0]:
+			# The nearest wall on each side, along the ring.
+			var gap := INF
+			for y in walls:
+				var along := posmod(side * (y - ball.y), Space.size.y)
+				gap = minf(gap, along)
+			nearest = minf(nearest, gap)
+			furthest = maxf(furthest, gap)
+		_check(absf(furthest - nearest) < 1.0, "a rock at y %.0f is halfway between the walls (%.0f m and %.0f m)" % [ball.y, nearest, furthest])
+		_check(Vector2(ball.x, ball.z).length() < 0.01, "the rock is on the centre line")
+		for number in Screens.MOST_PLAYERS:
+			var start := Space.wrap(Game.NOODLE_START + Vector3(0.0, number * Game.START_SPACING, 0.0))
+			_check(Space.offset(start, centre).length() > ball.w + 15.0, "player %d starts clear of the rock" % (number + 1))
+	if balls.size() == 2:
+		_check(absf(absf(Space.offset(Vector3(0.0, balls[0].y, 0.0), Vector3(0.0, balls[1].y, 0.0)).y) - Space.size.y / 2.0) < 1.0,
+				"the two rocks are on opposite sides of the ring")
+	game.free()
+	Space.size = size_before
 
 
 func _ship_at(place: Vector3) -> Ship:
