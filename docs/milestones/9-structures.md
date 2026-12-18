@@ -43,7 +43,7 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - The second rock is about 62 m across, and rounder. Its tunnels bend hard inside it, so no straight line goes through them. They pass 8 m apart and never meet.
 - A ship that holds still beside a big rock falls behind it, because coasting slows the ship to a stop while the rock goes on. Players try four ways to coast in the black hole level, from the menu's Coasting setting, or with `orbit-feel=N` on the command line:
   - 0, Hold still: as everywhere else.
-  - 1, Rocks carry you: within 50 m of a rock's centre, a ship coasts to the rock's speed, and the hole does not pull it. The carrying fades out by 110 m.
+  - 1, Rocks carry you: within 50 m of a rock's centre, a ship coasts to the rock's speed, and the hole does not pull it. The carrying fades out by 110 m. The ship also turns with the rock, so the rock does not slowly turn in front of the player.
   - 2, Space flows round the hole: a ship coasts to the speed of an orbit at its place. Within 45 m of the hole the flow fades, and by 15 m it stops, so ships still fall in.
   - 3, Real inertia: a ship keeps its speed when it coasts, and the hole's pull adds to it. Thrust adds speed only up to top speed in its own direction.
   - In 1 and 2, thrust adds to the speed of the flow or the rock, not to a stop.
