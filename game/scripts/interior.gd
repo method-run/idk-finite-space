@@ -36,6 +36,8 @@ var spawns: Array[Transform3D] = []
 ## Open space: the centre as xyz, and how far the open space reaches from it as w.
 var open_places: Array[Vector4] = []
 var mouths: Array[Mouth] = []
+## The faces of the rooms and tunnels, as triangles, without the outside of the rock. For the minimap.
+var cave_faces := PackedVector3Array()
 
 var _carving: Node3D
 
@@ -89,11 +91,34 @@ func bake(structures: Structures) -> bool:
 	var rock := Looks.solid(ROCK)
 	rock.set_shader_parameter("grid_spacing", GRID)
 	structures.add_faces(mesh, rock)
+	cave_faces = _without_outside(mesh.get_faces(), (_carving.get_child(0) as CSGBox3D).size / 2.0)
 	for mouth in mouths:
 		_add_mouth_picture(structures, mouth)
 	_carving.queue_free()
 	_carving = null
 	return true
+
+
+## The triangles that are not on the outside of the rock's box, whose half size is half.
+static func _without_outside(faces: PackedVector3Array, half: Vector3) -> PackedVector3Array:
+	var kept := PackedVector3Array()
+	for i in range(0, faces.size(), 3):
+		var first := faces[i].abs()
+		# Most triangles are inside the box, and their first corner shows it.
+		if absf(first.x - half.x) > 0.01 and absf(first.y - half.y) > 0.01 and absf(first.z - half.z) > 0.01:
+			kept.append_array(faces.slice(i, i + 3))
+			continue
+		var outside := false
+		for axis in 3:
+			for side in [-1.0, 1.0]:
+				var on := 0
+				for k in 3:
+					if absf(faces[i + k][axis] - side * half[axis]) < 0.01:
+						on += 1
+				outside = outside or on == 3
+		if not outside:
+			kept.append_array(faces.slice(i, i + 3))
+	return kept
 
 
 ## A mouth is a glowing ball in its pair's colour, with a brighter ring round it.

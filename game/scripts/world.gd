@@ -56,7 +56,7 @@ func _ready() -> void:
 	game.ship_made.connect(_on_ship_made)
 	game.body_added.connect(_on_body_added)
 	game.mover_added.connect(func(picture: Node3D) -> void: _draw(picture))
-	game.interior_baked.connect(func() -> void: _draw(game.structures.drawing, 0.0, 1))
+	game.interior_baked.connect(_on_interior_baked)
 	game.player_removed.connect(_on_player_removed)
 	game.bot_removed.connect(_on_bot_removed)
 	game.fired.connect(func(ship: Ship) -> void: Sounds.play_at("laser", ship.position, ship.velocity, views, ship))
@@ -113,6 +113,11 @@ func _ready() -> void:
 		_minimap = Minimap.new(Space.size)
 		_minimap_panel.add_child(_minimap)
 		_minimap.show_walls(game.hue_walls.walls)
+	elif game.interior != null:
+		_minimap = Minimap.new(Vector3.ZERO)
+		_minimap_panel.add_child(_minimap)
+		if game.interior.cave_faces.size() > 0:
+			_minimap.show_cave(game.interior)
 	_minimap_panel.visible = _minimap != null
 	_arrange_screens()
 
@@ -211,6 +216,13 @@ func _player_of_event(event: InputEvent) -> int:
 			get_viewport().set_input_as_handled()  # the A that joins does not also do something in the game
 		return -1
 	return -1
+
+
+## The interior's rock is baked after the level opens, so it is drawn, and put on the map, then.
+func _on_interior_baked() -> void:
+	_draw(game.structures.drawing, 0.0, 1)
+	if _minimap != null and not _minimap.has_cave():
+		_minimap.show_cave(game.interior)
 
 
 ## Puts each player's view and the minimap in their places on the screen.
