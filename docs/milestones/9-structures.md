@@ -21,6 +21,7 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - [ ] Build a kit of parts for temples and stations, in Godot's editor
 - [ ] Build one temple or station as a test level
 - [x] Add two big rocks with tunnels that orbit the black hole
+- [ ] Choose how ships coast in the black hole level, so that a ship can keep pace with a big rock
 - [x] Measure the frame rate on the Steam Deck with 4 players
 - [ ] Play it, and tune it
 
@@ -40,6 +41,12 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - The side of each triangle that faces out comes from the field's grid, not from its normals. The normals point the wrong way at a tunnel's sharp rim.
 - The first rock is about 56 m across, and flatter up and down. Its tunnels bend gently, so a player sees light through them.
 - The second rock is about 62 m across, and rounder. Its tunnels bend hard inside it, so no straight line goes through them. They pass 8 m apart and never meet.
+- A ship that holds still beside a big rock falls behind it, because coasting slows the ship to a stop while the rock goes on. Players try four ways to coast in the black hole level, from the menu's Coasting setting, or with `orbit-feel=N` on the command line:
+  - 0, Hold still: as everywhere else.
+  - 1, Rocks carry you: within 50 m of a rock's centre, a ship coasts to the rock's speed, and the hole does not pull it. The carrying fades out by 110 m.
+  - 2, Space flows round the hole: a ship coasts to the speed of an orbit at its place. Within 45 m of the hole the flow fades, and by 15 m it stops, so ships still fall in.
+  - 3, Real inertia: a ship keeps its speed when it coasts, and the hole's pull adds to it. Thrust adds speed only up to top speed in its own direction.
+  - In 1 and 2, thrust adds to the speed of the flow or the rock, not to a stop.
 - A structure that moves pushes ships out of its way and gives them its speed. Crash damage counts the speed between ship and structure.
 - On a Mac, with Metal, making these meshes before the first frame turns the hole's bent light black. So the game makes them just after it. Vulkan, as on the Steam Deck, works either way.
 - Ships come back, and drones start, only at places clear of structures.

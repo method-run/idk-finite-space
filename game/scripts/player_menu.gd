@@ -9,9 +9,9 @@ extends CanvasLayer
 signal chosen(item: String, direction: int)
 
 ## The items, in order. The world gives each one its text: see show_items().
-const ITEMS: Array[String] = ["resume", "split", "colour", "layout", "handicap", "bots", "difficulty", "bots_fight", "drones", "next_level", "quit"]
+const ITEMS: Array[String] = ["resume", "split", "colour", "layout", "handicap", "bots", "difficulty", "bots_fight", "drones", "orbit_feel", "next_level", "quit"]
 ## Items that left and right change.
-const SETTINGS: Array[String] = ["split", "colour", "layout", "handicap", "bots", "difficulty", "bots_fight", "drones"]
+const SETTINGS: Array[String] = ["split", "colour", "layout", "handicap", "bots", "difficulty", "bots_fight", "drones", "orbit_feel"]
 const SELECTED := Color(1.0, 1.0, 1.0)
 const NOT_SELECTED := Color(0.65, 0.68, 0.75)
 
@@ -64,11 +64,13 @@ func close() -> void:
 	visible = false
 
 
-## Sets the title, the text of each item (keyed by the names in ITEMS), and the controls help.
+## Sets the title, the text of each item (keyed by the names in ITEMS), and the controls help. An item with empty
+## text is hidden, and the selection skips it.
 func show_items(title: String, texts: Dictionary, help: String) -> void:
 	_title.text = title
 	for i in ITEMS.size():
 		_labels[i].text = texts.get(ITEMS[i], ITEMS[i])
+		_labels[i].visible = _labels[i].text != ""
 	_help.text = help
 	_show_selection()
 
@@ -91,11 +93,9 @@ func handle(event: InputEvent) -> bool:
 	if event.is_action_pressed("menu") or event.is_action_pressed("menu_back"):
 		close()
 	elif event.is_action_pressed("menu_up"):
-		selected = posmod(selected - 1, ITEMS.size())
-		_show_selection()
+		_step_selection(-1)
 	elif event.is_action_pressed("menu_down"):
-		selected = posmod(selected + 1, ITEMS.size())
-		_show_selection()
+		_step_selection(1)
 	elif event.is_action_pressed("menu_left") and item in SETTINGS:
 		chosen.emit(item, -1)
 	elif event.is_action_pressed("menu_right") and item in SETTINGS:
@@ -106,6 +106,15 @@ func handle(event: InputEvent) -> bool:
 		# The menu still takes every other press of this player, so that it does not fly the ship.
 		return event is InputEventJoypadButton or event is InputEventKey
 	return true
+
+
+## Moves the selection up or down, past hidden items.
+func _step_selection(direction: int) -> void:
+	for i in ITEMS.size():
+		selected = posmod(selected + direction, ITEMS.size())
+		if _labels[selected].visible:
+			break
+	_show_selection()
 
 
 func _show_selection() -> void:
