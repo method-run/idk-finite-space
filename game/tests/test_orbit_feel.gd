@@ -86,12 +86,16 @@ func _test_a_rock_carries_a_ship() -> void:
 		Setup.orbit_feel = feel
 		var ship := _ship_at(rock.position + rock.basis * Vector3(0.0, 45.0, 0.0), _world.game.structures.mover_velocity(0))
 		var before := _seen_from(rock, ship)
+		var facing_before := rock.basis.inverse() * ship.forward()
 		_run(10.0)
 		var moved := before.distance_to(_seen_from(rock, ship))
+		var turned := rad_to_deg(facing_before.angle_to(rock.basis.inverse() * ship.forward()))
 		if feel == Setup.ROCKS_CARRY:
 			_check(moved < 3.0, "a rock carries a ship that coasts beside it (moved %.1f m from it)" % moved)
+			_check(turned < 2.0, "the ship turns with the rock, so it keeps its facing to it (turned %.1f degrees)" % turned)
 		else:
 			_check(moved > 10.0, "without the carrying, the same ship drifts from the rock (moved %.1f m)" % moved)
+			_check(turned > 20.0, "without the carrying, the rock turns in front of the ship (turned %.1f degrees)" % turned)
 
 
 func _test_space_flows_round_the_hole() -> void:

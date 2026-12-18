@@ -418,6 +418,7 @@ const FLOW_FROM := 45.0
 func _set_frame(ship: Ship) -> void:
 	ship.frame = Vector3.ZERO
 	ship.frame_hold = 0.0
+	ship.frame_spin = Vector3.ZERO
 	ship.inertia = Space.hole_strength > 0.0 and Setup.orbit_feel == Setup.REAL_INERTIA
 	if Space.hole_strength <= 0.0:
 		return
@@ -429,6 +430,8 @@ func _set_frame(ship: Ship) -> void:
 				# The rock turns as it orbits, to keep one face to the hole, so a ship beside it moves with that turn too.
 				ship.frame = (structures.mover_velocity(number) + _orbit_spin(ORBIT_RADIUS).cross(ship.position - centre)) * hold
 				ship.frame_hold = hold
+				# The ship turns with the rock too, so that the rock does not slowly turn in front of the player.
+				ship.frame_spin = _orbit_spin(ORBIT_RADIUS) * hold
 	elif Setup.orbit_feel == Setup.SPACE_FLOWS:
 		var distance := ship.position.length()
 		ship.frame_hold = smoothstep(FLOW_UNTIL, FLOW_FROM, distance)

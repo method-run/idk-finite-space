@@ -125,6 +125,9 @@ var frame := Vector3.ZERO
 ## How much the frame takes away the hole's pull, from 0 to 1: a ship that moves with a rock, or with an orbit, falls
 ## with it, so it feels no pull of its own.
 var frame_hold := 0.0
+## How fast the frame turns: its axis, as long as its turn rate in radians a second. The ship turns with it, so that
+## it keeps its facing to a rock that turns as it orbits. Zero, except with Setup.ROCKS_CARRY.
+var frame_spin := Vector3.ZERO
 ## True when the ship keeps its speed while it coasts. See Setup.REAL_INERTIA.
 var inertia := false
 ## True after an odd number of passes through the wormhole. The world stays the same, but the player sees it in a
@@ -187,6 +190,11 @@ func _move(delta: float) -> void:
 			velocity = velocity.move_toward(wanted_velocity, _thrust_against_fall(wanted_velocity, acceleration * delta))
 	position += (velocity + fall) * delta
 
+	var spin := frame_spin.length() * delta
+	if spin > 0.0:
+		var frame_turn := Basis(frame_spin.normalized(), spin)
+		basis = frame_turn * basis
+		velocity = frame + frame_turn * (velocity - frame)
 	turn_rate = turn_rate.move_toward(command.turn * max_turn_rate, turn_acceleration * delta)
 	var turned: Basis = basis \
 		* Basis(Vector3.RIGHT, turn_rate.x * delta) \
