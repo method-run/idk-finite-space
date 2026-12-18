@@ -30,6 +30,8 @@ func _process(_delta: float) -> bool:
 	_test_the_hall_has_no_straight_line_through()
 	_test_a_wormhole_takes_a_ship_through()
 	_test_every_mouth_has_a_partner()
+	_test_every_tunnel_is_open()
+	_test_the_minimap_shows_the_mine()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 	return true
@@ -78,7 +80,7 @@ func _test_the_rock_is_solid() -> void:
 		_world.game.step(STEP)
 	_check(ship.position.y < 52.0 and not structures.is_inside_faces(ship.position),
 			"a ship can not fly through the rock (it stopped at %.0f m up)" % ship.position.y)
-	_check(ship.alive, "one crash into the rock does not destroy a ship")
+	_check(ship.health == 1.0, "a crash into the rock does no damage in the Mine")
 	ship.health = 1.0
 
 
@@ -121,6 +123,39 @@ func _test_a_wormhole_takes_a_ship_through() -> void:
 func _test_every_mouth_has_a_partner() -> void:
 	for mouth: Interior.Mouth in _world.game.interior.mouths:
 		_check(mouth.other >= 0, "the %s mouth has a partner" % mouth.pair)
+
+
+## A ship fits all along each tunnel and the shaft: nothing that adds rock back blocks them.
+## The tunnels are the cylinders that carve, read from the level's scene.
+func _test_every_tunnel_is_open() -> void:
+	var structures: Structures = _world.game.structures
+	var carving: Node = (load(Levels.interior()) as PackedScene).instantiate()
+	var tunnels := 0
+	for shape in carving.get_children():
+		if not (shape is CSGCylinder3D and shape.operation == CSGShape3D.OPERATION_SUBTRACTION):
+			continue
+		tunnels += 1
+		var tube := shape as CSGCylinder3D
+		var along := tube.basis.y.normalized()
+		# A tunnel's cylinder is longer than its path by its radius, half at each end.
+		var half := (tube.height - tube.radius) / 2.0 if tube.name != "Shaft" else tube.height / 2.0 - 10.0
+		var blocked := []
+		var at := -half
+		while at <= half:
+			var point := tube.position + along * at
+			if not structures.is_clear(point, 3.0):
+				blocked.append(point.round())
+			at += 1.0
+		_check(blocked.is_empty(), "a ship fits all along %s (blocked at %s)" % [tube.name, blocked.slice(0, 3)])
+	_check(tunnels > 10, "the test finds the tunnels (%d)" % tunnels)
+	carving.free()
+
+
+func _test_the_minimap_shows_the_mine() -> void:
+	var map: Minimap = _world._minimap
+	_check(map != null and _world._minimap_panel.visible, "the Mine has a minimap")
+	if map != null:
+		_check(map.has_cave(), "the minimap shows the rooms and tunnels")
 
 
 ## The ship flies by its velocity alone: a pilot that commands nothing.

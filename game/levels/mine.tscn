@@ -226,9 +226,9 @@ operation = 0
 size = Vector3(26, 36, 5)
 
 [node name="GalleryBaffle3" type="CSGBox3D" parent="."]
-position = Vector3(180, 2, 0)
+position = Vector3(186, 24, 0)
 operation = 0
-size = Vector3(44, 12, 5)
+size = Vector3(32, 6, 5)
 
 [node name="CisternRock1" type="CSGSphere3D" parent="."]
 position = Vector3(0, -30, 185)

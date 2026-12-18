@@ -78,7 +78,7 @@ Layout, about 400 m across:
 
 - **The hall**, in the middle: a flat hall with a dome, lit gold. Four pillars and an altar give cover. The altar blocks the straight line between opposite tunnels, so nobody can shoot across the hall from a tunnel.
 - **The shaft**, north: tall and narrow, 220 m high, lit cyan.
-- **The gallery**, east: long, lit amber. Baffles stand across it, so a ship must weave through, and players can wait behind them.
+- **The gallery**, east: long, lit amber. Baffles stand across it, so a ship must weave through, and players can wait behind them. A beam high up crosses its middle, clear of the tunnel from the hall.
 - **The cistern**, south: a round cave with rocks floating in it, lit green.
 - **The vault**, west: small and low, lit red.
 - A tunnel goes from the hall to each room. A ring of tunnels joins each room to the next, round the outside. So every room has at least three ways out, and there are no dead ends.
@@ -99,12 +99,15 @@ How it is built:
 - The game bakes the shapes into one mesh, which is both the picture and the solid. Godot can bake only after the shapes are in the tree, so the rock comes on the second frame. The bake takes one frame of about 0.25 s on a Mac. It could be done ahead of time and saved, if it is too slow on the Steam Deck.
 - The rock is a skin of faces, not a solid hull. In a hollow, such as the top of the dome, every face leans in, and a ship that slides into it was pushed a little into the rock each step. So the game pushes ships back out of the faces each step.
 - Players start, and come back, at the four starts: one in each room but the hall.
+- Ships take no damage when they hit the rock. Inside rock, ships touch walls all the time, and crash damage made that a chore.
+- The minimap shows the rooms and tunnels, faint, from above and to one side, with a dot for each ship and each wormhole mouth. Rooms show brighter than tunnels, because more faces lie on top of each other there.
+- A test flies a ship's width along every tunnel, so that rock put back can not block a tunnel unseen. The first cut had a low baffle across the gallery's tunnel from the hall.
 
 Questions for play tests:
 
 - Is 400 m the right size for 2 to 4 players? Fights may be too far apart, or too crowded.
 - Do the wormholes get used? Are their exits too dangerous, or too safe?
-- Can players find their way with the colours alone, or does the Mine need a map?
+- Can players find their way with the colours and the minimap? Should the minimap turn slowly, or turn with the player, so that its depth is easier to see?
 
 ### Bots
 

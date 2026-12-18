@@ -543,9 +543,9 @@ static func _orbit_spin(distance: float) -> Vector3:
 
 
 ## A ship that hits a structure hard takes damage. Only the speed straight into the surface counts, so a ship that
-## slides along a structure at a shallow angle takes little. Nobody gets the kill.
+## slides along a structure at a shallow angle takes little. Nobody gets the kill. Some levels have no crash damage.
 func _crash(body: Body, speed: float) -> void:
-	if body is Ship and body.alive and speed > CRASH_SAFE_SPEED:
+	if Levels.crash_damage() and body is Ship and body.alive and speed > CRASH_SAFE_SPEED:
 		if body.take_damage((speed - CRASH_SAFE_SPEED) * CRASH_DAMAGE):
 			_on_body_destroyed(null, body)
 
