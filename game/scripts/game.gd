@@ -112,7 +112,10 @@ func set_up_level() -> void:
 		var starts: Array[Vector3] = []
 		for number in Screens.MOST_PLAYERS:
 			starts.append(Space.wrap(NOODLE_START + Vector3(0.0, number * START_SPACING, 0.0)))
-		Asteroids.scatter(structures, rocks, _random, starts)
+		var walls: Array[float] = []
+		for wall in hue_walls.walls:
+			walls.append(wall.y)
+		Asteroids.scatter(structures, rocks, _random, starts, Levels.level().get("asteroid_size", Vector2(Asteroids.SMALLEST, Asteroids.LARGEST)), walls)
 	if Levels.level().get("orbiters", false):
 		_start_orbiters()
 	bolts.body_destroyed.connect(_on_body_destroyed)

@@ -41,6 +41,7 @@ func _process(_delta: float) -> bool:
 	_test_a_hard_crash_hurts()
 	_test_a_moving_structure_pushes_a_ship()
 	_test_a_ship_can_fly_through_the_big_rocks()
+	_test_each_noodle_has_two_big_asteroids()
 	_check(not _structures.is_clear(Vector3(0.0, 0.0, 11.0), 2.0) and _structures.is_clear(Vector3(0.0, 0.0, 14.0), 2.0),
 			"a place touching the rock is not clear, and one beside it is")
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -112,6 +113,35 @@ func _test_asteroids_are_lumpy_rocks() -> void:
 		furthest = maxf(furthest, point.length())
 	_check(furthest - nearest > 2.0, "a rock is lumpy, not a ball")
 	_check(rock["mesh"].get_surface_count() == 1, "a rock is one mesh")
+
+
+## Each noodle level has two rocks, each clear of the looping edges, the hue walls, and the players' starts.
+func _test_each_noodle_has_two_big_asteroids() -> void:
+	var size_before := Space.size
+	for number in Levels.ALL.size():
+		var level: Dictionary = Levels.ALL[number]
+		if level["name"] == "Asteroids" or level["size"].y <= 0.0:
+			continue
+		Levels.current = number
+		var game := Game.new()
+		root.add_child(game)
+		game.set_up_level()
+		var rocks: Array[Vector4] = game.structures.balls
+		_check(rocks.size() == 2, "%s has 2 rocks (it has %d)" % [level["name"], rocks.size()])
+		for rock in rocks:
+			var centre := Vector3(rock.x, rock.y, rock.z)
+			_check(rock.w >= level["asteroid_size"].x, "a rock in %s is big: %.0f m" % [level["name"], rock.w])
+			_check(absf(centre.x) + rock.w < Space.size.x / 2.0 and absf(centre.z) + rock.w < Space.size.z / 2.0,
+					"a rock in %s stays inside the looping edges" % level["name"])
+			for wall in game.hue_walls.walls:
+				_check(absf(Space.offset(centre, Vector3(0.0, wall.y, 0.0)).y) > rock.w,
+						"a rock in %s does not touch a hue wall" % level["name"])
+			for number_of_player in Screens.MOST_PLAYERS:
+				var start := Space.wrap(Game.NOODLE_START + Vector3(0.0, number_of_player * Game.START_SPACING, 0.0))
+				_check(Space.offset(centre, start).length() > rock.w + 20.0, "a rock in %s is clear of the starts" % level["name"])
+		game.free()
+	Levels.current = 0
+	Space.size = size_before
 
 
 func _test_a_hard_crash_hurts() -> void:

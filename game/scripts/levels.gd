@@ -4,11 +4,12 @@ extends RefCounted
 ## x and z are the short axes, across the noodle. y is the long axis, along the noodle.
 ## A size of 0 means the axis is open and does not loop.
 ## A level with a ball radius is a ball with a wall: nothing can leave it, and nothing outside it is drawn.
+## "asteroids" is how many rocks a level scatters, and "asteroid_size" their smallest and largest radius in metres.
 
 const ALL := [
-	{"name": "Noodle", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10},
-	{"name": "Thin noodle", "size": Vector3(40.0, 1000.0, 40.0), "drones": 6},
-	{"name": "Fat noodle", "size": Vector3(160.0, 2400.0, 160.0), "drones": 16},
+	{"name": "Noodle", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "asteroids": 2, "asteroid_size": Vector2(12.0, 16.0)},
+	{"name": "Thin noodle", "size": Vector3(40.0, 1000.0, 40.0), "drones": 6, "asteroids": 2, "asteroid_size": Vector2(6.0, 8.0)},
+	{"name": "Fat noodle", "size": Vector3(160.0, 2400.0, 160.0), "drones": 16, "asteroids": 2, "asteroid_size": Vector2(22.0, 30.0)},
 	{"name": "Black hole", "size": Vector3.ZERO, "drones": 5, "black_hole": true, "ball_radius": 250.0, "orbiters": true},
 	{"name": "Asteroids", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "asteroids": 60, "hue_walls": false},
 ]
