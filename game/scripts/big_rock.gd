@@ -2,30 +2,33 @@ class_name BigRock
 ## A very large asteroid with two tunnels through it, big enough for ships to fly through.
 ##
 ## A hull cannot have holes, so code shapes this rock as a field: each point in space is inside the rock or outside
-## it. The field is a lumpy ball with the tunnels taken away. make() then finds the surface where the field crosses
+## it. The field is a lumpy ball, with a sleeve of rock round each tunnel added, and the tunnels taken away. make() then finds the surface where the field crosses
 ## zero, with surface nets: one point in each small cube that the surface passes through, joined to its neighbours.
 
 ## How much the lumps move the surface in or out, in metres.
 const LUMPS := 6.0
-## The tunnels' radius, in metres. A ship is about 3 m across.
-const TUNNEL_RADIUS := 7.0
 ## How many small cubes the field has along each side. More gives a smoother rock, but takes longer to make.
 const CELLS := 40
 ## How far the field reaches from the centre, in metres. It must hold each rock with its lumps.
 const REACH := 40.0
 ## How smoothly the tunnels' walls meet the rock's surface, in metres.
-const BLEND := 4.0
+const BLEND := 6.0
+## The least rock round a tunnel inside the rock, in metres. Where a tunnel bends near the surface, the rock swells
+## out into a ridge over it, so that no wall is so thin that it breaks into shards.
+const WALL := 4.0
 ## How many points along each tunnel's curve the field checks.
 const TUNNEL_POINTS := 16
 
 ## Each kind of rock has:
 ## - radius: its radius before its lumps, in metres, from side to side.
+## - tunnel_radius: the tunnels' radius, in metres. A ship is about 3 m across.
 ## - squash: how much shorter it is up and down, and front to back. 1 is not shorter.
 ## - tunnels: each tunnel is a curve that starts at its first point, ends at its last, and bends toward the points
 ##   between.
 ## The first rock's tunnels bend gently, so that a player can see light through each tunnel from its mouth.
 const FIRST := {
 	"radius": 28.0,
+	"tunnel_radius": 7.0,
 	"squash": Vector3(1.0, 1.25, 1.1),
 	"tunnels": [
 		[Vector3(-46.0, 6.0, -10.0), Vector3(0.0, -2.0, 2.0), Vector3(46.0, 3.0, -4.0)],
@@ -36,10 +39,11 @@ const FIRST := {
 ## a little bigger and rounder than the first, so that its tunnels have room to bend.
 const SECOND := {
 	"radius": 31.0,
+	"tunnel_radius": 7.0,
 	"squash": Vector3(1.0, 1.05, 1.05),
 	"tunnels": [
-		[Vector3(-46.0, -8.0, 12.0), Vector3(-12.0, -8.0, -26.0), Vector3(12.0, -8.0, -26.0), Vector3(46.0, -8.0, 12.0)],
-		[Vector3(14.0, -46.0, 14.0), Vector3(-28.0, -12.0, 14.0), Vector3(-28.0, 12.0, 14.0), Vector3(14.0, 46.0, 14.0)],
+		[Vector3(-46.0, -8.0, 12.0), Vector3(-12.0, -8.0, -32.0), Vector3(12.0, -8.0, -32.0), Vector3(46.0, -8.0, 12.0)],
+		[Vector3(14.0, -46.0, 14.0), Vector3(-34.0, -12.0, 14.0), Vector3(-34.0, 12.0, 14.0), Vector3(14.0, 46.0, 14.0)],
 	],
 }
 
@@ -72,14 +76,28 @@ static func lumps(seed_number: int) -> FastNoiseLite:
 
 ## How far point is outside the rock, about, in metres. Negative inside.
 static func field_at(point: Vector3, noise: FastNoiseLite, tunnels: Array[PackedVector3Array], kind: Dictionary) -> float:
-	var squashed: Vector3 = point * kind.squash
-	var rock: float = squashed.length() - kind.radius + noise.get_noise_3dv(point) * LUMPS
-	if rock > BLEND:
+	var rock := _ball_at(point, noise, kind)
+	if rock > WALL + 2.0 * BLEND:
 		return rock
+	var tunnel_radius: float = kind.tunnel_radius
+	var distances: Array[float] = []
 	for points in tunnels:
-		var tunnel := _distance_to_line(point, points) - TUNNEL_RADIUS
-		rock = _smooth_max(rock, -tunnel, BLEND)
+		var nearest := _nearest_on_line(point, points)
+		var distance := point.distance_to(nearest)
+		distances.append(distance)
+		# The sleeve, only where the tunnel runs deep enough inside the ball, and not at its mouths.
+		var depth := -_ball_at(nearest, noise, kind) - tunnel_radius
+		var sleeve := distance - tunnel_radius - WALL + maxf(0.0, -depth) * 2.0
+		rock = -_smooth_max(-rock, -sleeve, BLEND)
+	for distance in distances:
+		rock = _smooth_max(rock, tunnel_radius - distance, BLEND)
 	return rock
+
+
+## How far point is outside the lumpy ball, about, in metres, without the tunnels.
+static func _ball_at(point: Vector3, noise: FastNoiseLite, kind: Dictionary) -> float:
+	var squashed: Vector3 = point * kind.squash
+	return squashed.length() - kind.radius + noise.get_noise_3dv(point) * LUMPS
 
 
 ## The points along each of a kind's tunnels.
@@ -104,20 +122,36 @@ static func path(tunnel: Array, count: int) -> PackedVector3Array:
 	return points
 
 
-static func _distance_to_line(point: Vector3, points: PackedVector3Array) -> float:
-	var nearest := INF
+## The point on a tunnel's curve nearest to point.
+static func _nearest_on_line(point: Vector3, points: PackedVector3Array) -> Vector3:
+	var best := points[0]
 	for n in points.size() - 1:
 		var a := points[n]
 		var along := points[n + 1] - a
 		var t := clampf((point - a).dot(along) / along.length_squared(), 0.0, 1.0)
-		nearest = minf(nearest, point.distance_to(a + along * t))
-	return nearest
+		var on := a + along * t
+		if point.distance_squared_to(on) < point.distance_squared_to(best):
+			best = on
+	return best
 
 
 ## The larger of a and b, with a rounded join of width k instead of a sharp edge.
 static func _smooth_max(a: float, b: float, k: float) -> float:
 	var h := clampf(0.5 - 0.5 * (b - a) / k, 0.0, 1.0)
 	return lerpf(b, a, h) + k * h * (1.0 - h)
+
+
+## How badly the quad a, b, c, d folds when split along a to c: the most that either triangle faces away from its
+## corners' normals. Above 0, a triangle shows its back.
+static func _fold(points: PackedVector3Array, normals: PackedVector3Array, a: int, b: int, c: int, d: int) -> float:
+	var worst := -INF
+	for triangle in [[a, b, c], [a, c, d]]:
+		var p0 := points[triangle[0]]
+		# Godot's front is clockwise, so this cross product points out of the front.
+		var front := (points[triangle[2]] - p0).cross(points[triangle[1]] - p0).normalized()
+		var outward := (normals[triangle[0]] + normals[triangle[1]] + normals[triangle[2]]).normalized()
+		worst = maxf(worst, -front.dot(outward))
+	return worst
 
 
 ## The surface where the field crosses zero, as a mesh.
@@ -183,13 +217,16 @@ static func _surface(field: PackedFloat32Array, size: int, cell: float) -> Array
 						quad.append(index_of[(c.z * cells + c.y) * cells + c.x])
 					if quad.has(-1):
 						continue
-					for triangle in [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]]:
-						# Godot draws the side where the corners go clockwise, so the front faces out of the rock.
-						var p0 := points[triangle[0]]
-						var outward := normals[triangle[0]] + normals[triangle[1]] + normals[triangle[2]]
-						if (points[triangle[1]] - p0).cross(points[triangle[2]] - p0).dot(outward) > 0.0:
-							triangle = [triangle[0], triangle[2], triangle[1]]
-						indices.append_array(triangle)
+					# The corners go round the edge anticlockwise, seen from its far end. Godot draws the side where
+					# they go clockwise, so the front must face the end of the edge that is outside the rock. The
+					# grid decides this, not the normals, which can point the wrong way at a tunnel's sharp rim.
+					if here < 0.0:
+						quad.reverse()
+					# Split the quad along the diagonal that folds it less, so that neither triangle turns its back.
+					if _fold(points, normals, quad[0], quad[1], quad[2], quad[3]) \
+							> _fold(points, normals, quad[1], quad[2], quad[3], quad[0]):
+						quad = [quad[1], quad[2], quad[3], quad[0]]
+					indices.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points

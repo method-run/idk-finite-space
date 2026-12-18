@@ -36,6 +36,8 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - A bolt that meets a structure stops there, with a few sparks.
 - In the black hole level, two big rocks orbit the hole, on opposite sides, 150 m out. They go as fast as the hole's pull asks: about 12 m/s, one lap in about 75 s. Each keeps one face to the hole. The level's ball grew from 170 to 250 m, to make room.
 - Each big rock has two tunnels 14 m wide. Code shapes it as a field, with the tunnels taken away, and finds its surface with surface nets. A hull cannot have holes, so its solid shape is made of its own faces.
+- A sleeve of rock at least 4 m thick wraps the middle of each tunnel. Where a tunnel bends near the surface, the rock swells into a ridge over it. A thinner wall broke into shards, because it was thinner than the field's 2 m cells.
+- The side of each triangle that faces out comes from the field's grid, not from its normals. The normals point the wrong way at a tunnel's sharp rim.
 - The first rock is about 56 m across, and flatter up and down. Its tunnels bend gently, so a player sees light through them.
 - The second rock is about 62 m across, and rounder. Its tunnels bend hard inside it, so no straight line goes through them. They pass 8 m apart and never meet.
 - A structure that moves pushes ships out of its way and gives them its speed. Crash damage counts the speed between ship and structure.
