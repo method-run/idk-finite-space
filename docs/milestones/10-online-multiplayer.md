@@ -1,7 +1,7 @@
 ---
 id: online-multiplayer
 title: "10: Online multiplayer"
-summary: Players on different machines fly in one game, with one player on each machine and up to 4 ships. One player hosts, and the others join over a LAN, by address, or through Steam. Every machine shows the same moment of the game, so a bolt that hits on your screen counts.
+summary: Players on different machines fly in one game, with up to 4 players across all the machines. One player hosts, and the others join through Steam, over a LAN, or by address. Every machine shows the same moment of the game, so a bolt that hits on your screen counts.
 parent: milestones
 kind: plan
 order: 10
@@ -10,7 +10,7 @@ aliases: ["10: Online multiplayer"]
 ---
 # Milestone 10: Online multiplayer
 
-Players on different machines fly in one game. One player's machine hosts the game, and the other machines join it. Online, each machine has one player, and the game has up to 4 ships.
+Players on different machines fly in one game. One player's machine hosts the game, and the other machines join it. The game has up to 4 players in all, on any number of machines. So two players on a couch can fly with two more on another machine.
 
 **The first rule:** a player who aims well at what their screen shows must hit, while both ships move. Lag must not make a good shot miss. Lag must not make a shot miss on the screen and then count. This rule comes before cost, and before the number of players.
 
@@ -36,13 +36,17 @@ So every machine shows the same moment of the game, and each player's own machin
 - [ ] Fly two machines on a LAN with added lag, and choose the thrust delay by feel
 - [ ] Send the rest of the game: ribbons, drones, bursts, hue walls, the black hole, and the wormhole
 - [ ] Predict your own ship against ribbons and hue walls
-- [ ] Fly bots online, as players that sit at the host's machine
+- [ ] Let a machine that plays online have more than one player, with split screen, and send each player's commands
 - [ ] Fly 3 and 4 machines, with the host passing commands between joiners
 - [ ] Make the menu, the settings, the scores, and the pause work across machines
 - [ ] Add Host and Join to the start screen, with the start screen rework of milestone 11
-- [ ] Join over the internet by address, with UPnP to open the host's port
+- [ ] Show a slow connection: a flag on the player's panel on the start screen, and an icon in the corner of their screen
+- [ ] Refuse a joiner whose lag is too high, and drop a player whose connection stays too bad for too long
 - [ ] Handle players who leave, lose their connection, or join during play
+- [ ] Set up the game's Steam page and app ID (the user does this)
 - [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays
+- [ ] Over Steam, link joiners to each other directly, so that their lags do not add
+- [ ] Join over the internet by address, with UPnP to open the host's port
 - [ ] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
 - [ ] Play it over the internet, and tune it
 
@@ -189,18 +193,32 @@ This is why the error is centimetres, not metres:
 - **Lag:** the design is built for a lag of up to 150 ms, and it holds to about 200 ms.
 - Above 200 ms, a pilot who reverses thrust can move their ship more than 1 m on another screen. Then the host refuses some hits on that ship.
 - The host's game runs at most 8 steps behind now. A joiner with more than 200 ms of lag has their own ship corrected often.
-- **Players:** online, each machine has one player. The game has up to 4 ships, bots included.
+- **Players:** up to 4 players in all, on any number of machines, bots included. A machine with more than one player shows split screen, as on one machine alone, and sends each of its players' commands. The prototype has one player on each machine.
 - **Two machines** are the first aim, and the most exact.
-- **Three and four machines:** two joiners see each other by way of the host, so their lags add. Two joiners at 75 ms each see each other as two machines at 150 ms do.
+- **Three and four machines:** over Steam, joiners link to each other directly, so their lags do not add. Over ENet, two joiners see each other by way of the host, so their lags add: two joiners at 75 ms each see each other as two machines at 150 ms do. A direct link over ENet needs an open port on every joiner's router, which most players can not set up.
 - So the player with the best connection hosts.
-- On one machine alone, split screen stays as it is, with up to 4 players.
 - The idea on the Later list, where a beaten player gets some say over the winner's controls, still fits. Every machine mixes the two players' commands in the same way.
+
+### Slow connections
+
+The game warns every player about a slow connection, and keeps out a connection that is too slow to play. The numbers are a start, and play tests tune them.
+
+| Lag | What happens |
+|---|---|
+| Under 150 ms | Nothing. |
+| 150 ms or more | The player's panel on the start screen shows a "slow connection" flag, which every player sees. During play, a small icon shows in the corner of that player's screen while it lasts, so they see when it gets bad and when it recovers. |
+| 250 ms or more | The host refuses the machine when it tries to join. |
+| 250 ms or more for 10 s, or no message for 5 s | The host drops the machine from the game. Its players leave as a player who drops out does. |
+
+- What a laggy player feels: their own ship answers as everyone's does. Their hits count as they see them. Other ships jump a little more when they turn hard.
+- What their opponents feel: a bolt can hit them just after they reach cover. At 150 ms and top speed, that is up to about 7 m behind it.
+- Typical lag, for scale: 20 to 60 ms within a country, 70 to 90 ms across the United States, 80 to 120 ms across the Atlantic, and 150 ms or more between continents or on poor Wi-Fi.
 
 ### The rest of the game
 
 - **Ribbons:** the host's game lays them, and sends each new point. Your machine also draws the newest part from the ship that it shows.
 - **Drones:** the host's game moves them. A drone has no pilot, so every machine steps it to now from the newest picture.
-- **Bots:** a bot is a player that sits at the host's machine. The host's machine reads the bot's command at now, and sends it as a player's command.
+- **Bots:** a bot is a player that sits at the host's machine. The host's machine reads the bot's command at now, and sends it as a player's command. Bots online come after the first online version.
 - **Bursts and sparks:** the host sends the event. Each machine throws its own sparks, because they are only for the picture.
 - **Shards:** the host sends the shards of a drone that bursts, because they do damage. The host's game decides what they hit.
 - **Random places:** only the host's game picks them, for drones and for ships that come back.
@@ -210,10 +228,11 @@ This is why the error is centimetres, not metres:
 
 ### Settings and the pause
 
-- The host owns the settings for everyone: the level, the bots, the drones, and the difficulty. A player on another machine asks the host to change one, and the host sends the change to everyone.
+- The host owns the settings for everyone: the level, the bots, the drones, and the difficulty. A player on another machine asks the host to change one, and the host sends the change to everyone. A vote of all players can come later.
 - Each player still owns their own settings: their colour, their layout, and their handicap. The host checks that two players do not take one colour.
-- Online, the game does not pause. Your menu stops your own ship, and others can still hit it, as before the pause rule. One player can not stop a game for players on other machines.
-- On one machine alone, the pause rule stays as it is.
+- Online, the game pauses by the same rule as on one machine: it pauses while a majority of all the players, on every machine, have the menu open. The host's first player can override the vote, to pause or to go on.
+- Every screen shows who has the menu open, so a player on another machine sees why the game stopped.
+- The host decides the step on which the pause starts and ends, and sends it. Every machine stops at that step, so no machine runs ahead. A machine that has drawn a little past it moves its ships back to it.
 
 ### Host, join, and the start screen
 
@@ -229,10 +248,10 @@ This is why the error is centimetres, not metres:
 | LAN | The host announces itself on the LAN. Join lists the games it finds. | None |
 | Address | The host's player tells the others their address. UPnP opens the port on the host's router, if the router allows it. | None. Some routers block it. |
 | Steam | The host makes a Steam lobby. Friends join from the list, or from an invite. Steam's relays carry the messages, so no port needs to be open, and no player sees another's address. | None to run. Steam asks a one-time fee to list the game. |
-| Join code | A small server gives each game a short code, and helps the two machines reach each other. | A small server to run. See the open questions. |
 
+- Steam is the main way to find each other and to play over the internet. LAN and address play are for players without Steam. There is no join code and no server of our own.
 - The game uses Godot's own network layer, ENet, for LAN and address play. Steam play uses the same game code, with Steam's network layer under it.
-- So the game code does not change with the way the players found each other.
+- The game code talks only to a connection: it sends and receives messages to and from players. It does not know Steam or ENet. So the game code does not change with the way the players found each other, and other ways can come later: a Mac or PC that hosts on a public address, or WebRTC for the web and the iPad.
 
 ### The prototype
 
@@ -347,15 +366,15 @@ The circling test also saves a picture of each machine's view, with Godot's own 
 
 **Only thrust waits.** Fighting games delay every input by a few frames, to shrink the guess. Here only thrust moves the hit ball. So only thrust waits, and aim stays sharp.
 
-**One player on each machine.** The first rule is hard enough with one view on each machine, and 2 to 4 ships are enough for the first version. Split screen on a machine that plays online can come later, with the same messages.
+**Players, not machines.** The game counts up to 4 players across all the machines, so couch play and online play mix. The messages carry a player number, not a machine number, so a machine with two players sends two players' commands. The prototype still starts with one player on each machine, because the first rule is hard enough with one view.
 
-**One player hosts, not a server.** A server costs money each month, and more as players come. The game is free, so it can not pay for that. A host costs nothing. In this plan the host's player gets no head start. A server can come later from the same code, because the host's game runs without a window.
+**One player hosts, not a server.** A server costs money each month, and more as players come. The game is free, so it can not pay for that. A host costs nothing. In this plan the host's player gets no head start. There is no host build without a window: players host from the game itself.
 
-**No pause online.** The pause rule lets half the players stop the game. Online, a player on one machine would stop a game for players on another, who do not see their menu. That feels broken. On one machine, the players sit together, so the rule works.
+**The pause works online.** A majority of all the players pauses the game, and the host's first player can override. Every screen shows who has the menu open, so a pause from another machine does not feel broken.
 
-**ENet first, then Steam.** ENet comes with Godot, and works on a LAN with no account. So the prototype needs nothing else. Steam comes later, through the GodotSteam add-on. Its lobbies, friends, and relays solve the hard part of the internet: routers that block a host. Its relays cost the project nothing.
+**ENet first, then Steam.** ENet comes with Godot, and works on a LAN with no account. So the prototype needs nothing else. Steam is the main way to play online, but it comes after the prototype, through the GodotSteam add-on. Its lobbies, friends, and relays solve the hard part of the internet: routers that block a host. Its relays cost the project nothing.
 
-**Not WebRTC.** WebRTC needs a server to start each connection, and a relay server for players whose routers block it. Both cost money. It is right only if the game comes to the web. See the open questions.
+**Not WebRTC.** WebRTC needs a server to start each connection, and a relay server for players whose routers block it. Both cost money. It is right only when the game comes to the web or the iPad, which is later.
 
 **Our own messages, not Godot's synchronizer nodes.** Godot can copy node properties across the network by itself. But this game keeps its bolts and ribbons in plain lists, not in nodes, and it needs step numbers for every message. So the game sends its own commands, pictures, and events.
 
@@ -406,22 +425,32 @@ This plan mixes parts that these games prove:
 
 ## Later
 
-- [>] Direct links between joiners, so that their lags do not add
-- [>] Split screen on a machine that plays online
+- [>] Fly bots online, as players that sit at the host's machine
+- [>] A vote of all players to change the shared settings
+- [>] Players on the web and the iPad, with WebRTC and its servers
+- [>] Host on a public address from the Mac app, or from a PC
 - [>] More than 4 ships online
 - [>] Draw another ship's bolt from its muzzle, and let it catch up with its true place
 
 ## Open questions
 
+The prototype answers these, with players who fly it:
+
 - How long is the thrust delay? This plan starts at 2 steps. The prototype lets you feel 0 to 3 steps.
 - How far does the host favour the shooter? This plan allows 1 m outside the hit ball. A smaller number refuses more good shots at high lag.
-- What is the highest lag that a game allows? This plan is built for 150 ms, and holds to about 200 ms. Does the host refuse a joiner above that, or warn them?
-- Is one player on each machine enough online, with up to 4 ships?
-- Do bots fly online in the first version? In this plan they come after the prototype.
-- Do joiners connect to each other directly when 3 or 4 machines play? It halves the lag between two joiners. Steam's relays allow it, but ENet needs an open port on each machine.
-- Is Steam the main way to play online? If so, the game needs a Steam page first, and Steam asks a one-time fee.
-- Do players without Steam need a join code? That needs a small server, which costs a little each month. Or is a LAN and an address enough for them?
-- Does the game pause online at all? This plan says no. Another choice: only the host can pause, for everyone.
-- Who can change the settings online: only the host, or any player, as on one machine?
-- Does the game come to the web, or to the iPad, with players on other machines? Then WebRTC, and its servers, come back into the plan.
-- Do we publish a host build without a window, so that players can run their own servers?
+
+## Decisions
+
+Made with the user on 17 December 2026:
+
+- Steam is the main way to find each other, talk, and play online. LAN and a typed address are enough for players without Steam. No join code.
+- The game code stays apart from the connection, so that other ways can come later, such as hosting from the Mac app on a public address.
+- Up to 4 players in all, across couch and online play, on any number of machines.
+- A slow connection shows a flag to every player, and an icon to the slow player. The host refuses a joiner with very high lag, and drops a player whose connection stays too bad for too long.
+- Over Steam, joiners link directly. Over ENet, the host passes messages between joiners.
+- Bots fly online, but not in the first online version.
+- The game pauses online by majority vote, and the host's first player can override.
+- The host owns the shared settings. A vote can come later.
+- The web and the iPad come later.
+- No host build without a window.
+- The user sets up the Steam page.
