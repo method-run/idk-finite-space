@@ -223,6 +223,24 @@ vec3 noodle_shift_over(vec3 colour, float shift, float strength) {
 	return mix(colour, shifted, strength * abs(shift));
 }
 
+// Turns a colour's hue round the colour wheel by this share of a full turn, in OKLab, where equal turns look equal.
+// Its lightness and its strength stay the same. colour is in linear values. A positive turn goes from red toward
+// yellow, green, and blue: the way light shifts as its source comes closer.
+vec3 noodle_hue_turn(vec3 colour, float turn) {
+	vec3 lms = pow(max(mat3(vec3(0.4122214708, 0.2119034982, 0.0883024619), vec3(0.5363325363, 0.6806995451, 0.2817188376),
+			vec3(0.0514459929, 0.1073969566, 0.6299787005)) * colour, vec3(0.0)), vec3(1.0 / 3.0));
+	vec3 lab = mat3(vec3(0.2104542553, 1.9779984951, 0.0259040371), vec3(0.7936177850, -2.4285922050, 0.7827717662),
+			vec3(-0.0040720468, 0.4505937099, -0.8086757660)) * lms;
+	float angle = turn * 6.28318530718;
+	lab.yz = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))) * lab.yz;
+	lms = mat3(vec3(1.0, 1.0, 1.0), vec3(0.3963377774, -0.1055613458, -0.0894841775),
+			vec3(0.2158037573, -0.0638541728, -1.2914855480)) * lab;
+	lms = lms * lms * lms;
+	vec3 turned = mat3(vec3(4.0767416621, -1.2684380046, -0.0041960863), vec3(-3.3077115913, 2.6097574011, -0.7034186147),
+			vec3(0.2309699292, -0.3413193965, 1.7076147010)) * lms;
+	return max(turned, vec3(0.0));
+}
+
 // Things coming closer look brighter, and things going away dimmer, as real light does.
 float noodle_beaming(float shift) {
 	return clamp(1.0 - 0.45 * shift, 0.5, 1.5);
