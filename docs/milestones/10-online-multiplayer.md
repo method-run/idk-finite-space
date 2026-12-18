@@ -288,7 +288,8 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A message can be lost. So a joiner asks again every 0.1 s until the welcome arrives. A joiner that asks again gets the same welcome, and the host adds no second player for it.
 - The host takes up to 4 players. It does not answer a joiner when the game is full. Later, it will say no, and why.
 - A machine ignores a message that is broken, that comes from a game of another version, or that does not make sense, such as a welcome from a machine that is not the host.
-- Each machine's game has its own ships, and its own physics space for the structures. The level builds its rocks from a fixed seed, so every machine builds the same rocks.
+- Each machine's game has its own ships, and its own physics space for the structures. A level builds its rocks from a fixed seed, or bakes the Mine's rock from its scene, so every machine has the same rocks.
+- The machines in the test play in the Mine. Godot bakes the Mine's rock only from a game's second frame, and the test checks the messages in its first frame. So in those checks, the ships fly without the rock. A last check waits for the rock, and finds that a line from each start meets the same wall on both machines.
 - The level, the size of space, and the hole's pull are the same for the whole Godot. So the machines in one Godot must play the same level. This is true in every test, and on real machines each Godot has its own.
 - Every ship in every machine's game flies with the commands that the machine knows of its player. See "The host's game runs behind now".
 - A test runs a host and up to 4 joiners in one Godot, with a lag tool on each joiner, and moves the clock itself. At 150 ms of lag, a joiner joins after 150 ms, give or take the shake and one step of the host's game. With half the messages lost, it still joins.
