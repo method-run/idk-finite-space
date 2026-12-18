@@ -117,7 +117,7 @@ On a Mac, with every change of this milestone in, each level runs at more than 1
 Things that come closer look bluer, and things that go away look redder. The shift comes from the speed along the line of sight, between the thing and the viewer. The game has its own "speed of light", 60 m a second, so that a ship at full speed, 45 m a second, shows a clear shift, and a bolt, 160 m a second, the full shift.
 
 - The grid and dust stand still, so their shift comes from your own motion: walls ahead turn bluer and walls behind redder.
-- Bolts are fast, so incoming fire looks clearly bluer.
+- Bolts are always at the full shift, so a tint would hide their colour, which shields block by. So a bolt's hue only turns, by 18 degrees at most, in OKLab: toward blue as it comes closer, toward red as it goes away. Its lightness and its strength stay. A bolt brighter than the screen can show is dimmed as a whole, not cut off by channel, which would turn it white.
 - The shift is a tint laid over each thing's own colour, and keeps its brightness. On ships, drones, and the bot it covers 70% of the colour at the full shift, so that each player stays recognisable. They also get brighter when they come closer and dimmer when they go away.
 - At rest, the grid is a faint rainbow once around the hoop, always in motion: its colours slide around the hoop, one full cycle every 10 seconds, and a slow wave of brightness runs along its lines. The blue and red shift lies over the rainbow, and the rainbow shows through.
 

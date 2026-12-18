@@ -21,7 +21,9 @@ uniform float ball_radius = 0.0;
 uniform vec3 velocity = vec3(0.0);
 uniform float bolt_speed = 0.0;
 // How much of each thing's colour the full shift covers. Some of the colour shows through.
-const float BOLT_SHIFT_TINT = 0.7;
+// A bolt's hue only turns, by up to this share of a full turn, so that it keeps the colour of its ship's energy:
+// shields block bolts by colour, so players must be able to read it.
+const float BOLT_HUE_TURN = 0.05;
 const float GRID_SHIFT_TINT = 0.75;
 // How fast the rainbow's colours slide around the hoop, in full colour cycles a second. It never stops.
 const float RAINBOW_DRIFT = 0.1;
@@ -37,6 +39,11 @@ const float WAVE_LENGTH = 120.0;
 const float NEAR_COCKPIT = 5.0;
 
 varying float brightness;
+varying float keep_hue;
+
+vec3 srgb_to_linear(vec3 c) {
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
 varying vec3 tint;
 varying float fade_near_camera;
 
@@ -61,7 +68,10 @@ void vertex() {
 		tint = noodle_shift_over(rainbow, shift, GRID_SHIFT_TINT);
 		tint *= 1.0 - WAVE_STRENGTH + WAVE_STRENGTH * sin(TIME * WAVE_SPEED - VERTEX.y * TAU / WAVE_LENGTH);
 	} else if (is_bolt) {
-		tint = noodle_shift_over(tint, shift, BOLT_SHIFT_TINT);
+		// A bolt's colour comes from its drawing as it shows on screen (sRGB). Light adds up in linear values, so
+		// it is turned to linear first. Otherwise the colour shows paler than the ship's energy colour.
+		tint = srgb_to_linear(tint);
+		tint = noodle_hue_turn(tint, -shift * BOLT_HUE_TURN);
 	} else {
 		tint = noodle_shift_over(tint, shift, 1.0);
 	}
@@ -71,6 +81,7 @@ void vertex() {
 		brightness *= noodle_distance_fade(VERTEX);
 	}
 	fade_near_camera = 0.0;
+	keep_hue = is_bolt ? 1.0 : 0.0;
 	if (is_bolt) {
 		brightness *= INSTANCE_CUSTOM.r;
 		fade_near_camera = INSTANCE_CUSTOM.g > NEAR_COCKPIT ? 1.0 : 0.0;
@@ -87,5 +98,11 @@ void fragment() {
 		// VERTEX here is the position seen from the camera.
 		near = smoothstep(1.0, NEAR_COCKPIT, length(VERTEX));
 	}
-	ALBEDO = colour * tint * strength * brightness * near;
+	vec3 light = colour * tint * strength * brightness * near;
+	if (keep_hue > 0.5) {
+		// A bright bolt is brighter than the screen can show. Each colour channel would stop at full, which turns
+		// the bolt toward white. Scaled down as a whole, it keeps its hue.
+		light /= max(1.0, max(light.r, max(light.g, light.b)));
+	}
+	ALBEDO = light;
 }
