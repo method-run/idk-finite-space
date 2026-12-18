@@ -77,6 +77,9 @@ var bots: Array[Ship] = []
 var paused := false
 ## The number of the last step. The first step is 1. A paused game does not step, so it does not count.
 var step_number := 0
+## True when the game plays online. Then each step rounds every ship's command to what a message carries, so that each
+## ship flies with the same command on every machine. See ShipCommand.round_for_message().
+var online := false
 
 var bolts := Bolts.new()
 var ribbons := Ribbons.new()
@@ -249,6 +252,8 @@ func step(delta: float) -> void:
 	_move_orbiters()
 	for ship in ships:
 		ship.command = ship.pilot.read(ship)
+		if online:
+			ship.command.round_for_message()
 	for body in bodies:
 		structures.push_out(body)
 		if body is Ship:

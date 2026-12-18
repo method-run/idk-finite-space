@@ -15,7 +15,12 @@ extends RefCounted
 ## so the machines in one Godot must play the same level.
 ##
 ## Each player's ship is in every machine's game, in the same order. On this machine, only its own player's pilot
-## flies its ship. The other ships have pilots that do nothing, until the machines send their commands.
+## flies its ship. The other ships have pilots that do nothing, until the machines use the commands that they send.
+##
+## After each step, each machine sends its player's command of that step, with the commands of the steps before it
+## again: REPEATS commands in all. So a lost message loses no command. A joiner sends to the host, and the host passes
+## the message on to the other joiners at once. Each machine keeps the commands that it gets, by player and step. See
+## KnownCommands.
 
 ## The time of one step of the game, in milliseconds.
 const STEP_MSEC := 1000.0 / 60.0
@@ -25,8 +30,13 @@ const ASK_AGAIN_MSEC := 100.0
 const ASK_TIME_MSEC := 100.0
 ## An answer that comes back after longer than this, in milliseconds, is too old to trust.
 const OLDEST_ANSWER_MSEC := 5000.0
+## How many commands of one player each message carries: the newest, and the ones before it again.
+const REPEATS := 8
+## A machine ignores commands of a step more than this many steps after its own now. The machines' clocks agree to a
+## step, so only a broken message is so far ahead.
+const AHEAD_STEPS := 30
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 2
+const VERSION := 3
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, then the joiner's time.
@@ -34,12 +44,17 @@ const VERSION := 2
 ##   hello, and the host's time.
 ## - WHAT_TIME: the joiner's time.
 ## - TIME: the joiner's time from its question, then the host's time.
+## - COMMANDS: a player number, the newest step number as 4 bytes, how many commands follow, and then the commands,
+##   from the newest step back. Each command is ShipCommand.PACKED_SIZE bytes. This kind is the only one whose size
+##   changes.
 ## Each time is in milliseconds, as a 64-bit float.
-enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4 }
+enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5 }
 const HELLO_SIZE := 10
 const WELCOME_SIZE := 20
 const WHAT_TIME_SIZE := 9
 const TIME_SIZE := 17
+## The size of a COMMANDS message before its commands.
+const COMMANDS_HEAD := 7
 
 ## This machine's game. Null on a joiner until the host welcomes it.
 var game: Game
@@ -60,6 +75,9 @@ var step_now := 0
 ## How many steps this machine's game has made. A joiner's game starts at the host's step, so it makes only the steps
 ## since it joined.
 var steps_made := 0
+## The commands that this machine knows of each player's ship, by player number. Its own player's stay empty: its
+## ship keeps them. See Ship.history.
+var commands: Array[KnownCommands] = []
 
 var _parent: Node
 var _pilot: Pilot
@@ -67,6 +85,8 @@ var _asked_msec := -INF
 var _asked_time_msec := -INF
 ## On the host: the player number of each machine that joined, by its machine number.
 var _player_of_machine := {}
+## A command to read each command of a message into, before the machine keeps them.
+var _unpacked := ShipCommand.new()
 
 
 func _init(parent: Node, link: Connection, pilot: Pilot) -> void:
@@ -112,6 +132,7 @@ func tick(now_msec: float) -> void:
 		game.step(STEP_MSEC / 1000.0)
 		step_now += 1
 		steps_made += 1
+		_send_commands()
 
 
 ## The host's time at this machine's time now_msec, in milliseconds. The host's clock starts at 0 when the host's
@@ -161,6 +182,57 @@ func _read_messages(now_msec: float) -> void:
 				_on_what_time(message.from, bytes, now_msec)
 			Kind.TIME:
 				_on_time(message.from, bytes, now_msec)
+			Kind.COMMANDS:
+				_on_commands(message.from, bytes)
+
+
+## Sends this machine's player's command of the newest step, with the commands of the steps before it again. A joiner
+## sends to the host. The host sends to every joiner.
+func _send_commands() -> void:
+	var history := ship.history
+	var count := 0
+	while count < REPEATS and history.command_at(history.newest - count) != null:
+		count += 1
+	if count == 0:
+		return
+	var message := PackedByteArray([Kind.COMMANDS, player_number])
+	message.resize(COMMANDS_HEAD + count * ShipCommand.PACKED_SIZE)
+	message.encode_u32(2, history.newest)
+	message[6] = count
+	for i in count:
+		history.command_at(history.newest - i).pack_into(message, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE)
+	if not is_host():
+		connection.send(Connection.HOST, message)
+		return
+	for machine in _player_of_machine:
+		connection.send(machine, message)
+
+
+## A machine sends its player's commands. This machine keeps them. The host also passes them on to every other joiner
+## at once. A machine ignores a message that is broken, that does not come from that player's machine, or that has
+## steps far after its own now. A joiner also ignores players who joined after it, for now.
+func _on_commands(from: int, bytes: PackedByteArray) -> void:
+	if not is_playing() or bytes.size() < COMMANDS_HEAD:
+		return
+	var player := int(bytes[1])
+	var newest := int(bytes.decode_u32(2))
+	var count := int(bytes[6])
+	if count < 1 or count > REPEATS or bytes.size() != COMMANDS_HEAD + count * ShipCommand.PACKED_SIZE:
+		return
+	if player == player_number or player >= commands.size() or newest < count - 1 or newest > step_now + AHEAD_STEPS:
+		return
+	if (is_host() and _player_of_machine.get(from, -1) != player) or (not is_host() and from != Connection.HOST):
+		return
+	for i in count:
+		if not _unpacked.unpack_from(bytes, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE):
+			return
+	for i in count:
+		_unpacked.unpack_from(bytes, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE)
+		commands[player].put(newest - i, _unpacked)
+	if is_host():
+		for machine in _player_of_machine:
+			if machine != from:
+				connection.send(machine, bytes)
 
 
 ## On the host: a joiner asks to join. The host adds a player for it, and welcomes it. A joiner that asks again, after a
@@ -176,6 +248,7 @@ func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 			return
 		_player_of_machine[from] = game.players.size()
 		game.add_player(_seat(game.players.size()), Pilot.new())
+		commands.append(KnownCommands.new())
 	var welcome := PackedByteArray([Kind.WELCOME, Levels.current, _player_of_machine[from], game.players.size()])
 	welcome.resize(WELCOME_SIZE)
 	welcome.encode_double(4, asked_at)
@@ -239,12 +312,14 @@ func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 func _start(level: int, count: int, number: int, now_msec: float) -> void:
 	Levels.current = level
 	game = Game.new()
+	game.online = true
 	_parent.add_child(game)
 	game.set_up_level()
 	for each in count:
 		var added := game.add_player(_seat(each), _pilot if each == number else Pilot.new())
 		if each == number:
 			ship = added
+		commands.append(KnownCommands.new())
 	player_number = number
 	started_msec = now_msec
 	step_now = 0

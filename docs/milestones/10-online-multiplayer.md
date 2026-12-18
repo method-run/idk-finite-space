@@ -25,7 +25,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Add a lag tool for tests: it delays, shakes, and drops the messages between machines
 - [x] Run a host and a joiner in one Godot, without a window, with the lag tool between them
 - [x] Give every machine the host's clock, so that every machine shows the same step at the same moment
-- [ ] Send each player's commands to every machine, with the last few commands again in each message
+- [x] Send each player's commands to every machine, with the last few commands again in each message
 - [ ] Run the host's game a few steps behind now, and send a picture of each step
 - [ ] Draw every ship at now on every machine, from the newest picture and the commands, and blend the corrections
 - [ ] Add the thrust delay
@@ -290,7 +290,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A machine ignores a message that is broken, that comes from a game of another version, or that does not make sense, such as a welcome from a machine that is not the host.
 - Each machine's game has its own ships, and its own physics space for the structures. The level builds its rocks from a fixed seed, so every machine builds the same rocks.
 - The level, the size of space, and the hole's pull are the same for the whole Godot. So the machines in one Godot must play the same level. This is true in every test, and on real machines each Godot has its own.
-- Until the machines send their commands, each machine flies only its own player's ship. The other ships stay where they started.
+- Until the machines use the commands that they get, each machine flies only its own player's ship. The other ships stay where they started.
 - A test runs a host and up to 4 joiners in one Godot, with a lag tool on each joiner, and moves the clock itself. At 150 ms of lag, a joiner joins after 150 ms, give or take the shake and one step of the host's game. With half the messages lost, it still joins.
 
 ### The host's clock
@@ -306,6 +306,19 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A machine must read its messages each frame. A machine that read them only at each step held each question and each answer for up to a step, and its clock was up to 8 ms wrong.
 - A test runs a host and two joiners for 8 s at 0, 50, 100, and 150 ms of lag, with 10 ms of shake and 1 lost message in 100. The joiners' own clocks start at other times, and run 0.1 % fast or slow. Every machine shows the same step, give or take one, and each joiner's clock is within 6.4 ms of the host's: under half a step.
 - That 6.4 ms comes from the lag tool's shake, which also makes some messages quicker. On the internet a delay only adds, so the clock does better there.
+
+### Sending commands
+
+- After each step, a machine sends its player's command of that step, and the commands of the 7 steps before it again. So up to 7 messages in a row can be lost, and no command is lost.
+- A message of 8 commands is 71 bytes: 8 bytes for each command, and 7 for the player and the step. So each player sends about 4.3 KB a second.
+- A joiner sends to the host. The host keeps the commands, and passes the same message on to the other joiners at once.
+- Each machine keeps the commands that it gets, by player and step, for about a second. A command can come late, twice, or after a newer one, and each one goes to its own step.
+- A message carries each axis of the thrust and the turn, and the colour, as a whole number from -127 to 127. So online, each step rounds every ship's command to those steps before the ship uses it. Then a ship flies with exactly the same command on every machine. The rounding is less than 0.4 % of a full stick.
+- A machine keeps a player's commands only from that player's machine, through the host. It ignores a message that is broken, that has a step far after its own now, or that has its own player's commands.
+- A joiner knows only the players who were there when it joined. It ignores the commands of the players who join after it, until the game handles players who join during play.
+- A test flies a host and two joiners for 4 s, each with a pilot that changes every part of its command each step. At 0, 50, 100, and 150 ms of lag, with 10 ms of shake and 10 lost messages in 100, every machine gets every command of every player, exactly as that player's ship flew it.
+- In that test, the host always has every joiner's command from 5, 6, or 7 steps before now, at 50, 100, or 150 ms of lag. That is half the lag and the shake, rounded up to steps, and 2 steps more. At 50 and 100 ms, that is a step more than the host's game above runs behind now, because the test loses 10 messages in 100. The next task sets how far behind the host's game runs.
+- A joiner gets another joiner's commands later, up to 13 steps at 150 ms, because they pass through the host.
 
 ### The prototype
 
@@ -344,7 +357,7 @@ The circling test also saves a picture of each machine's view, with Godot's own 
 
 ### Cost
 
-- **Traffic:** the host sends 60 pictures a second. A picture of 4 ships is about 300 bytes. With the other players' commands, each joiner gets about 25 KB a second.
+- **Traffic:** the host sends 60 pictures a second. A picture of 4 ships is about 300 bytes. With the other players' commands, each joiner gets about 31 KB a second.
 - A host with 3 joiners sends about 0.6 Mbit a second, and a joiner sends about 4 KB a second. A home connection can do this.
 - **Work for ships:** one step of one ship takes 13.5 µs on an Apple M1. To draw 4 ships at now, over 12 steps, takes 0.33 ms a frame.
 - No machine steps bolts, ribbons, or drones again. So the work stays small in GDScript.
