@@ -23,9 +23,9 @@ extends SceneTree
 ## 24 is like 20, with each player's picture mirrored, as after a pass through the wormhole.
 ## 25 is like 20, with player 2 watching player 1 fall in, from the side. Use 2 players.
 ## 27 holds the first player 25 m from the nearest structure's surface, facing it. Use level 4, Asteroids.
-## 28 holds the first player 90 m from the station that orbits the hole, facing it. 29 looks into the big rock's
-## first tunnel from 90 m.
-## Use level 3, Black hole.
+## 28 looks into a tunnel of the first big rock that orbits the hole, from 60 m. 29 does the same for the second big
+## rock. The seventh argument is the tunnel: 0 or 1. 2 looks at the whole rock from 90 m instead, and 3 from its
+## other side. Use level 3, Black hole.
 ## 26 has the first player follow the bot from the side, 30 m off its way to the hole, looking at it. Run it with
 ## "divers", so that the bot dives into the hole again and again. With --write-movie, it makes a video.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
@@ -342,10 +342,12 @@ func _face_a_mover(number: int) -> void:
 		return
 	var first: Ship = _world.game.players[0]
 	var mover := movers[number]
-	var way := (mover.basis * Vector3(0.25, 0.3, 1.0)).normalized()
-	if number == 1:
-		# Look into the big rock's first tunnel, from in front of its mouth.
-		way = (mover.basis * BigRock.TUNNELS[0][0]).normalized()
-	first.position = mover.position + way * (60.0 if number == 1 else 90.0)
+	var tunnel := int(OS.get_cmdline_user_args()[6]) if OS.get_cmdline_user_args().size() > 6 else 0
+	var way := (mover.basis * Vector3(0.25, 0.3, 1.0)).normalized() * (1.0 if tunnel != 3 else -1.0)
+	if tunnel < 2:
+		# Look into the tunnel, from in front of its mouth.
+		var kind: Dictionary = Game.ORBITERS[number]
+		way = (mover.basis * kind.tunnels[tunnel][0]).normalized()
+	first.position = mover.position + way * (60.0 if tunnel < 2 else 90.0)
 	first.basis = Basis.looking_at(-way, Vector3.UP)
 	first.velocity = Vector3.ZERO

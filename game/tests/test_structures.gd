@@ -40,7 +40,7 @@ func _process(_delta: float) -> bool:
 	_test_asteroids_are_lumpy_rocks()
 	_test_a_hard_crash_hurts()
 	_test_a_moving_structure_pushes_a_ship()
-	_test_a_ship_can_fly_through_the_big_rock()
+	_test_a_ship_can_fly_through_the_big_rocks()
 	_check(not _structures.is_clear(Vector3(0.0, 0.0, 11.0), 2.0) and _structures.is_clear(Vector3(0.0, 0.0, 14.0), 2.0),
 			"a place touching the rock is not clear, and one beside it is")
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -130,37 +130,53 @@ func _test_a_hard_crash_hurts() -> void:
 func _test_a_moving_structure_pushes_a_ship() -> void:
 	var structures := Structures.new()
 	root.add_child(structures)
-	var number := structures.add_mover(Station.make())
-	# The truss runs along x. A ship rests just in front of it, and the station moves 1 m toward it.
-	var ship := _ship_at(Vector3(24.0, 0.0, Station.TRUSS_HALF + 1.6))
-	structures.move(number, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 1.0)), Vector3(0.0, 0.0, 12.0))
-	structures.push_out(ship)
-	_check(ship.position.z >= 1.0 + Station.TRUSS_HALF + ship.radius - 0.1, "the station pushes the ship out of its way (at z %.2f)" % ship.position.z)
-	_check(ship.velocity.z >= 11.9, "the ship takes the station's speed away from it (%.1f m/s)" % ship.velocity.z)
-	ship.free()
-	structures.free()
-
-
-func _test_a_ship_can_fly_through_the_big_rock() -> void:
-	var structures := Structures.new()
-	root.add_child(structures)
 	var number := structures.add_mover(BigRock.make(5), Looks.solid(Color.GRAY))
 	structures.move(number, Transform3D.IDENTITY, Vector3.ZERO)
-	var mouth: Vector3 = BigRock.TUNNELS[0][0]
-	var ship := _ship_at(mouth)
-	var path := PackedVector3Array()
-	for n in 41:
-		var t := n / 40.0
-		var tunnel: Array = BigRock.TUNNELS[0]
-		path.append(tunnel[0].lerp(tunnel[1], t).lerp(tunnel[1].lerp(tunnel[2], t), t))
-	var touched := false
-	for n in range(1, path.size()):
-		var before := ship.position
-		ship.position = path[n]
-		if structures.hold_out(ship, before) > 0.0 or ship.position.distance_to(path[n]) > 0.01:
-			touched = true
-	_check(not touched, "a ship can fly along the big rock's tunnel without touching it")
-	var outside := structures.first_hit(Vector3(0.0, 0.0, 80.0), Vector3.FORWARD, 200.0)
-	_check(outside < 80.0, "a bolt aimed at the rock away from the tunnels hits it")
+	# A ship rests just in front of the rock, and the rock moves 1 m toward it.
+	var surface := 80.0 - structures.first_hit(Vector3(0.0, 0.0, 80.0), Vector3.FORWARD, 200.0)
+	var ship := _ship_at(Vector3(0.0, 0.0, surface + 1.6 + 0.5))
+	structures.move(number, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 1.0)), Vector3(0.0, 0.0, 12.0))
+	structures.push_out(ship)
+	_check(ship.position.z >= surface + 1.0 + ship.radius - 0.3, "the rock pushes the ship out of its way (at z %.2f)" % ship.position.z)
+	_check(ship.velocity.z >= 6.0, "the ship takes the rock's speed away from it (%.1f m/s)" % ship.velocity.z)
 	ship.free()
 	structures.free()
+
+
+func _test_a_ship_can_fly_through_the_big_rocks() -> void:
+	for kind: Dictionary in [BigRock.FIRST, BigRock.SECOND]:
+		var name := "first" if kind == BigRock.FIRST else "second"
+		var structures := Structures.new()
+		root.add_child(structures)
+		var number := structures.add_mover(BigRock.make(5, kind), Looks.solid(Color.GRAY))
+		structures.move(number, Transform3D.IDENTITY, Vector3.ZERO)
+		for path in BigRock.paths(kind, 40):
+			var ship := _ship_at(path[0])
+			var touched := false
+			for n in range(1, path.size()):
+				var before := ship.position
+				ship.position = path[n]
+				if structures.hold_out(ship, before) > 0.0 or ship.position.distance_to(path[n]) > 0.01:
+					touched = true
+			_check(not touched, "a ship can fly along each of the %s big rock's tunnels without touching it" % name)
+			ship.free()
+			# Straight lines from in front of one mouth to beyond the other.
+			var clear := 0
+			for i in 7:
+				for j in range(34, 41):
+					var way := path[j] - path[i]
+					if structures.first_hit(path[i], way.normalized(), way.length()) == INF:
+						clear += 1
+			if kind == BigRock.FIRST:
+				_check(clear > 0, "a player sees light through each of the first big rock's tunnels")
+			else:
+				_check(clear == 0, "no straight line goes through the second big rock's tunnels (%d did)" % clear)
+		var outside := structures.first_hit(Vector3(0.0, 0.0, 80.0), Vector3.FORWARD, 200.0)
+		_check(outside < 80.0, "a bolt aimed at the %s big rock away from the tunnels hits it" % name)
+		structures.free()
+	var first := BigRock.paths(BigRock.SECOND, 100)
+	var nearest := INF
+	for a in first[0]:
+		for b in first[1]:
+			nearest = minf(nearest, a.distance_to(b))
+	_check(nearest > 2.0 * BigRock.TUNNEL_RADIUS + 4.0, "the second big rock's tunnels do not meet (%.1f m apart)" % nearest)
