@@ -231,6 +231,14 @@ func seat_of(ship: Ship) -> Seat:
 	return ship.get_meta(&"seat")
 
 
+## Starts the count of steps at number, as when a joiner's game starts in a game that has run that long. The game's
+## clock, and the big rocks that orbit the hole with it, start there too.
+func start_at(number: int, delta: float) -> void:
+	step_number = number
+	_clock = number * delta
+	_move_orbiters()
+
+
 ## Moves the game on by delta seconds: ships, drones, bolts, and ribbons. While the game is paused, nothing moves.
 ## Each step has a number, and each ship keeps its last quarter second of commands and states. See ShipHistory.
 func step(delta: float) -> void:
