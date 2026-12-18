@@ -56,6 +56,7 @@ func _ready() -> void:
 	game.ship_made.connect(_on_ship_made)
 	game.body_added.connect(_on_body_added)
 	game.mover_added.connect(func(picture: Node3D) -> void: _draw(picture))
+	game.interior_baked.connect(func() -> void: _draw(game.structures.drawing, 0.0, 1))
 	game.player_removed.connect(_on_player_removed)
 	game.bot_removed.connect(_on_bot_removed)
 	game.fired.connect(func(ship: Ship) -> void: Sounds.play_at("laser", ship.position, ship.velocity, views, ship))
@@ -88,7 +89,7 @@ func _ready() -> void:
 		_add_grid()
 	elif Space.ball_radius > 0.0:
 		_add_ball_wall()
-	else:
+	elif game.interior == null:
 		_add_markers()
 
 	# The benchmark can leave the hole's picture out, to compare. See Benchmark. Gravity stays.
@@ -625,12 +626,17 @@ func _add_light() -> void:
 	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	sky.ambient_light_color = Color(0.5, 0.55, 0.7)
 	sky.ambient_light_energy = 0.6
+	# Inside rock, the rooms' own coloured lights do most of the lighting.
+	var inside := game.interior != null
+	if inside:
+		sky.ambient_light_energy = 0.25
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = sky
 	add_child(world_environment)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(-0.9, 0.6, 0.0)
+	sun.light_energy = 0.3 if inside else 1.0
 	add_child(sun)
 
 
@@ -642,8 +648,10 @@ func _add_dust() -> void:
 	var specks := MultiMesh.new()
 	specks.transform_format = MultiMesh.TRANSFORM_3D
 	specks.mesh = speck
-	specks.instance_count = DUST_COUNT
-	for i in DUST_COUNT:
+	# Inside rock, the open space is small, so fewer specks fill it as thickly.
+	var count := DUST_COUNT / 8 if game.interior != null else DUST_COUNT
+	specks.instance_count = count
+	for i in count:
 		# In a ball level, dust fills the ball up to the black sphere, so that the bent light shows it.
 		# The dust takes the game's first random numbers, so that the drones after it keep their places.
 		var at := game.random_point(Game.OPEN_DUST_REACH, BlackHole.RADIUS * 1.5)

@@ -19,7 +19,10 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - [ ] Place structures safely across a noodle's looping edges, or keep them away from the edges
 - [x] Add asteroids, made by code
 - [ ] Build a kit of parts for temples and stations, in Godot's editor
-- [ ] Build one temple or station as a test level
+- [x] Build one temple or station as a test level: the Mine, rooms and tunnels inside rock, with wormholes
+- [ ] Play the Mine with 2 to 4 players, and change its layout until the fights are good
+- [ ] Let bolts go through the Mine's wormholes
+- [ ] Teach bots to find their way through tunnels and wormholes
 - [x] Add two big rocks with tunnels that orbit the black hole
 - [x] Choose how ships coast in the black hole level, so that a ship can keep pace with a big rock
 - [x] Measure the frame rate on the Steam Deck with 4 players
@@ -66,6 +69,42 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 
 - A kit of parts, such as halls, rings, pillars, and gates without doors, builds the temples and stations in Godot's editor.
 - The first one is a test level. It shows whether the kit, the collision, and the frame rate work.
+
+### The Mine
+
+The Mine is the first level inside rock: rooms and tunnels carved out of solid rock, with no noodle and no curved view. It is a rough cut, to try the idea in play.
+
+Layout, about 400 m across:
+
+- **The hall**, in the middle: a flat hall with a dome, lit gold. Four pillars and an altar give cover. The altar blocks the straight line between opposite tunnels, so nobody can shoot across the hall from a tunnel.
+- **The shaft**, north: tall and narrow, 220 m high, lit cyan.
+- **The gallery**, east: long, lit amber. Baffles stand across it, so a ship must weave through, and players can wait behind them.
+- **The cistern**, south: a round cave with rocks floating in it, lit green.
+- **The vault**, west: small and low, lit red.
+- A tunnel goes from the hall to each room. A ring of tunnels joins each room to the next, round the outside. So every room has at least three ways out, and there are no dead ends.
+
+Wormholes:
+
+- Two pairs of mouths link rooms on opposite sides. The amber pair links the vault and the gallery. The cyan pair links the top of the shaft and the bottom of the cistern.
+- A ship that flies into one mouth comes out of the other, on the far side, still going away from it. It keeps its speed, turned by the turn between the two mouths.
+- The two mouths of a pair glow in the same colour, so a player learns which mouths go together.
+- Each mouth is placed so that its way out faces into the open, but players in the room can see it. A wormhole is a fast way to flank, and the players at the other end can see it coming.
+- Bolts do not go through yet. Drones do not either: they hover round a home of their own.
+
+How it is built:
+
+- The level is a Godot scene of CSG shapes, `game/levels/mine.tscn`, so its rooms and tunnels can be moved in Godot's editor. Its first shape is the solid rock. Shapes that subtract carve rooms and tunnels. Shapes that add put rock back, as pillars, baffles, and floating rocks.
+- Markers in the scene give the starts (group "spawn"), the open places for drones and dust (group "open", with a "reach"), and the wormhole mouths (group "wormhole", with a "pair").
+- Each room has its own coloured light, so players know where they are. Faint lines, 8 m apart, cover the rock, so players can see how fast they move and which way is which.
+- The game bakes the shapes into one mesh, which is both the picture and the solid. Godot can bake only after the shapes are in the tree, so the rock comes on the second frame. The bake takes one frame of about 0.25 s on a Mac. It could be done ahead of time and saved, if it is too slow on the Steam Deck.
+- The rock is a skin of faces, not a solid hull. In a hollow, such as the top of the dome, every face leans in, and a ship that slides into it was pushed a little into the rock each step. So the game pushes ships back out of the faces each step.
+- Players start, and come back, at the four starts: one in each room but the hall.
+
+Questions for play tests:
+
+- Is 400 m the right size for 2 to 4 players? Fights may be too far apart, or too crowded.
+- Do the wormholes get used? Are their exits too dangerous, or too safe?
+- Can players find their way with the colours alone, or does the Mine need a map?
 
 ### Bots
 

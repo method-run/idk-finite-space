@@ -4,6 +4,7 @@ extends RefCounted
 ## x and z are the short axes, across the noodle. y is the long axis, along the noodle.
 ## A size of 0 means the axis is open and does not loop.
 ## A level with a ball radius is a ball with a wall: nothing can leave it, and nothing outside it is drawn.
+## A level with an "interior" is rooms and tunnels inside solid rock, from that scene. See Interior.
 
 const ALL := [
 	{"name": "Noodle", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10},
@@ -11,6 +12,7 @@ const ALL := [
 	{"name": "Fat noodle", "size": Vector3(160.0, 2400.0, 160.0), "drones": 16},
 	{"name": "Black hole", "size": Vector3.ZERO, "drones": 5, "black_hole": true, "ball_radius": 250.0, "orbiters": true},
 	{"name": "Asteroids", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "asteroids": 60, "hue_walls": false},
+	{"name": "Mine", "size": Vector3.ZERO, "drones": 6, "interior": "res://levels/mine.tscn"},
 ]
 
 static var current := 0
@@ -32,6 +34,11 @@ static func has_black_hole() -> bool:
 ## The radius of the level's ball, in metres, or 0 in a level that is not a ball.
 static func ball_radius() -> float:
 	return level().get("ball_radius", 0.0)
+
+
+## The scene of the level's rooms and tunnels, or "" in a level that is not inside rock.
+static func interior() -> String:
+	return level().get("interior", "")
 
 
 static func is_noodle() -> bool:
