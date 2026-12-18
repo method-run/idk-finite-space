@@ -21,6 +21,7 @@ func _init() -> void:
 	_test_beam_hits_a_copy_two_noodles_out()
 	_test_a_point_stays_in_the_ball()
 	_test_the_disk_burns()
+	_test_a_bolt_hits_the_same_with_only_the_nearest_copy()
 	Space.size = Vector3.ZERO
 	Space.ball_radius = 0.0
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -176,3 +177,66 @@ func _test_beam_hits_a_copy_two_noodles_out() -> void:
 	_check(hit.body == target and is_equal_approx(hit.distance, 70.0 - target.radius), "a beam that starts past a target hits its copy one noodle out")
 	shooter.free()
 	target.free()
+
+
+## A bolt checks only the nearest copy of each body. It must hit the same body, at the same distance, as when it
+## checks every copy. The lines aim at bodies, often across an edge, with a bolt's step and with longer lines.
+func _test_a_bolt_hits_the_same_with_only_the_nearest_copy() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 11
+	for space_size in [Vector3(40.0, 1000.0, 40.0), NOODLE, Vector3(160.0, 2400.0, 160.0), Vector3.ZERO]:
+		Space.size = space_size
+		var bodies: Array[Body] = []
+		for i in 6:
+			# Near the edges, where a line crosses to the opposite side.
+			var at := Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0)) * 40.0
+			for axis in 3:
+				if Space.loops(axis) and random.randf() < 0.7:
+					at[axis] = signf(at[axis]) * (space_size[axis] / 2.0 - random.randf_range(0.0, 6.0))
+			var drone := _drone_at(Space.wrap(at))
+			drone.radius = random.randf_range(1.0, 5.0)
+			bodies.append(drone)
+		var differ := 0
+		var hits := 0
+		var across := 0
+		for n in 20000:
+			var length := Ship.SHOT_SPEED * STEP
+			if n % 10 == 0:
+				length = random.randf_range(0.5, 300.0)
+			var direction := Vector3(random.randfn(), random.randfn(), random.randfn()).normalized()
+			var target: Body = bodies[random.randi_range(0, bodies.size() - 1)]
+			# Start just before the target, a little to one side, so that many lines hit it, some across an edge.
+			var side := direction.cross(Vector3(random.randfn(), random.randfn(), random.randfn())).normalized()
+			var origin := target.position - direction * random.randf_range(0.0, target.radius + length * 1.5) \
+				+ side * random.randf_range(0.0, target.radius * 1.2)
+			if n % 3 == 0:
+				origin = Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0)) * 60.0
+			origin = Space.wrap(origin)
+			var hit := Space.first_hit(origin, direction, length, bodies, null)
+			var every := _first_hit_on_every_copy(origin, direction, length, bodies)
+			if hit.body != every.body or not is_equal_approx(hit.distance, every.distance):
+				differ += 1
+			if hit.body != null:
+				hits += 1
+				if not (hit.body.position - origin).is_equal_approx(Space.offset(origin, hit.body.position)):
+					across += 1
+		_check(differ == 0, "in space of size %s, a bolt hits the same with only the nearest copy (%d of 20000 differ)" % [space_size, differ])
+		_check(hits > 5000, "in space of size %s, the lines hit often enough to test (%d hits)" % [space_size, hits])
+		if space_size != Vector3.ZERO:
+			_check(across > 500, "in space of size %s, many hits cross an edge (%d)" % [space_size, across])
+		for body in bodies:
+			body.free()
+
+
+## What Space.first_hit() did before it checked only the nearest copy: every copy of every body in reach.
+func _first_hit_on_every_copy(origin: Vector3, direction: Vector3, max_range: float, bodies: Array[Body]) -> Space.Hit:
+	var hit := Space.Hit.new()
+	hit.distance = max_range
+	for body in bodies:
+		var nearest := Space.offset(origin, body.position)
+		for step in Space.copy_steps(max_range):
+			var distance := Space._ball_distance(nearest + step, direction, body.radius)
+			if distance < hit.distance:
+				hit.body = body
+				hit.distance = distance
+	return hit

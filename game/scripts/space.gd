@@ -133,20 +133,46 @@ static func copy_steps(reach: float) -> Array[Vector3]:
 ## When the line hits nothing, body is null and distance is max_range.
 ## The line can cross edges, so it can hit a body on the opposite side of the noodle, or a copy further out.
 ## The line never hits ignore. Pass null to let it hit every body.
+## A bolt's step is short, so it checks only the nearest copy of each body. See _only_nearest().
 static func first_hit(origin: Vector3, direction: Vector3, max_range: float, bodies: Array[Body], ignore: Body) -> Hit:
 	var hit := Hit.new()
 	hit.distance = max_range
-	var steps := copy_steps(max_range)
+	var steps: Array[Vector3] = []
+	var shortest := shortest_loop()
 	for body in bodies:
 		if body == ignore or not body.alive:
 			continue
 		var nearest := offset(origin, body.position)
+		if _only_nearest(max_range, body.radius, shortest):
+			var distance := _ball_distance(nearest, direction, body.radius)
+			if distance < hit.distance:
+				hit.body = body
+				hit.distance = distance
+			continue
+		if steps.is_empty():
+			steps = copy_steps(max_range)
 		for step in steps:
 			var distance := _ball_distance(nearest + step, direction, body.radius)
 			if distance < hit.distance:
 				hit.body = body
 				hit.distance = distance
 	return hit
+
+
+## The size of the shortest axis that loops. INF when no axis loops.
+static func shortest_loop() -> float:
+	var shortest := INF
+	for axis in 3:
+		if loops(axis):
+			shortest = minf(shortest, size[axis])
+	return shortest
+
+
+## True when a line of this length can hit only the nearest copy of a ball of this radius. A copy that the line hits
+## is within length + radius of its start. Two copies of a ball are at least the shortest loop apart. So when twice
+## that reach is less than the shortest loop, only one copy is in reach, and it is the nearest.
+static func _only_nearest(length: float, radius: float, shortest: float) -> bool:
+	return 2.0 * (length + radius) < shortest
 
 
 ## How far along the line it meets a ball. INF when it misses.
