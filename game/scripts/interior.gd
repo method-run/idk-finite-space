@@ -80,8 +80,8 @@ func _ready() -> void:
 			(child as Light3D).layers = 0xFFFFF
 
 
-## Bakes the rock into structures: one mesh to draw, and the same faces as the solid. Adds the wormholes' mouths
-## to draw. Returns false while Godot has not yet worked the shapes out, which takes until they are in the tree.
+## Bakes the rock into structures: one mesh to draw, and the same faces as the solid. Each player's view draws the
+## wormholes' mouths itself: see PlayerView.see_mouths(). Returns false while Godot has not yet worked the shapes out, which takes until they are in the tree.
 func bake(structures: Structures) -> bool:
 	if _carving == null:
 		return true
@@ -92,8 +92,6 @@ func bake(structures: Structures) -> bool:
 	rock.set_shader_parameter("grid_spacing", GRID)
 	structures.add_faces(mesh, rock)
 	cave_faces = _without_outside(mesh.get_faces(), (_carving.get_child(0) as CSGBox3D).size / 2.0)
-	for mouth in mouths:
-		_add_mouth_picture(structures, mouth)
 	_carving.queue_free()
 	_carving = null
 	return true
@@ -119,19 +117,6 @@ static func _without_outside(faces: PackedVector3Array, half: Vector3) -> Packed
 		if not outside:
 			kept.append_array(faces.slice(i, i + 3))
 	return kept
-
-
-## A mouth is a glowing ball in its pair's colour, with a brighter ring round it.
-func _add_mouth_picture(structures: Structures, mouth: Mouth) -> void:
-	var colour: Color = PAIR_COLOURS.get(mouth.pair, Color.WHITE)
-	var ball := SphereMesh.new()
-	ball.radius = MOUTH_RADIUS
-	ball.height = MOUTH_RADIUS * 2.0
-	structures.add_picture(ball, Looks.glow(colour, 0.35), mouth.place)
-	var ring := TorusMesh.new()
-	ring.inner_radius = MOUTH_RADIUS + 0.4
-	ring.outer_radius = MOUTH_RADIUS + 1.4
-	structures.add_picture(ring, Looks.glow(colour, 1.0), mouth.place)
 
 
 ## Takes a body that goes into a mouth out of the other mouth. It comes out on the far side, as if it had gone

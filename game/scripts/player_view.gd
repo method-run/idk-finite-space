@@ -58,6 +58,12 @@ var _compositor := Compositor.new()
 var _hole: BlackHoleEffect
 var _wormhole_viewport: SubViewport
 var _wormhole_camera: Camera3D
+## In a level inside rock: this view's own ball for each wormhole mouth, and a small camera at the other mouth of
+## the nearest one. See see_mouths().
+var _mouths: Array[Interior.Mouth] = []
+var _mouth_balls: Array[MeshInstance3D] = []
+var _mouth_viewport: SubViewport
+var _mouth_camera: Camera3D
 
 
 func _init(for_viewer: int, for_ship: Ship) -> void:
@@ -117,6 +123,85 @@ func see_black_hole(effects: Array[CompositorEffect]) -> void:
 	_wormhole_viewport.add_child(_wormhole_camera)
 	_wormhole_camera.current = true
 	_viewport.add_child(_wormhole_viewport)
+
+
+## A mouth's picture of the other end starts to show from this far from the mouth, in metres, and shows fully
+## at MOUTH_SHOWS_FULLY. A ship passes through at Interior.MOUTH_RADIUS.
+const MOUTH_STARTS_TO_SHOW := 60.0
+const MOUTH_SHOWS_FULLY := 14.0
+const MOUTH_LOOK := preload("res://shaders/wormhole_mouth.gdshader")
+
+
+## Draws a ball for each wormhole mouth, for this view only. A ball is black, with a rim in its pair's colour. When
+## this player comes near a mouth, a camera at the other mouth looks the way the player would come out, and the ball
+## shows that picture. Only the nearest mouth's camera draws, and only when the player is near, to save its cost.
+func see_mouths(mouths: Array[Interior.Mouth]) -> void:
+	_mouths = mouths
+	# The balls are on their own layer, so that the camera at the other mouth does not draw them: a ball would
+	# then show the picture that it is part of.
+	_cockpit_camera.cull_mask |= Images.mouth_layer_of(viewer)
+	_outside_camera.cull_mask |= Images.mouth_layer_of(viewer)
+	_mouth_viewport = SubViewport.new()
+	_mouth_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_mouth_camera = Camera3D.new()
+	_mouth_camera.far = 4000.0
+	# The camera is at the centre of the other mouth, so it starts past that mouth's own ball.
+	_mouth_camera.near = Interior.MOUTH_RADIUS
+	_mouth_camera.cull_mask = Images.layer_of(viewer)
+	_mouth_viewport.add_child(_mouth_camera)
+	_mouth_camera.current = true
+	_viewport.add_child(_mouth_viewport)
+	for mouth in mouths:
+		var ball := SphereMesh.new()
+		ball.radius = Interior.MOUTH_RADIUS
+		ball.height = Interior.MOUTH_RADIUS * 2.0
+		ball.radial_segments = 48
+		ball.rings = 24
+		var look := ShaderMaterial.new()
+		look.shader = MOUTH_LOOK
+		look.set_shader_parameter("rim_colour", Interior.PAIR_COLOURS.get(mouth.pair, Color.WHITE))
+		look.set_shader_parameter("destination", _mouth_viewport.get_texture())
+		var picture := MeshInstance3D.new()
+		picture.mesh = ball
+		picture.material_override = look
+		picture.layers = Images.mouth_layer_of(viewer)
+		picture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		picture.transform = mouth.place
+		_viewport.add_child(picture)
+		_mouth_balls.append(picture)
+
+
+## How much of the picture of the other end a mouth shows to a camera this far from it: 0 to 1.
+static func mouth_shows(distance: float) -> float:
+	return smoothstep(MOUTH_STARTS_TO_SHOW, MOUTH_SHOWS_FULLY, distance)
+
+
+## Puts the camera at the other mouth of the nearest mouth, turned as a ship that goes through is turned, and sets
+## how much each ball shows.
+func _place_mouth_camera() -> void:
+	if _mouths.is_empty():
+		return
+	var eye := camera().global_transform
+	var nearest := -1
+	var nearest_distance := INF
+	for i in _mouths.size():
+		var distance := eye.origin.distance_to(_mouths[i].place.origin)
+		if _mouths[i].other >= 0 and distance < nearest_distance:
+			nearest = i
+			nearest_distance = distance
+	var shows := mouth_shows(nearest_distance) if nearest >= 0 else 0.0
+	for i in _mouth_balls.size():
+		(_mouth_balls[i].material_override as ShaderMaterial).set_shader_parameter("shows", shows if i == nearest else 0.0)
+	_mouth_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if shows > 0.0 else SubViewport.UPDATE_DISABLED
+	if shows <= 0.0:
+		return
+	# The picture is drawn at half the view's size, which is enough for a ball that the lens bends.
+	_mouth_viewport.size = Vector2i(maxi(_viewport.size.x / 2, 1), maxi(_viewport.size.y / 2, 1))
+	var into: Interior.Mouth = _mouths[nearest]
+	var out: Interior.Mouth = _mouths[into.other]
+	var turn := out.place.basis * into.place.basis.inverse()
+	_mouth_camera.global_transform = Transform3D((turn * eye.basis).orthonormalized(), out.place.origin)
+	_mouth_camera.fov = camera().fov
 
 
 ## The camera that draws this view now.
@@ -203,6 +288,7 @@ func update(delta: float) -> void:
 	_mirror.enabled = ship.mirrored
 	hud.mirrored = ship.mirrored
 	_place_wormhole_camera()
+	_place_mouth_camera()
 	if _outside_camera.current:
 		_place_outside_camera()
 

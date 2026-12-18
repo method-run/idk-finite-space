@@ -345,6 +345,9 @@ const MINE_LOOKS := [
 	[Vector3(0.0, 60.0, -168.0), Vector3(0.0, 112.0, -180.0)],
 	[Vector3(180.0, 20.0, 70.0), Vector3(180.0, 10.0, -60.0)],
 	[Vector3(12.0, -20.0, 150.0), Vector3(0.0, -64.0, 185.0)],
+	# Near the mouths, which show the other end: the vault's amber mouth from 13 m, and the cistern's cyan one from 22 m.
+	[Vector3(-179.0, -35.0, 2.0), Vector3(-192.0, -35.0, 0.0)],
+	[Vector3(0.0, -48.0, 170.0), Vector3(0.0, -64.0, 185.0)],
 ]
 
 
