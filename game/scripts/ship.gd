@@ -55,7 +55,8 @@ const SPUTTER_FADE := 0.3
 var exhausted := false
 ## How bright the afterburner's flame is, from 0 to 1. It follows boosting, with a short fade.
 var flame := 0.0
-var _since_boost := 0.0
+## Seconds since the afterburner last burned. The power refills after power_refill_delay.
+var since_boost := 0.0
 var _flame_material: ShaderMaterial
 var _sputter_material: ShaderMaterial
 
@@ -120,7 +121,7 @@ var velocity := Vector3.ZERO
 ## against it does. So a ship that coasts keeps falling.
 var fall := Vector3.ZERO
 ## The velocity that the ship slows to while it coasts, and that its thrust adds to. Zero, except in the black hole
-## level near a big rock. The game sets it each step. See Game._set_frame().
+## level near a big rock. The game sets it each step. See Game.set_frame().
 var frame := Vector3.ZERO
 ## How much the frame takes away the hole's pull, from 0 to 1: a ship that moves with a rock, or with an orbit, falls
 ## with it, so it feels no pull of its own.
@@ -139,6 +140,8 @@ var _shown_fall := 0.0
 var body_parts: Array[MeshInstance3D] = []
 ## The ship's radius before it shrinks in a fall.
 var _full_radius := 2.0
+## The ship steps through this state, so that a saved state steps the same way. See ShipState.
+var _flight := ShipState.new()
 ## How big a ship is at the black sphere. The shaders have the same: FALL_SMALLEST.
 const STRETCH_SMALLEST := 0.25
 ## How fast the ship turns around its own x, y, and z axes.
@@ -166,100 +169,37 @@ func forward() -> Vector3:
 
 
 func _move(delta: float) -> void:
-	_burn(delta)
-	_flow_shield(delta)
-	if command.hue != 0.0:
-		set_hue(hue + command.hue * delta / Energy.SWEEP_TIME)
-	threat = move_toward(threat, 0.0, delta / THREAT_MEMORY)
-	sputter = move_toward(sputter, 0.0, delta / SPUTTER_FADE)
-	if _sputter_material != null:
-		_sputter_material.set_shader_parameter("strength", sputter * randf_range(0.35, 0.6))
-	if inertia:
-		_move_with_inertia(delta)
-	else:
-		fall += Space.pull(position) * delta * (1.0 - frame_hold)
-		# The frame falls with the ship, so it takes the ship's own fall away as the ship comes to rest in it.
-		fall = fall.move_toward(Vector3.ZERO, coast_slowing * frame_hold * delta)
-		if boosting:
-			var wanted_boost := frame + basis * Vector3(command.thrust.x * max_speed, command.thrust.y * max_speed, -max_speed * boost_speed)
-			velocity = velocity.move_toward(wanted_boost, _thrust_against_fall(wanted_boost, boost_acceleration * delta))
-		elif command.thrust.length() < 0.01:
-			velocity = velocity.move_toward(frame, coast_slowing * delta)
-		else:
-			var wanted_velocity: Vector3 = frame + basis * (command.thrust * max_speed)
-			velocity = velocity.move_toward(wanted_velocity, _thrust_against_fall(wanted_velocity, acceleration * delta))
-	position += (velocity + fall) * delta
-
-	var spin := frame_spin.length() * delta
-	if spin > 0.0:
-		var frame_turn := Basis(frame_spin.normalized(), spin)
-		basis = frame_turn * basis
-		velocity = frame + frame_turn * (velocity - frame)
-	turn_rate = turn_rate.move_toward(command.turn * max_turn_rate, turn_acceleration * delta)
-	var turned: Basis = basis \
-		* Basis(Vector3.RIGHT, turn_rate.x * delta) \
-		* Basis(Vector3.UP, turn_rate.y * delta) \
-		* Basis(Vector3.BACK, turn_rate.z * delta)
-	basis = turned.orthonormalized()
-
-
-## With real inertia, the ship keeps all its speed, and the hole's pull adds to it. Thrust adds speed in its own
-## direction, but only up to top speed in that direction: the afterburner's top speed while it burns.
-func _move_with_inertia(delta: float) -> void:
-	velocity += fall + Space.pull(position) * delta
-	fall = Vector3.ZERO
-	var wanted: Vector3 = basis * (command.thrust * max_speed)
-	var push := acceleration
-	if boosting:
-		wanted = basis * Vector3(command.thrust.x * max_speed, command.thrust.y * max_speed, -max_speed * boost_speed)
-		push = boost_acceleration
-	if wanted.length() < 0.01:
-		return
-	var way := wanted.normalized()
-	var room := wanted.length() - velocity.dot(way)
-	velocity += way * clampf(room, 0.0, push * delta)
-
-
-## Thrust toward wanted first takes away the part of the fall that goes against it. Returns the change in speed
-## that is left for the ship's own velocity.
-func _thrust_against_fall(wanted: Vector3, change: float) -> float:
-	if fall == Vector3.ZERO or wanted.length() < 0.01:
-		return change
-	var way := wanted.normalized()
-	var against := -fall.dot(way)
-	if against <= 0.0:
-		return change
-	var used := minf(against, change)
-	fall += way * used
-	return change - used
-
-
-## Burns or refills the afterburner's power, and lights the flame.
-func _burn(delta: float) -> void:
 	var was_boosting := boosting
-	if exhausted and power >= power_after_empty:
-		exhausted = false
-	var wanted := command.boost and alive and not exhausted and power > 0.0
-	# The burn starts once the shield is all the way back, and goes on as long as the pilot wants it.
-	boosting = wanted and (was_boosting or _shield_at_back())
-	spooling = wanted and not boosting
-	rumble = 1.0 if spooling else move_toward(rumble, 0.0, delta * 8.0)
-	_material.set_shader_parameter("rumble", rumble)
-	if boosting:
-		power = maxf(power - delta / power_burn_time, 0.0)
-		_since_boost = 0.0
-		if power <= 0.0:
-			exhausted = true
-	else:
-		_since_boost += delta
-		if _since_boost >= power_refill_delay:
-			power = minf(power + delta / power_refill_time, 1.0)
+	_flight.take(self)
+	_flight.move(command, self, delta)
+	_flight.put(self)
 	if boosting and not was_boosting:
 		afterburner_lit.emit()
+	# What follows is only for the picture: the flame, the rumble, the sputter, and the bands on the shield.
+	rumble = 1.0 if spooling else move_toward(rumble, 0.0, delta * 8.0)
+	_material.set_shader_parameter("rumble", rumble)
 	flame = move_toward(flame, 1.0 if boosting else 0.0, delta * 6.0)
 	if _flame_material != null:
 		_flame_material.set_shader_parameter("strength", flame * randf_range(1.2, 1.8))
 		_flame_material.set_shader_parameter("velocity", velocity)
+	threat = move_toward(threat, 0.0, delta / THREAT_MEMORY)
+	sputter = move_toward(sputter, 0.0, delta / SPUTTER_FADE)
+	if _sputter_material != null:
+		_sputter_material.set_shader_parameter("strength", sputter * randf_range(0.35, 0.6))
+	_flow_bands(delta)
+
+
+## The ship's radius before it shrinks in a fall.
+func full_radius() -> float:
+	return _full_radius
+
+
+## The radius of a ship's ball at a place: it shrinks with the ship's picture near the black hole. The cone's tip is
+## only a picture, and cannot be hit.
+static func radius_at(full: float, place: Vector3) -> float:
+	if Space.hole_strength <= 0.0:
+		return full
+	return full * lerpf(1.0, STRETCH_SMALLEST, BlackHole.stretch_at(place.length()))
 
 
 ## Notes that energy of a hue struck the ship.
@@ -300,11 +240,6 @@ func update_shield() -> void:
 	_draw_shield()
 
 
-## True when the shield is all the way at the back.
-func _shield_at_back() -> bool:
-	return shield_back >= PI - 0.001 and shield_front >= PI - shield_angle() - 0.001
-
-
 ## The shield's reach now, from the nose or the tail, in radians.
 func shield_angle() -> float:
 	return SHIELD_ANGLE * shield
@@ -320,19 +255,9 @@ func shield_blocks(from_direction: Vector3) -> bool:
 	return from_nose >= shield_front and from_nose <= shield_back
 
 
-## Moves the shield's edges toward where they belong. The edge that leads moves faster than the one that follows.
-## The bands flow toward the tail while the afterburner burns, toward the nose while the ship fires, and slowly
-## at rest.
-func _flow_shield(delta: float) -> void:
-	var reach := shield_angle()
-	var back := boosting or spooling
-	var wanted_front := PI - reach if back else 0.0
-	var wanted_back := PI if back else reach
-	var aft := wanted_back > shield_back or wanted_front > shield_front
-	var lead := SHIELD_AFT_LEAD_SPEED if back else SHIELD_LEAD_SPEED
-	var follow := SHIELD_AFT_FOLLOW_SPEED if back else SHIELD_FOLLOW_SPEED
-	shield_back = move_toward(shield_back, wanted_back, (lead if aft else follow) * delta)
-	shield_front = move_toward(shield_front, wanted_front, (follow if aft else lead) * delta)
+## The bands of light flow toward the tail while the afterburner burns, toward the nose while the ship fires, and
+## slowly at rest. ShipState moves the shield's edges.
+func _flow_bands(delta: float) -> void:
 	var flow := 0.15
 	if boosting or spooling:
 		flow = 1.0

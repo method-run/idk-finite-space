@@ -242,12 +242,12 @@ func step(delta: float) -> void:
 	for body in bodies:
 		structures.push_out(body)
 		if body is Ship:
-			_set_frame(body)
+			set_frame(body, structures)
 		var before := body.position
 		body.step(delta)
 		body.position = Space.wrap(body.position)
 		_crash(body, structures.hold_out(body, before))
-		_hold_in_ball(body)
+		hold_in_ball(body)
 		_pass_through_hole(body)
 		_burn_in_disk(body, delta)
 		body.motion = Space.offset(before, body.position) / delta if body.alive else Vector3.ZERO
@@ -355,14 +355,14 @@ func _remove_bot() -> void:
 
 
 ## Nothing can leave a ball level. A body that reaches the wall stops there, and a ship loses the speed that takes it
-## outward, so it slides along the wall.
-func _hold_in_ball(body: Body) -> void:
+## outward, so it slides along the wall. body is a Body, or a ShipState that a machine steps by itself.
+static func hold_in_ball(body: Object) -> void:
 	if not Space.outside_ball(body.position, body.radius):
 		return
-	var outward := body.position.normalized()
+	var outward: Vector3 = body.position.normalized()
 	body.position = Space.into_ball(body.position, body.radius)
-	if body is Ship:
-		var ship := body as Ship
+	if body is Ship or body is ShipState:
+		var ship = body
 		ship.velocity -= outward * maxf(ship.velocity.dot(outward), 0.0)
 		ship.fall -= outward * maxf(ship.fall.dot(outward), 0.0)
 	elif body is Drone:
@@ -413,7 +413,8 @@ const CARRY_FAR := 110.0
 ## Sets how a ship coasts. In the black hole level, a ship near a big rock rides along with it, so that the player
 ## can hold still beside it: see CARRY_NEAR. Elsewhere, and far from the rocks, a ship that coasts slows to a stop.
 ## With Setup.real_inertia, a ship in the black hole level keeps its speed instead.
-func _set_frame(ship: Ship) -> void:
+## The ship is a Ship or a ShipState, so that a machine that steps a ship again sets its frame the same way.
+static func set_frame(ship: Object, structures: Structures) -> void:
 	ship.frame = Vector3.ZERO
 	ship.frame_hold = 0.0
 	ship.frame_spin = Vector3.ZERO
@@ -433,7 +434,7 @@ func _set_frame(ship: Ship) -> void:
 
 ## The spin of an orbit this far from the hole, in the big rocks' plane: its axis, as long as its turn rate in radians
 ## a second.
-func _orbit_spin(distance: float) -> Vector3:
+static func _orbit_spin(distance: float) -> Vector3:
 	var turn_rate := sqrt(Space.hole_strength / pow(maxf(distance, 1.0), 3.0))
 	return Basis(Vector3.RIGHT, ORBIT_TILT) * Vector3.DOWN * turn_rate
 

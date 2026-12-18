@@ -14,9 +14,10 @@ const EXIT_INSIDE := 15.0
 const EXIT_FASTEST := 90.0
 
 
-static func pass_through(ship: Ship) -> void:
-	var moving := ship.velocity + ship.fall
-	var way := moving.normalized() if moving.length() > 0.1 else ship.forward()
+## Takes a ship through: a Ship, or a ShipState that a machine steps by itself.
+static func pass_through(ship: Object) -> void:
+	var moving: Vector3 = ship.velocity + ship.fall
+	var way: Vector3 = moving.normalized() if moving.length() > 0.1 else ship.forward()
 	ship.position = way * maxf(Space.ball_radius - EXIT_INSIDE, 0.0)
 	# The ship keeps its speed, the speed from gravity too, up to EXIT_FASTEST. It all becomes the ship's own speed,
 	# which its brakes slow, so that gravity does not throw it straight back in.
@@ -24,7 +25,7 @@ static func pass_through(ship: Ship) -> void:
 	ship.fall = Vector3.ZERO
 	# A mirror turns a right-handed ship into a left-handed one. The ship's right side flips back, so that its basis
 	# stays right-handed, and the player's picture flips instead.
-	var facing := ship.basis
+	var facing: Basis = ship.basis
 	ship.basis = Basis(-reflect(facing.x, way), reflect(facing.y, way), reflect(facing.z, way)).orthonormalized()
 	ship.turn_rate = Vector3(ship.turn_rate.x, -ship.turn_rate.y, -ship.turn_rate.z)
 	ship.mirrored = not ship.mirrored

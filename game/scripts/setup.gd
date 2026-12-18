@@ -21,7 +21,7 @@ const DIFFICULTIES: Array[String] = ["Easiest", "Easy", "Medium", "Hard", "Harde
 static var bots_fight := false
 ## When this is true, ships in the black hole level keep their speed when they coast, and the hole's pull adds to it.
 ## Thrust adds speed, up to top speed in its own direction. It is hard to fly, so only the command line sets it, for
-## testing. Bots do not fly well with it. See Game._set_frame() and Ship._move_with_inertia().
+## testing. Bots do not fly well with it. See Game.set_frame() and ShipState._move_with_inertia().
 static var real_inertia := false
 
 static var _read := false
