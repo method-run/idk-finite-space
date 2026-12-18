@@ -136,15 +136,16 @@ func _add_mouth_picture(structures: Structures, mouth: Mouth) -> void:
 
 ## Takes a body that goes into a mouth out of the other mouth. It comes out on the far side, as if it had gone
 ## through, still going away from the mouth. Its speed and facing turn by the turn between the two mouths.
-## Returns true when it went through. Drones hover round a home of their own, so only ships go through.
-func pass_through(ship: Ship) -> bool:
+## Returns true when it went through. Drones hover round a home of their own, so only ships go through. ship is a Ship,
+## or a ShipState that a machine steps again online.
+func pass_through(ship: Object) -> bool:
 	for mouth in mouths:
 		if mouth.other < 0:
 			continue
-		var into := ship.position - mouth.place.origin
+		var into: Vector3 = ship.position - mouth.place.origin
 		if into.length() >= MOUTH_RADIUS:
 			continue
-		var moving := ship.velocity + ship.fall
+		var moving: Vector3 = ship.velocity + ship.fall
 		# Only a body that goes in passes, so one that has just come out does not go straight back.
 		if moving.dot(into) >= 0.0:
 			continue
@@ -154,7 +155,7 @@ func pass_through(ship: Ship) -> bool:
 		if away.length() < 0.01:
 			away = turn * moving
 		ship.position = out.place.origin + away.normalized() * (MOUTH_RADIUS + ship.radius + 0.5)
-		ship.basis = (turn * ship.basis).orthonormalized()
+		ship.basis = (turn * (ship.basis as Basis)).orthonormalized()
 		ship.velocity = turn * ship.velocity
 		ship.fall = turn * ship.fall
 		return true
