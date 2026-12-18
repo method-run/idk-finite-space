@@ -117,14 +117,12 @@ func _test_asteroids_are_lumpy_rocks() -> void:
 func _test_a_hard_crash_hurts() -> void:
 	var game := Game.new()
 	var ship := _ship_at(Vector3.ZERO)
-	game._crash(ship, 14.0)
+	game._crash(ship, 24.0)
 	_check(ship.health == 1.0, "a slow bump does no damage")
 	game._crash(ship, 45.0)
-	_check(absf(ship.health - 0.75) < 0.01, "a head-on crash at top speed takes a quarter of health (left %.2f)" % ship.health)
+	_check(absf(ship.health - 0.92) < 0.01, "a head-on crash at top speed takes 8%% of health (left %.2f)" % ship.health)
 	game._crash(ship, 90.0)
-	_check(absf(ship.health - 0.125) < 0.01, "a head-on crash on the afterburner takes 62.5%% more (left %.2f)" % ship.health)
-	game._crash(ship, 45.0)
-	_check(not ship.alive, "one more crash at top speed destroys the ship")
+	_check(absf(ship.health - 0.66) < 0.01, "a head-on crash on the afterburner takes 26%% more (left %.2f)" % ship.health)
 	ship.free()
 	game.free()
 
@@ -132,12 +130,12 @@ func _test_a_hard_crash_hurts() -> void:
 func _test_a_moving_structure_pushes_a_ship() -> void:
 	var structures := Structures.new()
 	root.add_child(structures)
-	var number := structures.add_mover(Station.make(), Looks.solid(Color.GRAY))
-	# The ring's tube runs through (30, 0, 0). A ship rests just outside it, and the station moves 1 m toward it.
-	var ship := _ship_at(Vector3(30.0, 0.0, Station.TUBE_RADIUS + 1.6))
+	var number := structures.add_mover(Station.make())
+	# The truss runs along x. A ship rests just in front of it, and the station moves 1 m toward it.
+	var ship := _ship_at(Vector3(24.0, 0.0, Station.TRUSS_HALF + 1.6))
 	structures.move(number, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 1.0)), Vector3(0.0, 0.0, 12.0))
 	structures.push_out(ship)
-	_check(ship.position.z >= 1.0 + Station.TUBE_RADIUS + ship.radius - 0.1, "the station pushes the ship out of its way (at z %.2f)" % ship.position.z)
+	_check(ship.position.z >= 1.0 + Station.TRUSS_HALF + ship.radius - 0.1, "the station pushes the ship out of its way (at z %.2f)" % ship.position.z)
 	_check(ship.velocity.z >= 11.9, "the ship takes the station's speed away from it (%.1f m/s)" % ship.velocity.z)
 	ship.free()
 	structures.free()

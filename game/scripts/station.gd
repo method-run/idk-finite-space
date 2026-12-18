@@ -1,66 +1,88 @@
 class_name Station
-## A simple space station: a ring, a hub at its centre, and spokes that join them. Ships can fly through the ring,
-## between the spokes. The ring's axis is the station's z axis.
+## A space station, built like a real one: a long truss with large flat solar arrays at its ends, white modules
+## that cross it at the centre, and two radiators. The gaps between the parts are wide, for ships to fly through
+## and to hide behind. The truss runs along the station's x axis. Its z axis faces away from the hole.
 
-## The radius of the ring, to the middle of its tube, in metres.
-const RING_RADIUS := 30.0
-## The radius of the ring's tube, in metres.
-const TUBE_RADIUS := 4.0
-## The hub's radius, and its half length along the axis, in metres.
-const HUB_RADIUS := 7.0
-const HUB_HALF_LENGTH := 8.0
-## The spokes' radius, in metres.
-const SPOKE_RADIUS := 1.5
-const SPOKES := 4
-## How many pieces make each round part.
-const AROUND := 48
-const ACROSS := 12
+## The truss's half length, and the half size of its square cross-section, in metres.
+const TRUSS_HALF_LENGTH := 54.0
+const TRUSS_HALF := 2.0
+## The solar arrays: two at each end of the truss, side by side, each with a wing above and below it.
+## Each wing's half width along the truss, its length out from the truss, and its half thickness, in metres.
+const ARRAY_HALF_WIDTH := 6.0
+const ARRAY_LENGTH := 28.0
+const ARRAY_HALF_THICKNESS := 0.25
+## Where along the truss the middle of each array is, in metres from the centre.
+const ARRAY_PLACES := [34.0, 48.0]
+## The modules: cylinders through the centre, along z and along y. Radius and half length, in metres.
+const MODULE_RADIUS := 3.5
+const MODULE_HALF_LENGTH := 20.0
+const CROSS_MODULE_RADIUS := 3.0
+const CROSS_MODULE_HALF_LENGTH := 12.0
+## The radiators: flat white panels above and below the truss, near the centre.
+const RADIATOR_PLACE := 14.0
+const RADIATOR_HALF_WIDTH := 3.0
+const RADIATOR_LENGTH := 16.0
+## How many sides each cylinder has.
+const SIDES := 24
+
+const WHITE := Color(0.8, 0.8, 0.78)
+const SOLAR := Color(0.1, 0.16, 0.36)
 
 
-## Makes the station's mesh.
+## Makes the station's mesh: one surface for the white parts and one for the solar arrays, each with its material.
 static func make() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_ring(tool)
-	_add_tube(tool, Vector3(0.0, 0.0, -HUB_HALF_LENGTH), Vector3(0.0, 0.0, HUB_HALF_LENGTH), HUB_RADIUS, true)
-	for n in SPOKES:
-		var angle := TAU * n / SPOKES
-		var out := Vector3(cos(angle), sin(angle), 0.0)
-		_add_tube(tool, out * (HUB_RADIUS - 0.5), out * (RING_RADIUS - TUBE_RADIUS + 0.5), SPOKE_RADIUS, false)
-	return tool.commit()
+	var white := SurfaceTool.new()
+	white.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_box(white, Vector3.ZERO, Vector3(TRUSS_HALF_LENGTH, TRUSS_HALF, TRUSS_HALF))
+	_add_tube(white, Vector3(0.0, 0.0, -MODULE_HALF_LENGTH), Vector3(0.0, 0.0, MODULE_HALF_LENGTH), MODULE_RADIUS)
+	_add_tube(white, Vector3(0.0, -CROSS_MODULE_HALF_LENGTH, 0.0), Vector3(0.0, CROSS_MODULE_HALF_LENGTH, 0.0),
+			CROSS_MODULE_RADIUS)
+	var solar := SurfaceTool.new()
+	solar.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.0, 1.0]:
+		for up in [-1.0, 1.0]:
+			# The radiators stand edge on to the hole, the solar arrays face it.
+			var radiator_middle := Vector3(side * RADIATOR_PLACE, up * (TRUSS_HALF + RADIATOR_LENGTH / 2.0), 0.0)
+			_add_box(white, radiator_middle, Vector3(RADIATOR_HALF_WIDTH, RADIATOR_LENGTH / 2.0, ARRAY_HALF_THICKNESS))
+			for place: float in ARRAY_PLACES:
+				var middle := Vector3(side * place, up * (TRUSS_HALF + 1.0 + ARRAY_LENGTH / 2.0), 0.0)
+				_add_box(solar, middle, Vector3(ARRAY_HALF_WIDTH, ARRAY_LENGTH / 2.0, ARRAY_HALF_THICKNESS))
+				# A thin mast from the truss along the wing's middle.
+				_add_box(white, middle - Vector3(0.0, up * 0.5, 0.0), Vector3(0.3, ARRAY_LENGTH / 2.0 + 0.5, 0.4))
+	var mesh := white.commit()
+	solar.commit(mesh)
+	mesh.surface_set_material(0, Looks.solid(WHITE))
+	mesh.surface_set_material(1, Looks.solid(SOLAR))
+	return mesh
 
 
-static func _add_ring(tool: SurfaceTool) -> void:
-	for a in AROUND:
-		for b in ACROSS:
-			var corners: Array[Vector2] = [Vector2(a, b), Vector2(a + 1, b), Vector2(a + 1, b + 1), Vector2(a, b + 1)]
-			var places: Array[Vector3] = []
-			var normals: Array[Vector3] = []
-			for corner in corners:
-				var around := TAU * corner.x / AROUND
-				var across := TAU * corner.y / ACROSS
-				var out := Vector3(cos(around), sin(around), 0.0)
-				var normal := out * cos(across) + Vector3.BACK * sin(across)
-				places.append(out * RING_RADIUS + normal * TUBE_RADIUS)
-				normals.append(normal)
-			_add_quad(tool, places, normals)
+static func _add_box(tool: SurfaceTool, middle: Vector3, half: Vector3) -> void:
+	for axis in 3:
+		for sign in [-1.0, 1.0]:
+			var normal := Vector3.ZERO
+			normal[axis] = sign
+			var u := Vector3.ZERO
+			var v := Vector3.ZERO
+			u[(axis + 1) % 3] = half[(axis + 1) % 3]
+			v[(axis + 2) % 3] = half[(axis + 2) % 3]
+			var centre := middle + normal * half[axis]
+			_add_quad(tool, [centre - u - v, centre + u - v, centre + u + v, centre - u + v], [normal, normal, normal, normal])
 
 
-## A tube from a to b, with flat caps on its ends if capped.
-static func _add_tube(tool: SurfaceTool, a: Vector3, b: Vector3, radius: float, capped: bool) -> void:
+## A closed cylinder from a to b.
+static func _add_tube(tool: SurfaceTool, a: Vector3, b: Vector3, radius: float) -> void:
 	var axis := (b - a).normalized()
 	var side := axis.cross(Vector3.UP if absf(axis.y) < 0.9 else Vector3.RIGHT).normalized()
 	var other := axis.cross(side)
-	for n in ACROSS * 2:
+	for n in SIDES:
 		var around: Array[Vector3] = []
 		for m in [n, n + 1]:
-			var angle := TAU * float(m) / (ACROSS * 2)
+			var angle := TAU * float(m) / SIDES
 			around.append(side * cos(angle) + other * sin(angle))
 		_add_quad(tool, [a + around[0] * radius, b + around[0] * radius, b + around[1] * radius, a + around[1] * radius],
 				[around[0], around[0], around[1], around[1]])
-		if capped:
-			_add_triangle(tool, [b, b + around[1] * radius, b + around[0] * radius], axis)
-			_add_triangle(tool, [a, a + around[0] * radius, a + around[1] * radius], -axis)
+		_add_triangle(tool, [b, b + around[1] * radius, b + around[0] * radius], axis)
+		_add_triangle(tool, [a, a + around[0] * radius, a + around[1] * radius], -axis)
 
 
 ## Adds four corners as two triangles, turned so that their front faces the way the normals point.

@@ -32,10 +32,10 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - Structures hide what is behind them, so players can hide, and surprise each other.
 - Ships move up to 1.5 m in each step on the afterburner. So a ship's move is checked along its whole path, and a ship cannot pass through a thin wall.
 - A ship that meets a structure stops at its surface, slides along it for the rest of its move, and loses the speed that took it into the structure. Drones do the same.
-- A ship that hits a structure hard takes damage. Only the speed straight into the surface counts. Under 15 m/s does nothing. Head-on at top speed takes a quarter of health, and on the afterburner about 60%. Nobody gets the kill.
+- A ship that hits a structure hard takes damage. Only the speed straight into the surface counts. Under 25 m/s does nothing. Head-on at top speed takes 8% of health, and on the afterburner 26%. Crashes are soft on purpose, so that players fly close to structures and use them as cover. Nobody gets the kill.
 - A bolt that meets a structure stops there, with a few sparks.
 - In the black hole level, a station and a big rock orbit the hole, on opposite sides, 150 m out. They go as fast as the hole's pull asks: about 12 m/s, one lap in about 75 s. Each keeps one face to the hole. The level's ball grew from 170 to 250 m, to make room.
-- The station is a ring 68 m across, with a hub and four spokes. Ships fly through the ring, between the spokes.
+- The station is built like a real one: a truss 108 m long, with two large solar arrays at each end, white modules across its centre, and two radiators. Ships fly through the wide gaps between the parts, and hide behind them.
 - The big rock is about 60 m across, with two tunnels 14 m wide. Code shapes it as a field, with the tunnels taken away, and finds its surface with surface nets. A hull cannot have holes, so its solid shape is made of its own faces.
 - A structure that moves pushes ships out of its way and gives them its speed. Crash damage counts the speed between ship and structure.
 - On a Mac, with Metal, making these meshes before the first frame turns the hole's bent light black. So the game makes them just after it. Vulkan, as on the Steam Deck, works either way.
