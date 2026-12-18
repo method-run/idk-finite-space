@@ -114,9 +114,7 @@ func set_up_level() -> void:
 			starts.append(Space.wrap(NOODLE_START + Vector3(0.0, number * START_SPACING, 0.0)))
 		Asteroids.scatter(structures, rocks, _random, starts)
 	if Levels.level().get("orbiters", false):
-		# On a Mac, with Metal, making these meshes before the first frame turns the hole's bent light black. So they
-		# come just after it. Vulkan, as on the Steam Deck, does not need this.
-		_add_orbiters.call_deferred()
+		_start_orbiters()
 	bolts.body_destroyed.connect(_on_body_destroyed)
 	bolts.body_hit.connect(body_hit.emit)
 
@@ -385,10 +383,58 @@ func _pass_through_hole(body: Body) -> void:
 ## A ship that touches the accretion disk burns, more near its inside edge. A ship that it destroys counts as no kill.
 ## The kinds of big rock that orbit the hole, in the order of structures.movers.
 const ORBITERS := [BigRock.FIRST, BigRock.SECOND]
-## Adds the two big rocks that orbit the hole. A ship or a drone inside either of them moves away.
+## The big rocks' surfaces, as mesh arrays, in the order of ORBITERS: null until made. Each takes most of a second
+## to make, so other threads make them, and the game keeps them for the next time the level opens.
+static var _orbiter_surfaces: Array = []
+## The other threads' tasks that make the surfaces.
+var _orbiter_tasks: Array[int] = []
+## The frame on which the level asked for the big rocks, or -1 when they are added or not wanted.
+var _orbiters_asked_on := -1
+
+
+## Starts to make the big rocks on other threads. The game adds them when they are ready: see _process().
+func _start_orbiters() -> void:
+	_orbiter_surfaces.resize(ORBITERS.size())
+	_orbiters_asked_on = Engine.get_process_frames()
+	for n in ORBITERS.size():
+		if _orbiter_surfaces[n] == null:
+			_orbiter_tasks.append(WorkerThreadPool.add_task(func() -> void:
+				_orbiter_surfaces[n] = BigRock.surface(5, ORBITERS[n])))
+
+
+## Adds the big rocks when their surfaces are ready. On a Mac, with Metal, making their meshes before the first frame
+## turns the hole's bent light black. So the game waits at least until the frame after the level asked for them.
+## Vulkan, as on the Steam Deck, does not need this.
+func _process(_delta: float) -> void:
+	if _orbiters_asked_on < 0 or Engine.get_process_frames() <= _orbiters_asked_on:
+		return
+	for task in _orbiter_tasks:
+		if not WorkerThreadPool.is_task_completed(task):
+			return
+	_add_orbiters()
+
+
+## A task that is not waited for leaks, so a game that ends before the rocks are made waits for them.
+func _exit_tree() -> void:
+	_wait_for_orbiter_tasks()
+
+
+func _wait_for_orbiter_tasks() -> void:
+	for task in _orbiter_tasks:
+		WorkerThreadPool.wait_for_task_completion(task)
+	_orbiter_tasks.clear()
+
+
+## Adds the two big rocks that orbit the hole, at once: it waits for the other threads, or makes a surface itself if
+## no thread has. A ship or a drone inside either rock moves away.
 func _add_orbiters() -> void:
-	for kind: Dictionary in ORBITERS:
-		structures.add_mover(BigRock.make(5, kind), Looks.solid(Asteroids.ROCK))
+	_wait_for_orbiter_tasks()
+	_orbiters_asked_on = -1
+	_orbiter_surfaces.resize(ORBITERS.size())
+	for n in ORBITERS.size():
+		if _orbiter_surfaces[n] == null:
+			_orbiter_surfaces[n] = BigRock.surface(5, ORBITERS[n])
+		structures.add_mover(BigRock.mesh_of(_orbiter_surfaces[n]), Looks.solid(Asteroids.ROCK))
 	_move_orbiters()
 	for picture in structures.movers:
 		mover_added.emit(picture)

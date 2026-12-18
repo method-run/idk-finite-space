@@ -6,24 +6,34 @@ const STEP := 1.0 / 60.0
 
 var _failures := 0
 var _world: World
-var _frames := 0
+var _started := 0
+## The last frame's time, and the longest frame while the level opens, in milliseconds.
+var _last_frame := 0
+var _longest_frame := 0
 
 
 func _init() -> void:
 	Levels.current = 3
 	Setup.bots = 0
 	Setup.drones = 0
+	_started = Time.get_ticks_msec()
 	_world = load("res://world.tscn").instantiate()
 	root.add_child(_world)
+	_last_frame = Time.get_ticks_msec()
 
 
-## The big rocks come just after the first frame, so the checks wait for them.
+## Other threads make the big rocks, and the game adds them when they are ready, so the checks wait for them.
 func _process(_delta: float) -> bool:
-	_frames += 1
-	if _world.game.structures.movers.size() < 2 and _frames < 120:
+	var now := Time.get_ticks_msec()
+	_longest_frame = maxi(_longest_frame, now - _last_frame)
+	_last_frame = now
+	if _world.game.structures.movers.size() < 2 and now - _started < 20000:
 		return false
 	_world.set_physics_process(false)
 	_check(_world.game.structures.movers.size() == 2, "two big rocks orbit the hole")
+	# Making both rocks on this thread took about 1.3 s on a Mac, in one frame.
+	_check(_longest_frame < 400, "no frame waits for the big rocks (the longest took %d ms)" % _longest_frame)
+	_test_a_dropped_player_leaves_no_fall_image()
 	_test_holding_still_falls_in()
 	_test_a_rock_carries_a_ship()
 	_test_real_inertia_keeps_an_orbit()
@@ -31,6 +41,16 @@ func _process(_delta: float) -> bool:
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 	return true
+
+
+func _test_a_dropped_player_leaves_no_fall_image() -> void:
+	var ship := _world.add_player(Seat.new(), Pilot.new())
+	var image: Node3D = _world._fall_images.get(ship)
+	_check(image != null, "a player in the black hole level has a fall image")
+	_world.drop_out(_world.game.players.find(ship))
+	var drawn := _world._drawn.any(func(entry: Array) -> bool: return entry[0] == image)
+	_check(not _world._fall_images.has(ship) and not drawn and image.is_queued_for_deletion(),
+			"a player who drops out leaves no fall image behind")
 
 
 func _check(ok: bool, what: String) -> void:

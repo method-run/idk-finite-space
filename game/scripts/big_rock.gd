@@ -51,6 +51,19 @@ const SECOND := {
 ## Makes a rock of the kind given, with its lumps from seed_number. Returns its mesh, with normals that follow
 ## the field so that it looks smooth.
 static func make(seed_number: int, kind: Dictionary = FIRST) -> ArrayMesh:
+	return mesh_of(surface(seed_number, kind))
+
+
+## A mesh from the arrays that surface() gives.
+static func mesh_of(arrays: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## The rock's surface as mesh arrays: its points, normals, and triangles. This is the slow part of make(), and it
+## touches nothing outside itself, so it can run on another thread.
+static func surface(seed_number: int, kind: Dictionary = FIRST) -> Array:
 	var noise := lumps(seed_number)
 	var tunnels := paths(kind, TUNNEL_POINTS)
 	var size := CELLS + 1
@@ -154,8 +167,8 @@ static func _fold(points: PackedVector3Array, normals: PackedVector3Array, a: in
 	return worst
 
 
-## The surface where the field crosses zero, as a mesh.
-static func _surface(field: PackedFloat32Array, size: int, cell: float) -> ArrayMesh:
+## The surface where the field crosses zero, as mesh arrays.
+static func _surface(field: PackedFloat32Array, size: int, cell: float) -> Array:
 	var cells := size - 1
 	var index_of := PackedInt32Array()
 	index_of.resize(cells * cells * cells)
@@ -232,6 +245,4 @@ static func _surface(field: PackedFloat32Array, size: int, cell: float) -> Array
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	return arrays
