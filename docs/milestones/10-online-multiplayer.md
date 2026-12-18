@@ -22,7 +22,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Step a ship from a saved state and a command, with no drawing
 - [ ] Number each step of the game, and keep a quarter second of commands and ship states
 - [x] Check a bolt against only the nearest copy of each body, and test that the hits stay the same
-- [ ] Add a lag tool for tests: it delays, shakes, and drops the messages between machines
+- [x] Add a lag tool for tests: it delays, shakes, and drops the messages between machines
 - [ ] Run a host and a joiner in one Godot, without a window, with the lag tool between them
 - [ ] Give every machine the host's clock, so that every machine shows the same step at the same moment
 - [ ] Send each player's commands to every machine, with the last few commands again in each message
@@ -265,6 +265,18 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Steam is the main way to find each other and to play over the internet. LAN and address play are for players without Steam. There is no join code and no server of our own.
 - The game uses Godot's own network layer, ENet, for LAN and address play. Steam play uses the same game code, with Steam's network layer under it.
 - The game code talks only to a connection: it sends and receives messages to and from players. It does not know Steam or ENet. So the game code does not change with the way the players found each other, and other ways can come later: a Mac or PC that hosts on a public address, or WebRTC for the web and the iPad.
+
+### The connection and the lag tool
+
+- The game talks to a connection. A connection sends a message to one machine or to every machine, and gives the messages that arrived since the last time it was asked.
+- A message is bytes, with the number of the machine that sent it. The host is machine 0.
+- A message can arrive late, out of order, or never. The game sends again what must arrive.
+- In a test, a local network links machines inside one Godot. Its messages arrive at once, in order.
+- The lag tool wraps any connection. It holds each message that its machine sends, and each message that its machine receives, for half of the lag.
+- So `lag=100` on one machine adds 100 ms to a message and its answer. This is how the plan measures lag.
+- `shake=10` moves each delay by up to 10 ms either way, so some messages arrive out of order. `lost=1` loses 1 message in 100, either way.
+- The tool reads the time from a clock that it is given. A test moves that clock itself, so the test runs faster than real time and gives the same result each time.
+- The game must ask for messages each step. The tool starts the delay of a message that came in when the game asks, so a later ask adds to the delay.
 
 ### The prototype
 
