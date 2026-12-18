@@ -24,7 +24,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Check a bolt against only the nearest copy of each body, and test that the hits stay the same
 - [x] Add a lag tool for tests: it delays, shakes, and drops the messages between machines
 - [x] Run a host and a joiner in one Godot, without a window, with the lag tool between them
-- [ ] Give every machine the host's clock, so that every machine shows the same step at the same moment
+- [x] Give every machine the host's clock, so that every machine shows the same step at the same moment
 - [ ] Send each player's commands to every machine, with the last few commands again in each message
 - [ ] Run the host's game a few steps behind now, and send a picture of each step
 - [ ] Draw every ship at now on every machine, from the newest picture and the commands, and blend the corrections
@@ -283,7 +283,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 
 ### Machines in one Godot
 
-- A machine holds its own game, its connection, and its player. It steps its game 60 times a second, by the time that it is given, and reads its messages before each step.
+- A machine holds its own game, its connection, and its player. It steps its game 60 times a second by the host's clock, and reads its messages each frame.
 - The host's machine starts its game at once, and its player is player 1. A joiner asks the host to join. The host adds a player for it, and welcomes it with the level, its player number, and how many players there are. The joiner then starts its own game, with every player's ship in the same order.
 - A message can be lost. So a joiner asks again every 0.1 s until the welcome arrives. A joiner that asks again gets the same welcome, and the host adds no second player for it.
 - The host takes up to 4 players. It does not answer a joiner when the game is full. Later, it will say no, and why.
@@ -292,6 +292,20 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The level, the size of space, and the hole's pull are the same for the whole Godot. So the machines in one Godot must play the same level. This is true in every test, and on real machines each Godot has its own.
 - Until the machines send their commands, each machine flies only its own player's ship. The other ships stay where they started.
 - A test runs a host and up to 4 joiners in one Godot, with a lag tool on each joiner, and moves the clock itself. At 150 ms of lag, a joiner joins after 150 ms, give or take the shake and one step of the host's game. With half the messages lost, it still joins.
+
+### The host's clock
+
+- Every machine counts the steps of the game by the host's clock. So every machine shows the same step at the same moment.
+- The host's clock starts at 0 when the host's game starts. Step n is due when it shows n steps of 1/60 s.
+- A joiner asks the host the time every 0.1 s, and sends its own time with the question. The host answers with that time and its own. The hello and the welcome carry the same two times, so a joiner's clock is set from the moment it joins.
+- So each answer gives the time there and back: the lag. And it gives what the host's clock showed about halfway through.
+- A delay on the internet only makes a message slower. So of the last 8 answers, the clock follows the one with the shortest time there and back. Of two answers as quick, it follows the newer one, because two clocks drift apart a little.
+- The lag that the joiner measures is the middle of the last 8 times there and back. The rules for a slow connection will use it.
+- After the first answer, the clock does not jump. It runs at most 2 % faster or slower until it agrees with the host, and it never goes back. Only an error of more than 0.5 s makes it jump, such as after a long stall.
+- A joiner's game starts at the host's step, with the big rocks where they are on the host. So it does not step through the time before it joined.
+- A machine must read its messages each frame. A machine that read them only at each step held each question and each answer for up to a step, and its clock was up to 8 ms wrong.
+- A test runs a host and two joiners for 8 s at 0, 50, 100, and 150 ms of lag, with 10 ms of shake and 1 lost message in 100. The joiners' own clocks start at other times, and run 0.1 % fast or slow. Every machine shows the same step, give or take one, and each joiner's clock is within 6.4 ms of the host's: under half a step.
+- That 6.4 ms comes from the lag tool's shake, which also makes some messages quicker. On the internet a delay only adds, so the clock does better there.
 
 ### The prototype
 
