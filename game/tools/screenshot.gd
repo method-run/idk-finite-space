@@ -26,6 +26,7 @@ extends SceneTree
 ## 28 looks into a tunnel of the first big rock that orbits the hole, from 60 m. 29 does the same for the second big
 ## rock. The seventh argument is the tunnel: 0 or 1. 2 looks at the whole rock from 90 m instead, and 3 from its
 ## other side. Use level 3, Black hole.
+## 30 holds the first player still in the Mine, level 5, at one of the places in MINE_LOOKS: the seventh argument.
 ## 26 has the first player follow the bot from the side, 30 m off its way to the hole, looking at it. Run it with
 ## "divers", so that the bot dives into the hole again and again. With --write-movie, it makes a video.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
@@ -130,6 +131,8 @@ func _process(_delta: float) -> bool:
 			_face_a_rock()
 		if _view_option == 28 or _view_option == 29:
 			_face_a_mover(_view_option - 28)
+		if _view_option == 30:
+			_look_in_the_mine()
 		if _view_option == 16 and _world.game.players.size() >= 4:
 			_demo()
 		if _view_option == 17:
@@ -332,6 +335,26 @@ func _face_a_rock() -> void:
 	var way := Vector3(1.0, 0.3, 0.2).normalized()
 	first.position = Space.wrap(Vector3(nearest.x, nearest.y, nearest.z) + way * (nearest.w + 25.0))
 	first.basis = Basis.looking_at(-way, Vector3.UP)
+	first.velocity = Vector3.ZERO
+
+
+## Places to look from in the Mine, and what to look at: the hall, each pair of wormhole mouths, and the gallery.
+const MINE_LOOKS := [
+	[Vector3(45.0, 18.0, 45.0), Vector3(0.0, 0.0, 0.0)],
+	[Vector3(-162.0, -30.0, 8.0), Vector3(-192.0, -35.0, 0.0)],
+	[Vector3(0.0, 60.0, -168.0), Vector3(0.0, 112.0, -180.0)],
+	[Vector3(180.0, 20.0, 70.0), Vector3(180.0, 10.0, -60.0)],
+	[Vector3(12.0, -20.0, 150.0), Vector3(0.0, -64.0, 185.0)],
+]
+
+
+## Holds the first player still at one of MINE_LOOKS, chosen by the seventh argument. Use level 5, Mine.
+func _look_in_the_mine() -> void:
+	var args := OS.get_cmdline_user_args()
+	var look: Array = MINE_LOOKS[int(args[6]) if args.size() > 6 else 0]
+	var first: Ship = _world.game.players[0]
+	first.position = look[0]
+	first.basis = Basis.looking_at(look[1] - look[0], Vector3.UP)
 	first.velocity = Vector3.ZERO
 
 

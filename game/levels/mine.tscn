@@ -1,0 +1,353 @@
+[gd_scene format=3]
+
+[node name="Mine" type="CSGCombiner3D"]
+
+[node name="Rock" type="CSGBox3D" parent="."]
+position = Vector3(0, 0, 0)
+operation = 0
+size = Vector3(560, 420, 560)
+
+[node name="Hall" type="CSGBox3D" parent="."]
+position = Vector3(0, 0, 0)
+operation = 2
+size = Vector3(110, 50, 110)
+
+[node name="HallDome" type="CSGSphere3D" parent="."]
+position = Vector3(0, 10, 0)
+operation = 2
+radius = 42
+radial_segments = 24
+rings = 12
+
+[node name="Shaft" type="CSGCylinder3D" parent="."]
+position = Vector3(0, 20, -180)
+operation = 2
+radius = 22
+height = 220
+sides = 12
+
+[node name="Gallery" type="CSGBox3D" parent="."]
+position = Vector3(180, 15, 0)
+operation = 2
+size = Vector3(44, 36, 170)
+
+[node name="Cistern" type="CSGSphere3D" parent="."]
+position = Vector3(0, -30, 185)
+operation = 2
+radius = 48
+radial_segments = 24
+rings = 12
+
+[node name="Vault" type="CSGBox3D" parent="."]
+position = Vector3(-180, -35, 0)
+operation = 2
+size = Vector3(46, 28, 46)
+
+[node name="NorthSpoke1" type="CSGCylinder3D" parent="."]
+position = Vector3(0, 0, -107.5)
+quaternion = Quaternion(-0.70711, 0, -0, 0.70711)
+operation = 2
+radius = 8.0
+height = 123.0
+sides = 10
+
+[node name="EastSpoke1" type="CSGCylinder3D" parent="."]
+position = Vector3(107.5, 0, 0)
+quaternion = Quaternion(0, 0, -0.70711, 0.70711)
+operation = 2
+radius = 8.0
+height = 123.0
+sides = 10
+
+[node name="SouthSpoke1" type="CSGCylinder3D" parent="."]
+position = Vector3(0, -11, 99)
+quaternion = Quaternion(0.78072, 0, -0, 0.62488)
+operation = 2
+radius = 8.0
+height = 108.439
+sides = 10
+
+[node name="WestSpoke1" type="CSGCylinder3D" parent="."]
+position = Vector3(-85, 0, 0)
+quaternion = Quaternion(0, 0, 0.70711, 0.70711)
+operation = 2
+radius = 8.0
+height = 78.0
+sides = 10
+
+[node name="WestSpoke2" type="CSGCylinder3D" parent="."]
+position = Vector3(-142.5, -17.5, 0)
+quaternion = Quaternion(0, 0, 0.89832, 0.43935)
+operation = 2
+radius = 8.0
+height = 65.009
+sides = 10
+
+[node name="WestSpokeBend1" type="CSGSphere3D" parent="."]
+position = Vector3(-120, 0, 0)
+operation = 2
+radius = 8.0
+radial_segments = 24
+rings = 12
+
+[node name="RingNorthEast1" type="CSGCylinder3D" parent="."]
+position = Vector3(81, 100, -161)
+quaternion = Quaternion(0.11132, 0, -0.69829, 0.70711)
+operation = 2
+radius = 8.0
+height = 147.743
+sides = 10
+
+[node name="RingNorthEast2" type="CSGCylinder3D" parent="."]
+position = Vector3(166, 62.5, -111)
+quaternion = Quaternion(0.84405, 0, -0.34628, 0.40948)
+operation = 2
+radius = 8.0
+height = 120.841
+sides = 10
+
+[node name="RingNorthEastBend1" type="CSGSphere3D" parent="."]
+position = Vector3(150, 100, -150)
+operation = 2
+radius = 8.0
+radial_segments = 24
+rings = 12
+
+[node name="RingEastSouth1" type="CSGCylinder3D" parent="."]
+position = Vector3(161, -12.5, 112.5)
+quaternion = Quaternion(0.724, 0, 0.40544, 0.55807)
+operation = 2
+radius = 8.0
+height = 100.812
+sides = 10
+
+[node name="RingEastSouth2" type="CSGCylinder3D" parent="."]
+position = Vector3(90, -30, 164)
+quaternion = Quaternion(0.19066, 0, 0.68092, 0.70711)
+operation = 2
+radius = 8.0
+height = 111.846
+sides = 10
+
+[node name="RingEastSouthBend1" type="CSGSphere3D" parent="."]
+position = Vector3(140, -30, 150)
+operation = 2
+radius = 8.0
+radial_segments = 24
+rings = 12
+
+[node name="RingSouthWest1" type="CSGCylinder3D" parent="."]
+position = Vector3(-95, -50, 159)
+quaternion = Quaternion(-0.24967, 0, 0.72274, 0.64445)
+operation = 2
+radius = 8.0
+height = 126.085
+sides = 10
+
+[node name="RingSouthWest2" type="CSGCylinder3D" parent="."]
+position = Vector3(-165, -50, 77.5)
+quaternion = Quaternion(-0.63253, 0, 0.15181, 0.75952)
+operation = 2
+radius = 8.0
+height = 138.096
+sides = 10
+
+[node name="RingSouthWestBend1" type="CSGSphere3D" parent="."]
+position = Vector3(-150, -60, 140)
+operation = 2
+radius = 8.0
+radial_segments = 24
+rings = 12
+
+[node name="RingWestNorth1" type="CSGCylinder3D" parent="."]
+position = Vector3(-160, -52.5, -82.5)
+quaternion = Quaternion(-0.75533, 0, -0.2238, 0.61594)
+operation = 2
+radius = 8.0
+height = 153.086
+sides = 10
+
+[node name="RingWestNorth2" type="CSGCylinder3D" parent="."]
+position = Vector3(-77.5, -70, -165)
+quaternion = Quaternion(-0.16502, 0, -0.68758, 0.70711)
+operation = 2
+radius = 8.0
+height = 136.55
+sides = 10
+
+[node name="RingWestNorthBend1" type="CSGSphere3D" parent="."]
+position = Vector3(-140, -70, -150)
+operation = 2
+radius = 8.0
+radial_segments = 24
+rings = 12
+
+[node name="HallPillar1" type="CSGCylinder3D" parent="."]
+position = Vector3(30, 5, 30)
+operation = 0
+radius = 5
+height = 60
+sides = 12
+
+[node name="HallPillar2" type="CSGCylinder3D" parent="."]
+position = Vector3(-30, 5, 30)
+operation = 0
+radius = 5
+height = 60
+sides = 12
+
+[node name="HallPillar3" type="CSGCylinder3D" parent="."]
+position = Vector3(30, 5, -30)
+operation = 0
+radius = 5
+height = 60
+sides = 12
+
+[node name="HallPillar4" type="CSGCylinder3D" parent="."]
+position = Vector3(-30, 5, -30)
+operation = 0
+radius = 5
+height = 60
+sides = 12
+
+[node name="HallAltar" type="CSGBox3D" parent="."]
+position = Vector3(0, 0, 0)
+operation = 0
+size = Vector3(14, 14, 14)
+
+[node name="GalleryBaffle1" type="CSGBox3D" parent="."]
+position = Vector3(171, 15, -35)
+operation = 0
+size = Vector3(26, 36, 5)
+
+[node name="GalleryBaffle2" type="CSGBox3D" parent="."]
+position = Vector3(189, 15, 35)
+operation = 0
+size = Vector3(26, 36, 5)
+
+[node name="GalleryBaffle3" type="CSGBox3D" parent="."]
+position = Vector3(180, 2, 0)
+operation = 0
+size = Vector3(44, 12, 5)
+
+[node name="CisternRock1" type="CSGSphere3D" parent="."]
+position = Vector3(0, -30, 185)
+operation = 0
+radius = 10
+radial_segments = 24
+rings = 12
+
+[node name="CisternRock2" type="CSGSphere3D" parent="."]
+position = Vector3(-22, -12, 200)
+operation = 0
+radius = 7
+radial_segments = 24
+rings = 12
+
+[node name="CisternRock3" type="CSGSphere3D" parent="."]
+position = Vector3(20, -45, 170)
+operation = 0
+radius = 6
+radial_segments = 24
+rings = 12
+
+[node name="WormholeAmberA" type="Marker3D" parent="." groups=["wormhole"]]
+position = Vector3(-192, -35, 0)
+metadata/pair = "amber"
+
+[node name="WormholeAmberB" type="Marker3D" parent="." groups=["wormhole"]]
+position = Vector3(185, 8, -62)
+rotation = Vector3(0, 1.571, 0)
+metadata/pair = "amber"
+
+[node name="WormholeCyanA" type="Marker3D" parent="." groups=["wormhole"]]
+position = Vector3(0, 112, -180)
+metadata/pair = "cyan"
+
+[node name="WormholeCyanB" type="Marker3D" parent="." groups=["wormhole"]]
+position = Vector3(0, -64, 185)
+metadata/pair = "cyan"
+
+[node name="SpawnShaft" type="Marker3D" parent="." groups=["spawn", "open"]]
+position = Vector3(0, -30, -180)
+rotation = Vector3(0, 3.142, 0)
+metadata/reach = 14.0
+
+[node name="SpawnGallery" type="Marker3D" parent="." groups=["spawn", "open"]]
+position = Vector3(180, 15, 55)
+rotation = Vector3(0, 3.142, 0)
+metadata/reach = 14.0
+
+[node name="SpawnCistern" type="Marker3D" parent="." groups=["spawn", "open"]]
+position = Vector3(0, -20, 152)
+metadata/reach = 12.0
+
+[node name="SpawnVault" type="Marker3D" parent="." groups=["spawn", "open"]]
+position = Vector3(-172, -35, 12)
+rotation = Vector3(0, -1.571, 0)
+metadata/reach = 10.0
+
+[node name="OpenHall1" type="Marker3D" parent="." groups=["open"]]
+position = Vector3(0, 10, 0)
+metadata/reach = 45.0
+
+[node name="OpenShaftTop" type="Marker3D" parent="." groups=["open"]]
+position = Vector3(0, 70, -180)
+metadata/reach = 18.0
+
+[node name="OpenCistern" type="Marker3D" parent="." groups=["open"]]
+position = Vector3(0, -30, 185)
+metadata/reach = 40.0
+
+[node name="OpenGallery" type="Marker3D" parent="." groups=["open"]]
+position = Vector3(180, 15, 0)
+metadata/reach = 18.0
+
+[node name="HallLight" type="OmniLight3D" parent="."]
+position = Vector3(0, 30, 0)
+light_color = Color(1, 0.85, 0.6, 1)
+light_energy = 6.0
+omni_range = 130
+omni_attenuation = 0.5
+
+[node name="ShaftLightLow" type="OmniLight3D" parent="."]
+position = Vector3(0, -40, -180)
+light_color = Color(0.4, 0.9, 1, 1)
+light_energy = 6.0
+omni_range = 90
+omni_attenuation = 0.5
+
+[node name="ShaftLightHigh" type="OmniLight3D" parent="."]
+position = Vector3(0, 90, -180)
+light_color = Color(0.4, 0.9, 1, 1)
+light_energy = 6.0
+omni_range = 90
+omni_attenuation = 0.5
+
+[node name="GalleryLightNorth" type="OmniLight3D" parent="."]
+position = Vector3(180, 25, -50)
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 6.0
+omni_range = 90
+omni_attenuation = 0.5
+
+[node name="GalleryLightSouth" type="OmniLight3D" parent="."]
+position = Vector3(180, 25, 50)
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 6.0
+omni_range = 90
+omni_attenuation = 0.5
+
+[node name="CisternLight" type="OmniLight3D" parent="."]
+position = Vector3(0, -10, 185)
+light_color = Color(0.45, 1, 0.55, 1)
+light_energy = 6.0
+omni_range = 90
+omni_attenuation = 0.5
+
+[node name="VaultLight" type="OmniLight3D" parent="."]
+position = Vector3(-180, -30, 0)
+light_color = Color(1, 0.3, 0.35, 1)
+light_energy = 6.0
+omni_range = 50
+omni_attenuation = 0.5

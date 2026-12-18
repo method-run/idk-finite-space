@@ -30,6 +30,8 @@ var _mover_bodies: Array[RID] = []
 var _mover_velocities: Array[Vector3] = []
 ## The radius of a ball around each structure that moves. Nothing new starts inside it.
 var _mover_reaches: Array[float] = []
+## True when a structure that does not move is made of faces. See add_faces().
+var _has_faces := false
 
 
 func _init() -> void:
@@ -64,6 +66,45 @@ func add_picture(mesh: Mesh, material: Material, place := Transform3D.IDENTITY) 
 	picture.material_override = material
 	picture.transform = place
 	drawing.add_child(picture)
+
+
+## Adds a structure that does not move, made of a mesh's own faces: the picture and the solid. Unlike a hull, it can
+## be hollow, with rooms and tunnels inside. Its faces are solid from both sides.
+func add_faces(mesh: Mesh, material: Material) -> void:
+	add_picture(mesh, material)
+	var shape := PhysicsServer3D.concave_polygon_shape_create()
+	PhysicsServer3D.shape_set_data(shape, {"faces": mesh.get_faces(), "backface_collision": true})
+	var body := PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_add_shape(body, shape)
+	PhysicsServer3D.body_set_space(body, _space)
+	_shapes.append(shape)
+	_bodies.append(body)
+	_has_faces = true
+	var bounds := mesh.get_aabb()
+	var middle := bounds.get_center()
+	balls.append(Vector4(middle.x, middle.y, middle.z, bounds.size.length() / 2.0))
+	count += 1
+
+
+## True when a point is inside solid rock that is made of faces. A hull is solid all through, so is_clear() finds a
+## point inside one, but faces are only a skin. So this counts the faces that a ray from the point crosses on its
+## way out: an odd number means the point is inside. The rock must be closed all round, as an interior's is.
+func is_inside_faces(point: Vector3) -> bool:
+	if count == 0:
+		return false
+	var way := Vector3(0.36, 0.48, 0.8)
+	var from := point
+	var crossings := 0
+	for i in 64:
+		var query := PhysicsRayQueryParameters3D.create(from, point + way * 4000.0)
+		query.hit_back_faces = true
+		var hit := _state().intersect_ray(query)
+		if hit.is_empty():
+			break
+		crossings += 1
+		from = (hit["position"] as Vector3) + way * 0.01
+	return crossings % 2 == 1
 
 
 ## Adds a solid shape, with no picture: the points of its hull, at a place.
@@ -124,9 +165,11 @@ func move(number: int, place: Transform3D, velocity: Vector3) -> void:
 
 ## Moves a body out of any structure that moved into it, and gives it at least the structure's speed away from
 ## that structure. Call it before the body moves. A structure that moves is slow, so this does no damage.
+## It also moves a body out of rock made of faces: in a hollow, such as the top of a dome, the faces all lean in,
+## and a body that slides into it can be pushed a little into them each step.
 ## The body is a Body or a ShipState.
 func push_out(body: Object) -> void:
-	if movers.is_empty() or not body.alive:
+	if (movers.is_empty() and not _has_faces) or not body.alive:
 		return
 	for i in 2:
 		var info := _rest_info(body.position, body.radius)

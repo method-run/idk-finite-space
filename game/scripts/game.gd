@@ -62,6 +62,8 @@ signal drone_burst(drone: Drone)
 signal passing_wormhole(ship: Ship)
 ## A structure that moves joined the level. Its picture is the node.
 signal mover_added(picture: Node3D)
+## The interior's rock was baked a frame or more after the level opened, so its picture is new in structures.
+signal interior_baked
 
 var bodies: Array[Body] = []
 var ships: Array[Ship] = []
@@ -86,6 +88,8 @@ var ribbons := Ribbons.new()
 var hue_walls := HueWalls.new()
 ## The solid structures of the level, such as asteroids.
 var structures := Structures.new()
+## The rooms, tunnels, and wormholes of a level inside rock, or null. See Levels.interior().
+var interior: Interior
 var _drones: Array[Drone] = []
 ## The level's own number of drones, before players join.
 var _level_drones := 0
@@ -118,6 +122,13 @@ func set_up_level() -> void:
 		Asteroids.scatter(structures, rocks, _random, starts)
 	if Levels.level().get("orbiters", false):
 		_start_orbiters()
+	if Levels.interior() != "":
+		interior = Interior.new(Levels.interior())
+		add_child(interior)
+		# Godot works the shapes out once they are in the tree. If it has not yet, the game tries each frame.
+		if interior.bake(structures):
+			_interior_baked = true
+			_move_bodies_out_of_rock()
 	bolts.body_destroyed.connect(_on_body_destroyed)
 	bolts.body_hit.connect(body_hit.emit)
 
@@ -139,7 +150,12 @@ func add_player(seat: Seat, pilot: Pilot) -> Ship:
 		return null
 	var number := players.size()
 	var start := Vector3(0.0, number * START_SPACING, 0.0)
-	if Levels.is_noodle():
+	var facing := Basis.IDENTITY
+	if interior != null:
+		var spawn := interior.spawns[number % interior.spawns.size()]
+		start = spawn.origin
+		facing = spawn.basis
+	elif Levels.is_noodle():
 		start += NOODLE_START
 	elif Levels.has_black_hole():
 		var angle := number * TAU / Screens.MOST_PLAYERS
@@ -150,6 +166,8 @@ func add_player(seat: Seat, pilot: Pilot) -> Ship:
 	ShipStats.for_player().with_handicap(seat.handicap).apply(ship)
 	if Levels.has_black_hole():
 		ship.basis = Basis.looking_at(-start, Vector3.UP)
+	elif interior != null:
+		ship.basis = facing
 	players.append(ship)
 	retire_drones()
 	return ship
@@ -264,6 +282,8 @@ func step(delta: float) -> void:
 		_crash(body, structures.hold_out(body, before))
 		hold_in_ball(body)
 		_pass_through_hole(body)
+		if interior != null and body is Ship and body.alive and interior.pass_through(body):
+			ribbons.cut(body)
 		_burn_in_disk(body, delta)
 		body.motion = Space.offset(before, body.position) / delta if body.alive else Vector3.ZERO
 		if body.motion.length() > MOST_MOTION:
@@ -290,7 +310,9 @@ func respawn_place(ship: Ship) -> Vector3:
 	var best := ship.home
 	var best_distance := -1.0
 	for i in RESPAWN_TRIES:
-		var place := random_point(OPEN_DUST_REACH * 0.5)
+		# Inside rock, ships come back only where players start: places known to be open.
+		var place := interior.spawns[i % interior.spawns.size()].origin if interior != null \
+				else random_point(OPEN_DUST_REACH * 0.5)
 		var nearest := INF
 		for other in ships:
 			if other != ship and other.alive:
@@ -308,12 +330,14 @@ func respawn_place(ship: Ship) -> Vector3:
 func random_point(open_reach: float, clear := BALL_CLEAR_CENTRE) -> Vector3:
 	for i in 50:
 		var point := _random_point(open_reach, clear)
-		if structures.is_clear(point, STRUCTURE_CLEARANCE):
+		if structures.is_clear(point, STRUCTURE_CLEARANCE) and not structures.is_inside_faces(point):
 			return point
 	return _random_point(open_reach, clear)
 
 
 func _random_point(open_reach: float, clear: float) -> Vector3:
+	if interior != null:
+		return interior.random_point(_random)
 	if Space.ball_radius > 0.0:
 		var reach := minf(open_reach, Space.ball_radius - 5.0)
 		while true:
@@ -352,7 +376,7 @@ func _add_bot() -> void:
 	var start := Vector3(0.0, 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
 	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, stats.size)
 	stats.apply(bot)
-	if not bots.is_empty():
+	if not bots.is_empty() or interior != null:
 		bot.position = respawn_place(bot)
 	bots.append(bot)
 
@@ -401,6 +425,16 @@ const ORBITERS := [BigRock.FIRST, BigRock.SECOND]
 static var _orbiter_surfaces: Array = []
 ## The other threads' tasks that make the surfaces.
 var _orbiter_tasks: Array[int] = []
+## Drones and dust can be placed before the interior's rock is baked, so some can be inside it. Drones move out.
+func _move_bodies_out_of_rock() -> void:
+	for body in bodies:
+		if structures.is_inside_faces(body.position):
+			body.position = random_point(0.0)
+			body.home = body.position
+
+
+## True once the interior's rock is in structures.
+var _interior_baked := false
 ## The frame on which the level asked for the big rocks, or -1 when they are added or not wanted.
 var _orbiters_asked_on := -1
 
@@ -419,6 +453,11 @@ func _start_orbiters() -> void:
 ## turns the hole's bent light black. So the game waits at least until the frame after the level asked for them.
 ## Vulkan, as on the Steam Deck, does not need this.
 func _process(_delta: float) -> void:
+	if interior != null and not _interior_baked:
+		_interior_baked = interior.bake(structures)
+		if _interior_baked:
+			_move_bodies_out_of_rock()
+			interior_baked.emit()
 	if _orbiters_asked_on < 0 or Engine.get_process_frames() <= _orbiters_asked_on:
 		return
 	for task in _orbiter_tasks:
@@ -595,7 +634,7 @@ func _add_body(body: Body) -> void:
 
 
 func _random_drone_position() -> Vector3:
-	if Levels.is_noodle():
+	if Levels.is_noodle() or interior != null:
 		return random_point(0.0)
 	return _random_direction() * _random.randf_range(30.0, 120.0)
 
