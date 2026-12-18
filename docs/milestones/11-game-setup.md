@@ -17,7 +17,7 @@ Players can set up a game before it starts, and change it while they play. This 
 - [x] Set the number of bots and drones, in the menu and on the command line
 - [x] Set the bots' difficulty
 - [x] Pause the whole game when half or more of the players have their menu open
-- [x] Pause by majority instead, and let player 1 override: their menu alone pauses, and their Resume closes every menu
+- [x] Let player 1 override the pause: their menu alone pauses, and their Resume closes every menu
 - [x] Give each ship a set of stats, and let each player take a handicap
 - [>] Add more stats: momentum, shield strength, tail length, fire rate, and fire range
 - [ ] Add controller presets for each player, and a cheat sheet of the controls
@@ -51,7 +51,7 @@ Players can set up a game before it starts, and change it while they play. This 
 
 ### Pause
 
-- The game stops while most of the players have their menu open: with one player, when the menu opens; with 2 players, when both have it open; with 4 players, when 3 have it open. Start opens the menu.
+- The game stops while half or more of the players have their menu open: with one player, when the menu opens; with 3 players, when 2 have it open. Start opens the menu.
 - Player 1 overrides the vote. Their menu alone pauses the game. Their Resume, "Resume for everyone", closes every menu, so the game goes on. Online play uses the same rule, with the host's first player as player 1.
 - While the game stops, nothing moves, and the engines go quiet.
 - Each player's screen shows how many menus are open, and how many it takes to pause.

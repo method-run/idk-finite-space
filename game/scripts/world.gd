@@ -279,14 +279,14 @@ func menus_open() -> int:
 	return views.filter(func(view: PlayerView) -> bool: return view.menu.is_open).size()
 
 
-## The game stops while most of the players have their menu open, or while player 1 has it open.
+## The game stops while half or more of the players have their menu open, or while player 1 has it open.
 ## Player 1 overrides the vote: their menu alone pauses the game, and their Resume closes every menu.
 static func should_pause(open_menus: int, player_count: int, first_open: bool) -> bool:
-	return player_count > 0 and (first_open or open_menus * 2 > player_count)
+	return player_count > 0 and (first_open or open_menus * 2 >= player_count)
 
 
 ## Each step, the game moves on, unless it is paused, and then every view shows it.
-## The game stops while most of the players, or player 1, have their menu open. With one player, the menu stops it.
+## The game stops while half or more of the players, or player 1, have their menu open. With one player, the menu stops it.
 func _physics_process(delta: float) -> void:
 	var was_paused := game.paused
 	game.paused = should_pause(menus_open(), game.players.size(), not views.is_empty() and views[0].menu.is_open)
@@ -340,7 +340,7 @@ func _pause_text(open_menus: int) -> String:
 		return ""
 	if game.paused:
 		return "Paused: %d of %d players have the menu open\n" % [open_menus, game.players.size()]
-	var needed := game.players.size() / 2 + 1
+	var needed := ceili(game.players.size() / 2.0)
 	return "Menus open: %d of %d. At %d, or with player 1's, the game pauses\n" % [open_menus, game.players.size(), needed]
 
 
