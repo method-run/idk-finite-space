@@ -14,13 +14,20 @@ extends RefCounted
 ## space for the structures. But the level, the size of space, and the hole's pull are the same for the whole Godot,
 ## so the machines in one Godot must play the same level.
 ##
-## Each player's ship is in every machine's game, in the same order. On this machine, only its own player's pilot
-## flies its ship. The other ships have pilots that do nothing, until the machines use the commands that they send.
+## Each player's ship is in every machine's game, in the same order.
 ##
-## After each step, each machine sends its player's command of that step, with the commands of the steps before it
+## At each step of now, each machine reads its player's command, and sends it with the commands of the steps before it
 ## again: REPEATS commands in all. So a lost message loses no command. A joiner sends to the host, and the host passes
 ## the message on to the other joiners at once. Each machine keeps the commands that it gets, by player and step. See
 ## KnownCommands.
+##
+## Every ship in a machine's game flies with the commands that the machine knows of its player, step by step. When a
+## command has not arrived yet, the ship uses its player's last command again. See ReplayPilot.
+##
+## The host's game is the true game. It runs a few steps behind now, so that it has each player's command before it
+## needs it: half of the longest time there and back of any joiner, and HOST_EXTRA_STEPS more. After each step, the
+## host sends a picture of that step to every joiner: every player's ship, its health, and when it comes back. A
+## joiner's game still runs at now, and the joiner keeps the newest picture.
 
 ## The time of one step of the game, in milliseconds.
 const STEP_MSEC := 1000.0 / 60.0
@@ -35,26 +42,39 @@ const REPEATS := 8
 ## A machine ignores commands of a step more than this many steps after its own now. The machines' clocks agree to a
 ## step, so only a broken message is so far ahead.
 const AHEAD_STEPS := 30
+## How many more steps the host's game runs behind now than half of the longest time there and back. They cover a
+## late or lost message.
+const HOST_EXTRA_STEPS := 2
+## The most steps that the host's game runs behind now: half a second.
+const MOST_BEHIND := 30
+## When the host's game can run fewer steps behind now, it waits this many steps before each step less. So a single
+## slow message does not make it go back and forth.
+const LOWER_AFTER_STEPS := 60
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 3
+const VERSION := 4
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, then the joiner's time.
 ## - WELCOME: the level, the joiner's player number, and how many players there are, then the joiner's time from its
 ##   hello, and the host's time.
-## - WHAT_TIME: the joiner's time.
+## - WHAT_TIME: the joiner's time, then the longest time there and back that it measured, as a 32-bit float.
 ## - TIME: the joiner's time from its question, then the host's time.
 ## - COMMANDS: a player number, the newest step number as 4 bytes, how many commands follow, and then the commands,
 ##   from the newest step back. Each command is ShipCommand.PACKED_SIZE bytes. This kind is the only one whose size
 ##   changes.
+## - PICTURE: the step number as 4 bytes, how many ships follow, and then each player's ship in order: its state, its
+##   health, and the seconds until it comes back. See ShipState.pack_into().
 ## Each time is in milliseconds, as a 64-bit float.
-enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5 }
+enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6 }
 const HELLO_SIZE := 10
 const WELCOME_SIZE := 20
-const WHAT_TIME_SIZE := 9
+const WHAT_TIME_SIZE := 13
 const TIME_SIZE := 17
 ## The size of a COMMANDS message before its commands.
 const COMMANDS_HEAD := 7
+## The size of a PICTURE message before its ships, and the size of each ship in it.
+const PICTURE_HEAD := 6
+const PICTURE_SHIP_SIZE := ShipState.PACKED_SIZE + 8
 
 ## This machine's game. Null on a joiner until the host welcomes it.
 var game: Game
@@ -70,14 +90,22 @@ var started_msec := -1.0
 var asks := 0
 ## On a joiner: its copy of the host's clock.
 var clock := HostClock.new()
-## The step that this machine shows now. Its game has made every step up to this one.
+## The step that this machine shows now. It has read its player's command of every step up to this one.
 var step_now := 0
-## How many steps this machine's game has made. A joiner's game starts at the host's step, so it makes only the steps
-## since it joined.
+## How many steps of now this machine has made. A joiner starts at the host's step, so it makes only the steps since it
+## joined.
 var steps_made := 0
-## The commands that this machine knows of each player's ship, by player number. Its own player's stay empty: its
-## ship keeps them. See Ship.history.
+## How many steps this machine's game runs behind now. The host's game runs behind. A joiner's game runs at now.
+var behind := 0
+## The commands that this machine knows of each player's ship, by player number, its own player's too.
 var commands: Array[KnownCommands] = []
+## On a joiner: the step of the newest picture from the host, or -1 before the first.
+var picture_step := -1
+## On a joiner: each player's ship in the newest picture, by player number: its state, its health, and the seconds
+## until it comes back.
+var picture: Array[ShipState] = []
+var picture_health := PackedFloat32Array()
+var picture_respawn_in := PackedFloat32Array()
 
 var _parent: Node
 var _pilot: Pilot
@@ -85,8 +113,41 @@ var _asked_msec := -INF
 var _asked_time_msec := -INF
 ## On the host: the player number of each machine that joined, by its machine number.
 var _player_of_machine := {}
+## On the host: the longest time there and back that each joiner measured, by its machine number.
+var _trip_of_machine := {}
+## The step of now when the host's game last changed how far behind now it runs.
+var _behind_changed_at := 0
 ## A command to read each command of a message into, before the machine keeps them.
 var _unpacked := ShipCommand.new()
+## This machine's player's command of the step now.
+var _own := ShipCommand.new()
+## A state to pack each ship into, or to read each ship of a picture into.
+var _state := ShipState.new()
+
+
+## Flies a ship in a machine's game with the commands that the machine knows of its player, step by step. When the
+## command of a step has not arrived, it uses the newest command that it knows: a guess.
+class ReplayPilot extends Pilot:
+	## How many steps it guessed, after the player's first command.
+	var guesses := 0
+	var _known: KnownCommands
+	var _game: Game
+	var _command := ShipCommand.new()
+
+	func _init(known: KnownCommands, game: Game) -> void:
+		_known = known
+		_game = game
+
+	func read(_ship: Ship) -> ShipCommand:
+		var number := _game.step_number
+		var command := _known.at(number)
+		if command == null and _known.first >= 0 and number > _known.first:
+			guesses += 1
+			if _known.newest < number:
+				command = _known.at(_known.newest)
+		if command != null:
+			_command.take(command)
+		return _command
 
 
 func _init(parent: Node, link: Connection, pilot: Pilot) -> void:
@@ -99,6 +160,7 @@ func _init(parent: Node, link: Connection, pilot: Pilot) -> void:
 static func host(parent: Node, link: Connection, pilot: Pilot, now_msec: float) -> Machine:
 	var machine := Machine.new(parent, link, pilot)
 	machine._start(Levels.current, 1, 0, now_msec)
+	machine.behind = HOST_EXTRA_STEPS
 	return machine
 
 
@@ -116,9 +178,10 @@ func is_playing() -> bool:
 	return game != null
 
 
-## Moves the machine on to the time now_msec, by its own clock. It reads its messages, and its game makes each step
-## that is due by the host's clock. Call it each frame: the time questions and answers wait for it, so a machine that
-## reads its messages only at each step makes its clock up to half a step wrong.
+## Moves the machine on to the time now_msec, by its own clock. It reads its messages, reads and sends its player's
+## command of each step of now that is due by the host's clock, and steps its game up to behind steps before now. Call
+## it each frame: the time questions and answers wait for it, so a machine that reads its messages only at each step
+## makes its clock up to half a step wrong.
 func tick(now_msec: float) -> void:
 	_read_messages(now_msec)
 	if not is_playing():
@@ -129,10 +192,16 @@ func tick(now_msec: float) -> void:
 		_ask_time(now_msec)
 	var due := floori(host_time(now_msec) / STEP_MSEC)
 	while step_now < due:
-		game.step(STEP_MSEC / 1000.0)
 		step_now += 1
 		steps_made += 1
+		_read_pilot()
 		_send_commands()
+	if is_host():
+		_set_behind()
+	while game.step_number < step_now - behind:
+		game.step(STEP_MSEC / 1000.0)
+		if is_host():
+			_send_picture()
 
 
 ## The host's time at this machine's time now_msec, in milliseconds. The host's clock starts at 0 when the host's
@@ -164,6 +233,7 @@ func _ask_time(now_msec: float) -> void:
 	var question := PackedByteArray([Kind.WHAT_TIME])
 	question.resize(WHAT_TIME_SIZE)
 	question.encode_double(1, now_msec)
+	question.encode_float(9, clock.longest_trip_msec)
 	connection.send(Connection.HOST, question)
 	_asked_time_msec = now_msec
 
@@ -184,23 +254,31 @@ func _read_messages(now_msec: float) -> void:
 				_on_time(message.from, bytes, now_msec)
 			Kind.COMMANDS:
 				_on_commands(message.from, bytes)
+			Kind.PICTURE:
+				_on_picture(message.from, bytes)
 
 
-## Sends this machine's player's command of the newest step, with the commands of the steps before it again. A joiner
+## Reads this machine's player's command of the step now, and keeps it. The pilot reads the player's ship in this
+## machine's game, which runs behind now on the host.
+func _read_pilot() -> void:
+	_own.take(_pilot.read(ship))
+	_own.round_for_message()
+	commands[player_number].put(step_now, _own)
+
+
+## Sends this machine's player's command of the step now, with the commands of the steps before it again. A joiner
 ## sends to the host. The host sends to every joiner.
 func _send_commands() -> void:
-	var history := ship.history
+	var known := commands[player_number]
 	var count := 0
-	while count < REPEATS and history.command_at(history.newest - count) != null:
+	while count < REPEATS and known.at(step_now - count) != null:
 		count += 1
-	if count == 0:
-		return
 	var message := PackedByteArray([Kind.COMMANDS, player_number])
 	message.resize(COMMANDS_HEAD + count * ShipCommand.PACKED_SIZE)
-	message.encode_u32(2, history.newest)
+	message.encode_u32(2, step_now)
 	message[6] = count
 	for i in count:
-		history.command_at(history.newest - i).pack_into(message, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE)
+		known.at(step_now - i).pack_into(message, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE)
 	if not is_host():
 		connection.send(Connection.HOST, message)
 		return
@@ -235,6 +313,69 @@ func _on_commands(from: int, bytes: PackedByteArray) -> void:
 				connection.send(machine, bytes)
 
 
+## On the host: sets how many steps its game runs behind now, from the longest time there and back of any joiner. It
+## runs further behind at once, and less far behind one step at a time.
+func _set_behind() -> void:
+	var longest := 0.0
+	for machine in _trip_of_machine:
+		longest = maxf(longest, _trip_of_machine[machine])
+	var wanted := mini(HOST_EXTRA_STEPS + ceili(longest / 2.0 / STEP_MSEC), MOST_BEHIND)
+	if wanted > behind:
+		behind = wanted
+		_behind_changed_at = step_now
+	elif wanted < behind and step_now - _behind_changed_at >= LOWER_AFTER_STEPS:
+		behind -= 1
+		_behind_changed_at = step_now
+
+
+## On the host: sends a picture of the step that its game just made to every joiner.
+func _send_picture() -> void:
+	var count := game.players.size()
+	var message := PackedByteArray([Kind.PICTURE])
+	message.resize(PICTURE_HEAD + count * PICTURE_SHIP_SIZE)
+	message.encode_u32(1, game.step_number)
+	message[5] = count
+	for i in count:
+		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
+		var each := game.players[i]
+		_state.take(each)
+		_state.pack_into(message, at)
+		message.encode_float(at + ShipState.PACKED_SIZE, each.health)
+		message.encode_float(at + ShipState.PACKED_SIZE + 4, each.respawn_in())
+	for machine in _player_of_machine:
+		connection.send(machine, message)
+
+
+## On a joiner: the host sends a picture of a step of its game. The joiner keeps it, when it is newer than the picture
+## that it has. It ignores a picture that is broken, that does not come from the host, or that has a step far after its
+## own now. It keeps only the players that it knows.
+func _on_picture(from: int, bytes: PackedByteArray) -> void:
+	if not is_playing() or is_host() or from != Connection.HOST or bytes.size() < PICTURE_HEAD:
+		return
+	var number := int(bytes.decode_u32(1))
+	var count := int(bytes[5])
+	if count < 1 or bytes.size() != PICTURE_HEAD + count * PICTURE_SHIP_SIZE:
+		return
+	if number <= picture_step or number > step_now + AHEAD_STEPS:
+		return
+	for i in count:
+		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
+		if not _state.unpack_from(bytes, at) or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE)) \
+				or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE + 4)):
+			return
+	var known := mini(count, game.players.size())
+	while picture.size() < known:
+		picture.append(ShipState.new())
+	picture_health.resize(known)
+	picture_respawn_in.resize(known)
+	for i in known:
+		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
+		picture[i].unpack_from(bytes, at)
+		picture_health[i] = bytes.decode_float(at + ShipState.PACKED_SIZE)
+		picture_respawn_in[i] = bytes.decode_float(at + ShipState.PACKED_SIZE + 4)
+	picture_step = number
+
+
 ## On the host: a joiner asks to join. The host adds a player for it, and welcomes it. A joiner that asks again, after a
 ## lost welcome, gets the same welcome. When the game is full, the host does not answer.
 func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
@@ -247,8 +388,8 @@ func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 		if game.players.size() >= Screens.MOST_PLAYERS:
 			return
 		_player_of_machine[from] = game.players.size()
-		game.add_player(_seat(game.players.size()), Pilot.new())
 		commands.append(KnownCommands.new())
+		game.add_player(_seat(game.players.size()), ReplayPilot.new(commands.back(), game))
 	var welcome := PackedByteArray([Kind.WELCOME, Levels.current, _player_of_machine[from], game.players.size()])
 	welcome.resize(WELCOME_SIZE)
 	welcome.encode_double(4, asked_at)
@@ -261,8 +402,11 @@ func _on_what_time(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	if not is_host() or bytes.size() != WHAT_TIME_SIZE or not _player_of_machine.has(from):
 		return
 	var asked_at := bytes.decode_double(1)
+	var longest := bytes.decode_float(9)
 	if not is_finite(asked_at):
 		return
+	if is_finite(longest) and longest >= 0.0 and longest <= OLDEST_ANSWER_MSEC:
+		_trip_of_machine[from] = longest
 	var answer := PackedByteArray([Kind.TIME])
 	answer.resize(TIME_SIZE)
 	answer.encode_double(1, asked_at)
@@ -315,11 +459,13 @@ func _start(level: int, count: int, number: int, now_msec: float) -> void:
 	game.online = true
 	_parent.add_child(game)
 	game.set_up_level()
+	# The player's pilot reads its controls in the game's tree, but no ship of the game flies with it.
+	game.add_child(_pilot)
 	for each in count:
-		var added := game.add_player(_seat(each), _pilot if each == number else Pilot.new())
+		commands.append(KnownCommands.new())
+		var added := game.add_player(_seat(each), ReplayPilot.new(commands[each], game))
 		if each == number:
 			ship = added
-		commands.append(KnownCommands.new())
 	player_number = number
 	started_msec = now_msec
 	step_now = 0

@@ -10,6 +10,9 @@ const ROOM := 64
 
 ## The newest step number that it knows a command of, or -1 before the first.
 var newest := -1
+## The oldest step number that it ever got a command of, or -1 before the first. Before it, the player had no command
+## to send, as before a joiner's game starts.
+var first := -1
 ## Each step's number and command, by step number modulo ROOM. It fills the same commands again, so that it makes no new
 ## ones each step. A number of -1 marks an empty place.
 var _numbers := PackedInt32Array()
@@ -31,6 +34,8 @@ func put(number: int, command: ShipCommand) -> void:
 	_numbers[slot] = number
 	_commands[slot].take(command)
 	newest = maxi(newest, number)
+	if first < 0 or number < first:
+		first = number
 
 
 ## The command of step number, or null when this machine does not know it. Copy it to keep it longer than a step.

@@ -42,6 +42,29 @@ class WanderPilot extends Pilot:
 		return command
 
 
+## A pilot that slides sideways, rolls, and boosts, on a pattern. The players' ships start one above the other, and face
+## the same way. So each ship with this pilot flies in its own flat layer, and the ships do not meet. It does not fire,
+## because each ship would hit the ship ahead of it.
+##
+## It waits half a second before it moves. The host's game hears a joiner's first commands only after the host's game
+## has made those steps, because the host does not know the joiner's lag yet. See the plan, "The host's game runs
+## behind now".
+class FormationPilot extends Pilot:
+	var _count := 0
+
+	func read(_ship: Ship) -> ShipCommand:
+		_count += 1
+		var command := ShipCommand.new()
+		if _count <= 30:
+			return command
+		var t := _count * 0.05
+		command.thrust = Vector3(0.6 + 0.4 * sin(t), 0.0, 0.0)
+		command.turn = Vector3(0.0, 0.0, sin(t * 0.7) * 0.3)
+		command.boost = _count % 120 < 30
+		command.hue = 0.3
+		return command
+
+
 ## The physics space of the structures answers questions only once the tree runs, so the checks start on the first
 ## frame.
 func _process(_delta: float) -> bool:
@@ -60,6 +83,10 @@ func _process(_delta: float) -> bool:
 	_test_a_machine_keeps_commands_in_any_order()
 	_test_every_machine_gets_every_command()
 	_test_commands_come_only_from_their_player()
+	_test_a_ship_state_fits_in_a_picture()
+	_test_the_host_game_flies_each_ship_as_its_player_does()
+	_test_lost_messages_make_few_guesses()
+	_test_a_joiner_ignores_bad_pictures()
 	Levels.current = 0
 	Space.hole_strength = 0.0
 	Space.ball_radius = 0.0
@@ -118,18 +145,17 @@ func _test_each_machine_steps_its_own_game() -> void:
 		_check(false, "the joiner joins, so that its game steps")
 		_leave(machines)
 		return
-	_check(absi(host.game.step_number - 120) <= 1, "the host's game steps 60 times a second (%d steps in 2 s)"
-			% host.game.step_number)
+	_check(absi(host.step_now - 120) <= 1, "the host steps 60 times a second (%d steps in 2 s)" % host.step_now)
+	_check(host.game.step_number == host.step_now - host.behind and host.behind > Machine.HOST_EXTRA_STEPS,
+			"the host's game runs %d steps behind now (%d, now %d)" % [host.behind, host.game.step_number, host.step_now])
 	var since_join := ceili((2000.0 - joiner.started_msec) / Machine.STEP_MSEC)
 	_check(joiner.steps_made <= since_join + 1, "the joiner's game makes only the steps since it joined (%d, %d since it joined)"
 			% [joiner.steps_made, since_join])
-	_check(absi(joiner.game.step_number - host.game.step_number) <= 1,
-			"the joiner's game starts at the host's step, and keeps up (%d steps, the host's %d)"
-			% [joiner.game.step_number, host.game.step_number])
-	var start_0 := host.game.players[0].position.distance_to(joiner.game.players[0].position)
-	_check(_moved(host, 0) and not _moved(host, 1), "on the host, only the host's player's ship flies")
-	_check(_moved(joiner, 1) and not _moved(joiner, 0), "on the joiner, only the joiner's player's ship flies")
-	_check(start_0 > 1.0, "the host's ship is in a different place on each machine, until the commands arrive")
+	_check(absi(joiner.step_now - host.step_now) <= 1 and joiner.game.step_number == joiner.step_now,
+			"the joiner starts at the host's step, keeps up, and runs its game at now (%d steps, the host's %d)"
+			% [joiner.game.step_number, host.step_now])
+	_check(_moved(host, 0) and _moved(host, 1) and _moved(joiner, 0) and _moved(joiner, 1),
+			"every ship flies on every machine, with its player's commands")
 	_check(host.game.structures.balls == joiner.game.structures.balls, "both machines build the same rocks")
 	_check(host.game.structures != joiner.game.structures and not host.game.structures.balls.is_empty(),
 			"each machine has its own rocks")
@@ -441,6 +467,201 @@ func _waits_for(machine: Machine, player: int, back: int) -> int:
 	return 0
 
 
+## A ship's state packs into a picture and back. Its place, facing, and speeds arrive exactly, because they are 32-bit
+## floats in the game too.
+func _test_a_ship_state_fits_in_a_picture() -> void:
+	var state := ShipState.new()
+	state.position = Vector3(123.456, -7.0, 0.001)
+	state.basis = Basis(Vector3(0.3, 1.0, -0.2).normalized(), 0.7)
+	state.velocity = Vector3(1.5, -2.25, 40.1)
+	state.fall = Vector3(0.0, -3.3, 0.0)
+	state.turn_rate = Vector3(0.1, 0.2, 0.3)
+	state.frame = Vector3(4.0, 5.0, 6.0)
+	state.frame_spin = Vector3(0.0, 0.5, 0.0)
+	state.mirrored = true
+	state.boosting = true
+	state.inertia = true
+	state.power = 0.4321
+	state.since_boost = 12.75
+	state.shield_back = 2.1
+	var bytes := PackedByteArray()
+	bytes.resize(3 + ShipState.PACKED_SIZE)
+	state.pack_into(bytes, 3)
+	var read := ShipState.new()
+	_check(read.unpack_from(bytes, 3), "a packed state unpacks")
+	_check(read.position == state.position and read.basis == state.basis and read.velocity == state.velocity
+			and read.fall == state.fall and read.turn_rate == state.turn_rate and read.frame == state.frame
+			and read.frame_spin == state.frame_spin, "a state's vectors and facing arrive exactly")
+	_check(read.mirrored and read.boosting and read.inertia and read.alive and not read.spooling and not read.exhausted,
+			"a state's flags arrive")
+	_check(absf(read.power - state.power) < 0.000001 and read.since_boost == state.since_boost
+			and absf(read.shield_back - state.shield_back) < 0.000001, "a state's numbers arrive, to a 32-bit float")
+	var kept := read.copy()
+	var not_a_number := bytes.duplicate()
+	not_a_number.encode_float(3 + 4, NAN)
+	var bad_flag := bytes.duplicate()
+	bad_flag[3 + ShipState.PACKED_SIZE - 1] = 0x80
+	for bad in [not_a_number, bad_flag]:
+		_check(not read.unpack_from(bad, 3) and read.position == kept.position and read.power == kept.power,
+				"bytes that make no state change nothing")
+	_check(not read.unpack_from(bytes, 4), "a state must fit in the message")
+
+
+## The host's game runs behind now, far enough to have each joiner's command before it needs it. So it flies each
+## joiner's ship exactly as the joiner's own machine does. Each joiner gets a picture of each step, and the picture
+## matches the host's game.
+func _test_the_host_game_flies_each_ship_as_its_player_does() -> void:
+	for lag in [0.0, 50.0, 100.0, 150.0]:
+		var shake := 10.0 if lag > 0.0 else 0.0
+		var machines := _start_play(3, lag, shake, 0.0, false, [], [], false, true)
+		var host: Machine = machines[0]
+		# Each joiner's own ship after each step, by player and step, from its own machine.
+		var own: Array[Dictionary] = [{}, {}, {}]
+		var compared := 0
+		var different := 0
+		var pictures := 0
+		var wrong_pictures := 0
+		var most_old := 0
+		var behind_range := Vector2i(1000, 0)
+		var seen_step: Array[int] = [-1, -1, -1]
+		var guesses_at_start := -1
+		while _now < 4000.0:
+			_now += 1.0
+			for number in machines.size():
+				machines[number].tick(_local(number))
+			for joiner: Machine in machines.slice(1):
+				if not joiner.is_playing():
+					continue
+				var history := joiner.ship.history
+				if history.state_at(history.newest) != null:
+					own[joiner.player_number][history.newest] = history.state_at(history.newest).copy()
+				if joiner.picture_step != seen_step[joiner.player_number]:
+					seen_step[joiner.player_number] = joiner.picture_step
+					pictures += 1
+					if not _picture_matches(joiner, host):
+						wrong_pictures += 1
+					if _now > 1500.0:
+						most_old = maxi(most_old, joiner.step_now - joiner.picture_step)
+			if _now < 1500.0:
+				continue
+			if guesses_at_start < 0:
+				guesses_at_start = _guesses(host)
+			behind_range = Vector2i(mini(behind_range.x, host.behind), maxi(behind_range.y, host.behind))
+			for player in range(1, machines.size()):
+				var on_host := host.game.players[player].history
+				var number := on_host.newest
+				if own[player].has(number):
+					compared += 1
+					if not _same_flight(own[player][number], on_host.state_at(number)):
+						different += 1
+		var guesses := _guesses(host) - guesses_at_start
+		var fewest := Machine.HOST_EXTRA_STEPS + ceili(lag / 2.0 / STEP)
+		# A message waits up to a millisecond for each machine to read it.
+		var most := Machine.HOST_EXTRA_STEPS + ceili((lag / 2.0 + shake + 1.0) / STEP)
+		_check(behind_range.x >= fewest and behind_range.y <= most,
+				"at %d ms of lag, the host's game runs %d to %d steps behind now (%d to %d)"
+				% [lag, fewest, most, behind_range.x, behind_range.y])
+		_check(guesses == 0, "at %d ms of lag, the host's game has every command when it needs it (%d guesses)"
+				% [lag, guesses])
+		_check(compared > 300 and different == 0,
+				"at %d ms of lag, the host's game flies each joiner's ship exactly as the joiner's machine does (%d of %d differ)"
+				% [lag, different, compared])
+		_check(pictures > 300 and wrong_pictures == 0, "at %d ms of lag, every picture matches the host's game (%d of %d wrong)"
+				% [lag, wrong_pictures, pictures])
+		var oldest := most + ceili((lag / 2.0 + shake) / STEP) + 1
+		_check(most_old <= oldest, "at %d ms of lag, a joiner's newest picture is at most %d steps old (%d)"
+				% [lag, oldest, most_old])
+		_leave(machines)
+
+
+## With 10 lost messages in 100, the host's game must guess a few commands. A lost message delays the commands that it
+## carries until the next one, and the host's 2 extra steps cover most of that.
+func _test_lost_messages_make_few_guesses() -> void:
+	var machines := _start_play(3, 150.0, 10.0, 10.0, false, [], [], false, true)
+	_run(machines, 4000.0)
+	var host: Machine = machines[0]
+	var guesses := _guesses(host)
+	var steps := 2 * host.game.step_number
+	_check(guesses * 100 < steps, "with 10 lost messages in 100, the host's game guesses under 1 command in 100 (%d of %d)"
+			% [guesses, steps])
+	_check(machines[1].picture_step > host.game.step_number - 30, "pictures still arrive")
+	_leave(machines)
+
+
+## A joiner keeps a picture only from the host, whole, and newer than the one it has.
+func _test_a_joiner_ignores_bad_pictures() -> void:
+	var machines := _play(3, 0.0, 0.0, 0.0, 1000.0)
+	var host: Machine = machines[0]
+	var joiner: Machine = machines[2]
+	var first: Machine = machines[1]
+	_run(machines, 1100.0)
+	var good := _picture(host, host.game.step_number + 1)
+	good.encode_float(Machine.PICTURE_HEAD, 999.0)
+	var kept := joiner.picture_step
+	var from_joiner := good.duplicate()
+	first.connection.send(joiner.connection.machine(), from_joiner)
+	var broken := good.duplicate()
+	broken.encode_float(Machine.PICTURE_HEAD + ShipState.PACKED_SIZE, INF)
+	var short := good.slice(0, good.size() - 1)
+	var empty := _picture(host, host.game.step_number + 2)
+	empty.resize(Machine.PICTURE_HEAD)
+	empty[5] = 0
+	var future := _picture(host, joiner.step_now + Machine.AHEAD_STEPS + 1)
+	var old := _picture(host, kept)
+	old.encode_float(Machine.PICTURE_HEAD, 999.0)
+	for bad in [broken, short, empty, future, old]:
+		host.connection.send(joiner.connection.machine(), bad)
+	joiner._read_messages(_now)
+	_check(joiner.picture_step == kept and joiner.picture[0].position.x != 999.0,
+			"a joiner ignores a picture that is broken, too old, far ahead, or not from the host")
+	host.connection.send(joiner.connection.machine(), good)
+	joiner._read_messages(_now)
+	_check(joiner.picture_step == host.game.step_number + 1 and joiner.picture[0].position.x == 999.0,
+			"a joiner keeps a good picture")
+	_leave(machines)
+
+
+## How many commands the host's game has guessed, of all the joiners.
+func _guesses(host: Machine) -> int:
+	var guesses := 0
+	for player in range(1, host.game.players.size()):
+		guesses += (host.game.players[player].pilot as Machine.ReplayPilot).guesses
+	return guesses
+
+
+## True when a joiner's newest picture matches the host's game at that step. The step is still in the host's history.
+func _picture_matches(joiner: Machine, host: Machine) -> bool:
+	for player in joiner.picture.size():
+		var state := host.game.players[player].history.state_at(joiner.picture_step)
+		if state == null or not _same_flight(joiner.picture[player], state):
+			return false
+		if joiner.picture_health[player] != host.game.players[player].health:
+			return false
+	return true
+
+
+## True when two states of a ship fly the same: the same place, facing, and speeds exactly, and the same power and
+## colour to a 32-bit float. A ship's time since its afterburner last burned is not compared: the host adds a joiner's
+## ship to its game a little before the joiner does.
+func _same_flight(a: ShipState, b: ShipState) -> bool:
+	return a.position == b.position and a.basis == b.basis and a.velocity == b.velocity and a.turn_rate == b.turn_rate \
+			and absf(a.power - b.power) < 0.000001 and absf(a.hue - b.hue) < 0.000001 and a.alive == b.alive
+
+
+## A picture of the host's game, as the host sends it, with the step number number.
+func _picture(host: Machine, number: int) -> PackedByteArray:
+	var count := host.game.players.size()
+	var bytes := PackedByteArray([Machine.Kind.PICTURE])
+	bytes.resize(Machine.PICTURE_HEAD + count * Machine.PICTURE_SHIP_SIZE)
+	bytes.encode_u32(1, number)
+	bytes[5] = count
+	for i in count:
+		var at := Machine.PICTURE_HEAD + i * Machine.PICTURE_SHIP_SIZE
+		ShipState.of(host.game.players[i]).pack_into(bytes, at)
+		bytes.encode_float(at + ShipState.PACKED_SIZE, 1.0)
+	return bytes
+
+
 ## A COMMANDS message of player, with its newest step newest, and these commands from the newest back.
 func _commands(player: int, newest: int, list: Array[ShipCommand]) -> PackedByteArray:
 	var bytes := PackedByteArray([Machine.Kind.COMMANDS, player])
@@ -471,7 +692,7 @@ func _play(count: int, lag: float, shake: float, lost: float, until_msec: float,
 ## Starts a host and joiners on one local network, each joiner with a lag tool with its own seed. Each machine's own
 ## clock is offsets[number] from the true time, and runs drifts[number] faster. Returns the host, then the joiners.
 func _start_play(count: int, lag: float, shake: float, lost: float, ahead := false, offsets: Array[float] = [],
-		drifts: Array[float] = [], wander := false) -> Array[Machine]:
+		drifts: Array[float] = [], wander := false, formation := false) -> Array[Machine]:
 	_now = 0.0
 	_offsets.assign(offsets)
 	_drifts.assign(drifts)
@@ -480,16 +701,18 @@ func _start_play(count: int, lag: float, shake: float, lost: float, ahead := fal
 	var clock := func() -> float: return _now
 	var network := LocalNetwork.new()
 	var machines: Array[Machine] = []
-	machines.append(Machine.host(root, network.join(), _pilot(0, ahead, wander), _local(0)))
+	machines.append(Machine.host(root, network.join(), _pilot(0, ahead, wander, formation), _local(0)))
 	for number in range(1, count):
 		var link := Lag.new(network.join(), lag, shake, lost)
 		link.clock = clock
 		link.random.seed = number
-		machines.append(Machine.join(root, link, _pilot(number, ahead, wander)))
+		machines.append(Machine.join(root, link, _pilot(number, ahead, wander, formation)))
 	return machines
 
 
-func _pilot(number: int, ahead: bool, wander: bool) -> Pilot:
+func _pilot(number: int, ahead: bool, wander: bool, formation := false) -> Pilot:
+	if formation:
+		return FormationPilot.new()
 	if wander:
 		return WanderPilot.new(number * 10.0)
 	return AheadPilot.new() if ahead else Pilot.new()
