@@ -40,6 +40,12 @@ static func layer_of(viewer: int) -> int:
 	return 1 << (viewer * 2)
 
 
+## The layer of the wormhole mouths in the Mine that this player's cameras see. Each player has their own, because
+## each mouth shows each player their own picture of the other end. See PlayerView.see_mouths().
+static func mouth_layer_of(viewer: int) -> int:
+	return 1 << (12 + viewer)
+
+
 ## The layer of what only this player's outside view sees.
 static func outside_layer_of(viewer: int) -> int:
 	return 1 << (viewer * 2 + 1)

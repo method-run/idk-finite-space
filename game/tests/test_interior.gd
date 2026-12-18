@@ -32,6 +32,7 @@ func _process(_delta: float) -> bool:
 	_test_every_mouth_has_a_partner()
 	_test_every_tunnel_is_open()
 	_test_the_minimap_shows_the_mine()
+	_test_a_mouth_shows_the_other_end_when_near()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 	return true
@@ -156,6 +157,27 @@ func _test_the_minimap_shows_the_mine() -> void:
 	_check(map != null and _world._minimap_panel.visible, "the Mine has a minimap")
 	if map != null:
 		_check(map.has_cave(), "the minimap shows the rooms and tunnels")
+
+
+## Each view has its own ball for each mouth. Far from every mouth, no camera draws the other end. Near one, its
+## camera draws from the other mouth, and that ball alone shows the picture.
+func _test_a_mouth_shows_the_other_end_when_near() -> void:
+	var view: PlayerView = _world.views[0]
+	var mouths: Array = _world.game.interior.mouths
+	_check(view._mouth_balls.size() == mouths.size(), "the view has a ball for each mouth")
+	var ship := view.ship
+	ship.position = Vector3(0.0, 15.0, 20.0)  # in the hall, far from every mouth
+	view.update(0.0)
+	_check(view._mouth_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "far from the mouths, no camera draws the other end")
+	var mouth: Interior.Mouth = mouths[0]
+	ship.position = mouth.place.origin + mouth.place.basis * Vector3(-1.0, 0.0, 0.0) * 12.0
+	view.update(0.0)
+	_check(view._mouth_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "near a mouth, its camera draws the other end")
+	_check(view._mouth_camera.global_position.distance_to(mouths[mouth.other].place.origin) < 0.01, "the camera is at the other mouth")
+	var shows: float = (view._mouth_balls[0].material_override as ShaderMaterial).get_shader_parameter("shows")
+	var other_shows: float = (view._mouth_balls[1].material_override as ShaderMaterial).get_shader_parameter("shows")
+	_check(shows > 0.9 and other_shows == 0.0, "only the near mouth shows the picture, almost fully at 12 m (%.2f, %.2f)" % [shows, other_shows])
+	_check(PlayerView.mouth_shows(PlayerView.MOUTH_STARTS_TO_SHOW) == 0.0 and PlayerView.mouth_shows(PlayerView.MOUTH_SHOWS_FULLY) == 1.0, "the picture fades in between the two distances")
 
 
 ## The ship flies by its velocity alone: a pilot that commands nothing.

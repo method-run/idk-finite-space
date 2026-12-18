@@ -87,7 +87,8 @@ Wormholes:
 
 - Two pairs of mouths link rooms on opposite sides. The amber pair links the vault and the gallery. The cyan pair links the top of the shaft and the bottom of the cistern.
 - A ship that flies into one mouth comes out of the other, on the far side, still going away from it. It keeps its speed, turned by the turn between the two mouths.
-- The two mouths of a pair glow in the same colour, so a player learns which mouths go together.
+- A mouth is a black ball with a rim that glows in its pair's colour, so a player learns which mouths go together.
+- From 60 m, a mouth starts to show what is past the other end: the way a ship that goes through would look when it comes out, bent like a lens. The picture fades in, and shows fully from 14 m. Each player sees their own picture. Only the nearest mouth draws it, and only when a player is near, so it costs one extra camera at most for each player.
 - Each mouth is placed so that its way out faces into the open, but players in the room can see it. A wormhole is a fast way to flank, and the players at the other end can see it coming.
 - Bolts do not go through yet. Drones do not either: they hover round a home of their own.
 
