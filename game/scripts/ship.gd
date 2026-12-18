@@ -115,6 +115,8 @@ var reload := 0.0
 
 var pilot: Pilot
 var command := ShipCommand.new()
+## The ship's last quarter second: its commands and its states, by step number. Game.step() keeps it.
+var history := ShipHistory.new()
 ## The speed that the ship's engines give it. The ship moves at velocity plus fall.
 var velocity := Vector3.ZERO
 ## The speed that the black hole's gravity gives the ship. The ship's brakes do not take it away: only thrust

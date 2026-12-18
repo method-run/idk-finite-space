@@ -20,7 +20,7 @@ So every machine shows the same moment of the game, and each player's own machin
 
 - [x] Split the game from what the players see
 - [x] Step a ship from a saved state and a command, with no drawing
-- [ ] Number each step of the game, and keep a quarter second of commands and ship states
+- [x] Number each step of the game, and keep a quarter second of commands and ship states
 - [x] Check a bolt against only the nearest copy of each body, and test that the hits stay the same
 - [x] Add a lag tool for tests: it delays, shakes, and drops the messages between machines
 - [ ] Run a host and a joiner in one Godot, without a window, with the lag tool between them
@@ -154,8 +154,11 @@ This is why the error is centimetres, not metres:
 - The big rocks that orbit the hole move with the game's clock. So a machine that steps a ship again must first put each rock where it was in that step. If it does not, the ship ends up to 2 m away, at 9 m/s apart, after a quarter second beside a rock. The step number gives the clock.
 - The step does not cover damage, a death, or a ship that comes back. The host's game decides them, and its picture carries them.
 - The step does not cover a push from a drone, a ribbon, or a hue wall. Only the host's game knows them, and its next picture corrects the ship.
-- The shield's charge stays as it was saved, because the bolts in flight change it. The charge decides when the afterburner can start, so a guess can start it a step early or late. The next picture corrects it.
+- The bolts in flight borrow a share of the ship's power. The step keeps that share as it was saved, so the shield's charge follows the power, as in the game. When the ship fires more or fewer bolts, the charge differs a little. The charge decides when the afterburner can start, so a guess can start it a step early or late. The next picture corrects it.
 - The step needs the ship only for its numbers, such as its top speed. It draws nothing.
+- The game numbers each step from 1. A paused game does not step, so its steps do not count.
+- Each ship keeps its last 15 steps: the command of each step, and the ship's state after it. It keeps one more state, so that each command has a state to step from.
+- The oldest state, stepped with the kept commands, ends where the ship is. A test checks this.
 - One step of a saved state takes about 4 µs on an Apple M1, away from structures. The game's own ship step now takes about 5.3 µs, in place of 3.7 µs, because it copies its state in and out.
 
 ### Thrust delay

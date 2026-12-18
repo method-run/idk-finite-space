@@ -75,6 +75,8 @@ var player: Ship:
 var bots: Array[Ship] = []
 ## The game stands still while this is true. World pauses it while half or more of the players, or player 1, have the menu open.
 var paused := false
+## The number of the last step. The first step is 1. A paused game does not step, so it does not count.
+var step_number := 0
 
 var bolts := Bolts.new()
 var ribbons := Ribbons.new()
@@ -232,9 +234,11 @@ func seat_of(ship: Ship) -> Seat:
 
 
 ## Moves the game on by delta seconds: ships, drones, bolts, and ribbons. While the game is paused, nothing moves.
+## Each step has a number, and each ship keeps its last quarter second of commands and states. See ShipHistory.
 func step(delta: float) -> void:
 	if paused:
 		return
+	step_number += 1
 	_clock += delta
 	_move_orbiters()
 	for ship in ships:
@@ -267,6 +271,7 @@ func step(delta: float) -> void:
 	for ship in ships:
 		ship.bolts_in_flight = in_flight.get(ship, 0)
 		ship.update_shield()
+		ship.history.record(step_number, ship)
 
 
 ## A place for a ship that comes back: of a few random places in the level, the one furthest from the other ships.

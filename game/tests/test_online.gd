@@ -1,5 +1,6 @@
 extends SceneTree
-## Checks the parts of online play without a window: a ship that steps from a saved state.
+## Checks the parts of online play without a window: a ship that steps from a saved state, and the steps that the
+## game numbers and keeps.
 ## Run from the repository root: npm test
 
 const STEP := 1.0 / 60.0
@@ -39,6 +40,8 @@ func _process(_delta: float) -> bool:
 	_started = true
 	_test_a_saved_ship_steps_where_the_game_steps_it()
 	Setup.real_inertia = false
+	_test_the_game_numbers_its_steps_and_keeps_a_quarter_second()
+	_test_a_history_drops_skipped_steps()
 	Levels.current = 0
 	Space.hole_strength = 0.0
 	Space.ball_radius = 0.0
@@ -118,6 +121,7 @@ func _test_a_saved_ship_steps_where_the_game_steps_it() -> void:
 		var worst := 0.0
 		var worst_turn := 0.0
 		var worst_speed := 0.0
+		var worst_power := 0.0
 		for start in range(0, states.size() - WINDOW, 5):
 			var state := states[start].copy()
 			for n in WINDOW:
@@ -129,9 +133,11 @@ func _test_a_saved_ship_steps_where_the_game_steps_it() -> void:
 			worst = maxf(worst, Space.offset(truth.position, state.position).length())
 			worst_turn = maxf(worst_turn, (truth.basis.z - state.basis.z).length())
 			worst_speed = maxf(worst_speed, (truth.velocity + truth.fall - state.velocity - state.fall).length())
+			worst_power = maxf(worst_power, maxf(absf(truth.power - state.power), absf(truth.shield - state.shield)))
 		_check(worst < 0.0001, "in the %s level, a saved ship steps to where the game steps it (%.6f m apart at worst)" % [name, worst])
 		_check(worst_turn < 0.0001, "in the %s level, a saved ship turns as the game turns it (%.6f at worst)" % [name, worst_turn])
 		_check(worst_speed < 0.0001, "in the %s level, a saved ship moves as fast as the game's (%.6f m/s apart at worst)" % [name, worst_speed])
+		_check(worst_power < 0.0001, "in the %s level, a saved ship's power and shield follow the game's (%.6f apart at worst)" % [name, worst_power])
 		if name == "Asteroids":
 			_check(touched, "in the Asteroids level, the ship slides along a rock, so the test covers structures")
 		elif name == "Orbiting rock":
@@ -141,6 +147,68 @@ func _test_a_saved_ship_steps_where_the_game_steps_it() -> void:
 		else:
 			_check(ship.inertia, "with real inertia, the ship keeps its speed, so the test covers it")
 		game.free()
+
+
+## The game numbers each step, and each ship keeps the command and the state of its last quarter second of steps.
+## A machine steps the oldest state with the commands, and ends at the newest.
+func _test_the_game_numbers_its_steps_and_keeps_a_quarter_second() -> void:
+	Levels.current = _level_named("Asteroids")
+	var game := Game.new()
+	root.add_child(game)
+	game.set_up_level()
+	var pilot := ScriptedPilot.new()
+	pilot.random.seed = 9
+	var ship := game.add_player(Seat.new(), pilot)
+	ship.toughness = 1.0e9
+	var states := {}
+	for n in 40:
+		game.step(STEP)
+		states[game.step_number] = ShipState.of(ship)
+	_check(game.step_number == 40, "the game numbers its steps from 1 (40 steps, number %d)" % game.step_number)
+	game.paused = true
+	for n in 5:
+		game.step(STEP)
+	_check(game.step_number == 40, "a paused game does not count its steps")
+	_check(ship.history.newest == 40, "a paused game keeps no history")
+	game.paused = false
+	for n in 60:
+		game.step(STEP)
+		states[game.step_number] = ShipState.of(ship)
+	var history := ship.history
+	_check(history.newest == 100 and history.oldest() == 100 - ShipHistory.STEPS, "the history keeps the last quarter second of steps (%d to %d)" % [history.oldest(), history.newest])
+	_check(history.state_at(history.oldest() - 1) == null and history.command_at(history.oldest() - 1) == null, "the history forgets older steps")
+	_check(history.state_at(101) == null, "the history has nothing for a step that has not happened")
+	var same := true
+	for number in range(history.oldest(), history.newest + 1):
+		var given := pilot.given[number - 1]
+		var kept := history.command_at(number)
+		if kept == null or kept.thrust != given.thrust or kept.turn != given.turn or kept.boost != given.boost or kept.hue != given.hue:
+			same = false
+		if not history.state_at(number).position.is_equal_approx(states[number].position):
+			same = false
+	_check(same, "the history keeps each step's command and the ship's state after it")
+	var state := history.state_at(history.oldest()).copy()
+	for number in range(history.oldest() + 1, history.newest + 1):
+		state.step(history.command_at(number), ship, STEP, game.structures)
+	var apart := Space.offset(state.position, ship.position).length()
+	_check(apart < 0.0001, "the oldest state, stepped with the history's commands, ends where the ship is (%.6f m apart)" % apart)
+	game.free()
+
+
+func _test_a_history_drops_skipped_steps() -> void:
+	var history := ShipHistory.new()
+	var ship := Ship.new()
+	for number in range(1, 21):
+		ship.position = Vector3(number, 0.0, 0.0)
+		history.record(number, ship)
+	history.record(23, ship)
+	_check(history.state_at(21) == null and history.state_at(22) == null, "a history keeps nothing for skipped steps")
+	_check(history.state_at(20) != null and history.state_at(20).position.x == 20.0, "a history keeps the steps before a skip")
+	_check(history.oldest() == 23 - ShipHistory.STEPS, "a history's oldest step moves on after a skip (%d)" % history.oldest())
+	history.record(60, ship)
+	_check(history.oldest() == 60, "after a long skip, a history keeps only the newest step")
+	_check(history.state_at(44) == null and history.state_at(28) == null, "after a long skip, a history forgets old steps, though nothing took their place")
+	ship.free()
 
 
 func _level_named(name: String) -> int:
