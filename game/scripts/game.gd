@@ -34,10 +34,11 @@ const BALL_CLEAR_CENTRE := 40.0
 ## How many random places a ship that comes back tries, to find the one furthest from the other ships.
 const RESPAWN_TRIES := 24
 ## A ship that hits a structure slower than this, in metres a second straight into it, takes no damage.
-const CRASH_SAFE_SPEED := 15.0
+const CRASH_SAFE_SPEED := 25.0
 ## The share of health a crash takes for each metre a second over CRASH_SAFE_SPEED. Head-on at top speed, 45 m/s,
-## takes a quarter. Head-on on the afterburner, 90 m/s, takes about 60%.
-const CRASH_DAMAGE := 0.25 / 30.0
+## takes 8%. Head-on on the afterburner, 90 m/s, takes 26%. Crashes are soft, so that players fly close to
+## structures and use them as cover.
+const CRASH_DAMAGE := 0.004
 ## How far a random place for a ship, a drone, or the dust keeps from structures, in metres.
 const STRUCTURE_CLEARANCE := 5.0
 
@@ -377,7 +378,7 @@ func _pass_through_hole(body: Body) -> void:
 ## A ship that touches the accretion disk burns, more near its inside edge. A ship that it destroys counts as no kill.
 ## Adds the station and the big rock that orbit the hole. A ship or a drone inside either of them moves away.
 func _add_orbiters() -> void:
-	structures.add_mover(Station.make(), Looks.solid(Color(0.72, 0.74, 0.78)))
+	structures.add_mover(Station.make())
 	structures.add_mover(BigRock.make(5), Looks.solid(Asteroids.ROCK))
 	_move_orbiters()
 	for picture in structures.movers:

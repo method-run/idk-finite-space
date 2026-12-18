@@ -85,8 +85,9 @@ func add_solid(hull: PackedVector3Array, place: Transform3D) -> void:
 
 
 ## Adds a structure that moves: a mesh to draw, with a solid shape made from the mesh's own faces. The faces can
-## have holes and tunnels, which a hull cannot. Returns its number, for move().
-func add_mover(mesh: Mesh, material: Material) -> int:
+## have holes and tunnels, which a hull cannot. Without a material, it draws with the mesh's own materials.
+## Returns its number, for move().
+func add_mover(mesh: Mesh, material: Material = null) -> int:
 	var node := Node3D.new()
 	var picture := MeshInstance3D.new()
 	picture.mesh = mesh
