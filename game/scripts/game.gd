@@ -73,7 +73,7 @@ var player: Ship:
 		return players[0]
 ## The ships that bots fly. See Setup.bots.
 var bots: Array[Ship] = []
-## The game stands still while this is true. World pauses it while half or more of the players have the menu open.
+## The game stands still while this is true. World pauses it while most of the players, or player 1, have the menu open.
 var paused := false
 
 var bolts := Bolts.new()

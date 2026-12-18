@@ -279,16 +279,17 @@ func menus_open() -> int:
 	return views.filter(func(view: PlayerView) -> bool: return view.menu.is_open).size()
 
 
-## The game stops while half or more of the players have their menu open.
-static func should_pause(open_menus: int, player_count: int) -> bool:
-	return player_count > 0 and open_menus * 2 >= player_count
+## The game stops while most of the players have their menu open, or while player 1 has it open.
+## Player 1 overrides the vote: their menu alone pauses the game, and their Resume closes every menu.
+static func should_pause(open_menus: int, player_count: int, first_open: bool) -> bool:
+	return player_count > 0 and (first_open or open_menus * 2 > player_count)
 
 
 ## Each step, the game moves on, unless it is paused, and then every view shows it.
-## The game stops while half or more of the players have their menu open. With one player, the menu stops it.
+## The game stops while most of the players, or player 1, have their menu open. With one player, the menu stops it.
 func _physics_process(delta: float) -> void:
 	var was_paused := game.paused
-	game.paused = should_pause(menus_open(), game.players.size())
+	game.paused = should_pause(menus_open(), game.players.size(), not views.is_empty() and views[0].menu.is_open)
 	if game.paused and not was_paused:
 		Sounds.stop_engines()
 	game.step(delta)
@@ -339,8 +340,8 @@ func _pause_text(open_menus: int) -> String:
 		return ""
 	if game.paused:
 		return "Paused: %d of %d players have the menu open\n" % [open_menus, game.players.size()]
-	var needed := ceili(game.players.size() / 2.0)
-	return "Menus open: %d of %d. At %d, the game pauses\n" % [open_menus, game.players.size(), needed]
+	var needed := game.players.size() / 2 + 1
+	return "Menus open: %d of %d. At %d, or with player 1's, the game pauses\n" % [open_menus, game.players.size(), needed]
 
 
 ## The flat hole's look: black, with a faint warm rim, so that it shows against the dark.
@@ -431,7 +432,7 @@ func _show_menu_items(view: PlayerView) -> void:
 	var pilot := view.ship.pilot as PlayerPilot
 	var seat := pilot.seat if pilot != null else Seat.new()
 	var texts := {
-		"resume": "Resume",
+		"resume": "Resume for everyone" if view.viewer == 0 and views.size() > 1 else "Resume",
 		"split": "Two players: %s" % ("side by side" if side_by_side else "stacked"),
 		"colour": "Colour: %s" % Palette.NAMES[seat.colour],
 		"layout": "Controller layout: %s" % Controls.LAYOUT_NAMES[seat.layout],
@@ -462,7 +463,9 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 	var pilot := view.ship.pilot as PlayerPilot
 	match item:
 		"resume":
-			view.menu.close()
+			# Player 1 overrides the vote: their Resume closes every menu, so the game goes on.
+			for closing in (views if number == 0 else [view]):
+				closing.menu.close()
 		"split":
 			side_by_side = not side_by_side
 			_arrange_screens()
