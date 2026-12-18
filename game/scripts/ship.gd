@@ -120,15 +120,15 @@ var velocity := Vector3.ZERO
 ## against it does. So a ship that coasts keeps falling.
 var fall := Vector3.ZERO
 ## The velocity that the ship slows to while it coasts, and that its thrust adds to. Zero, except in the black hole
-## level with some of Setup's ways to coast. The game sets it each step. See Game._set_frame().
+## level near a big rock. The game sets it each step. See Game._set_frame().
 var frame := Vector3.ZERO
 ## How much the frame takes away the hole's pull, from 0 to 1: a ship that moves with a rock, or with an orbit, falls
 ## with it, so it feels no pull of its own.
 var frame_hold := 0.0
 ## How fast the frame turns: its axis, as long as its turn rate in radians a second. The ship turns with it, so that
-## it keeps its facing to a rock that turns as it orbits. Zero, except with Setup.ROCKS_CARRY.
+## it keeps its facing to a rock that turns as it orbits. Zero, except near a big rock.
 var frame_spin := Vector3.ZERO
-## True when the ship keeps its speed while it coasts. See Setup.REAL_INERTIA.
+## True when the ship keeps its speed while it coasts. See Setup.real_inertia.
 var inertia := false
 ## True after an odd number of passes through the wormhole. The world stays the same, but the player sees it in a
 ## mirror, left to right, and their left and right controls swap. See PlayerView and PlayerPilot.
