@@ -160,13 +160,15 @@ func _test_a_ship_can_fly_through_the_big_rocks() -> void:
 					touched = true
 			_check(not touched, "a ship can fly along each of the %s big rock's tunnels without touching it" % name)
 			ship.free()
-			# Straight lines from in front of one mouth to beyond the other.
+			# Straight lines from anywhere in front of one mouth to anywhere beyond the other.
+			var random := RandomNumberGenerator.new()
+			random.seed = 1
 			var clear := 0
-			for i in 7:
-				for j in range(34, 41):
-					var way := path[j] - path[i]
-					if structures.first_hit(path[i], way.normalized(), way.length()) == INF:
-						clear += 1
+			for n in 1500:
+				var from := path[random.randi_range(0, 8)] + _somewhere_in(random, kind.tunnel_radius * 0.8)
+				var to := path[random.randi_range(32, 40)] + _somewhere_in(random, kind.tunnel_radius * 0.8)
+				if structures.first_hit(from, (to - from).normalized(), from.distance_to(to)) == INF:
+					clear += 1
 			if kind == BigRock.FIRST:
 				_check(clear > 0, "a player sees light through each of the first big rock's tunnels")
 			else:
@@ -179,4 +181,9 @@ func _test_a_ship_can_fly_through_the_big_rocks() -> void:
 	for a in first[0]:
 		for b in first[1]:
 			nearest = minf(nearest, a.distance_to(b))
-	_check(nearest > 2.0 * BigRock.TUNNEL_RADIUS + 4.0, "the second big rock's tunnels do not meet (%.1f m apart)" % nearest)
+	_check(nearest > 2.0 * BigRock.SECOND.tunnel_radius + 4.0, "the second big rock's tunnels do not meet (%.1f m apart)" % nearest)
+
+
+## A point no further than reach from the centre, in any direction.
+func _somewhere_in(random: RandomNumberGenerator, reach: float) -> Vector3:
+	return Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0)).limit_length(1.0) * reach
