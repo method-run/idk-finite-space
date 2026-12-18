@@ -11,6 +11,7 @@ var _now := 0.0
 ## 0.1 % faster. Real clocks are about 0.005 % apart. Real machines' clocks start at different times, and run at slightly different speeds.
 var _offsets: Array[float] = []
 var _drifts: Array[float] = []
+const STEP := Machine.STEP_MSEC
 
 
 ## A pilot that flies straight ahead at full thrust.
@@ -18,6 +19,26 @@ class AheadPilot extends Pilot:
 	func read(_ship: Ship) -> ShipCommand:
 		var command := ShipCommand.new()
 		command.thrust = Vector3.FORWARD
+		return command
+
+
+## A pilot that changes every part of its command each step, by amounts that a message must round.
+class WanderPilot extends Pilot:
+	var _count := 0
+	var _start := 0.0
+
+	func _init(start: float) -> void:
+		_start = start
+
+	func read(_ship: Ship) -> ShipCommand:
+		_count += 1
+		var t := _start + _count * 0.13
+		var command := ShipCommand.new()
+		command.thrust = Vector3(sin(t), cos(t * 0.7), -absf(sin(t * 0.3)))
+		command.turn = Vector3(sin(t * 1.3) * 0.5, cos(t * 0.9) * 0.3, sin(t * 0.5) * 0.2)
+		command.fire = _count % 7 < 3
+		command.boost = _count % 50 < 10
+		command.hue = sin(t * 0.2)
 		return command
 
 
@@ -35,6 +56,10 @@ func _process(_delta: float) -> bool:
 	_test_the_host_clock_follows_the_quickest_answer()
 	_test_the_host_takes_up_to_four_players()
 	_test_a_machine_ignores_bad_messages()
+	_test_a_command_fits_in_a_message()
+	_test_a_machine_keeps_commands_in_any_order()
+	_test_every_machine_gets_every_command()
+	_test_commands_come_only_from_their_player()
 	Levels.current = 0
 	Space.hole_strength = 0.0
 	Space.ball_radius = 0.0
@@ -255,6 +280,188 @@ func _test_a_machine_ignores_bad_messages() -> void:
 
 
 ## Starts a host and joiners, and moves the true time on to until_msec. See _start_play().
+## A command rounds to steps of 1/127, and packs into 8 bytes and back without a change. So a ship flies with the same
+## command on every machine.
+func _test_a_command_fits_in_a_message() -> void:
+	var command := ShipCommand.new()
+	command.thrust = Vector3(0.1234, -1.5, 0.5)
+	command.turn = Vector3(-0.333, 1.0, 0.0001)
+	command.hue = 0.77
+	command.fire = true
+	var rounded := ShipCommand.new()
+	rounded.take(command)
+	rounded.round_for_message()
+	_check(not rounded.equals(command), "rounding changes a command that a message can not carry")
+	_check(rounded.thrust.y == -1.0, "rounding keeps each axis from -1 to 1")
+	var again := ShipCommand.new()
+	again.take(rounded)
+	again.round_for_message()
+	_check(again.equals(rounded), "a rounded command does not change when it is rounded again")
+	var bytes := PackedByteArray()
+	bytes.resize(2 + ShipCommand.PACKED_SIZE)
+	rounded.pack_into(bytes, 2)
+	var read := ShipCommand.new()
+	_check(read.unpack_from(bytes, 2) and read.equals(rounded), "a rounded command packs and unpacks without a change")
+	rounded.fire = false
+	rounded.boost = true
+	rounded.pack_into(bytes, 2)
+	_check(read.unpack_from(bytes, 2) and read.equals(rounded), "the afterburner packs and unpacks")
+	var kept := ShipCommand.new()
+	kept.take(read)
+	for broken in [[9, 4], [3, 0x80]]:
+		var bad := bytes.duplicate()
+		bad[broken[0]] = broken[1]
+		_check(not read.unpack_from(bad, 2) and read.equals(kept), "bytes that make no command change nothing (%s)" % [broken])
+	_check(not read.unpack_from(bytes, 3), "a command must fit in the message")
+
+
+## A machine keeps each command by its step number, however late, twice, or out of order it comes, for a second.
+func _test_a_machine_keeps_commands_in_any_order() -> void:
+	var known := KnownCommands.new()
+	var command := ShipCommand.new()
+	for number in [5, 3, 5, 4, 7]:
+		command.hue = number / 100.0
+		known.put(number, command)
+	_check(known.newest == 7, "the newest known step is 7 (%d)" % known.newest)
+	_check(known.at(4) != null and known.at(4).hue == 0.04, "a late command is kept by its step")
+	_check(known.at(6) == null and known.at(8) == null and known.at(2) == null, "an unknown step has no command")
+	_check(known.known_up_to(3) == 5, "every command is known from step 3 to step 5 (%d)" % known.known_up_to(3))
+	known.put(7 + KnownCommands.ROOM, command)
+	_check(known.at(7) == null, "a step older than the room holds is forgotten")
+	known.put(5, command)
+	_check(known.at(5) == null, "a command older than the room holds is not kept")
+
+
+## Every machine gets every command of every other player, through lag, shake, and lost messages. The commands it gets
+## are the ones that each player's ship flew with. So no step loses a command, and no command changes.
+func _test_every_machine_gets_every_command() -> void:
+	# Checks the commands of a step this many steps after it: long enough for a message at the most lag.
+	const LATE := 20
+	for lag in [0.0, 50.0, 100.0, 150.0]:
+		var shake := 10.0 if lag > 0.0 else 0.0
+		var machines := _start_play(3, lag, shake, 10.0, false, [], [], true)
+		# What each player's ship flew with, by player and step: what its machine sent.
+		var flown: Array[Dictionary] = [{}, {}, {}]
+		var checked := 0
+		var wrong := 0
+		var most_late := 0
+		var most_late_host := 0
+		while _now < 4000.0:
+			_now += 1.0
+			for number in machines.size():
+				machines[number].tick(_local(number))
+			for machine in machines:
+				if not machine.is_playing():
+					continue
+				var history := machine.ship.history
+				for number in range(maxi(history.newest - 3, 0), history.newest + 1):
+					if history.command_at(number) != null and not flown[machine.player_number].has(number):
+						var copy := ShipCommand.new()
+						copy.take(history.command_at(number))
+						flown[machine.player_number][number] = copy
+			if fmod(_now, STEP) >= 1.0 or _now < 1500.0:
+				continue
+			for machine in machines:
+				# A joiner does not know the players who joined after it, for now. The host and the last joiner know them all.
+				for player in machine.commands.size():
+					if player == machine.player_number:
+						continue
+					var number := machine.step_now - LATE
+					var known := machine.commands[player].at(number)
+					checked += 1
+					if known == null or not (flown[player][number] as ShipCommand).equals(known):
+						wrong += 1
+					var late := machine.step_now - machine.commands[player].newest
+					if machine.is_host():
+						most_late_host = maxi(most_late_host, _waits_for(machine, player, LATE))
+					else:
+						most_late = maxi(most_late, late)
+		_check(checked > 700 and wrong == 0, "at %d ms of lag, every machine gets every command, %d steps late (%d of %d wrong)"
+				% [lag, LATE, wrong, checked])
+		# The host's game must run this many steps behind now to have every joiner's command: half the lag and the shake,
+		# rounded up to steps, and 2 more for lost messages and the clocks.
+		var behind := ceili((lag / 2.0 + shake) / STEP) + 2
+		if lag > 0.0:
+			_check(most_late_host < behind, "at %d ms of lag, the host has every command %d steps behind now (waits for %d)"
+					% [lag, behind, most_late_host])
+		_leave(machines)
+
+
+## A machine keeps a player's commands only from that player's machine, through the host. It ignores its own player's
+## commands, commands of a step far after its now, and a message with one broken command.
+func _test_commands_come_only_from_their_player() -> void:
+	var machines := _play(3, 0.0, 0.0, 0.0, 1000.0)
+	var host: Machine = machines[0]
+	var first: Machine = machines[1]
+	var second: Machine = machines[2]
+	var number := host.step_now
+	var command := ShipCommand.new()
+	command.thrust = Vector3.FORWARD
+	# The first joiner claims to be the second joiner, and the host ignores it. The host also ignores a step far ahead.
+	first.connection.send(Connection.HOST, _commands(2, number, [command]))
+	first.connection.send(Connection.HOST, _commands(1, number + Machine.AHEAD_STEPS + 5, [command]))
+	# A message with a broken command, from the right machine.
+	var broken := _commands(1, number + 1, [command, command])
+	broken[Machine.COMMANDS_HEAD + 7] = 0xff
+	first.connection.send(Connection.HOST, broken)
+	# Bad sizes and counts.
+	first.connection.send(Connection.HOST, _commands(1, number + 2, []))
+	var short := _commands(1, number + 3, [command])
+	short.resize(short.size() - 1)
+	first.connection.send(Connection.HOST, short)
+	var nine: Array[ShipCommand] = []
+	for i in Machine.REPEATS + 1:
+		nine.append(command)
+	first.connection.send(Connection.HOST, _commands(1, number + 4, nine))
+	# A joiner sends straight to another joiner. A joiner claims to be the host's player.
+	first.connection.send(second.connection.machine(), _commands(1, number + 5, [command]))
+	first.connection.send(Connection.HOST, _commands(0, number + 6, [command]))
+	host._read_messages(_now)
+	second._read_messages(_now)
+	_check(_known(host, 2, command) == 0, "the host ignores commands from another player's machine")
+	_check(_known(host, 1, command) == 0, "the host ignores commands far ahead, broken, or of a wrong size")
+	_check(_known(second, 1, command) == 0, "a joiner ignores commands that do not come through the host")
+	_check(_known(host, 0, command) == 0 and _known(second, 0, command) == 0,
+			"no machine takes commands for the host's player from a joiner")
+	# A good message passes. The host keeps it, and passes it to the other joiner.
+	first.connection.send(Connection.HOST, _commands(1, number + 1, [command, command]))
+	host._read_messages(_now)
+	second._read_messages(_now)
+	_check(_known(host, 1, command) == 2, "the host keeps both commands of a good message")
+	_check(_known(second, 1, command) == 2, "the host passes a good message on to the other joiner")
+	_leave(machines)
+
+
+## How many steps before now the oldest command of player is that machine does not know yet, looking back up to back
+## steps. 0 when it knows them all, up to the step before now.
+func _waits_for(machine: Machine, player: int, back: int) -> int:
+	for steps in range(back, 0, -1):
+		if machine.commands[player].at(machine.step_now - steps) == null:
+			return steps
+	return 0
+
+
+## A COMMANDS message of player, with its newest step newest, and these commands from the newest back.
+func _commands(player: int, newest: int, list: Array[ShipCommand]) -> PackedByteArray:
+	var bytes := PackedByteArray([Machine.Kind.COMMANDS, player])
+	bytes.resize(Machine.COMMANDS_HEAD + list.size() * ShipCommand.PACKED_SIZE)
+	bytes.encode_u32(2, newest)
+	bytes[6] = list.size()
+	for i in list.size():
+		list[i].pack_into(bytes, Machine.COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE)
+	return bytes
+
+
+## How many of player's commands that machine keeps that equal command.
+func _known(machine: Machine, player: int, command: ShipCommand) -> int:
+	var known := machine.commands[player]
+	var count := 0
+	for number in range(maxi(known.newest - KnownCommands.ROOM + 1, 0), known.newest + 1):
+		if known.at(number) != null and known.at(number).equals(command):
+			count += 1
+	return count
+
+
 func _play(count: int, lag: float, shake: float, lost: float, until_msec: float, ahead := false) -> Array[Machine]:
 	var machines := _start_play(count, lag, shake, lost, ahead)
 	_run(machines, until_msec)
@@ -264,7 +471,7 @@ func _play(count: int, lag: float, shake: float, lost: float, until_msec: float,
 ## Starts a host and joiners on one local network, each joiner with a lag tool with its own seed. Each machine's own
 ## clock is offsets[number] from the true time, and runs drifts[number] faster. Returns the host, then the joiners.
 func _start_play(count: int, lag: float, shake: float, lost: float, ahead := false, offsets: Array[float] = [],
-		drifts: Array[float] = []) -> Array[Machine]:
+		drifts: Array[float] = [], wander := false) -> Array[Machine]:
 	_now = 0.0
 	_offsets.assign(offsets)
 	_drifts.assign(drifts)
@@ -273,13 +480,19 @@ func _start_play(count: int, lag: float, shake: float, lost: float, ahead := fal
 	var clock := func() -> float: return _now
 	var network := LocalNetwork.new()
 	var machines: Array[Machine] = []
-	machines.append(Machine.host(root, network.join(), AheadPilot.new() if ahead else Pilot.new(), _local(0)))
+	machines.append(Machine.host(root, network.join(), _pilot(0, ahead, wander), _local(0)))
 	for number in range(1, count):
 		var link := Lag.new(network.join(), lag, shake, lost)
 		link.clock = clock
 		link.random.seed = number
-		machines.append(Machine.join(root, link, AheadPilot.new() if ahead else Pilot.new()))
+		machines.append(Machine.join(root, link, _pilot(number, ahead, wander)))
 	return machines
+
+
+func _pilot(number: int, ahead: bool, wander: bool) -> Pilot:
+	if wander:
+		return WanderPilot.new(number * 10.0)
+	return AheadPilot.new() if ahead else Pilot.new()
 
 
 ## Moves the true time on to until_msec, 1 ms at a time. Each machine ticks with its own clock.
