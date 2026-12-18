@@ -36,7 +36,7 @@ func _run() -> void:
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
 	await _test_the_menu_sets_bots_and_drones()
-	_test_most_menus_or_player_1_pause_the_game()
+	_test_half_the_menus_or_player_1_pause_the_game()
 	_test_a_handicap_gives_health_and_firepower()
 	_test_sounds_in_split_screen()
 	_test_two_ships_circling_close()
@@ -235,14 +235,13 @@ func _test_a_handicap_gives_health_and_firepower() -> void:
 	_check(seat.handicap == 0 and ship.toughness == 1.0, "after the most, the handicap goes back to none")
 
 
-func _test_most_menus_or_player_1_pause_the_game() -> void:
+func _test_half_the_menus_or_player_1_pause_the_game() -> void:
 	_check(World.should_pause(1, 1, true) and not World.should_pause(0, 1, false), "with one player, the menu pauses the game")
-	_check(not World.should_pause(2, 4, false) and World.should_pause(3, 4, false) and World.should_pause(2, 3, false)
-			and not World.should_pause(1, 2, false), "with several players, the game pauses when most have the menu open")
+	_check(not World.should_pause(1, 4, false) and World.should_pause(2, 4, false) and World.should_pause(2, 3, false)
+			and not World.should_pause(1, 3, false), "with several players, the game pauses when half or more have the menu open")
 	_check(World.should_pause(1, 4, true), "player 1's menu alone pauses the game")
 	var count: int = _world.game.players.size()
-	var most := count / 2 + 1
-	for i in most:
+	for i in ceili(count / 2.0):
 		_world.views[count - 1 - i].menu.open()  # the last players, so that player 1 is not one of them
 	var bot: Ship = _world.game.bots[0]
 	bot.velocity = Vector3(10.0, 0.0, 0.0)

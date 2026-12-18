@@ -230,7 +230,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 
 - The host owns the settings for everyone: the level, the bots, the drones, and the difficulty. A player on another machine asks the host to change one, and the host sends the change to everyone. A vote of all players can come later.
 - Each player still owns their own settings: their colour, their layout, and their handicap. The host checks that two players do not take one colour.
-- Online, the game pauses by the same rule as on one machine: it pauses while a majority of all the players, on every machine, have the menu open. The host's first player can override the vote, to pause or to go on.
+- Online, the game pauses by the same rule as on one machine: it pauses while half or more of all the players, on every machine, have the menu open. The host's first player can override the vote, to pause or to go on.
 - Every screen shows who has the menu open, so a player on another machine sees why the game stopped.
 - The host decides the step on which the pause starts and ends, and sends it. Every machine stops at that step, so no machine runs ahead. A machine that has drawn a little past it moves its ships back to it.
 
@@ -370,7 +370,7 @@ The circling test also saves a picture of each machine's view, with Godot's own 
 
 **One player hosts, not a server.** A server costs money each month, and more as players come. The game is free, so it can not pay for that. A host costs nothing. In this plan the host's player gets no head start. There is no host build without a window: players host from the game itself.
 
-**The pause works online.** A majority of all the players pauses the game, and the host's first player can override. Every screen shows who has the menu open, so a pause from another machine does not feel broken.
+**The pause works online.** Half or more of all the players pause the game, and the host's first player can override. Every screen shows who has the menu open, so a pause from another machine does not feel broken.
 
 **ENet first, then Steam.** ENet comes with Godot, and works on a LAN with no account. So the prototype needs nothing else. Steam is the main way to play online, but it comes after the prototype, through the GodotSteam add-on. Its lobbies, friends, and relays solve the hard part of the internet: routers that block a host. Its relays cost the project nothing.
 
@@ -449,7 +449,7 @@ Made with the user on 17 December 2026:
 - A slow connection shows a flag to every player, and an icon to the slow player. The host refuses a joiner with very high lag, and drops a player whose connection stays too bad for too long.
 - Over Steam, joiners link directly. Over ENet, the host passes messages between joiners.
 - Bots fly online, but not in the first online version.
-- The game pauses online by majority vote, and the host's first player can override.
+- The game pauses online when half or more of the players vote, and the host's first player can override.
 - The host owns the shared settings. A vote can come later.
 - The web and the iPad come later.
 - No host build without a window.
