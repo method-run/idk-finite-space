@@ -30,7 +30,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Draw every ship at now on every machine, from the newest picture and the commands, and blend the corrections
 - [x] Add the thrust delay
 - [x] Fly bolts on every machine, and move each new bolt forward to now
-- [ ] Decide hits on the shooter's machine, and check each hit in the host's game
+- [x] Decide hits on the shooter's machine, and check each hit in the host's game
 - [ ] Build the shooting test: one bot leads its shots, one bot dodges, with and without lag
 - [ ] Pass the shooting test at 100 ms and at 150 ms of lag
 - [ ] Fly two machines on a LAN with added lag, and choose the thrust delay by feel
@@ -384,7 +384,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A ship fires a bolt at now only when the machine knows the fire command of that step, not on a guess. Stepping again from a picture fires the same shots again, so the machine starts one bolt for each player and step.
 - The bolt starts where the ship was at the end of that step, and moves forward to now. The game moves a new bolt in the step that fires it, so a bolt of step 10 at step 14 has moved 5 steps.
 - The picture carries the reload as a 64-bit float. As a 32-bit float, a little less reload can make the ship fire a step early.
-- These bolts stop on structures, but they do not hit ships yet. The next task decides hits.
+- These bolts stop on structures, and on the ships at now. See "Hits, as built".
 - A test flies a host and two joiners for 4 s, and each pilot fires 3 steps in 7. It compares each bolt on each machine with the same bolt in the host's game, at each step:
 
 | Lag | Lost messages | Bolts | Missing | Off from the host's game | Another ship's bolt starts, on average |
@@ -399,6 +399,33 @@ The game warns every player about a slow connection, and keeps out a connection 
 - At 50, 100, and 150 ms, another ship's bolt first shows about 3, 7, and 11 m from its muzzle, on average. The plan said 8, 11, and 16 m. The test's lag is half each way, and its clocks agree to a few milliseconds.
 - With one step too few to catch up, every bolt is 2.67 m off, and the test fails.
 - Nothing draws these bolts yet. The task that flies two machines on a LAN draws them.
+
+### Hits, as built
+
+- Each machine checks every bolt at now against every ship at now, where it draws them. A bolt that meets a ship stops there.
+- When the bolt is the machine's own player's, the machine claims the hit: it tells the host the shooter, the step at which the bolt was fired, the ship that it hit, and the step of the hit. The host's machine keeps its own player's claims for its game.
+- The host's game checks each claim right after it makes the step of the hit. The hit counts when:
+  - the host's game has that bolt in flight,
+  - the ship is alive, now and at that step,
+  - and the bolt's move in that step passes within 1 m of the ship's hit ball, as the host's game has them.
+- Then the host's game deals the damage, with the ship's true shield and colour, and the bolt ends. Otherwise the ship takes no damage. A refused bolt flies on in the host's game.
+- A claim that comes after its step takes the ship's place from the ship's history, and the bolt's place from its straight path back. The history holds a quarter second.
+- An online game never looks for a hit of a ship's bolt on a ship by itself. Its bolts still stop on structures, ribbons, and hue walls by themselves.
+- The host ignores a claim from a machine that is not the shooter's, and a claim whose steps make no sense.
+- A test flies a joiner that aims at the host's ship, as the joiner's machine draws it, for 6 s. The host's ship wanders slowly, and does not die:
+
+| Lag | Hits claimed | Counted | Refused |
+|---|---|---|---|
+| 0 ms | 30 | 29 | 0 |
+| 50 ms | 22 | 22 | 0 |
+| 100 ms | 25 | 24 | 0 |
+| 150 ms | 29 | 28 | 0 |
+
+- The last claim of each run has not been checked when the test ends.
+- The host's game deals damage only for the hits that it counts. With the host's game looking for hits by itself, the test fails.
+- This target moves slowly, so the shooter's machine draws it almost exactly. With no margin at all, the host still refuses none of these hits. The shooting test measures the margin with a target that dodges.
+- An earlier run let the target die after 10 hits. The host then refused a hit on it, because the target was dead in the host's game, but alive on the shooter's screen. That is right: the shooter's screen learns of a death only with the next picture.
+- Damage, kills, and scores reach the other machines only in the pictures for now. Nothing on a joiner shows them yet.
 
 ### The prototype
 
