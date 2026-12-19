@@ -35,6 +35,12 @@ extends RefCounted
 ## Every machine also flies every bolt at now. A bolt starts when the machine knows that its ship fired: at once for
 ## its own player, and when the fire command arrives for the others. It starts where the ship was at that step, and
 ## moves forward to now.
+##
+## Each machine decides whether its own player's bolts hit: it checks each bolt at now against the ships at now, as it
+## draws them. When a bolt hits, the machine tells the host which bolt hit which ship, at which step. The host's game
+## checks the hit when it reaches that step, and deals the damage when the bolt passes within HIT_MARGIN of the ship's
+## true hit ball. The host's game never looks for a hit of a ship's bolt on a ship by itself. Every machine stops a
+## bolt where it meets a ship at now.
 
 ## The time of one step of the game, in milliseconds.
 const STEP_MSEC := 1000.0 / 60.0
@@ -62,8 +68,11 @@ const LOWER_AFTER_STEPS := 60
 const THRUST_DELAY := 2
 ## The longest thrust delay that a host can ask for, in steps.
 const MOST_THRUST_DELAY := 3
+## How far outside a ship's true hit ball a bolt may pass in the host's game, and still hit, in metres. The shooter's
+## machine draws the ship at now from guesses, so it can be a little off.
+const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 5
+const VERSION := 6
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, then the joiner's time.
@@ -76,12 +85,15 @@ const VERSION := 5
 ##   changes.
 ## - PICTURE: the step number as 4 bytes, how many ships follow, and then each player's ship in order: its state, its
 ##   health, and the seconds until it comes back. See ShipState.pack_into().
+## - HIT: the shooter's player number, the step at which it fired the bolt as 4 bytes, the player number of the ship
+##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
-enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6 }
+enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7 }
 const HELLO_SIZE := 10
 const WELCOME_SIZE := 21
 const WHAT_TIME_SIZE := 13
 const TIME_SIZE := 17
+const HIT_SIZE := 11
 ## The size of a COMMANDS message before its commands.
 const COMMANDS_HEAD := 7
 ## The size of a PICTURE message before its ships, and the size of each ship in it.
@@ -127,6 +139,11 @@ var now_bolts := Bolts.new()
 ## How many steps each new bolt at now was behind now when it started, in all, and how many bolts.
 var bolt_lateness := 0
 var bolt_count := 0
+## How many hits this machine's player's bolts made at now, and sent to the host.
+var hits_claimed := 0
+## On the host: how many hits its game checked and counted, and how many it refused.
+var hits_counted := 0
+var hits_refused := 0
 
 var _parent: Node
 var _pilot: Pilot
@@ -155,6 +172,12 @@ var _ticked_msec := -INF
 var _bolts_step := -1
 ## The bolts at now that this machine has started, by player and step: the step, by a key from both.
 var _started_bolts := {}
+## On the host: the hits that wait for its game to reach their step. Each is the shooter, the step at which it fired,
+## the ship that it hit, and the step of the hit.
+var _claims: Array[PackedInt32Array] = []
+## The places and the hit balls of the ships at now, to check bolts against.
+var _places := PackedVector3Array()
+var _radii := PackedFloat32Array()
 
 
 ## Flies a ship in a machine's game with the commands that the machine knows of its player, step by step, and the
@@ -228,6 +251,7 @@ func tick(now_msec: float) -> void:
 	while game.step_number < step_now - behind:
 		game.step(STEP_MSEC / 1000.0)
 		if is_host():
+			_check_claims()
 			_send_picture()
 	_update_now(now_msec)
 
@@ -287,6 +311,8 @@ func _read_messages(now_msec: float) -> void:
 				_on_commands(message.from, bytes)
 			Kind.PICTURE:
 				_on_picture(message.from, bytes)
+			Kind.HIT:
+				_on_hit(message.from, bytes)
 
 
 ## Reads this machine's player's command of the step now, and keeps it. The pilot reads the player's ship in this
@@ -383,23 +409,104 @@ func _send_picture() -> void:
 ## the newest picture: from the host's own game, or from the host's picture on a joiner. A joiner that has no picture
 ## yet steps from its own game. Then it blends the corrections for the time since the last tick.
 func _update_now(now_msec: float) -> void:
-	_move_bolts()
+	if _bolts_step < 0:
+		_bolts_step = step_now - 1
 	_update_ships(now_msec)
 	_start_bolts()
+	_move_bolts()
 
 
-## Moves the bolts at now on to the step now.
+## Moves the bolts at now on to the step now, against the ships at now. A bolt that meets a ship stops there. When it
+## is this machine's player's bolt, the machine claims the hit.
 func _move_bolts() -> void:
 	var delta := STEP_MSEC / 1000.0
-	if _bolts_step < 0:
-		_bolts_step = step_now
+	var count := now.states.size()
+	_places.resize(count)
+	_radii.resize(count)
+	for i in count:
+		_places[i] = now.drawn(i).origin
+		_radii[i] = now.states[i].radius if now.states[i].alive else 0.0
 	while _bolts_step < step_now:
 		_bolts_step += 1
-		now_bolts.step(delta, [] as Array[Body], [], game.structures)
+		for hit: Array in now_bolts.step_against(delta, _places, _radii, game.players, game.structures):
+			var bolt: Bolts.Bolt = hit[0]
+			if bolt.shooter == ship:
+				_claim(bolt.fired_at, hit[1], _bolts_step)
+
+
+## Tells the host that this machine's player's bolt, fired at step fired, hit player target's ship at step number. The
+## host's machine keeps the claim for its own game.
+func _claim(fired: int, target: int, number: int) -> void:
+	hits_claimed += 1
+	if is_host():
+		_claims.append(PackedInt32Array([player_number, fired, target, number]))
+		return
+	var message := PackedByteArray([Kind.HIT, player_number])
+	message.resize(HIT_SIZE)
+	message.encode_u32(2, fired)
+	message[6] = target
+	message.encode_u32(7, number)
+	connection.send(Connection.HOST, message)
+
+
+## On the host: a joiner claims that its player's bolt hit a ship. The host keeps the claim until its game reaches the
+## step of the hit. It ignores a claim that is broken, that is not from the shooter's machine, or that makes no sense.
+func _on_hit(from: int, bytes: PackedByteArray) -> void:
+	if not is_host() or bytes.size() != HIT_SIZE:
+		return
+	var shooter := int(bytes[1])
+	var fired := int(bytes.decode_u32(2))
+	var target := int(bytes[6])
+	var number := int(bytes.decode_u32(7))
+	if _player_of_machine.get(from, -1) != shooter or target >= game.players.size():
+		return
+	if fired > number or number > step_now + AHEAD_STEPS or number < game.step_number - ShipHistory.STEPS:
+		return
+	_claims.append(PackedInt32Array([shooter, fired, target, number]))
+
+
+## On the host: checks each claim whose step its game has reached. A hit counts when the bolt is still in flight in the
+## host's game, the ship is alive, and the bolt's step at the hit passes within HIT_MARGIN of the ship's hit ball, as
+## the host's game has them. Then the host's game deals the damage, and the bolt ends. A claim that comes after its
+## step checks the ship's place from its history.
+func _check_claims() -> void:
+	var waiting: Array[PackedInt32Array] = []
+	for claim in _claims:
+		if claim[3] > game.step_number:
+			waiting.append(claim)
+		elif _counts(claim):
+			hits_counted += 1
+		else:
+			hits_refused += 1
+	_claims = waiting
+
+
+func _counts(claim: PackedInt32Array) -> bool:
+	var shooter := game.players[claim[0]]
+	var target := game.players[claim[2]]
+	var state := target.history.state_at(claim[3])
+	if state == null or not state.alive or not target.alive:
+		return false
+	for bolt in game.bolts.bolts:
+		if bolt.shooter != shooter or bolt.fired_at != claim[1]:
+			continue
+		# The bolt has flown on since the step of the hit, in a straight line.
+		var step_length := bolt.speed * STEP_MSEC / 1000.0
+		var end := bolt.position - bolt.direction * step_length * (game.step_number - claim[3])
+		var start := end - bolt.direction * step_length
+		var to_ship := Space.offset(start, state.position)
+		var along := clampf(to_ship.dot(bolt.direction), 0.0, step_length)
+		if (to_ship - bolt.direction * along).length() > state.radius + HIT_MARGIN:
+			return false
+		game.bolts.strike(bolt, target, along)
+		game.bolts.bolts.erase(bolt)
+		return true
+	return false
 
 
 ## Starts a bolt at now for each shot that a ship fired, once for each player and step. A ship fires at the end of a
-## step, and the bolt moves in that step too. So a bolt of step number moves step_now - number + 1 steps.
+## step, and the bolt moves in that step too. The bolts at now are at the step before now, here, so a bolt of step
+## number catches up the steps up to that one, and moves with the others into the step now.
 func _start_bolts() -> void:
 	for i in now.shot_steps.size():
 		var player := now.shot_players[i]
@@ -410,7 +517,7 @@ func _start_bolts() -> void:
 		_started_bolts[key] = number
 		var bolt := now_bolts.fire_from_state(game.players[player], now.shot_states[i], number)
 		if bolt != null:
-			now_bolts.catch_up(bolt, step_now - number + 1, STEP_MSEC / 1000.0, game.structures)
+			now_bolts.catch_up(bolt, _bolts_step - number + 1, STEP_MSEC / 1000.0, game.structures)
 			bolt_lateness += step_now - number
 			bolt_count += 1
 	now.clear_shots()
