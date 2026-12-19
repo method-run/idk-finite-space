@@ -38,6 +38,8 @@ var open_places: Array[Vector4] = []
 var mouths: Array[Mouth] = []
 ## The faces of the rooms and tunnels, as triangles, without the outside of the rock. For the minimap.
 var cave_faces := PackedVector3Array()
+## The ways through the rooms and tunnels, for bots. Null until the rock is baked.
+var paths: Paths
 
 var _carving: Node3D
 
@@ -92,6 +94,7 @@ func bake(structures: Structures) -> bool:
 	rock.set_shader_parameter("grid_spacing", GRID)
 	structures.add_faces(mesh, rock)
 	cave_faces = _without_outside(mesh.get_faces(), (_carving.get_child(0) as CSGBox3D).size / 2.0)
+	paths = Paths.new(_carving, mouths, structures)
 	_carving.queue_free()
 	_carving = null
 	return true

@@ -365,6 +365,7 @@ func _add_bot() -> void:
 	var diving := Levels.has_black_hole() and "divers" in OS.get_cmdline_user_args()
 	var pilot := DiverPilot.new() if diving else BotPilot.new()
 	pilot.targets = ships if Setup.bots_fight else players
+	pilot.interior = interior
 	var skill := Setup.skill()
 	pilot.skill = skill
 	var stats := ShipStats.for_bot(skill)

@@ -33,6 +33,9 @@ func _process(_delta: float) -> bool:
 	_test_every_tunnel_is_open()
 	_test_the_minimap_shows_the_mine()
 	_test_a_mouth_shows_the_other_end_when_near()
+	_test_paths_join_every_room()
+	_test_a_bot_finds_its_way("Vault", "Cistern", false)
+	_test_a_bot_finds_its_way("Cistern", "Shaft top", true)
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 	return true
@@ -181,6 +184,62 @@ func _test_a_mouth_shows_the_other_end_when_near() -> void:
 
 
 ## The ship flies by its velocity alone: a pilot that commands nothing.
+## From each room's open place, a bot has a way to every other's, through the tunnels and wormholes.
+func _test_paths_join_every_room() -> void:
+	var paths: Paths = _world.game.interior.paths
+	_check(paths != null and paths.points.size() > 50, "the Mine has paths for bots")
+	if paths == null:
+		return
+	var rooms: Array[int] = []
+	for place in _world.game.interior.open_places:
+		if _world.game.structures.is_inside_faces(Vector3(place.x, place.y, place.z)):
+			continue  # the cistern's centre is a ball of rock
+		var seen := paths._seen_from(Vector3(place.x, place.y, place.z))
+		_check(not seen.is_empty(), "a bot at %s sees a point of the paths" % Vector3(place.x, place.y, place.z))
+		if not seen.is_empty():
+			rooms.append(seen[0])
+	for from in rooms:
+		for to in rooms:
+			_check(paths.reaches(from, to), "the paths go from %s to %s" % [paths.points[from], paths.points[to]])
+
+
+const ROOM_PLACES := {"Vault": Vector3(-172.0, -35.0, 12.0), "Cistern": Vector3(0.0, -20.0, 152.0), "Shaft top": Vector3(0.0, 70.0, -180.0)}
+
+
+## A bot that starts out of sight of its target flies to where it sees it, in time. The short way to the shaft's
+## top from the cistern is through the cyan wormhole.
+func _test_a_bot_finds_its_way(from: String, to: String, through_wormhole: bool) -> void:
+	var game := _world.game
+	var player: Ship = game.players[0]
+	_take_control(player)
+	player.position = ROOM_PLACES[to]
+	player.velocity = Vector3.ZERO
+	var bot: Ship = game.bots[0]
+	var pilot := bot.pilot as BotPilot
+	var targets := pilot.targets
+	pilot.targets = []
+	pilot.target = player
+	bot.position = ROOM_PLACES[from]
+	bot.velocity = Vector3.ZERO
+	bot.alive = true
+	var went_through := false
+	var seen := false
+	var seconds := 0.0
+	while seconds < 40.0 and not seen:
+		var before := bot.position
+		player.position = ROOM_PLACES[to]
+		player.velocity = Vector3.ZERO
+		player.health = 1.0
+		game.step(STEP)
+		seconds += STEP
+		went_through = went_through or bot.position.distance_to(before) > 20.0
+		seen = pilot._sees and bot.position.distance_to(player.position) < 120.0
+	_check(seen, "a bot in the %s finds its way to the %s (after %.0f s it is at %s)" % [from, to, seconds, bot.position])
+	if through_wormhole:
+		_check(went_through, "it goes through the wormhole on the way")
+	pilot.targets = targets
+
+
 func _take_control(ship: Ship) -> void:
 	if ship.pilot.get_script() == Pilot:
 		return
