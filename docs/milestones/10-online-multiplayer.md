@@ -31,7 +31,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Add the thrust delay
 - [x] Fly bolts on every machine, and move each new bolt forward to now
 - [x] Decide hits on the shooter's machine, and check each hit in the host's game
-- [ ] Build the shooting test: one bot leads its shots, one bot dodges, with and without lag
+- [x] Build the shooting test: one bot leads its shots, one bot dodges, with and without lag
 - [ ] Pass the shooting test at 100 ms and at 150 ms of lag
 - [ ] Fly two machines on a LAN with added lag, and choose the thrust delay by feel
 - [ ] Send the rest of the game: ribbons, drones, bursts, hue walls, the black hole, and the wormhole
@@ -426,6 +426,31 @@ The game warns every player about a slow connection, and keeps out a connection 
 - This target moves slowly, so the shooter's machine draws it almost exactly. With no margin at all, the host still refuses none of these hits. The shooting test measures the margin with a target that dodges.
 - An earlier run let the target die after 10 hits. The host then refused a hit on it, because the target was dead in the host's game, but alive on the shooter's screen. That is right: the shooter's screen learns of a death only with the next picture.
 - Damage, kills, and scores reach the other machines only in the pictures for now. Nothing on a joiner shows them yet.
+
+### The shooting test, as built
+
+- The joiner's bot leads its shots at the host's ship, as the joiner draws it at now. It aims where a bolt meets that ship if the ship keeps its speed. It turns as fast as that point moves, and closes the rest of the angle.
+- The joiner's bot keeps a distance that changes every 2 s. It fires only from 20 to 120 m away.
+- The host's bot dodges: it picks a new thrust in a random direction every 0.2 to 0.6 s.
+- The ships have opposite colours, so no shield blocks a bolt. The target lives through every hit.
+- The ships fly in the Mine before its rock bakes, so in open space, as the plan's model does.
+- The shooter flies a different path in each case, so it fires from different distances. Close shots hit far more often: about 80 % of the shots from 20 to 45 m hit, and about 4 % from 95 to 120 m. So the test compares the hits of each case with the hits that the same bolts would make at the hit rate with no lag, band by band. Without the bands, the share at 150 ms seemed to be 117 %.
+- The whole test fires 2000 bolts for each case, and takes about 3 minutes: `npm run test:shooting`. It checks the shares in the table above.
+- `npm test` runs a short test of 300 bolts for each case, in about 30 s. 300 bolts are too few to measure a share of 95 %: the share moves by about 13 % with chance. But each run gives the same result, so the short test checks looser shares: at least 75 % of the hits with no lag, and at most 5 % refused.
+- A fault check: a shooter that aims at the target's place in its own game, behind now, makes 17 to 42 % of the hits with no lag. The short test fails.
+- The whole test, with 2000 bolts for each case:
+
+| Lag | Hits claimed | Counted | Refused | Share of the hits with no lag | Widest hit outside the ship |
+|---|---|---|---|---|---|
+| 0 ms | 589 | 589 | 0 | 100 % | 0 m |
+| 50 ms | 597 | 593 | 0 | 101 % | 0 m |
+| 100 ms | 685 | 678 | 0 | 104 % | 0 m |
+| 150 ms | 705 | 697 | 0 | 103 % | 0.03 m |
+
+- Lag costs this shooter nothing. The target changes its thrust while a bolt flies, and that causes the misses. A machine guesses the target's newest command, and the dodging bot keeps each command for 12 to 36 steps, so the guess is nearly always right.
+- The host refuses no hit, and the widest hit passes 3 cm outside the ship. So this test does not need the 1 m margin.
+- With lag, 4 to 8 hits in each case are claimed but never checked. Each hit goes in one message, and the lag tool loses 1 message in 100. So a lost message loses a good hit. The task that passes the shooting test sends each hit more than once.
+- This test does not yet have the circling ships, the check of your own ship, or the time on a Steam Deck from the table above.
 
 ### The prototype
 

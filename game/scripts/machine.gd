@@ -144,6 +144,11 @@ var hits_claimed := 0
 ## On the host: how many hits its game checked and counted, and how many it refused.
 var hits_counted := 0
 var hits_refused := 0
+## On the host: the host's game counts a hit, by the bolt that the shooter fired at the step fired.
+signal hit_counted(shooter: int, fired: int, target: int)
+## On the host: the farthest that a bolt of a counted hit passed outside the ship, in metres. 0 when every counted
+## bolt passed through the ship.
+var widest_hit := 0.0
 
 var _parent: Node
 var _pilot: Pilot
@@ -476,6 +481,7 @@ func _check_claims() -> void:
 			waiting.append(claim)
 		elif _counts(claim):
 			hits_counted += 1
+			hit_counted.emit(claim[0], claim[1], claim[2])
 		else:
 			hits_refused += 1
 	_claims = waiting
@@ -496,8 +502,10 @@ func _counts(claim: PackedInt32Array) -> bool:
 		var start := end - bolt.direction * step_length
 		var to_ship := Space.offset(start, state.position)
 		var along := clampf(to_ship.dot(bolt.direction), 0.0, step_length)
-		if (to_ship - bolt.direction * along).length() > state.radius + HIT_MARGIN:
+		var outside := (to_ship - bolt.direction * along).length() - state.radius
+		if outside > HIT_MARGIN:
 			return false
+		widest_hit = maxf(widest_hit, outside)
 		game.bolts.strike(bolt, target, along)
 		game.bolts.bolts.erase(bolt)
 		return true
