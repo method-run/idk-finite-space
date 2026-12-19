@@ -23,6 +23,13 @@ func _init() -> void:
 	_test_help_uses_the_names_of_the_controller()
 	_test_the_diagram_labels_fit()
 	_test_the_diagram_names_buttons_in_short()
+	_test_a_pair_is_put_in_order()
+	_test_partners_of_a_button()
+	_test_a_button_taken_from_another_group_swaps()
+	_test_a_swap_that_does_not_fit_leaves_the_group_unset()
+	_test_restore_defaults()
+	_test_events_name_their_inputs()
+	_test_changing_buttons_on_the_page()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -221,3 +228,103 @@ func _test_the_diagram_names_buttons_in_short() -> void:
 	_check(PadDiagram.short_name("ls_up", "xbox") == "LS up", "the picture names left stick up LS up")
 	_check(PadDiagram.short_name("r3", "xbox") == "RS click", "the picture names a right stick click RS click")
 	_check(PadDiagram.short_name("paddle2", "xbox") == "P2", "the picture names back paddle 2 P2")
+
+
+func _test_a_pair_is_put_in_order() -> void:
+	_check(PadLayout.in_order("roll", "right", "left") == ["left", "right"], "across, the left button goes first")
+	_check(PadLayout.in_order("look_y", "rs_down", "rs_up") == ["rs_up", "rs_down"], "up and down, the upper button goes first")
+	_check(PadLayout.in_order("move", "lt", "rt") == ["lt", "rt"], "for forward and back, the first button pressed is forward")
+
+
+func _test_partners_of_a_button() -> void:
+	var partners := PadLayout.partners_of("strafe_y", "ls_up")
+	_check(partners[0] == ["ls_down"], "left stick up pairs straight with left stick down for strafe up / down")
+	_check("ls_left" in partners[1] and "ls_right" in partners[1], "and diagonally with left and right")
+	_check(PadLayout.partners_of("move", "rt")[0].size() == 2, "the right trigger pairs straight with the left trigger and the right bumper")
+	partners = PadLayout.partners_of("strafe_x", "l3")
+	_check(partners[0].is_empty() and partners[1].is_empty(), "a stick click makes no pair")
+
+
+func _test_a_button_taken_from_another_group_swaps() -> void:
+	var pad := PadLayout.new("Default")
+	var changed := pad.rebind("hue", ["dpad_up", "dpad_down"])
+	_check(pad.groups["hue"] == [["dpad_up", "dpad_down"]], "colour takes D-pad up and down")
+	_check(changed == ["view"], "change view loses D-pad up")
+	_check(pad.groups["view"] == [["dpad_left"]], "change view takes colour's old D-pad left in a swap")
+	_check(pad.is_changed(), "the layout shows as changed")
+	pad = PadLayout.new("Default")
+	changed = pad.rebind("afterburner", ["rb"])
+	_check(pad.groups["afterburner"] == [["rb"]], "the afterburner takes RB")
+	_check(["l3"] in pad.groups["fire"] and ["lb"] in pad.groups["fire"], "fire takes the left stick click in place of RB, and keeps LB")
+
+
+func _test_a_swap_that_does_not_fit_leaves_the_group_unset() -> void:
+	var pad := PadLayout.new("Default")
+	var changed := pad.rebind("move", ["ls_up", "ls_down"])
+	_check(changed == ["strafe_y"], "strafe up / down loses the left stick")
+	_check(pad.groups["strafe_y"].is_empty(), "the triggers do not fit strafe up / down, so it is not set")
+	var diagram := PadDiagram.new()
+	diagram.size = Vector2(1252, 600)
+	diagram.pad = pad
+	_check(diagram.labels().size() == PadLayout.GROUPS.size(), "a group that is not set still has a label")
+	diagram.free()
+
+
+func _test_restore_defaults() -> void:
+	var pad := PadLayout.new("Stick moves")
+	pad.invert_y = true
+	pad.rebind("fire", ["bottom"])
+	pad.restore()
+	_check(pad.groups == PadLayout.PRESETS["Stick moves"], "Restore defaults goes back to the starter layout")
+	_check(pad.preset == "Stick moves" and pad.invert_y, "and keeps the starter layout's name and inverted look")
+	_check(not pad.is_changed(), "the layout no longer shows as changed")
+
+
+func _test_events_name_their_inputs() -> void:
+	for input: String in PadLayout.INPUTS:
+		var event := PadLayout.event_of(input)
+		if event is InputEventJoypadButton:
+			event.pressed = true
+		_check(PadLayout.input_of(event) == input, "the event of %s names %s" % [input, input])
+	_check(PadLayout.input_of(_motion(JOY_AXIS_LEFT_X, 0.3)) == "", "a stick pushed less than half names nothing")
+
+
+func _motion(axis: JoyAxis, value: float) -> InputEvent:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	return event
+
+
+func _press(button: JoyButton) -> InputEvent:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = true
+	return event
+
+
+## On the layout page: A on a group, then the new buttons. Back cancels.
+func _test_changing_buttons_on_the_page() -> void:
+	var seat := Seat.new()
+	seat.device = 0
+	var editor := PadEditor.new()
+	editor.open(seat)
+	_check(editor.at == "move", "the page starts on forward / back")
+	editor.handle(_press(JOY_BUTTON_A))
+	_check(editor.is_picking(), "A starts a change")
+	editor.handle(_press(JOY_BUTTON_LEFT_SHOULDER))
+	_check(editor.is_picking() and editor._ringed().size() == 2, "LB makes a pair with LT or RB, so the page waits and rings both")
+	editor.handle(_press(JOY_BUTTON_RIGHT_SHOULDER))
+	_check(not editor.is_picking() and seat.pad.groups["move"] == [["lb", "rb"]], "RB finishes the pair: LB forward, RB back")
+	_check(["rt"] in seat.pad.groups["fire"] and ["lt"] in seat.pad.groups["fire"], "fire takes the triggers in the swap")
+	editor.handle(_press(JOY_BUTTON_DPAD_DOWN))
+	editor.handle(_press(JOY_BUTTON_DPAD_DOWN))
+	_check(editor.at == "strafe_y", "down goes to the next group")
+	editor.handle(_press(JOY_BUTTON_A))
+	editor.handle(_motion(JOY_AXIS_RIGHT_Y, 0.9))
+	_check(not editor.is_picking() and seat.pad.groups["strafe_y"] == [["rs_up", "rs_down"]], "right stick down finishes strafe up / down at once")
+	_check(seat.pad.groups["look_y"] == [["ls_up", "ls_down"]], "look up / down takes the left stick in the swap")
+	editor.handle(_press(JOY_BUTTON_A))
+	editor.handle(_press(JOY_BUTTON_BACK))
+	_check(not editor.is_picking() and seat.pad.groups["strafe_y"] == [["rs_up", "rs_down"]], "Back cancels a change")
+	editor.free()

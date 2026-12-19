@@ -29,7 +29,7 @@ const GROUPS := {
 	"look_x": {"name": "Look left / right", "actions": ["turn_left", "turn_right"], "way": Way.ACROSS},
 	"look_y": {"name": "Look up / down", "actions": ["pitch_up", "pitch_down"], "way": Way.UP_DOWN},
 	"roll": {"name": "Roll left / right", "actions": ["roll_left", "roll_right"], "way": Way.ACROSS},
-	"hue": {"name": "Colour", "actions": ["hue_left", "hue_right"], "way": Way.ANY},
+	"hue": {"name": "Colour left / right", "actions": ["hue_left", "hue_right"], "way": Way.ANY},
 	"fire": {"name": "Fire", "actions": ["fire"], "way": Way.SINGLE},
 	"afterburner": {"name": "Afterburner", "actions": ["afterburner"], "way": Way.SINGLE},
 	"view": {"name": "Change view", "actions": ["next_view"], "way": Way.SINGLE},
@@ -144,6 +144,106 @@ func bind(group: String, bindings: Array) -> void:
 func step_preset(direction: int) -> void:
 	var at := PRESET_ORDER.find(preset)
 	use_preset(PRESET_ORDER[posmod(at + direction, PRESET_ORDER.size())])
+
+
+## Goes back to the starter layout that this one came from. Inverted look stays.
+func restore() -> void:
+	use_preset(preset)
+
+
+## True when the player changed buttons since they chose the starter layout.
+func is_changed() -> bool:
+	return groups != PRESETS[preset]
+
+
+## Gives a group one new binding, in place of all its bindings. A button that another group had goes to that group
+## in a swap: it takes this group's old buttons, where they fit. A binding of the other group that nothing fits is
+## dropped. Returns the other groups that changed.
+func rebind(group: String, binding: Array) -> Array[String]:
+	var freed: Array[String] = []
+	for old: Array in groups.get(group, []):
+		for input: String in old:
+			if not input in binding and not input in freed:
+				freed.append(input)
+	var changed: Array[String] = []
+	for other: String in groups:
+		if other == group:
+			continue
+		var kept: Array = []
+		for old: Array in groups[other]:
+			if not old.any(func(input: String) -> bool: return input in binding):
+				kept.append(old)
+				continue
+			var swapped := _swap_into(other, old, binding, freed)
+			if not swapped.is_empty():
+				kept.append(swapped)
+				for input: String in swapped:
+					freed.erase(input)
+			changed.append(other)
+		groups[other] = kept
+	groups[group] = [binding]
+	_events.clear()
+	return changed
+
+
+## The binding old of a group, with each input that was taken swapped for one of the freed inputs, so that it still
+## fits the group. Returns [] when no freed inputs fit.
+static func _swap_into(group: String, old: Array, taken: Array, freed: Array[String]) -> Array:
+	var places: Array[int] = []
+	for i in old.size():
+		if old[i] in taken:
+			places.append(i)
+	for first: String in freed:
+		var tried := old.duplicate()
+		tried[places[0]] = first
+		if places.size() == 1:
+			if fits(group, tried):
+				return tried
+			continue
+		for second: String in freed:
+			if second != first:
+				tried[places[1]] = second
+				if fits(group, tried):
+					return tried
+	return []
+
+
+## The inputs that make a pair with first that fits a group. Straight pairs, across or up and down as the group
+## needs, come first, then diagonal ones. Returns a list of two lists: [straight, diagonal].
+static func partners_of(group: String, first: String) -> Array:
+	var straight: Array[String] = []
+	var diagonal: Array[String] = []
+	for other: String in INPUTS:
+		if fits(group, [first, other]) or fits(group, [other, first]):
+			(diagonal if way_of(first, other) == Way.ANY else straight).append(other)
+	return [straight, diagonal]
+
+
+## A pair in the order of its group's actions. Across, the left input goes first, and up and down, the upper one.
+## For a group that takes either, such as forward and back, the input pressed first goes first.
+static func in_order(group: String, first: String, second: String) -> Array:
+	var a: Vector2 = INPUTS[first]["at"]
+	var b: Vector2 = INPUTS[second]["at"]
+	match GROUPS[group]["way"]:
+		Way.ACROSS:
+			return [first, second] if a.x < b.x else [second, first]
+		Way.UP_DOWN:
+			return [first, second] if a.y < b.y else [second, first]
+	return [first, second]
+
+
+## The input that a controller event presses: a button that goes down, or a stick or trigger pushed past half.
+## Returns "" for any other event.
+static func input_of(event: InputEvent) -> String:
+	for input: String in INPUTS:
+		var bound := event_of(input)
+		if event is InputEventJoypadButton and bound is InputEventJoypadButton:
+			if event.pressed and event.button_index == bound.button_index:
+				return input
+		elif event is InputEventJoypadMotion and bound is InputEventJoypadMotion:
+			if event.axis == bound.axis and event.axis_value * bound.axis_value > 0.5:
+				return input
+	return ""
 
 
 ## The input events of one action, for every binding of its group.

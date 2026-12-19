@@ -7,8 +7,8 @@ extends Control
 ## join, left and right to change its colour, and B to leave. Start, or Begin in the list, starts the match.
 ## Credits shows Godot's licence notice and the licences of the libraries inside Godot.
 ##
-## A player who joins sees a picture of their controller layout first. Left and right change the layout, and A says
-## they are ready. Player 1 sees theirs with A on the controller layout row, and another player with A again later.
+## A player who joins sees their controller layout first, on a page where they can change it: see PadEditor. B says
+## they are ready. Player 1 opens theirs with A on the controller layout row, and another player with A on their card.
 
 const ROWS: Array[String] = ["level", "colour", "controller", "begin", "credits", "quit"]
 const SELECTED := Color(1.0, 1.0, 1.0)
@@ -45,7 +45,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if seat == null:
 		return
 	get_viewport().set_input_as_handled()
-	_click(event)
+	if not seat in _reviewing:
+		_click(event)
 	if seat in _reviewing:
 		_handle_review(event, seat)
 	elif _credits.visible:
@@ -62,6 +63,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _seat_of_event(event: InputEvent) -> Seat:
 	if event is InputEventKey or event is InputEventMouseButton:
 		return Seat.all[0] if event.is_pressed() else null
+	if event is InputEventJoypadMotion:
+		# A stick or trigger counts only for a player who is choosing a new button for their layout.
+		var picking := Seat.of_device(event.device)
+		return picking if picking in _reviewing and _editor_of(picking).is_picking() else null
 	if not event is InputEventJoypadButton or not event.pressed:
 		return null
 	var seat := Seat.of_device(event.device)
@@ -74,7 +79,7 @@ func _seat_of_event(event: InputEvent) -> Seat:
 		var joined := Seat.join(event.device)
 		if joined != null:
 			Sounds.play("join")
-			_reviewing.append(joined)
+			_review(joined)
 		_show()
 	return null
 
@@ -95,7 +100,7 @@ func _handle_first(event: InputEvent) -> void:
 			"level", "colour":
 				_change(ROWS[_row], 1)
 			"controller":
-				_reviewing.append(Seat.all[0])
+				_review(Seat.all[0])
 			"begin":
 				_begin()
 			"credits":
@@ -113,25 +118,35 @@ func _handle_other(event: InputEvent, seat: Seat) -> void:
 	elif event.is_action_pressed("menu_right"):
 		seat.colour = Seat.next_free_colour(seat.colour, 1)
 	elif event.is_action_pressed("menu_accept"):
-		_reviewing.append(seat)
+		_review(seat)
 	elif event.is_action_pressed("menu_back"):
 		Seat.all.erase(seat)
 
 
-## One input from a player who is looking at their controller layout. Left and right change it, and A says they are
-## ready. B goes back for player 1, and leaves for another player.
+## One input from a player who is on their layout page. The page takes what it uses. Then Start begins, and B
+## or Esc says the player is ready.
 func _handle_review(event: InputEvent, seat: Seat) -> void:
+	if _editor_of(seat).handle(event):
+		return
 	if event.is_action_pressed("menu") and not event is InputEventKey:
 		_begin()
-	elif event.is_action_pressed("menu_left") or event.is_action_pressed("menu_right"):
-		seat.pad.step_preset(-1 if event.is_action_pressed("menu_left") else 1)
-		seat.save_pad()
-	elif event.is_action_pressed("menu_accept"):
-		_reviewing.erase(seat)
 	elif event.is_action_pressed("menu_back") or event.is_action_pressed("menu"):
+		Sounds.play("click")
 		_reviewing.erase(seat)
-		if seat != Seat.all[0]:
-			Seat.all.erase(seat)
+
+
+## Opens a player's layout page, from its first group.
+func _review(seat: Seat) -> void:
+	_reviewing.append(seat)
+	_editor_of(seat).open(seat)
+
+
+## The layout page of a player, opened for them if it showed someone else.
+func _editor_of(seat: Seat) -> PadEditor:
+	var editor: PadEditor = _panels[Seat.all.find(seat)]["editor"]
+	if editor.seat != seat:
+		editor.open(seat)
+	return editor
 
 
 func _handle_credits(event: InputEvent) -> void:
@@ -226,11 +241,8 @@ func _show_panels() -> void:
 		box.size = rect.size
 		var number := i + 1
 		panel["swatch"].color = seat.colour_value()
-		panel["title"].text = "Player %d: controller layout  <  %s  >" % [number, seat.pad.preset]
-		panel["diagram"].kind = seat.controller_kind()
-		panel["diagram"].pad = seat.pad
-		var ends := "A or B goes back." if number == 1 else "A: ready.   B: leave."
-		panel["help"].text = "< > changes the layout.   %s   Start begins." % ends
+		panel["title"].text = "Player %d.   B: %s.   Start begins." % [number, "back" if number == 1 else "ready"]
+		_editor_of(seat).show_layout()
 
 
 func _build() -> void:
@@ -310,16 +322,12 @@ func _build_panels() -> void:
 		swatch.custom_minimum_size.y = 6.0
 		column.add_child(swatch)
 		var title := Label.new()
-		title.add_theme_font_size_override("font_size", 20)
+		title.add_theme_color_override("font_color", NOT_SELECTED)
 		column.add_child(title)
-		var diagram := PadDiagram.new()
-		diagram.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		column.add_child(diagram)
-		var help := Label.new()
-		help.add_theme_color_override("font_color", NOT_SELECTED)
-		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		column.add_child(help)
-		_panels.append({"box": box, "swatch": swatch, "title": title, "diagram": diagram, "help": help})
+		var editor := PadEditor.new()
+		editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(editor)
+		_panels.append({"box": box, "swatch": swatch, "title": title, "editor": editor})
 
 
 func _build_credits() -> void:
