@@ -22,7 +22,7 @@ Players can set up a game before it starts, and change it while they play. This 
 - [>] Add more stats: momentum, shield strength, tail length, fire rate, and fire range
 - [x] Give each player their own controller layout: three starter layouts, inverted look, saved for each kind of controller
 - [x] Show a diagram of the controller with the player's layout, in the menu and after a controller joins
-- [ ] Change single buttons and pairs on the diagram, with Restore defaults
+- [x] Change single buttons and pairs on the diagram, with Restore defaults
 - [ ] Add a Keyboard tab: change keys, mouse movement, and the mouse wheel for each action
 - [ ] Let two players share one keyboard, or one keyboard and one mouse
 - [ ] Rework the start screen, so that every player joins, leaves, and sets up the same way
@@ -80,11 +80,13 @@ Players can set up a game before it starts, and change it while they play. This 
 - The diagram opens after a controller joins on the start screen, before the player is ready. Player 1 opens theirs from a row of the start screen, and any player from the controller layout item of their menu during a game. Left and right change the starter layout on the diagram.
 - With more than one player on the start screen's diagrams, each has their own quarter of the screen.
 
-#### Changing buttons on the diagram, next
+#### Changing buttons on the diagram
 
-- Select goes through the groups, and lights the chosen group and its line. The bottom face button starts a change. The player presses the new button, or either button of a new pair. If that button could make more than one pair, the diagram lights the buttons that would finish it, and waits for one. Select again cancels and goes on to the next group.
-- A button that another group uses goes to that group in a swap, so that no group is left without a button. The diagram flashes the group that changed.
-- Restore defaults goes back to the starter layout. Invert look up and down, and invert look left and right, are on the diagram too.
+- Select (Back), or up and down, goes through the groups, and lights the chosen group and its lines. The bottom face button starts a change. The player presses the new button, or either button of a new pair. When only one button finishes the pair the way the group needs, the pair is done. Otherwise the diagram rings the buttons that would finish it, and waits for one. Select cancels, and stays on the group.
+- A new binding replaces all of the group's bindings.
+- A button that another group uses goes to that group in a swap, where the old button fits. A group that nothing fits is left with no button, and says "Not set". The diagram flashes the groups that changed.
+- Restore defaults goes back to the starter layout. Invert look up and down, and invert look left and right, are rows under the diagram.
+- On the start screen, B on the diagram says the player is ready, since A starts a change.
 
 #### Keyboard, later
 

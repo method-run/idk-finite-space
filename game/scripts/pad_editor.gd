@@ -1,0 +1,256 @@
+class_name PadEditor
+extends VBoxContainer
+## The page where a player sees their controller layout and changes it. The pause menu and the start screen show it.
+##
+## Up and down, or Back, go through the groups of actions on the picture, then the rows under it: invert look up /
+## down, invert look left / right, and Restore defaults. Left and right change the starter layout.
+##
+## A on a group starts a change. The player presses the new button. For a pair, they press one button of the new
+## pair. When only one button finishes the pair the way the group needs, the pair is done. Otherwise the picture
+## rings the buttons that would finish it, and waits for one. Back cancels. A button that another group had goes to
+## that group in a swap, and the picture flashes the groups that changed. See PadLayout.rebind().
+##
+## Every change is saved at once for the player's kind of controller.
+
+## The layout changed: the owner shows the new layout name.
+signal changed
+
+const ROWS: Array[String] = ["invert_y", "invert_x", "restore"]
+const SELECTED := Color(1.0, 1.0, 1.0)
+const NOT_SELECTED := Color(0.65, 0.68, 0.75)
+## How long the groups that changed in a swap flash, in seconds.
+const FLASH_TIME := 1.6
+
+var seat: Seat
+## What the player is on: a group of PadLayout.GROUPS, or one of ROWS.
+var at := "move"
+## While the player is choosing a new button: the first button they pressed, or "" before they press one.
+var _picking := false
+var _first := ""
+var _flash_left := 0.0
+var _time := 0.0
+var _note := ""
+
+var _title := Label.new()
+var _diagram := PadDiagram.new()
+var _rows := Label.new()
+var _help := Label.new()
+
+
+func _init() -> void:
+	add_theme_constant_override("separation", 6)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.add_theme_font_size_override("font_size", 20)
+	add_child(_title)
+	_diagram.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_diagram)
+	_rows.add_theme_font_size_override("font_size", 14)
+	add_child(_rows)
+	_help.add_theme_font_size_override("font_size", 13)
+	_help.add_theme_color_override("font_color", NOT_SELECTED)
+	# The help does not wrap: a wrapping label in a box with no width yet asks for a huge height.
+	_help.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_help.clip_text = true
+	add_child(_help)
+
+
+## Starts on the first group, with nothing being changed.
+func open(for_seat: Seat) -> void:
+	seat = for_seat
+	at = PadLayout.GROUPS.keys()[0]
+	_cancel()
+	_flash_left = 0.0
+	show_layout()
+
+
+## True while the player is choosing a new button.
+func is_picking() -> bool:
+	return _picking
+
+
+## The places that up and down go through: every group, then the rows.
+func places() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(PadLayout.GROUPS.keys())
+	out.append_array(ROWS)
+	return out
+
+
+## Handles one input of this page's player. Returns true when the page used it. B, Start, and Esc are left to the
+## owner, except while the player is choosing a button.
+func handle(event: InputEvent) -> bool:
+	if _picking:
+		return _handle_picking(event)
+	if _is_back_button(event) or event.is_action_pressed("menu_down"):
+		_move(1)
+	elif event.is_action_pressed("menu_up"):
+		_move(-1)
+	elif event.is_action_pressed("menu_left") or event.is_action_pressed("menu_right"):
+		seat.pad.step_preset(-1 if event.is_action_pressed("menu_left") else 1)
+		_saved()
+	elif event.is_action_pressed("menu_accept"):
+		_choose()
+	else:
+		return false
+	Sounds.play("click")
+	show_layout()
+	return true
+
+
+func _move(direction: int) -> void:
+	var all := places()
+	at = all[posmod(all.find(at) + direction, all.size())]
+	_note = ""
+
+
+func _choose() -> void:
+	match at:
+		"invert_y":
+			seat.pad.invert_y = not seat.pad.invert_y
+			_saved()
+		"invert_x":
+			seat.pad.invert_x = not seat.pad.invert_x
+			_saved()
+		"restore":
+			seat.pad.restore()
+			_saved()
+		_:
+			if seat.device < 0:
+				_note = "Changing buttons needs a controller."
+			else:
+				_picking = true
+				_first = ""
+				_note = ""
+
+
+## One input while the player chooses a new button. Back cancels. Other buttons, sticks, and triggers are the
+## player's choice.
+func _handle_picking(event: InputEvent) -> bool:
+	if _is_back_button(event) or (event is InputEventKey and (event.is_action_pressed("menu_back") or event.is_action_pressed("menu"))):
+		Sounds.play("click")
+		_cancel()
+		show_layout()
+		return true
+	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		return event is InputEventKey
+	var input := PadLayout.input_of(event)
+	if input == "" or input == _first:
+		return true
+	Sounds.play("click")
+	_take(input)
+	show_layout()
+	return true
+
+
+## The player pressed a button for the group they are on.
+func _take(input: String) -> void:
+	if PadLayout.GROUPS[at]["way"] == PadLayout.Way.SINGLE:
+		_finish([input])
+		return
+	if _first == "":
+		var partners := PadLayout.partners_of(at, input)
+		var straight: Array = partners[0]
+		var diagonal: Array = partners[1]
+		if straight.size() == 1:
+			_finish(PadLayout.in_order(at, input, straight[0]))
+		elif straight.is_empty() and diagonal.size() == 1:
+			_finish(PadLayout.in_order(at, input, diagonal[0]))
+		elif straight.is_empty() and diagonal.is_empty():
+			_note = "%s does not make a pair for %s. Try another button." % [PadDiagram.short_name(input, seat.controller_kind()), PadLayout.GROUPS[at]["name"]]
+		else:
+			_first = input
+			_note = ""
+	elif input in _ringed():
+		_finish(PadLayout.in_order(at, _first, input))
+
+
+func _finish(binding: Array) -> void:
+	var swapped := seat.pad.rebind(at, binding)
+	_diagram.flashing.assign(swapped)
+	_flash_left = FLASH_TIME if not swapped.is_empty() else 0.0
+	_note = "Swapped with %s." % ", ".join(swapped.map(func(group: String) -> String: return PadLayout.GROUPS[group]["name"])) if not swapped.is_empty() else ""
+	_picking = false
+	_first = ""
+	_saved()
+
+
+func _cancel() -> void:
+	_picking = false
+	_first = ""
+	_note = ""
+
+
+## The buttons that would finish the pair that the player started.
+func _ringed() -> Array[String]:
+	var out: Array[String] = []
+	if _first != "":
+		var partners := PadLayout.partners_of(at, _first)
+		out.assign(partners[0] + partners[1])
+	return out
+
+
+func _saved() -> void:
+	seat.save_pad()
+	changed.emit()
+
+
+static func _is_back_button(event: InputEvent) -> bool:
+	return event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_BACK
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_time += delta
+	_flash_left = maxf(_flash_left - delta, 0.0)
+	if _flash_left == 0.0:
+		_diagram.flashing.clear()
+	if _picking or not _diagram.flashing.is_empty():
+		_diagram.pulse = 0.5 + 0.5 * sin(_time * TAU * 1.5)
+		_diagram.queue_redraw()
+
+
+## Shows the layout, what the player is on, and what to press.
+func show_layout() -> void:
+	if seat == null:
+		return
+	var pad := seat.pad
+	_diagram.pad = pad
+	_diagram.kind = seat.controller_kind()
+	_diagram.lit = at if PadLayout.GROUPS.has(at) else ""
+	_diagram.ringed = _ringed()
+	_diagram.pressed = _first
+	_diagram.queue_redraw()
+	_title.text = "Controller layout:  <  %s%s  >" % [pad.preset, " (changed)" if pad.is_changed() else ""]
+	var texts := {
+		"invert_y": "Invert look up / down: %s" % ("on" if pad.invert_y else "off"),
+		"invert_x": "Invert look left / right: %s" % ("on" if pad.invert_x else "off"),
+		"restore": "Restore defaults",
+	}
+	var parts: Array[String] = []
+	for row in ROWS:
+		parts.append(("> " if row == at else "  ") + texts[row])
+	_rows.text = "    ".join(parts)
+	_rows.add_theme_color_override("font_color", SELECTED if at in ROWS else NOT_SELECTED)
+	_help.text = _help_text()
+
+
+func _help_text() -> String:
+	var lines: Array[String] = []
+	if _note != "":
+		lines.append(_note)
+	var name: String = PadLayout.GROUPS[at]["name"] if PadLayout.GROUPS.has(at) else ""
+	if _picking:
+		var way: PadLayout.Way = PadLayout.GROUPS[at]["way"]
+		if way == PadLayout.Way.SINGLE:
+			lines.append("Press the new button for %s.   Back cancels." % name)
+		elif _first != "":
+			lines.append("Now press one of the ringed buttons to finish the pair.   Back cancels.")
+		elif way == PadLayout.Way.ANY:
+			lines.append("Press the new button for %s.   Back cancels." % name.get_slice(" / ", 0))
+		else:
+			lines.append("Press either button of the new pair for %s.   Back cancels." % name)
+	else:
+		var what := "A changes %s.   " % name if name != "" else "A chooses.   "
+		lines.append("%sUp, down, or Back: next.   < > changes the starter layout." % what)
+	return "\n".join(lines)

@@ -156,6 +156,7 @@ func _add_view(number: int, ship: Ship) -> PlayerView:
 	var view := PlayerView.new(number, ship)
 	view.add_child(view.images)
 	view.menu.chosen.connect(_on_menu_chosen.bind(view))
+	view.menu.layout_changed.connect(_show_menu_items.bind(view))
 	views.append(view)
 	if _black_hole != null:
 		view.see_black_hole(_black_hole.effects_for_view())
@@ -470,7 +471,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"quit": "End the match (back to the start screen)" if view.viewer == 0 else "Drop out",
 	}
 	view.menu.show_items("Player %d" % (view.viewer + 1), texts, _help_text(seat))
-	view.menu.show_pad(seat.pad, seat.controller_kind())
+	view.menu.set_seat(seat)
 
 
 ## The controls of one player: their own controller's buttons, and the keyboard for player 1.
@@ -500,7 +501,7 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 				pilot.seat.colour = Seat.next_free_colour(pilot.seat.colour, direction if direction != 0 else 1)
 				_paint(view.ship, pilot.seat.colour_value())
 		"layout":
-			# A opens the picture of the layout. Left and right change it.
+			# A opens the layout page. Left and right change the starter layout.
 			if direction == 0:
 				view.menu.show_layout()
 			elif pilot != null:

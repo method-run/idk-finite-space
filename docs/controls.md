@@ -8,6 +8,7 @@ code:
   - game/scripts/controls.gd
   - game/scripts/pad_layout.gd
   - game/scripts/pad_diagram.gd
+  - game/scripts/pad_editor.gd
 tags: [system/game/controls]
 ---
 # Controls
@@ -16,15 +17,28 @@ Each player has their own controller layout. There are three starter layouts. Pr
 
 The game saves each player's layout for their kind of controller. The next time a controller of that kind joins, it starts with that layout.
 
-## The picture of your layout
+## See and change your layout
 
 ![The picture of the Default layout](media/controller-layout.png)
 
 A picture of a controller shows your layout. Each group of actions has a label, in its own colour, with a line to its buttons. Under the name, the label gives the buttons in the same order: "Forward / back" over "RT / LT" means RT is forward. The back paddles show under the controller.
 
-- When a controller joins on the start screen, its player sees the picture first. Left and right change the layout. A says they are ready, and B leaves.
-- Player 1 sees theirs from the "Your controller layout" row of the start screen.
-- In a game, A on "Controller layout" in your menu opens the picture. Left and right change the layout there too, and A or B goes back to the menu.
+- When a controller joins on the start screen, its player sees their layout first. B says they are ready. After that, A on their card opens it again, and B on their card leaves.
+- Player 1 opens theirs from the "Your controller layout" row of the start screen.
+- In a game, A on "Controller layout" in your menu opens it. B goes back to the menu.
+
+On the page:
+
+- Up and down, or Back, go through the groups on the picture, then the rows under it: Invert look up / down, Invert look left / right, and Restore defaults. The group you are on is lit.
+- Left and right change the starter layout.
+- A on a group starts a change. Press the new button. For a pair, press one button of the new pair. When only one button finishes the pair the way the group needs, the pair is done at once. Otherwise the picture rings the buttons that would finish it: press one of them. Back cancels.
+- Across, the left button does the first action, such as roll left. Up and down, the upper button does the first action. For forward / back and colour, the button you press first does the first action.
+- A new binding replaces all of the group's buttons. Fire on RB, LB, and the paddles becomes fire on the one new button.
+- A button that another group had goes to that group in a swap: it takes your group's old button, if that fits. The picture flashes the groups that changed. A group that nothing fits is left with no button, and its label says "Not set".
+- The title says "(changed)" once you change a button. Restore defaults goes back to the starter layout, and keeps inverted look.
+- Every change is saved at once. Changing buttons needs a controller: the keyboard has its own controls.
+
+![Changing forward / back: RT is pressed, and LT and RB are ringed](media/controller-layout-change.png)
 
 ## The starter layouts
 

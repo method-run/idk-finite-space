@@ -5,11 +5,13 @@ extends CanvasLayer
 ## The D-pad or arrow keys move up and down, and left and right change a setting.
 ## A or Enter chooses. B, Backspace, Start, or Esc closes the menu. The world does what the player chooses.
 ##
-## A on the controller layout opens a page with a picture of the player's layout. Left and right change the layout
-## there too. A or B goes back to the list.
+## A on the controller layout opens the page where the player sees and changes their layout: see PadEditor.
+## B goes back to the list.
 
 ## The player chose item. direction is -1 or 1 for left or right on a setting, and 0 for A or Enter.
 signal chosen(item: String, direction: int)
+## The player changed their layout on the layout page.
+signal layout_changed
 
 ## The items, in order. The world gives each one its text: see show_items().
 const ITEMS: Array[String] = ["resume", "split", "colour", "layout", "invert_y", "invert_x", "handicap", "bots", "difficulty", "bots_fight", "drones", "next_level", "quit"]
@@ -27,11 +29,10 @@ var _labels: Array[Label] = []
 var _help := Label.new()
 ## The menu scrolls when it is taller than the player's part of the screen, as with 4 players.
 var _scroll := ScrollContainer.new()
-## The page with the picture of the player's controller layout.
-var _layout_page := VBoxContainer.new()
-var _layout_title := Label.new()
-var _diagram := PadDiagram.new()
-var _layout_help := Label.new()
+## The page where the player sees and changes their controller layout.
+var _editor := PadEditor.new()
+## The player whose menu this is, for the layout page.
+var _seat: Seat
 
 
 func _init() -> void:
@@ -68,49 +69,34 @@ func _init() -> void:
 
 
 func _build_layout_page() -> void:
-	_layout_page.visible = false
-	_layout_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
-	_layout_page.add_theme_constant_override("separation", 6)
-	_layout_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shade.add_child(_layout_page)
-	_layout_title.add_theme_font_size_override("font_size", 20)
-	_layout_page.add_child(_layout_title)
-	_diagram.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_layout_page.add_child(_diagram)
-	_layout_help.add_theme_font_size_override("font_size", 13)
-	_layout_help.add_theme_color_override("font_color", NOT_SELECTED)
-	_layout_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_layout_page.add_child(_layout_help)
+	_editor.visible = false
+	_editor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
+	_editor.changed.connect(func() -> void: layout_changed.emit())
+	_shade.add_child(_editor)
 
 
-## True while the page with the picture of the layout is open.
+## True while the layout page is open.
 func is_showing_layout() -> bool:
-	return _layout_page.visible
+	return _editor.visible
 
 
-## Opens the page with the picture of the layout, in place of the list.
+## Opens the layout page, in place of the list.
 func show_layout() -> void:
-	_layout_page.visible = true
+	_editor.open(_seat if _seat != null else Seat.new())
+	_editor.visible = true
 	_scroll.visible = false
 
 
 func _show_list() -> void:
-	_layout_page.visible = false
+	_editor.visible = false
 	_scroll.visible = true
 
 
-## Sets the layout that the picture shows: the player's layout, and their kind of controller for its button names.
-func show_pad(pad: PadLayout, kind: String) -> void:
-	_diagram.pad = pad
-	_diagram.kind = kind
-	_diagram.queue_redraw()
-	var inverted: Array[String] = []
-	if pad.invert_y:
-		inverted.append("up / down")
-	if pad.invert_x:
-		inverted.append("left / right")
-	_layout_title.text = "Controller layout:  <  %s  >" % pad.preset
-	_layout_help.text = "Look inverted: %s.   < > changes the layout.   A or B goes back." % (" and ".join(inverted) if not inverted.is_empty() else "no")
+## Sets the player whose layout the layout page shows.
+func set_seat(seat: Seat) -> void:
+	_seat = seat
+	if _editor.visible:
+		_editor.show_layout()
 
 
 func open() -> void:
@@ -173,17 +159,16 @@ func handle(event: InputEvent) -> bool:
 	return true
 
 
-## Handles one input on the page with the picture of the layout. Left and right change the layout.
+## Handles one input on the layout page. Start closes the menu, and B goes back to the list.
 func _handle_layout_page(event: InputEvent) -> bool:
+	if _editor.handle(event):
+		return true
 	if event.is_action_pressed("menu"):
 		Sounds.play("click")
 		close()
-	elif event.is_action_pressed("menu_back") or event.is_action_pressed("menu_accept"):
+	elif event.is_action_pressed("menu_back"):
 		Sounds.play("click")
 		_show_list()
-	elif event.is_action_pressed("menu_left") or event.is_action_pressed("menu_right"):
-		Sounds.play("click")
-		chosen.emit("layout", -1 if event.is_action_pressed("menu_left") else 1)
 	else:
 		return event is InputEventJoypadButton or event is InputEventKey
 	return true

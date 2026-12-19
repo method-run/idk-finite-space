@@ -8,6 +8,9 @@ extends Control
 ## in the same order: "Forward / back" over "RT / LT" means RT is forward.
 ##
 ## The back paddles sit under the controller, as if seen through it.
+##
+## While a player changes buttons, the picture lights the chosen group, rings the buttons that would finish a pair,
+## and flashes the groups that lost a button in a swap.
 
 ## How far the labels are from each other, and from the controller, in pixels.
 const GAP := 6.0
@@ -16,6 +19,7 @@ const SATURATION := 0.5
 const BODY := Color(0.17, 0.18, 0.23)
 const PART := Color(0.3, 0.32, 0.38)
 const NAMES := Color(0.65, 0.68, 0.75)
+const NOT_SET := Color(1.0, 0.45, 0.4)
 
 var pad := PadLayout.new():
 	set(value):
@@ -26,6 +30,19 @@ var kind := "xbox":
 	set(value):
 		kind = value
 		queue_redraw()
+## The group that is lit, or "" for none. The other groups are dimmed while one is lit.
+var lit := "":
+	set(value):
+		lit = value
+		queue_redraw()
+## Buttons with a ring around them: the buttons that would finish a pair.
+var ringed: Array[String] = []
+## The button that the player pressed first, for a new pair, or "". It has a steady ring.
+var pressed := ""
+## Groups that flash, because they changed in a swap.
+var flashing: Array[String] = []
+## Goes from 0 to 1 and back, for the rings and the flashing. The owner moves it on.
+var pulse := 0.0
 
 
 func _init() -> void:
@@ -77,9 +94,9 @@ func labels() -> Array[Dictionary]:
 	var columns := {false: [], true: []}
 	for group: String in PadLayout.GROUPS:
 		var bindings: Array = pad.groups.get(group, [])
-		if bindings.is_empty():
-			continue
-		var first := point_of(bindings[0][0])
+		# A group with no buttons keeps its label where the Default layout has it.
+		var anchor: String = bindings[0][0] if not bindings.is_empty() else PadLayout.PRESETS["Default"][group][0][0]
+		var first := point_of(anchor)
 		columns[first.x >= size.x / 2.0].append({"group": group, "y": first.y})
 	var out: Array[Dictionary] = []
 	for right: bool in [false, true]:
@@ -111,37 +128,57 @@ func _draw() -> void:
 	var sizes := font_sizes()
 	for label in labels():
 		var group: String = label["group"]
-		var colour := colour_of(group)
+		var colour := _shown_colour(group)
 		var rect: Rect2 = label["rect"]
 		var right: bool = label["right"]
 		var align := HORIZONTAL_ALIGNMENT_LEFT if right else HORIZONTAL_ALIGNMENT_RIGHT
+		if group == lit:
+			var behind := colour_of(group)
+			behind.a = 0.22
+			draw_rect(rect.grow(3.0), behind)
 		var start := Vector2(rect.position.x - GAP / 2.0 if right else rect.end.x + GAP / 2.0, rect.get_center().y)
-		for binding: Array in pad.groups[group]:
+		for binding: Array in pad.groups.get(group, []):
 			for input: String in binding:
-				_draw_line_to(start, point_of(input), colour)
+				_draw_line_to(start, point_of(input), colour, 3.0 if group == lit else 1.5)
+		var names := _button_names(group)
 		draw_string(font, rect.position + Vector2(0.0, sizes.x), PadLayout.GROUPS[group]["name"], align, rect.size.x, sizes.x, colour)
-		draw_string(font, rect.position + Vector2(0.0, sizes.x + sizes.y + 3.0), _button_names(group), align, rect.size.x, sizes.y, NAMES)
+		draw_string(font, rect.position + Vector2(0.0, sizes.x + sizes.y + 3.0), names if names != "" else "Not set", align, rect.size.x, sizes.y, NAMES if names != "" else NOT_SET)
 	for group: String in pad.groups:
 		for binding: Array in pad.groups[group]:
 			for input: String in binding:
-				_draw_input(input, colour_of(group))
+				_draw_input(input, _shown_colour(group))
+	if pressed != "":
+		draw_arc(point_of(pressed), 0.8 * unit(), 0.0, TAU, 32, Color.WHITE, 4.0, true)
+	for input in ringed:
+		var ring := Color(1.0, 1.0, 1.0, 0.4 + 0.6 * pulse)
+		draw_arc(point_of(input), (0.75 + 0.15 * pulse) * unit(), 0.0, TAU, 32, ring, 2.5, true)
+
+
+## A group's colour as drawn: dimmed while another group is lit, and flashing after a swap.
+func _shown_colour(group: String) -> Color:
+	var colour := colour_of(group)
+	if group in flashing:
+		return colour.lerp(Color.WHITE, pulse)
+	if lit != "" and group != lit:
+		colour.a = 0.4
+	return colour
 
 
 ## The buttons of a group, in action order, as in "RT / LT, RB".
 func _button_names(group: String) -> String:
 	var names: Array[String] = []
-	for binding: Array in pad.groups[group]:
+	for binding: Array in pad.groups.get(group, []):
 		names.append(" / ".join(binding.map(func(input: String) -> String: return short_name(input, kind))))
 	return ", ".join(names)
 
 
 ## A line from a label to a button: across to beside the controller first, then on to the button, so that lines
 ## do not run along each other's labels.
-func _draw_line_to(start: Vector2, end: Vector2, colour: Color) -> void:
+func _draw_line_to(start: Vector2, end: Vector2, colour: Color, width: float) -> void:
 	var line := colour
-	line.a = 0.55
+	line.a *= 0.55 if width < 2.0 else 0.9
 	var bend := Vector2(lerpf(start.x, end.x, 0.35), start.y)
-	draw_polyline(PackedVector2Array([start, bend, end]), line, 1.5, true)
+	draw_polyline(PackedVector2Array([start, bend, end]), line, width, true)
 	draw_circle(end, 2.5, colour)
 
 
