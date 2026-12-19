@@ -119,6 +119,7 @@ func _process(_delta: float) -> bool:
 	_test_thrust_waits_and_aim_does_not()
 	_test_every_machine_has_the_host_thrust_delay()
 	_test_a_ship_thrusts_after_the_thrust_delay()
+	_test_every_machine_flies_every_bolt_at_now()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -991,6 +992,89 @@ func _test_a_ship_thrusts_after_the_thrust_delay() -> void:
 					% [delay, number + 1, delay, moved[number] - turned[number]])
 		_leave(machines)
 	_thrust_delay = Machine.THRUST_DELAY
+
+
+## Every machine flies every bolt at now. Each bolt is where the host's game has it, when the host's game reaches that
+## step. A machine starts its own player's bolts at once, and another player's bolts when their fire command arrives.
+func _test_every_machine_flies_every_bolt_at_now() -> void:
+	for case in [[0.0, 0.0], [50.0, 0.0], [100.0, 0.0], [150.0, 0.0], [150.0, 10.0]]:
+		var lag: float = case[0]
+		var lost: float = case[1]
+		var shake := 10.0 if lag > 0.0 else 0.0
+		var machines := _start_play(3, lag, shake, lost, false, [], [], true)
+		var host: Machine = machines[0]
+		# Each bolt's place, by machine, then by its player and step, then by the step of now.
+		var drawn: Array[Dictionary] = [{}, {}, {}]
+		# Each bolt's place in the host's game, by its player and step, then by the step of the host's game.
+		var truth := {}
+		var seen := -1
+		while _now < 4000.0:
+			_now += 1.0
+			for number in machines.size():
+				machines[number].tick(_local(number))
+			if _now < 1500.0:
+				continue
+			for number in machines.size():
+				var machine := machines[number]
+				for bolt in machine.now_bolts.bolts:
+					var key := _bolt_key(machine, bolt)
+					if not drawn[number].has(key):
+						drawn[number][key] = {}
+					drawn[number][key][machine.step_now] = bolt.position
+			if host.game.step_number == seen:
+				continue
+			seen = host.game.step_number
+			for bolt in host.game.bolts.bolts:
+				if bolt.fired_at < 0:
+					continue
+				var key := _bolt_key(host, bolt)
+				if not truth.has(key):
+					truth[key] = {}
+				truth[key][seen] = bolt.position
+		var compared := 0
+		var worst := 0.0
+		var own_worst := 0.0
+		var missing := 0
+		var expected := 0
+		for number in machines.size():
+			var machine := machines[number]
+			for key: Vector2i in truth:
+				if key.x >= machine.game.players.size():
+					continue
+				var first_step: int = truth[key].keys().min()
+				# The test looks only at bolts that started after it began to look, and while there was time to see them.
+				if first_step != key.y or key.y > seen - 60:
+					continue
+				expected += 1
+				if not drawn[number].has(key):
+					missing += 1
+					continue
+				for at: int in truth[key]:
+					if drawn[number][key].has(at):
+						var error := Space.offset(truth[key][at], drawn[number][key][at]).length()
+						compared += 1
+						if key.x == number:
+							own_worst = maxf(own_worst, error)
+						else:
+							worst = maxf(worst, error)
+		var late := 0.0
+		for machine in machines:
+			late = maxf(late, float(machine.bolt_lateness) / maxi(machine.bolt_count, 1))
+		print("  at %d ms and %d lost in 100: %d bolts, %d missing, own bolts %.4f m off, others %.4f m off at most, %.3f steps late on average"
+				% [lag, lost, expected, missing, own_worst, worst, late])
+		_check(expected > 50 and compared > 1000, "at %d ms of lag, the test compares many bolts (%d bolts, %d places)"
+				% [lag, expected, compared])
+		_check(missing == 0, "at %d ms of lag, every machine flies every bolt (%d of %d missing)" % [lag, missing, expected])
+		_check(own_worst < 0.001, "at %d ms of lag, each machine flies its own bolts where the host's game does (%.4f m)"
+				% [lag, own_worst])
+		_check(worst < 0.01, "at %d ms of lag, each machine flies the other ships' bolts where the host's game does (%.4f m)"
+				% [lag, worst])
+		_leave(machines)
+
+
+## A bolt's player and the step at which it was fired.
+func _bolt_key(machine: Machine, bolt: Bolts.Bolt) -> Vector2i:
+	return Vector2i(machine.game.players.find(bolt.shooter), bolt.fired_at)
 
 
 ## Moves the true time on to until_msec, 1 ms at a time. Each machine ticks with its own clock.

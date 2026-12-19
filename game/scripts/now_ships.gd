@@ -27,6 +27,12 @@ var states: Array[ShipState] = []
 var largest_correction := PackedFloat32Array()
 ## How many times each player's ship jumped, since clear_corrections().
 var jumps := PackedInt32Array()
+## Each shot that a ship fired as it stepped, since the machine last took them: the player, the step, and the ship's
+## state after that step. A ship fires only when the machine knows the command of that step, not on a guess. Stepping
+## again from a picture fires the same shots again, so the machine starts a bolt only once for each player and step.
+var shot_players := PackedInt32Array()
+var shot_steps := PackedInt32Array()
+var shot_states: Array[ShipState] = []
 
 ## What the machine draws is the true state, moved by an offset and turned by a turn. Both blend away.
 var _offsets := PackedVector3Array()
@@ -90,6 +96,12 @@ func drawn_offset(player: int) -> float:
 	return _offsets[player].length()
 
 
+func clear_shots() -> void:
+	shot_players.clear()
+	shot_steps.clear()
+	shot_states.clear()
+
+
 func clear_corrections() -> void:
 	largest_correction.fill(0.0)
 	jumps.fill(0)
@@ -109,7 +121,14 @@ func _resize(count: int) -> void:
 ## or else the one that the ship used at the step before.
 func _step_ship(i: int, number: int, known: KnownCommands, game: Game) -> void:
 	known.acted(number, thrust_delay, _used[i])
-	states[i].step(_used[i], game.players[i], Machine.STEP_MSEC / 1000.0, game.structures, game.interior)
+	var state := states[i]
+	var ship := game.players[i]
+	var delta := Machine.STEP_MSEC / 1000.0
+	state.step(_used[i], ship, delta, game.structures, game.interior)
+	if state.fires(_used[i], ship, delta) and known.at(number) != null:
+		shot_players.append(i)
+		shot_steps.append(number)
+		shot_states.append(state.copy())
 
 
 ## The ship was at before, and now is at after. The machine keeps drawing it where it was, and blends the difference

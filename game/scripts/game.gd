@@ -570,7 +570,7 @@ func _fire(ship: Ship, delta: float) -> void:
 		bolts.sparks(ship.position + ship.basis * MUZZLE * ship.size, ship.forward(), ship.velocity, ship.hue)
 	if ship.laser_range() < 1.0:
 		return  # with no power, there is no laser
-	bolts.fire(ship, ship.position + ship.basis * MUZZLE * ship.size)
+	bolts.fire(ship, ship.position + ship.basis * MUZZLE * ship.size, step_number)
 	fired.emit(ship)
 	ship.reload = 1.0 / ship.fire_rate
 

@@ -40,12 +40,16 @@ var frame_hold := 0.0
 var frame_spin := Vector3.ZERO
 ## True when the ship keeps its speed while it coasts. See Setup.real_inertia.
 var inertia := false
+## The seconds until the laser can fire again.
+var reload := 0.0
 
 
-## How many bytes a state takes in a picture: 6 vectors and a basis as 32-bit floats, 9 numbers as 32-bit floats, and
-## a byte of flags. The vectors and the basis are 32-bit floats in the game too, so they arrive exactly. The other
-## numbers lose a little, and the next picture corrects it.
-const PACKED_SIZE := 6 * 12 + 36 + 9 * 4 + 1
+## How many bytes a state takes in a picture: 6 vectors and a basis as 32-bit floats, 9 numbers as 32-bit floats, the
+## reload as a 64-bit float, and a byte of flags. The vectors and the basis are 32-bit floats in the game too, so they
+## arrive exactly. The other numbers lose a little, and the next picture corrects it. The reload arrives exactly,
+## because a little less of it would make the ship fire a step early.
+const PACKED_SIZE := 6 * 12 + 36 + 9 * 4 + 8 + 1
+const _FLOATS_SIZE := 6 * 12 + 36 + 9 * 4
 const _VECTORS: Array[StringName] = [&"position", &"velocity", &"fall", &"turn_rate", &"frame", &"frame_spin"]
 const _NUMBERS: Array[StringName] = [&"radius", &"hue", &"power", &"since_boost", &"shield", &"laser_share",
 		&"shield_front", &"shield_back", &"frame_hold"]
@@ -83,6 +87,7 @@ func take(ship: Ship) -> void:
 	frame_hold = ship.frame_hold
 	frame_spin = ship.frame_spin
 	inertia = ship.inertia
+	reload = ship.reload
 
 
 ## Gives this state to a ship. alive and radius stay the ship's own: damage and Ship.show_motion() set them.
@@ -102,6 +107,7 @@ func put(ship: Ship) -> void:
 	ship.shield = shield
 	ship.shield_front = shield_front
 	ship.shield_back = shield_back
+	ship.reload = reload
 
 
 func copy() -> ShipState:
@@ -134,6 +140,7 @@ func take_state(other: ShipState) -> void:
 	frame_hold = other.frame_hold
 	frame_spin = other.frame_spin
 	inertia = other.inertia
+	reload = other.reload
 
 
 ## Writes the state into bytes, at the byte at.
@@ -146,6 +153,8 @@ func pack_into(bytes: PackedByteArray, at: int) -> void:
 	for name in _NUMBERS:
 		bytes.encode_float(place, get(name))
 		place += 4
+	bytes.encode_double(place, reload)
+	place += 8
 	var flags := 0
 	for i in _FLAGS.size():
 		if get(_FLAGS[i]):
@@ -158,9 +167,11 @@ func pack_into(bytes: PackedByteArray, at: int) -> void:
 func unpack_from(bytes: PackedByteArray, at: int) -> bool:
 	if at + PACKED_SIZE > bytes.size() or bytes[at + PACKED_SIZE - 1] >> _FLAGS.size() != 0:
 		return false
-	for place in range(at, at + PACKED_SIZE - 1, 4):
+	for place in range(at, at + _FLOATS_SIZE, 4):
 		if not is_finite(bytes.decode_float(place)):
 			return false
+	if not is_finite(bytes.decode_double(at + _FLOATS_SIZE)):
+		return false
 	var place := at
 	for name in _VECTORS:
 		set(name, _vector(bytes, place))
@@ -171,6 +182,8 @@ func unpack_from(bytes: PackedByteArray, at: int) -> bool:
 	for name in _NUMBERS:
 		set(name, bytes.decode_float(place))
 		place += 4
+	reload = bytes.decode_double(place)
+	place += 8
 	for i in _FLAGS.size():
 		set(_FLAGS[i], bytes[place] & (1 << i) != 0)
 	return true
@@ -214,6 +227,21 @@ func step(command: ShipCommand, ship: Ship, delta: float, structures: Structures
 		interior.pass_through(self)
 	radius = Ship.radius_at(ship.full_radius(), position)
 	shield = clampf(power - laser_share, 0.0, 1.0)
+
+
+## The laser after one step, as Game._fire() does: the reload runs down, and the ship fires when its pilot asks, the
+## reload has run out, and the ship has the power. Returns true when it fires. ship gives the fire rate and the range.
+func fires(command: ShipCommand, ship: Ship, delta: float) -> bool:
+	reload = maxf(reload - delta, 0.0)
+	if not (alive and command.fire) or reload > 0.0 or ship.shot_range * power < 1.0:
+		return false
+	reload = 1.0 / ship.fire_rate
+	return true
+
+
+## The point where a bolt leaves the ship. ship gives its size.
+func muzzle(ship: Ship) -> Vector3:
+	return position + basis * Ship.MUZZLE * ship.size
 
 
 ## Moves the ship for one step, from a command: the afterburner, the shield's edges, the colour, the pull of the
