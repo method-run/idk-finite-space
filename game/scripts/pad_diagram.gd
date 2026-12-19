@@ -6,8 +6,8 @@ extends Control
 ## Everything is drawn in outline, in a rainbow shimmer that slides across the screen, as the grid's does: see
 ## pad_rainbow.gdshader. The body is a crescent with its horns down. The bumpers are wide, flat bumps on its top
 ## corners, and the triggers are deeper, narrower bumps behind them. The D-pad is a cross in a circle, and the face
-## buttons are four circles in a circle. A triangle in each button points its way. The back paddles sit under the
-## controller, as if seen through it.
+## buttons are four circles in a circle. A triangle in each button points its way. The back paddles
+## are not drawn, and neither are their lines or icons: few controllers have them.
 ##
 ## The labels stand in two columns, left and right of the controller. A group's label goes on the side of its first
 ## button. Under the group's name, small icons give its buttons in action order, so that the player sees which button
@@ -42,15 +42,13 @@ const BUMPER := [[-79.0, OUTER_RADIUS], [-74.0, 6.15], [-52.0, 6.22], [-31.0, 6.
 const TRIGGER := [[-60.0, 6.17], [-58.5, 6.9], [-52.0, 7.0], [-45.5, 6.9], [-44.0, 6.17]]
 ## How far from the outer circle's centre the top of a bumper is, where the trigger behind it starts.
 const BUMPER_TOP := 6.17
-## Where each cluster's middle is drawn, along the crescent. The paddles sit in its hollow.
+## Where each cluster's middle is drawn, along the crescent.
 const MIDDLES := {
 	"left_stick": Vector2(-2.4, -0.6), "face": Vector2(2.4, -0.6), "dpad": Vector2(-3.5, 2.6), "right_stick": Vector2(3.5, 2.6),
 }
-## The back paddles, under the crescent, with a caption above them.
-const PADDLES := {"paddle1": Vector2(-0.85, 5.9), "paddle2": Vector2(0.85, 5.9), "paddle3": Vector2(-0.85, 6.6), "paddle4": Vector2(0.85, 6.6)}
 ## The picture's top and bottom, in units.
 const TOP := -3.75
-const BOTTOM := 6.9
+const BOTTOM := 5.7
 const DPAD_RADIUS := 1.25
 const FACE_RADIUS := 1.4
 const STICK_RADIUS := 1.0
@@ -93,12 +91,12 @@ func _init() -> void:
 
 ## The short name of an input on a kind of controller, to fit in a label: "RT", "LS up", "D-pad left", "P1".
 static func short_name(input: String, for_kind: String) -> String:
+	if input.begins_with("paddle"):
+		return "P" + input.trim_prefix("paddle")
 	if input.begins_with("ls_") or input.begins_with("rs_"):
 		return "%s %s" % [input.left(2).to_upper(), input.substr(3)]
 	if input == "l3" or input == "r3":
 		return "%sS click" % input.left(1).to_upper()
-	if input.begins_with("paddle"):
-		return "P" + input.trim_prefix("paddle")
 	return Controls.input_name(input, for_kind)
 
 
@@ -116,10 +114,13 @@ func point_of(input: String) -> Vector2:
 		"shoulders":
 			var bump: Array = BUMPER if input.ends_with("b") else TRIGGER
 			return _to_screen(_mirrored([_polar(-52.0, (bump[2][1] + bump[0][1]) / 2.0)], at.x < 0.0)[0])
-		"paddles":
-			return _to_screen(PADDLES[input])
 	var out := {"face": FACE_OUT, "dpad": DPAD_OUT}.get(cluster, STICK_OUT) as float
 	return _to_screen(_middle_of(cluster) + way_in_cluster(input) * out)
+
+
+## True for an input that the picture draws: every one but the back paddles.
+static func is_drawn(input: String) -> bool:
+	return PadLayout.INPUTS[input]["cluster"] != "paddles"
 
 
 ## The way an input points from the middle of its cluster: up for D-pad up and the top face button, or zero for a
@@ -152,7 +153,7 @@ func font_sizes() -> Vector2i:
 
 ## Where the labels go: a list of {group, inputs, rect, right}, with right true for the right-hand column. A label
 ## has lines only to buttons on its own side, so that no line crosses the controller: a group with buttons on both
-## sides has a label on each. The back paddles get labels of their own, at the bottom. Labels in a column are in the
+## sides has a label on each. Labels in a column are in the
 ## order of their buttons from top to bottom, each as near its buttons as the others let it.
 func labels() -> Array[Dictionary]:
 	var sizes := font_sizes()
@@ -160,7 +161,7 @@ func labels() -> Array[Dictionary]:
 	var width := size.x * 0.27
 	var columns := {false: [], true: []}
 	for group: String in PadLayout.GROUPS:
-		var bindings: Array = pad.groups.get(group, [])
+		var bindings: Array = pad.groups.get(group, []).filter(func(binding: Array) -> bool: return binding.all(is_drawn))
 		if bindings.is_empty():
 			# A group with no buttons keeps a label where the Default layout has its first button.
 			var anchor := point_of(PadLayout.PRESETS["Default"][group][0][0])
@@ -169,8 +170,10 @@ func labels() -> Array[Dictionary]:
 		var parts := {}
 		for binding: Array in bindings:
 			for input: String in binding:
+				if not is_drawn(input):
+					continue
 				var at := point_of(input)
-				var key := [at.x >= size.x / 2.0, input.begins_with("paddle")]
+				var key := [at.x >= size.x / 2.0]
 				if not parts.has(key):
 					parts[key] = []
 				if not input in parts[key]:
@@ -295,7 +298,7 @@ func _draw_icons(group: String, rect: Rect2, top: float, right: bool, colour: Co
 	var small := font_sizes().y
 	var icon := small + 5.0
 	var parts: Array = []
-	var bindings: Array = pad.groups[group]
+	var bindings: Array = pad.groups[group].filter(func(binding: Array) -> bool: return binding.all(is_drawn))
 	for b in bindings.size():
 		if b > 0:
 			parts.append(", ")
@@ -319,12 +322,11 @@ func _draw_icons(group: String, rect: Rect2, top: float, right: bool, colour: Co
 		x += widths[i]
 
 
-## How wide an input's icon is, for its height. A trigger has its letter beside it, and a bumper and a paddle are
-## wide.
+## How wide an input's icon is, for its height. A trigger has its letter beside it, and a bumper is wide.
 static func _icon_width(input: String) -> float:
 	if input in ["lt", "rt"]:
 		return 1.75
-	if input in ["lb", "rb"] or input.begins_with("paddle"):
+	if input in ["lb", "rb"]:
 		return 1.6
 	return 1.15
 
@@ -332,7 +334,7 @@ static func _icon_width(input: String) -> float:
 ## A small picture of one input, size pixels high, centred on centre. A D-pad direction is a triangle in a rounded
 ## square, and a face button a triangle in a circle. A bumper is a bump like the controller's edge, and a trigger is a
 ## trigger seen from the side, with L or R. A stick direction is a circle with L or R and a triangle at its edge, and
-## a stick click a circle with L or R in three rings. A paddle is a small bar with its number.
+## a stick click a circle with L or R in three rings.
 func draw_icon(input: String, centre: Vector2, size_px: float, colour: Color) -> void:
 	var r := size_px / 2.0
 	var cluster: String = PadLayout.INPUTS[input]["cluster"]
@@ -364,9 +366,6 @@ func draw_icon(input: String, centre: Vector2, size_px: float, colour: Color) ->
 				draw_arc(centre, r * 0.62, 0.0, TAU, 24, colour, 1.3, true)
 				_letter(side, centre, r, colour)
 				_outline(_triangle(centre + way * r * 0.86, way, r * 0.2), colour)
-		"paddles":
-			_outline(_rounded_rect(Rect2(centre - Vector2(r * 1.4, r * 0.6), Vector2(2.8 * r, r * 1.2)), r * 0.45), colour)
-			_letter(input.trim_prefix("paddle"), centre, r * 0.9, colour)
 
 
 ## A trigger seen from the side: a blade that hangs from its pivot and curls forward at its tip.
@@ -387,7 +386,7 @@ func _letter(letter: String, centre: Vector2, r: float, colour: Color) -> void:
 
 
 ## The controller in outline: the body, the bumpers and triggers, the sticks, the D-pad, the face buttons, Back and
-## Start, and the paddles.
+## Start.
 func _draw_controller() -> void:
 	var u := unit()
 	_outline(_on_screen(_smoothed(_body(), 3)), RAINBOW)
@@ -413,13 +412,6 @@ func _draw_controller() -> void:
 	# Back and Start, which are the same for everyone.
 	for side in [-1.0, 1.0]:
 		draw_arc(_to_screen(Vector2(0.75 * side, -1.9)), 0.2 * u, 0.0, TAU, 20, RAINBOW, 1.2, true)
-	# The paddles are on the back.
-	for input in ["paddle1", "paddle2", "paddle3", "paddle4"]:
-		_outline(_rounded_rect(_paddle_rect(input), 0.18 * u), RAINBOW)
-		_letter(input.trim_prefix("paddle"), point_of(input), 0.3 * u, RAINBOW)
-	var font := get_theme_default_font()
-	var caption := _to_screen(Vector2(0.0, PADDLES["paddle1"].y - 0.55))
-	draw_string(font, caption - Vector2(2.0 * u, 0.0), "Back paddles", HORIZONTAL_ALIGNMENT_CENTER, 4.0 * u, font_sizes().y, NAMES)
 
 
 ## Fills an input of the lit group, in see-through rainbow.
@@ -444,13 +436,6 @@ func _fill_input(input: String) -> void:
 		"dpad":
 			var side := way.orthogonal() * 0.3
 			draw_colored_polygon(_on_screen([middle + way * 0.3 - side, middle + way * 0.3 + side, middle + way + side, middle + way - side]), fill)
-		"paddles":
-			draw_rect(_paddle_rect(input), fill)
-
-
-func _paddle_rect(input: String) -> Rect2:
-	var u := unit()
-	return Rect2(point_of(input) - Vector2(0.55, 0.24) * u, Vector2(1.1, 0.48) * u)
 
 
 ## The crescent's outline: the outer circle over the top, the right horn's tip, the inner ellipse back over the top,
