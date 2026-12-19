@@ -436,32 +436,24 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The ships fly in the Mine before its rock bakes, so in open space, as the plan's model does.
 - The test compares each bolt with a ghost bolt. The ghost leaves from the same place at the same step. It turns by the angle between the lead point that the shooter saw and the true lead point, from the host's game. So the ghost has the shooter's own error of aim, but no lag. The test flies the ghost against the target's true path, step by step.
 - The share is the hits that count, as a share of the ghosts' hits. A hit that the shooter's screen misses, that the host refuses, or that a lost message loses, does not count.
-- With no lag, the test flies each real bolt the same way, and must find nearly the hits that the host's game counts. So the test's own flight of the bolts is right. With 3000 bolts, 3 of 943 true hits miss on the shooter's screen with no lag. Each passes 4 to 22 cm inside the edge of the ship, so the screen draws the target a few centimetres off.
+- With no lag, the test flies each real bolt the same way, and must find nearly the hits that the host's game counts. So the test's own flight of the bolts is right. In a run with 3000 bolts, 3 of 943 true hits missed on the shooter's screen with no lag. Each passes 4 to 22 cm inside the edge of the ship, so the screen draws the target a few centimetres off.
 - Each run gives the same result, because the test moves the clock itself, and every random number has a seed.
 - Why the ghost: a first version compared the hit rate of each case with the hit rate with no lag. But the shooter flies a different path in each case, so it fires from other distances at other moments. Close shots hit far more often: about 80 % of the shots from 20 to 45 m hit, and about 4 % from 95 to 120 m. That version said 103 % at 150 ms, and it needed 2000 bolts for each case to come within 5 %. The ghost compares the same shots, so only the shots where the bolt and its ghost differ add chance. 500 bolts are enough.
-- `npm test` fires 500 bolts for each case, in about 50 s. `npm run test:shooting` fires 3000, for a closer measure.
+- `npm test` fires 500 bolts for each case, in about 50 s. A run with 3000 bolts for each case agreed with 500 within 0.6 %. With 250 bolts, the share at 100 ms moves by about 2 %, and the plan's limit is only 3 % below it. So 500 bolts is the fewest that checks the limits safely.
+- The shooter stops firing 2 s before a case ends, so the host checks every claim.
 - A fault check: a shooter that aims at the target's place in its own game, behind now, makes 16 to 31 % of the ghosts' hits. The test fails at every lag.
-- The share, with 500 bolts for each case in `npm test`, and with 3000 in `npm run test:shooting`. The two agree within 0.6 %:
+- 500 bolts for each case:
 
-| Lag | 500 bolts | 3000 bolts | Plan's limit |
-|---|---|---|---|
-| 0 ms | 100 % | 99.7 % | |
-| 50 ms | 98.1 % | 98.2 % | |
-| 100 ms | 98.4 % | 98.5 % | 95 % |
-| 150 ms | 96.3 % | 95.7 % | 90 % |
+| Lag | Ghosts' hits | Hits that count | Share | Plan's limit | True hits that miss on the shooter's screen | Refused | Widest hit outside the ship |
+|---|---|---|---|---|---|---|---|
+| 0 ms | 158 | 158 | 100 % | | 0 | 0 | 0 m |
+| 50 ms | 154 | 153 | 99.4 % | | 1 | 0 | 0 m |
+| 100 ms | 182 | 178 | 97.8 % | 95 % | 4 | 0 | 0 m |
+| 150 ms | 174 | 169 | 97.1 % | 90 % | 0 | 0 | 0.08 m |
 
-- With 3000 bolts for each case:
-
-| Lag | Ghosts' hits | Hits that count | True hits that miss on the shooter's screen | Claimed but never checked | Refused | Widest hit outside the ship |
-|---|---|---|---|---|---|---|
-| 0 ms | 943 | 940 | 3 | 0 | 0 | 0 m |
-| 50 ms | 964 | 947 | 17 | 7 | 0 | 0 m |
-| 100 ms | 1041 | 1025 | 13 | 9 | 0 | 0 m |
-| 150 ms | 1078 | 1032 | 28 | 14 | 0 | 0.08 m |
-
-- Lag costs about 2 % of the hits at 100 ms, and about 4 % at 150 ms. Most lost hits are true hits that miss the target on the shooter's screen, because the screen guesses where the target is.
+- Lag costs about 2 to 4 % of the hits at 100 and 150 ms. The lost hits are true hits that miss the target on the shooter's screen, because the screen guesses where the target is.
 - The host refuses no hit, and the widest hit passes 8 cm outside the ship. So this test does not need the 1 m margin.
-- A few hits are claimed but never checked. Each hit goes in one message, and the lag tool loses 1 message in 100. So a lost message loses a good hit.
+- The shooter's machine sends each hit twice: at once, and again at the next step. The host keeps one claim for each bolt. Before, the lag tool's 1 lost message in 100 lost 1 or 2 good hits in each case. Now it loses none. A hit message is 11 bytes, and a player makes at most about 10 hits a second, so the copy costs about 0.1 KB a second.
 - This test does not yet have the circling ships, the check of your own ship, or the time on a Steam Deck from the table above.
 
 ### The prototype

@@ -7,14 +7,13 @@ extends SceneTree
 ## that its machine draws. The ghost aims at the true target, in the host's game, with the same error of aim. The test
 ## flies both against the true target. So the share compares the same shots, and needs few of them.
 ##
-## Run from the repository root: npm test. npm run test:shooting fires more bolts, for a closer measure.
+## Run from the repository root: npm test
 
 var _failures := 0
 ## The true time now, in milliseconds. Every lag tool in a test reads it.
 var _now := 0.0
-## The fewest bolts that each case fires, in npm test and in npm run test:shooting.
+## The fewest bolts that each case fires.
 const BOLTS := 500
-const MORE_BOLTS := 3000
 ## The longest that one case runs, in milliseconds of game time.
 const LONGEST_MSEC := 1200000.0
 ## The shooter's bot fires when its aim passes this close to the lead point, as a share of the target's radius.
@@ -58,6 +57,8 @@ class LeadPilot extends Pilot:
 	## Where the pilot aimed, at each step that it fires, by step number. A bolt that the ship fires at a step has
 	## that step's number.
 	var aims := {}
+	## True when the pilot stops firing, at the end of a case.
+	var hold_fire := false
 	var _distance := 40.0
 	var _steps_left := 0
 	## The direction to the lead point at the last step, in space, and its step.
@@ -95,7 +96,7 @@ class LeadPilot extends Pilot:
 		var distance := to_target.length()
 		command.thrust = Vector3(0.0, 0.0, -clampf((distance - _distance) / 8.0, -1.0, 1.0))
 		command.boost = distance - _distance > 8.0
-		command.fire = ahead > 0.0 and Vector2(to_aim.x, to_aim.y).length() < other.radius * AIM \
+		command.fire = not hold_fire and ahead > 0.0 and Vector2(to_aim.x, to_aim.y).length() < other.radius * AIM \
 				and distance >= 20.0 and distance <= 120.0
 		if command.fire:
 			var seen := Aim.new()
@@ -156,13 +157,13 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _run_all() -> void:
-	var bolts := MORE_BOLTS if OS.get_cmdline_user_args().has("more") else BOLTS
+	var bolts := BOLTS
 	print("  %d bolts for each case" % bolts)
 	for case in [[0.0, 0.0, 0.0], [50.0, 10.0, 1.0], [100.0, 10.0, 1.0], [150.0, 10.0, 1.0]]:
 		var lag: float = case[0]
 		var result := _shoot(lag, case[1], case[2], bolts)
 		var share: float = result["counted"] / maxf(result["ghost_hits"], 1.0)
-		var lost: int = result["claimed"] - result["counted"]
+		var lost: int = result["claimed"] - result["all_counted"]
 		print("  %3d ms: %d bolts. The ghosts hit %d times, and %d hits count: %.1f %%. %d hits claimed, %d refused, %d never checked. %d true hits miss on the shooter's screen. Widest hit %.2f m. %.0f s of game in %.0f s."
 				% [lag, result["bolts"], result["ghost_hits"], result["counted"], share * 100.0, result["claimed"],
 				result["refused"], lost - result["refused"], result["screen_misses"], result["widest"],
@@ -179,7 +180,7 @@ func _run_all() -> void:
 					"with no lag, the test finds the same hits as the host's game (%d true hits, %d count)"
 					% [result["true_hits"], result["counted"]])
 		# Only the shooter's machine claims hits, so every hit that counts hits on the shooter's screen.
-		_check(result["counted"] + result["refused"] <= result["claimed"],
+		_check(result["all_counted"] + result["refused"] <= result["claimed"],
 				"at %d ms of lag, the host counts only hits that the shooter claims" % lag)
 		_check(result["widest"] <= Machine.HIT_MARGIN,
 				"at %d ms of lag, no hit that counts passes more than %.1f m outside the ship (%.2f m)"
@@ -225,6 +226,7 @@ func _shoot(lag: float, shake: float, lost: float, bolts: int) -> Dictionary:
 	shooter.hue = 0.0
 	_run(machines, 1200.0)
 	var claimed := joiner.hits_claimed
+	var all_counted := host.hits_counted
 	var refused := host.hits_refused
 	# The target's true state at each step, and each bolt that the shooter fires from now on, by step.
 	var truth := {}
@@ -253,9 +255,10 @@ func _shoot(lag: float, shake: float, lost: float, bolts: int) -> Dictionary:
 				shot.start = bolt.position - bolt.direction * _step_length(bolt.speed) \
 						* (host.game.step_number - bolt.fired_at)
 				shots[bolt.fired_at] = shot
-		# Once the shooter fires enough bolts, the last bolts land, and the host checks their hits.
+		# Once the shooter fires enough bolts, it stops. The last bolts land, and the host checks their hits.
 		if shooting and shots.size() >= bolts:
 			shooting = false
+			aim.hold_fire = true
 			stop_msec = _now + 2000.0
 	var true_hits := 0
 	var ghost_hits := 0
@@ -286,6 +289,9 @@ func _shoot(lag: float, shake: float, lost: float, bolts: int) -> Dictionary:
 		"screen_misses": screen_misses,
 		"claimed": joiner.hits_claimed - claimed,
 		"counted": counted_shots,
+		# Every hit that the host counts, also of bolts fired before the test starts to count them, to compare with
+		# every claim.
+		"all_counted": host.hits_counted - all_counted,
 		"refused": host.hits_refused - refused,
 		"widest": host.widest_hit,
 		"game_seconds": _now / 1000.0,

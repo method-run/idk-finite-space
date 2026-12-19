@@ -180,6 +180,12 @@ var _started_bolts := {}
 ## On the host: the hits that wait for its game to reach their step. Each is the shooter, the step at which it fired,
 ## the ship that it hit, and the step of the hit.
 var _claims: Array[PackedInt32Array] = []
+## On a joiner: the hit messages that it sent at this step. It sends each again at the next step, so that one lost
+## message does not lose a hit.
+var _hits_to_send_again: Array[PackedByteArray] = []
+## On the host: the hits that it heard, by shooter and the step that the bolt was fired, with the step of the host's
+## game when it heard them. A bolt hits only once, so the host ignores a second message about it.
+var _heard_hits := {}
 ## The places and the hit balls of the ships at now, to check bolts against.
 var _places := PackedVector3Array()
 var _radii := PackedFloat32Array()
@@ -251,6 +257,7 @@ func tick(now_msec: float) -> void:
 		steps_made += 1
 		_read_pilot()
 		_send_commands()
+		_send_hits_again()
 	if is_host():
 		_set_behind()
 	while game.step_number < step_now - behind:
@@ -452,6 +459,14 @@ func _claim(fired: int, target: int, number: int) -> void:
 	message[6] = target
 	message.encode_u32(7, number)
 	connection.send(Connection.HOST, message)
+	_hits_to_send_again.append(message)
+
+
+## Sends each hit message of the last step again.
+func _send_hits_again() -> void:
+	for message in _hits_to_send_again:
+		connection.send(Connection.HOST, message)
+	_hits_to_send_again.clear()
 
 
 ## On the host: a joiner claims that its player's bolt hit a ship. The host keeps the claim until its game reaches the
@@ -467,6 +482,10 @@ func _on_hit(from: int, bytes: PackedByteArray) -> void:
 		return
 	if fired > number or number > step_now + AHEAD_STEPS or number < game.step_number - ShipHistory.STEPS:
 		return
+	var key := fired * Screens.MOST_PLAYERS + shooter
+	if _heard_hits.has(key):
+		return
+	_heard_hits[key] = game.step_number
 	_claims.append(PackedInt32Array([shooter, fired, target, number]))
 
 
@@ -485,6 +504,10 @@ func _check_claims() -> void:
 		else:
 			hits_refused += 1
 	_claims = waiting
+	if game.step_number % KnownCommands.ROOM == 0:
+		for key: int in _heard_hits.keys():
+			if _heard_hits[key] < game.step_number - KnownCommands.ROOM:
+				_heard_hits.erase(key)
 
 
 func _counts(claim: PackedInt32Array) -> bool:
