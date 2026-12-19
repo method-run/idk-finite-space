@@ -120,6 +120,8 @@ func _process(_delta: float) -> bool:
 	_test_every_machine_has_the_host_thrust_delay()
 	_test_a_ship_thrusts_after_the_thrust_delay()
 	_test_every_machine_flies_every_bolt_at_now()
+	_test_hits_count_as_the_shooter_sees_them()
+	_test_the_host_refuses_bad_hits()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -1075,6 +1077,128 @@ func _test_every_machine_flies_every_bolt_at_now() -> void:
 ## A bolt's player and the step at which it was fired.
 func _bolt_key(machine: Machine, bolt: Bolts.Bolt) -> Vector2i:
 	return Vector2i(machine.game.players.find(bolt.shooter), bolt.fired_at)
+
+
+## A pilot that turns its ship toward another player's ship, as its machine draws them at now, and fires when it
+## points at it. It keeps 15 to 30 m away.
+class AimPilot extends Pilot:
+	var machine: Machine
+	var target := 0
+
+	func read(_ship: Ship) -> ShipCommand:
+		var command := ShipCommand.new()
+		var states := machine.now.states
+		if states.size() <= maxi(target, machine.player_number):
+			return command
+		var own := states[machine.player_number]
+		var to_target := own.basis.inverse() * Space.offset(own.position, machine.now.drawn(target).origin)
+		var distance := to_target.length()
+		var ahead := -to_target.z
+		command.turn = Vector3(clampf(atan2(to_target.y, ahead) * 3.0, -1.0, 1.0),
+				clampf(atan2(-to_target.x, ahead) * 3.0, -1.0, 1.0), 0.0)
+		command.thrust = Vector3(0.0, 0.0, -1.0 if distance > 30.0 else (0.5 if distance < 15.0 else 0.0))
+		command.fire = ahead > 0.0 and Vector2(to_target.x, to_target.y).length() < own.radius
+		return command
+
+
+## A pilot like CalmWanderPilot, at a third of its thrust: a target that the test's simple aim can hit often.
+class SlowWanderPilot extends CalmWanderPilot:
+	func read(ship: Ship) -> ShipCommand:
+		var command := super.read(ship)
+		command.thrust *= 0.3
+		command.boost = false
+		return command
+
+
+## A shooter's machine claims each hit that it sees, and the host's game counts nearly all of them. The target wanders,
+## so the shooter's machine guesses where it is. The host's game deals damage only for the hits that it counts.
+func _test_hits_count_as_the_shooter_sees_them() -> void:
+	for lag in [0.0, 50.0, 100.0, 150.0]:
+		var shake := 10.0 if lag > 0.0 else 0.0
+		var machines := _start_play(2, lag, shake, 0.0)
+		var host: Machine = machines[0]
+		var joiner: Machine = machines[1]
+		# The joiner shoots at the host's ship, which wanders.
+		var aim := AimPilot.new()
+		aim.machine = joiner
+		joiner._pilot = aim
+		host._pilot = SlowWanderPilot.new(3.0)
+		_run(machines, 600.0)
+		# Puts the joiner's ship behind the host's, facing it, in the host's game. Every machine takes it from the pictures.
+		var wanderer := host.game.players[0]
+		# The target lives through every hit, so that the test can count them all.
+		wanderer.toughness = 1000.0
+		var room := host.game.structures.first_hit(wanderer.position, wanderer.basis.z, 60.0)
+		var shooter := host.game.players[1]
+		shooter.position = wanderer.position + wanderer.basis.z * clampf(room - 5.0, 8.0, 25.0)
+		shooter.basis = wanderer.basis
+		var damage := [0]
+		host.game.bolts.body_hit.connect(func(_by: Ship, body: Body) -> void:
+			if body is Ship:
+				damage[0] += 1)
+		_run(machines, 6600.0)
+		var claimed := joiner.hits_claimed
+		var counted := host.hits_counted
+		var refused := host.hits_refused
+		print("  at %d ms: %d hits claimed, %d counted, %d refused, %d dealt damage"
+				% [lag, claimed, counted, refused, damage[0]])
+		_check(claimed > 20, "at %d ms of lag, the shooter claims many hits (%d)" % [lag, claimed])
+		_check(counted + refused <= claimed and counted + refused >= claimed - 3,
+				"at %d ms of lag, the host checks each claim (%d of %d)" % [lag, counted + refused, claimed])
+		var most := 0.01 if lag <= 100.0 else 0.02
+		_check(refused <= most * claimed, "at %d ms of lag, the host refuses at most %d %% of the hits (%d of %d)"
+				% [lag, roundi(most * 100.0), refused, claimed])
+		_check(damage[0] <= counted, "at %d ms of lag, the host's game deals damage only for hits that it counts (%d, %d)"
+				% [lag, damage[0], counted])
+		_leave(machines)
+
+
+## The host refuses a hit from the wrong machine, a hit by a bolt that it does not have, and a hit by a bolt that
+## passes far from the ship. In its own game, a bolt passes through a ship that no one claims.
+func _test_the_host_refuses_bad_hits() -> void:
+	var machines := _play(3, 0.0, 0.0, 0.0, 600.0)
+	var host: Machine = machines[0]
+	var first: Machine = machines[1]
+	var second: Machine = machines[2]
+	var number := host.step_now
+	var wrong := _hit(2, number - 5, 0, number)
+	first.connection.send(Connection.HOST, wrong)
+	host._read_messages(_now)
+	_check(host._claims.is_empty(), "the host ignores a hit that does not come from the shooter's machine")
+	# A hit by a bolt that the host's game never fired.
+	second.connection.send(Connection.HOST, _hit(2, number - 5, 0, number))
+	# A bolt that the host's game fired, far from the ship that it claims to hit.
+	var far := host.game.players[1]
+	host.game.bolts.fire(far, far.position + Vector3(0.0, 0.0, -300.0), number - 3)
+	first.connection.send(Connection.HOST, _hit(1, number - 3, 0, number))
+	host._read_messages(_now)
+	_check(host._claims.size() == 2, "the host keeps two claims to check (%d)" % host._claims.size())
+	var refused := host.hits_refused
+	_run(machines, 1200.0)
+	_check(host.hits_refused - refused == 2 and host.hits_counted == 0,
+			"the host refuses a hit by a bolt that it does not have, and one that passes far from the ship")
+	# A bolt straight through the host's ship, with no claim: the ship takes no damage.
+	var target := host.game.players[0]
+	var health := target.health
+	var straight := host.game.players[2]
+	host.game.bolts.fire(straight, target.position + target.basis.z * 3.0, host.game.step_number)
+	host.game.bolts.bolts.back().direction = -target.basis.z
+	# The opposite colour, so that no shield blocks it.
+	host.game.bolts.bolts.back().hue = fposmod(target.hue + 0.5, 1.0)
+	host.game.step(STEP / 1000.0)
+	host.game.step(STEP / 1000.0)
+	_check(target.health == health, "in the host's game, a bolt passes through a ship that no one claims")
+	_leave(machines)
+
+
+## A HIT message.
+func _hit(shooter: int, fired: int, target: int, number: int) -> PackedByteArray:
+	var bytes := PackedByteArray([Machine.Kind.HIT, shooter])
+	bytes.resize(Machine.HIT_SIZE)
+	bytes.encode_u32(2, fired)
+	bytes[6] = target
+	bytes.encode_u32(7, number)
+	return bytes
 
 
 ## Moves the true time on to until_msec, 1 ms at a time. Each machine ticks with its own clock.

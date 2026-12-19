@@ -255,22 +255,68 @@ func _step_bolt(bolt: Bolt, delta: float, bodies: Array[Body], barriers: Array, 
 	if bolt.power < SPENT:
 		return false
 	if hit.body != null:
-		var strength := bolt.strength(bolt.travelled + hit.distance)
-		if hit.body is Ship:
-			hit.body.note_threat(bolt.hue)
-		if hit.body is Ship and hit.body.shield_blocks(-bolt.direction):
-			var blocked := Energy.block(hit.body.hue, bolt.hue)
-			strength *= 1.0 - blocked
-			if blocked > 0.0:
-				shield_blocked.emit(bolt.shooter, hit.body)
-		if strength > 0.001:
-			body_hit.emit(bolt.shooter, hit.body)
-			if hit.body.take_damage(bolt.damage * strength):
-				body_destroyed.emit(bolt.shooter, hit.body)
+		strike(bolt, hit.body, hit.distance)
 		return false
 	bolt.position = Space.wrap(bolt.position + bolt.direction * move)
 	bolt.travelled += move
 	return bolt.travelled < bolt.range and _stays(bolt)
+
+
+## A bolt hits a body, at distance along its step: the body's shield blocks its share, and the body takes the rest
+## as damage. The caller ends the bolt.
+func strike(bolt: Bolt, body: Body, distance: float) -> void:
+	var strength := bolt.strength(bolt.travelled + distance)
+	if body is Ship:
+		body.note_threat(bolt.hue)
+	if body is Ship and body.shield_blocks(-bolt.direction):
+		var blocked := Energy.block(body.hue, bolt.hue)
+		strength *= 1.0 - blocked
+		if blocked > 0.0:
+			shield_blocked.emit(bolt.shooter, body)
+	if strength > 0.001:
+		body_hit.emit(bolt.shooter, body)
+		if body.take_damage(bolt.damage * strength):
+			body_destroyed.emit(bolt.shooter, body)
+
+
+## Moves every bolt one step, as step() does, but against balls at places, not against bodies: the ships at now.
+## A bolt can not hit the ball of its own shooter, owners[i], until it has flown SAFE_DISTANCE. A ball whose radius is
+## 0 is not there. A bolt that hits a ball ends there. Returns each hit: the bolt and the number of the ball.
+func step_against(delta: float, places: PackedVector3Array, radii: PackedFloat32Array, owners: Array[Ship],
+		structures: Structures = null) -> Array:
+	var hits := []
+	var flying: Array[Bolt] = []
+	var none: Array[Body] = []
+	for bolt in bolts:
+		if bolt.sparks or bolt.shard:
+			if _step_bolt(bolt, delta, none, [], structures):
+				flying.append(bolt)
+			continue
+		_fall(bolt, delta)
+		var move := minf(bolt.speed * delta, bolt.range - bolt.travelled)
+		var wall := structures.first_hit(bolt.position, bolt.direction, move) if structures != null else INF
+		var nearest := minf(move, wall)
+		var ball := -1
+		for i in places.size():
+			if radii[i] <= 0.0 or (owners[i] == bolt.shooter and bolt.travelled < SAFE_DISTANCE):
+				continue
+			var distance := Space._ball_distance(Space.offset(bolt.position, places[i]), bolt.direction, radii[i])
+			if distance < nearest:
+				nearest = distance
+				ball = i
+		if ball >= 0:
+			hits.append([bolt, ball])
+			continue
+		if wall < move:
+			sparks(Space.wrap(bolt.position + bolt.direction * wall), -bolt.direction, Vector3.ZERO, bolt.hue)
+			continue
+		bolt.position = Space.wrap(bolt.position + bolt.direction * move)
+		bolt.travelled += move
+		if bolt.travelled < bolt.range and _stays(bolt):
+			flying.append(bolt)
+	bolts = flying
+	_draw()
+	return hits
 
 
 ## The black hole bends a bolt's path toward it, by the bend in PULL and the ring. The bolt keeps its speed.

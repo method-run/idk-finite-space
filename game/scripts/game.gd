@@ -297,12 +297,25 @@ func step(delta: float) -> void:
 	hue_walls.step(delta, ships)
 	for ship in ships:
 		_fire(ship, delta)
-	bolts.step(delta, bodies, [ribbons, hue_walls], structures)
+	# Online, the game never looks for a hit of a ship's bolt on a ship: the shooter's machine claims each hit, and
+	# the host's game checks it. See Machine.
+	bolts.step(delta, _bodies_for_bolts(), [ribbons, hue_walls], structures)
 	var in_flight := bolts.in_flight()
 	for ship in ships:
 		ship.bolts_in_flight = in_flight.get(ship, 0)
 		ship.update_shield()
 		ship.history.record(step_number, ship)
+
+
+## The bodies that bolts can hit: all of them, but online, not the ships.
+func _bodies_for_bolts() -> Array[Body]:
+	if not online:
+		return bodies
+	var targets: Array[Body] = []
+	for body in bodies:
+		if not body is Ship:
+			targets.append(body)
+	return targets
 
 
 ## A place for a ship that comes back: of a few random places in the level, the one furthest from the other ships.
