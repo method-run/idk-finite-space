@@ -14,12 +14,11 @@ var device: int:
 var with_keyboard: bool:
 	get:
 		return seat.with_keyboard
-var layout: Controls.Layout:
+var pad: PadLayout:
 	get:
-		return seat.layout
+		return seat.pad
 ## While the player's menu is open, the ship stops and does not fire.
 var menu_open := false
-var invert_pitch := false
 ## How far one pixel of mouse movement pushes the turn command.
 var mouse_sensitivity := 0.08
 
@@ -40,8 +39,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func next_layout() -> void:
-	seat.layout = (seat.layout + 1) % Controls.Layout.size() as Controls.Layout
+## Goes to the next or previous starter layout, and saves it for the player's kind of controller.
+func next_layout(direction := 1) -> void:
+	seat.pad.step_preset(direction)
+	seat.save_pad()
 
 
 func read(ship: Ship) -> ShipCommand:
@@ -49,10 +50,11 @@ func read(ship: Ship) -> ShipCommand:
 		_mouse_moved = Vector2.ZERO
 		return ShipCommand.new()
 	var command := command_from(func(action: String) -> float:
-		return Controls.strength(action, layout, device, with_keyboard), invert_pitch)
-	var up := -_mouse_moved.y * mouse_sensitivity
+		return Controls.strength(action, pad, device, with_keyboard), pad.invert_y, pad.invert_x)
+	var up := -_mouse_moved.y * mouse_sensitivity * (-1.0 if pad.invert_y else 1.0)
+	var right := _mouse_moved.x * mouse_sensitivity * (-1.0 if pad.invert_x else 1.0)
 	command.turn.x = clampf(command.turn.x + up, -1.0, 1.0)
-	command.turn.y = clampf(command.turn.y - _mouse_moved.x * mouse_sensitivity, -1.0, 1.0)
+	command.turn.y = clampf(command.turn.y - right, -1.0, 1.0)
 	_mouse_moved = Vector2.ZERO
 	if ship != null and ship.mirrored:
 		mirror(command)
@@ -67,22 +69,21 @@ static func mirror(command: ShipCommand) -> void:
 	command.turn.z = -command.turn.z
 
 
-## The ship command from how strongly each action is done: strength(action) is 0 to 1.
-static func command_from(strength: Callable, invert := false) -> ShipCommand:
+## The ship command from how strongly each action is done: strength(action) is 0 to 1. invert_y and invert_x
+## turn the look the other way, up and down or left and right.
+static func command_from(strength: Callable, invert_y := false, invert_x := false) -> ShipCommand:
 	var axis := func(negative: String, positive: String) -> float:
 		return strength.call(positive) - strength.call(negative)
 	var command := ShipCommand.new()
 	command.thrust = Vector3(axis.call("slide_left", "slide_right"), axis.call("slide_down", "slide_up"), axis.call("forward", "back"))
-	# In the shooter layout, the left trigger turns forward and back into up and down.
-	if strength.call("slide_modifier") > 0.0:
-		command.thrust.y = clampf(command.thrust.y - command.thrust.z, -1.0, 1.0)
-		command.thrust.z = 0.0
 
 	var right: float = axis.call("turn_left", "turn_right")
 	var up: float = axis.call("pitch_down", "pitch_up")
 	var roll_right: float = axis.call("roll_left", "roll_right")
-	if invert:
+	if invert_y:
 		up = -up
+	if invert_x:
+		right = -right
 	command.turn = Vector3(clampf(up, -1.0, 1.0), clampf(-right, -1.0, 1.0), clampf(-roll_right, -1.0, 1.0))
 	command.fire = strength.call("fire") > 0.0
 	command.boost = strength.call("afterburner") > 0.0
