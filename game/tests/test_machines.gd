@@ -11,6 +11,8 @@ var _now := 0.0
 ## 0.1 % faster. Real clocks are about 0.005 % apart. Real machines' clocks start at different times, and run at slightly different speeds.
 var _offsets: Array[float] = []
 var _drifts: Array[float] = []
+## The thrust delay of the host that _start_play() starts.
+var _thrust_delay := Machine.THRUST_DELAY
 ## How long the test waits for the Mine's rock to bake, in milliseconds.
 const BAKE_WAIT_MSEC := 20000
 ## A host and a joiner that wait for the Mine's rock to bake.
@@ -18,11 +20,12 @@ var _rock_machines: Array[Machine] = []
 var _waited_since := 0
 const STEP := Machine.STEP_MSEC
 ## The most that a machine may draw another ship from where the host's game puts it, in metres, by lag in ms: at
-## most, and on average. The pilots change every part of their command each step. With the guess, the test measures
-## 0.005, 0.026, and 0.082 m on average at 50, 100, and 150 ms. With an empty command in place of each guess, it
-## measures 0.034, 0.123, and 0.282 m.
-const OTHER_SHIP_ERROR := {0.0: 0.001, 50.0: 0.2, 100.0: 0.6, 150.0: 1.6}
-const OTHER_SHIP_AVERAGE_ERROR := {0.0: 0.001, 50.0: 0.01, 100.0: 0.05, 150.0: 0.15}
+## most, and on average. The pilots change every part of their command each step, and the thrust delay is 2 steps.
+## The test measures 0.0002, 0.006, and 0.033 m on average at 50, 100, and 150 ms. With no thrust delay, it measures
+## 0.005, 0.026, and 0.082 m. With no thrust delay and an empty command in place of each guess, 0.034, 0.123, and
+## 0.282 m.
+const OTHER_SHIP_ERROR := {0.0: 0.001, 50.0: 0.05, 100.0: 0.25, 150.0: 1.0}
+const OTHER_SHIP_AVERAGE_ERROR := {0.0: 0.001, 50.0: 0.003, 100.0: 0.015, 150.0: 0.07}
 
 
 ## A pilot that flies straight ahead at full thrust.
@@ -113,6 +116,9 @@ func _process(_delta: float) -> bool:
 	_test_every_machine_draws_every_ship_at_now()
 	_test_a_correction_blends_and_a_long_move_jumps()
 	_test_drawing_four_ships_at_now_is_quick()
+	_test_thrust_waits_and_aim_does_not()
+	_test_every_machine_has_the_host_thrust_delay()
+	_test_a_ship_thrusts_after_the_thrust_delay()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -335,15 +341,18 @@ func _test_a_machine_ignores_bad_messages() -> void:
 	joiner._read_messages(100.0)
 	_check(host.game.players.size() == 1, "the host adds no player for a bad message (%d players)" % host.game.players.size())
 	_check(not joiner.is_playing(), "a joiner does not start for a welcome from a machine that is not the host")
-	# A welcome from the host itself, but with a player number out of range, or with a time from the future, does not
-	# start the joiner either.
+	# A welcome from the host itself, but with a player number out of range, a time from the future, or a thrust delay
+	# that is too long, does not start the joiner either.
 	network._deliver(Connection.HOST, 1, _sized([Machine.Kind.WELCOME, 0, 5, 2], Machine.WELCOME_SIZE))
 	var future := _sized([Machine.Kind.WELCOME, 0, 1, 2], Machine.WELCOME_SIZE)
-	future.encode_double(4, 500.0)
+	future.encode_double(5, 500.0)
 	network._deliver(Connection.HOST, 1, future)
 	var old := _sized([Machine.Kind.WELCOME, 0, 1, 2], Machine.WELCOME_SIZE)
-	old.encode_double(4, 100.0 - Machine.OLDEST_ANSWER_MSEC - 1.0)
+	old.encode_double(5, 100.0 - Machine.OLDEST_ANSWER_MSEC - 1.0)
 	network._deliver(Connection.HOST, 1, old)
+	var slow := _sized([Machine.Kind.WELCOME, 0, 1, 2, Machine.MOST_THRUST_DELAY + 1], Machine.WELCOME_SIZE)
+	slow.encode_double(5, 90.0)
+	network._deliver(Connection.HOST, 1, slow)
 	joiner._read_messages(100.0)
 	_check(not joiner.is_playing(), "a joiner does not start for a welcome that does not make sense")
 	_check(not joiner.clock.is_set(), "a welcome that does not make sense does not set the joiner's clock")
@@ -411,7 +420,7 @@ func _test_every_machine_gets_every_command() -> void:
 	for lag in [0.0, 50.0, 100.0, 150.0]:
 		var shake := 10.0 if lag > 0.0 else 0.0
 		var machines := _start_play(3, lag, shake, 10.0, false, [], [], true)
-		# What each player's ship flew with, by player and step: what its machine sent.
+		# What each player's machine sent, by player and step. The ship flies with its thrust a few steps later.
 		var flown: Array[Dictionary] = [{}, {}, {}]
 		var checked := 0
 		var wrong := 0
@@ -424,11 +433,11 @@ func _test_every_machine_gets_every_command() -> void:
 			for machine in machines:
 				if not machine.is_playing():
 					continue
-				var history := machine.ship.history
-				for number in range(maxi(history.newest - 3, 0), history.newest + 1):
-					if history.command_at(number) != null and not flown[machine.player_number].has(number):
+				var sent := machine.commands[machine.player_number]
+				for number in range(maxi(sent.newest - 3, 0), sent.newest + 1):
+					if sent.at(number) != null and not flown[machine.player_number].has(number):
 						var copy := ShipCommand.new()
-						copy.take(history.command_at(number))
+						copy.take(sent.at(number))
 						flown[machine.player_number][number] = copy
 			if fmod(_now, STEP) >= 1.0 or _now < 1500.0:
 				continue
@@ -746,7 +755,7 @@ func _start_play(count: int, lag: float, shake: float, lost: float, ahead := fal
 	var clock := func() -> float: return _now
 	var network := LocalNetwork.new()
 	var machines: Array[Machine] = []
-	machines.append(Machine.host(root, network.join(), _pilot(0, ahead, wander, formation), _local(0)))
+	machines.append(Machine.host(root, network.join(), _pilot(0, ahead, wander, formation), _local(0), _thrust_delay))
 	for number in range(1, count):
 		var link := Lag.new(network.join(), lag, shake, lost)
 		link.clock = clock
@@ -821,7 +830,7 @@ func _test_every_machine_draws_every_ship_at_now() -> void:
 			own_correction = maxf(own_correction, machines[number].now.largest_correction[number])
 			for count in machines[number].now.jumps:
 				jumps += count
-		print("  at %d ms: own ship %.4f m off at most, other ships %.3f m off on average and %.3f m at most" %
+		print("  at %d ms: own ship %.4f m off at most, other ships %.4f m off on average and %.3f m at most" %
 				[lag, own_worst, other_sum / maxi(others, 1), other_worst])
 		_check(others > 600, "at %d ms of lag, the test compares many ships (%d)" % [lag, others])
 		_check(own_worst < 0.01, "at %d ms of lag, each machine draws its own ship within 1 cm of the host's game (%.4f m)"
@@ -894,6 +903,94 @@ func _test_drawing_four_ships_at_now_is_quick() -> void:
 	print("  4 ships, 12 steps each: %d µs" % best)
 	_check(best < 3000.0, "4 ships at now, 12 steps each, take under 3 ms (%d µs)" % best)
 	_leave(machines)
+
+
+## A ship's turn, fire, and colour come from the command of the step. Its thrust and afterburner come from the
+## command of 2 steps before. A missing part is the newest command that the machine knows.
+func _test_thrust_waits_and_aim_does_not() -> void:
+	var known := KnownCommands.new()
+	for number in range(1, 6):
+		var command := ShipCommand.new()
+		command.thrust = Vector3(number / 10.0, 0.0, 0.0)
+		command.turn = Vector3(number / 10.0, 0.0, 0.0)
+		command.boost = number == 3
+		known.put(number, command)
+	var acted := ShipCommand.new()
+	var guessed := known.acted(5, 2, acted)
+	_check(not guessed and is_equal_approx(acted.turn.x, 0.5) and is_equal_approx(acted.thrust.x, 0.3) and acted.boost,
+			"at step 5, the ship turns as its command of step 5 asks, and thrusts as step 3 asks (%s)" % [acted.thrust])
+	guessed = known.acted(6, 2, acted)
+	_check(guessed and is_equal_approx(acted.turn.x, 0.5) and is_equal_approx(acted.thrust.x, 0.4) and not acted.boost,
+			"at step 6, the ship guesses its turn from step 5, and knows its thrust from step 4")
+	known.acted(8, 2, acted)
+	_check(is_equal_approx(acted.thrust.x, 0.5), "at step 8, the ship guesses its thrust from step 5, the newest")
+	known.acted(5, 0, acted)
+	_check(is_equal_approx(acted.thrust.x, 0.5), "with no thrust delay, the ship thrusts as the step asks")
+	var before := ShipCommand.new()
+	before.thrust = Vector3.ONE
+	known.acted(2, 2, before)
+	_check(before.thrust == Vector3.ONE and is_equal_approx(before.turn.x, 0.2),
+			"before the player's first command, the ship keeps its thrust")
+
+
+## The host tells each joiner its thrust delay, so every player has the same.
+func _test_every_machine_has_the_host_thrust_delay() -> void:
+	for delay in [0, 3]:
+		_thrust_delay = delay
+		var machines := _play(2, 50.0, 0.0, 0.0, 500.0)
+		_check(machines[0].thrust_delay == delay and machines[1].thrust_delay == delay,
+				"with a thrust delay of %d steps, both machines use it (%d and %d)"
+				% [delay, machines[0].thrust_delay, machines[1].thrust_delay])
+		_leave(machines)
+	_thrust_delay = Machine.THRUST_DELAY
+
+
+## A pilot that does nothing, and then turns and thrusts from the same step on.
+class StartPilot extends Pilot:
+	var _count := 0
+
+	func read(_ship: Ship) -> ShipCommand:
+		_count += 1
+		var command := ShipCommand.new()
+		if _count >= 30:
+			command.thrust = Vector3.FORWARD
+			command.turn = Vector3.UP
+		return command
+
+
+## A pilot asks to turn and thrust at the same step. On each machine, the ship turns at once, and thrusts after the
+## thrust delay.
+func _test_a_ship_thrusts_after_the_thrust_delay() -> void:
+	for delay in [0, 2, 3]:
+		_thrust_delay = delay
+		var machines := _start_play(2, 50.0, 0.0, 0.0)
+		for machine in machines:
+			machine._pilot = StartPilot.new()
+		var turned: Array[int] = [-1, -1]
+		var moved: Array[int] = [-1, -1]
+		var start: Array[Transform3D] = [Transform3D(), Transform3D()]
+		while _now < 1500.0:
+			_now += 1.0
+			for number in machines.size():
+				var machine := machines[number]
+				var was := machine.now.step
+				machine.tick(_local(number))
+				if not machine.is_playing() or machine.now.step == was or machine.now.states.size() < 2:
+					continue
+				var state := machine.now.states[number]
+				if was < 0 or start[number] == Transform3D():
+					start[number] = Transform3D(state.basis, state.position)
+					continue
+				if turned[number] < 0 and not state.basis.is_equal_approx(start[number].basis):
+					turned[number] = machine.now.step
+				if moved[number] < 0 and not state.position.is_equal_approx(start[number].origin):
+					moved[number] = machine.now.step
+		for number in 2:
+			_check(turned[number] > 0 and moved[number] - turned[number] == delay,
+					"with a thrust delay of %d steps, machine %d's ship moves %d steps after it turns (%d)"
+					% [delay, number + 1, delay, moved[number] - turned[number]])
+		_leave(machines)
+	_thrust_delay = Machine.THRUST_DELAY
 
 
 ## Moves the true time on to until_msec, 1 ms at a time. Each machine ticks with its own clock.

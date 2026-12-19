@@ -53,13 +53,18 @@ const MOST_BEHIND := 30
 ## When the host's game can run fewer steps behind now, it waits this many steps before each step less. So a single
 ## slow message does not make it go back and forth.
 const LOWER_AFTER_STEPS := 60
+## How many steps a ship's thrust and afterburner wait online, unless the host asks for another delay. See
+## KnownCommands.acted().
+const THRUST_DELAY := 2
+## The longest thrust delay that a host can ask for, in steps.
+const MOST_THRUST_DELAY := 3
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 4
+const VERSION := 5
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, then the joiner's time.
-## - WELCOME: the level, the joiner's player number, and how many players there are, then the joiner's time from its
-##   hello, and the host's time.
+## - WELCOME: the level, the joiner's player number, how many players there are, and the thrust delay, then the
+##   joiner's time from its hello, and the host's time.
 ## - WHAT_TIME: the joiner's time, then the longest time there and back that it measured, as a 32-bit float.
 ## - TIME: the joiner's time from its question, then the host's time.
 ## - COMMANDS: a player number, the newest step number as 4 bytes, how many commands follow, and then the commands,
@@ -70,7 +75,7 @@ const VERSION := 4
 ## Each time is in milliseconds, as a 64-bit float.
 enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6 }
 const HELLO_SIZE := 10
-const WELCOME_SIZE := 20
+const WELCOME_SIZE := 21
 const WHAT_TIME_SIZE := 13
 const TIME_SIZE := 17
 ## The size of a COMMANDS message before its commands.
@@ -85,6 +90,8 @@ var connection: Connection
 ## The number of this machine's player in the game, from 0: the host's player is 0, and the game calls them player 1.
 ## -1 until the host welcomes a joiner.
 var player_number := -1
+## How many steps each ship's thrust and afterburner wait. The host decides, and tells each joiner in its welcome.
+var thrust_delay := THRUST_DELAY
 ## The ship of this machine's player. Null until the game starts.
 var ship: Ship
 ## The time when the game started on this machine, in milliseconds, by this machine's own clock.
@@ -137,28 +144,22 @@ var _now_dirty := false
 var _ticked_msec := -INF
 
 
-## Flies a ship in a machine's game with the commands that the machine knows of its player, step by step. When the
-## command of a step has not arrived, it uses the newest command that it knows: a guess.
+## Flies a ship in a machine's game with the commands that the machine knows of its player, step by step, and the
+## thrust delay. When a command has not arrived, it uses the newest command that it knows: a guess.
 class ReplayPilot extends Pilot:
-	## How many steps it guessed, after the player's first command.
+	## How many steps it guessed a part of, after the player's first command.
 	var guesses := 0
 	var _known: KnownCommands
-	var _game: Game
+	var _machine: Machine
 	var _command := ShipCommand.new()
 
-	func _init(known: KnownCommands, game: Game) -> void:
+	func _init(known: KnownCommands, machine: Machine) -> void:
 		_known = known
-		_game = game
+		_machine = machine
 
 	func read(_ship: Ship) -> ShipCommand:
-		var number := _game.step_number
-		var command := _known.at(number)
-		if command == null and _known.first >= 0 and number > _known.first:
+		if _known.acted(_machine.game.step_number, _machine.thrust_delay, _command):
 			guesses += 1
-			if _known.newest < number:
-				command = _known.at(_known.newest)
-		if command != null:
-			_command.take(command)
 		return _command
 
 
@@ -169,8 +170,9 @@ func _init(parent: Node, link: Connection, pilot: Pilot) -> void:
 
 
 ## Starts the host's machine and its game, in the level that Levels.current gives. Its player number is 0.
-static func host(parent: Node, link: Connection, pilot: Pilot, now_msec: float) -> Machine:
+static func host(parent: Node, link: Connection, pilot: Pilot, now_msec: float, delay := THRUST_DELAY) -> Machine:
 	var machine := Machine.new(parent, link, pilot)
+	machine.thrust_delay = clampi(delay, 0, MOST_THRUST_DELAY)
 	machine._start(Levels.current, 1, 0, now_msec)
 	machine.behind = HOST_EXTRA_STEPS
 	return machine
@@ -384,6 +386,7 @@ func _update_now(now_msec: float) -> void:
 			_from_states[i].take_state(picture[i])
 		else:
 			_from_states[i].take(game.players[i])
+	now.thrust_delay = thrust_delay
 	now.update(from_step, _from_states, step_now, commands, game)
 	_now_from = from_step
 	_now_dirty = false
@@ -432,11 +435,12 @@ func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 			return
 		_player_of_machine[from] = game.players.size()
 		commands.append(KnownCommands.new())
-		game.add_player(_seat(game.players.size()), ReplayPilot.new(commands.back(), game))
-	var welcome := PackedByteArray([Kind.WELCOME, Levels.current, _player_of_machine[from], game.players.size()])
+		game.add_player(_seat(game.players.size()), ReplayPilot.new(commands.back(), self))
+	var welcome := PackedByteArray([Kind.WELCOME, Levels.current, _player_of_machine[from], game.players.size(),
+			thrust_delay])
 	welcome.resize(WELCOME_SIZE)
-	welcome.encode_double(4, asked_at)
-	welcome.encode_double(12, host_time(now_msec))
+	welcome.encode_double(5, asked_at)
+	welcome.encode_double(13, host_time(now_msec))
 	connection.send(from, welcome)
 
 
@@ -474,7 +478,8 @@ static func _is_answer(asked_at: float, host_now: float, now_msec: float) -> boo
 			and now_msec - asked_at <= OLDEST_ANSWER_MSEC
 
 
-## On a joiner: the host welcomes it, with the level, its player number, how many players there are, and the time.
+## On a joiner: the host welcomes it, with the level, its player number, how many players there are, the thrust delay,
+## and the time.
 ## The joiner sets its clock, and starts its game at the host's step. It ignores a welcome that does not come from the
 ## host, or that does not make sense.
 func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
@@ -483,13 +488,15 @@ func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	var level := int(bytes[1])
 	var number := int(bytes[2])
 	var count := int(bytes[3])
-	var asked_at := bytes.decode_double(4)
-	var host_now := bytes.decode_double(12)
-	if level >= Levels.ALL.size() or count > Screens.MOST_PLAYERS or number >= count:
+	var delay := int(bytes[4])
+	var asked_at := bytes.decode_double(5)
+	var host_now := bytes.decode_double(13)
+	if level >= Levels.ALL.size() or count > Screens.MOST_PLAYERS or number >= count or delay > MOST_THRUST_DELAY:
 		return
 	if not _is_answer(asked_at, host_now, now_msec):
 		return
 	clock.add_answer(asked_at, host_now, now_msec)
+	thrust_delay = delay
 	_start(level, count, number, now_msec)
 	step_now = floori(clock.host_time(now_msec) / STEP_MSEC)
 	game.start_at(step_now, STEP_MSEC / 1000.0)
@@ -506,7 +513,7 @@ func _start(level: int, count: int, number: int, now_msec: float) -> void:
 	game.add_child(_pilot)
 	for each in count:
 		commands.append(KnownCommands.new())
-		var added := game.add_player(_seat(each), ReplayPilot.new(commands[each], game))
+		var added := game.add_player(_seat(each), ReplayPilot.new(commands[each], self))
 		if each == number:
 			ship = added
 	player_number = number

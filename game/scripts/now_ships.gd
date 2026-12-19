@@ -17,6 +17,8 @@ const BLEND_TIME := 0.1
 ## A move longer than this, in metres, jumps and does not blend.
 const JUMP_DISTANCE := 10.0
 
+## How many steps each ship's thrust and afterburner wait. See KnownCommands.acted().
+var thrust_delay := 0
 ## The step of now that the states are at, or -1 before the first update.
 var step := -1
 ## Each player's ship at now, by player number: its true state, as far as this machine knows.
@@ -49,7 +51,8 @@ func update(from_step: int, from_states: Array[ShipState], to_step: int, command
 			_from.take_state(states[i])
 		var state := states[i]
 		state.take_state(from_states[i])
-		_used[i].take(_start_command(commands[i], from_step))
+		_used[i].take(ShipCommand.new())
+		commands[i].acted(from_step, thrust_delay, _used[i])
 		for number in range(from_step + 1, to_step + 1):
 			_step_ship(i, number, commands[i], game)
 		if had:
@@ -102,23 +105,10 @@ func _resize(count: int) -> void:
 	jumps.resize(count)
 
 
-## The command that a ship used at step from_step: the one that the machine knows, or the newest one before it.
-func _start_command(known: KnownCommands, from_step: int) -> ShipCommand:
-	for number in range(from_step, maxi(known.first, from_step - KnownCommands.ROOM) - 1, -1):
-		var command := known.at(number)
-		if command != null:
-			return command
-	return ShipCommand.new()
-
-
-## Steps one ship one step. A missing command is the newest that the machine knows, or else the one that the ship used
-## at the step before.
+## Steps one ship one step, with the thrust delay. A missing part of a command is the newest that the machine knows,
+## or else the one that the ship used at the step before.
 func _step_ship(i: int, number: int, known: KnownCommands, game: Game) -> void:
-	var command := known.at(number)
-	if command == null and known.newest >= 0 and known.newest < number:
-		command = known.at(known.newest)
-	if command != null:
-		_used[i].take(command)
+	known.acted(number, thrust_delay, _used[i])
 	states[i].step(_used[i], game.players[i], Machine.STEP_MSEC / 1000.0, game.structures, game.interior)
 
 

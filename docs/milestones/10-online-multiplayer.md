@@ -28,7 +28,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Send each player's commands to every machine, with the last few commands again in each message
 - [x] Run the host's game a few steps behind now, and send a picture of each step
 - [x] Draw every ship at now on every machine, from the newest picture and the commands, and blend the corrections
-- [ ] Add the thrust delay
+- [x] Add the thrust delay
 - [ ] Fly bolts on every machine, and move each new bolt forward to now
 - [ ] Decide hits on the shooter's machine, and check each hit in the host's game
 - [ ] Build the shooting test: one bot leads its shots, one bot dodges, with and without lag
@@ -342,7 +342,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Every machine keeps every player's ship at now. It takes each ship from the newest picture: from its own game on the host, and from the host's picture on a joiner. Then it steps each ship forward to now with the commands that it knows. A missing command is the newest command that it knows: a guess.
 - When a picture or a command arrives, the machine steps each ship again from the picture. Each tick with nothing new, it steps each ship on by the new steps only. Nothing new means the same commands, so both ways end at the same place.
 - A wrong guess moves the ship. The machine draws the ship where it was, and blends the move away: after 0.1 s, 5 % of it is left. The move and the blend go the short way across the edges of looping space. A move over 10 m is a ship that comes back or passes through a wormhole: it jumps.
-- A test flies a host and two joiners for 4 s, with pilots that change every part of their command each step, and with 10 ms of shake. It compares each machine's ships at each step with the host's game, when the host's game reaches that step:
+- A test flies a host and two joiners for 4 s, with pilots that change every part of their command each step, and with 10 ms of shake. It compares each machine's ships at each step with the host's game, when the host's game reaches that step. With no thrust delay:
 
 | Lag | Your own ship | Other ships, on average | Other ships, at most |
 |---|---|---|---|
@@ -351,11 +351,31 @@ The game warns every player about a slow connection, and keeps out a connection 
 | 100 ms | 0 | 0.026 m | 0.28 m |
 | 150 ms | 0 | 0.082 m | 0.80 m |
 
+  With the thrust delay of 2 steps, see "The thrust delay, as built" below.
+
 - A machine knows every command of its own player, so it draws its own ship exactly where the host's game puts it, and never corrects it.
 - The guess matters. With an empty command in place of each guess, the other ships are 3 to 4 times as far off on average: 0.034, 0.12, and 0.28 m.
 - These pilots change their commands far more than a player does. The shooting test measures real flying.
 - Stepping 4 ships 12 steps forward takes about 0.6 ms on an Apple M1: 12 µs a step. The machine does it each frame that brings a picture, so nearly every frame. The task that measures the Steam Deck checks the 1 ms limit.
 - The machine keeps the ships at now, but nothing draws them yet. The task that flies two machines on a LAN draws them in a window.
+
+### The thrust delay, as built
+
+- Each message still carries the pilot's whole command of each step, as the pilot gave it.
+- At each step, a ship takes its turn, its fire, and its colour from the command of that step. It takes its thrust and its afterburner from the command of 2 steps before. Every machine does the same: in its game, and for the ships at now.
+- So for the thrust, a machine has 2 more steps of commands than for the turn. A missing part is a guess from the newest command that the machine knows, as before.
+- The host decides the delay, from 0 to 3 steps, and sends it in its welcome. So every player has the same delay. A joiner ignores a welcome with a longer delay.
+- Offline, there is no thrust delay: only an online game reads its commands this way.
+- A test asks a ship to turn and thrust at the same step. On each machine, the ship turns at once, and moves 0, 2, or 3 steps later, as the delay says.
+- The test of the ships at now, with the thrust delay of 2 steps:
+
+| Lag | Other ships, on average | Other ships, at most |
+|---|---|---|
+| 50 ms | 0.0002 m, from 0.005 m | 0.013 m, from 0.084 m |
+| 100 ms | 0.006 m, from 0.026 m | 0.11 m, from 0.28 m |
+| 150 ms | 0.033 m, from 0.082 m | 0.46 m, from 0.80 m |
+
+- So the delay takes 60 to 95 % of the error away, in a test whose pilots change their turn each step as much as their thrust. The rest comes from turns, which do not wait.
 
 ### The prototype
 

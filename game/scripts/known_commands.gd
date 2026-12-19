@@ -52,3 +52,29 @@ func known_up_to(from: int) -> int:
 	while at(number) != null:
 		number += 1
 	return number - 1
+
+
+## Writes into the command that a ship uses at step number, with a thrust delay of delay steps. Its turn, its fire, and
+## its colour come from the command of step number. Its thrust and its afterburner come from the command of delay
+## steps before. A part whose command has not arrived comes from the newest command that this knows: a guess. A part
+## with no command to take stays as it was in into. Returns true when it guessed a part.
+func acted(number: int, delay: int, into: ShipCommand) -> bool:
+	var guessed := false
+	var aim := at(number)
+	if aim == null and first >= 0 and number > first:
+		guessed = true
+		if newest < number:
+			aim = at(newest)
+	if aim != null:
+		into.turn = aim.turn
+		into.fire = aim.fire
+		into.hue = aim.hue
+	var thrust := at(number - delay)
+	if thrust == null and first >= 0 and number - delay > first:
+		guessed = true
+		if newest < number - delay:
+			thrust = at(newest)
+	if thrust != null:
+		into.thrust = thrust.thrust
+		into.boost = thrust.boost
+	return guessed
