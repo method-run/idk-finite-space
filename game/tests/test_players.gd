@@ -97,7 +97,7 @@ func _test_each_controller_drives_its_own_player() -> void:
 		_press(7, JOY_BUTTON_DPAD_UP)
 	_check(not _world.views[1].tracking and _world.views[1].curve_target == 1.0, "D-pad up four times comes back to the first view")
 	_press(5, JOY_BUTTON_BACK)
-	_check(_pilot(0).layout != _pilot(1).layout, "Back on player 1's controller changes only player 1's layout")
+	_check(_pilot(0).pad.preset != _pilot(1).pad.preset, "Back on player 1's controller changes only player 1's layout")
 
 
 func _active_drones() -> int:
