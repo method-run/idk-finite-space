@@ -106,11 +106,34 @@ func put(ship: Ship) -> void:
 
 func copy() -> ShipState:
 	var state := ShipState.new()
-	for property in [&"position", &"basis", &"velocity", &"fall", &"turn_rate", &"mirrored", &"alive", &"radius", &"hue",
-			&"power", &"boosting", &"spooling", &"exhausted", &"since_boost", &"shield", &"laser_share", &"shield_front",
-			&"shield_back", &"frame", &"frame_hold", &"frame_spin", &"inertia"]:
-		state.set(property, get(property))
+	state.take_state(self)
 	return state
+
+
+## Takes another state, in place of this state's own.
+func take_state(other: ShipState) -> void:
+	position = other.position
+	basis = other.basis
+	velocity = other.velocity
+	fall = other.fall
+	turn_rate = other.turn_rate
+	mirrored = other.mirrored
+	alive = other.alive
+	radius = other.radius
+	hue = other.hue
+	power = other.power
+	boosting = other.boosting
+	spooling = other.spooling
+	exhausted = other.exhausted
+	since_boost = other.since_boost
+	shield = other.shield
+	laser_share = other.laser_share
+	shield_front = other.shield_front
+	shield_back = other.shield_back
+	frame = other.frame
+	frame_hold = other.frame_hold
+	frame_spin = other.frame_spin
+	inertia = other.inertia
 
 
 ## Writes the state into bytes, at the byte at.

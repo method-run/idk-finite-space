@@ -27,7 +27,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Give every machine the host's clock, so that every machine shows the same step at the same moment
 - [x] Send each player's commands to every machine, with the last few commands again in each message
 - [x] Run the host's game a few steps behind now, and send a picture of each step
-- [ ] Draw every ship at now on every machine, from the newest picture and the commands, and blend the corrections
+- [x] Draw every ship at now on every machine, from the newest picture and the commands, and blend the corrections
 - [ ] Add the thrust delay
 - [ ] Fly bolts on every machine, and move each new bolt forward to now
 - [ ] Decide hits on the shooter's machine, and check each hit in the host's game
@@ -333,9 +333,29 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A picture gives each ship's place, facing, and speeds exactly, because they are 32-bit floats in the game too. Its other numbers, such as the power, lose a little.
 - A test flies a host and two joiners for 4 s at 0, 50, 100, and 150 ms of lag, with 10 ms of shake. The host's game never guesses. It flies each joiner's ship exactly as the joiner's own machine does, to the last bit. Every picture matches the host's game.
 - With 10 lost messages in 100 at 150 ms, the host's game guessed no command in the test either. The commands of the next message, and the 2 extra steps, cover a lost one.
-- **A gap when a joiner joins.** Until the host hears a joiner's lag, its game runs only 2 steps behind. The joiner's first commands come too late, and the host's game makes those steps without them. The host can not go back, so that joiner's ship in the host's game is a little off from where the joiner's machine has it. The next task fixes this: each joiner draws its ships from the host's pictures. The test's pilots wait half a second before they move, so that the test can compare every step exactly.
-- The host's player's pilot reads the ship in the host's game, which runs behind now. So a part of the controls that depends on the ship, such as the mirror flag, sees the ship a few steps old. The next task gives each machine a ship at now.
-- A joiner's game still runs at now, with its own commands and guesses for the others. The next task draws every ship at now from the newest picture.
+- **A gap when a joiner joins.** Until the host hears a joiner's lag, its game runs only 2 steps behind. The joiner's first commands come too late, and the host's game makes those steps without them. The host can not go back, so that joiner's ship in the host's game is a little off from where the joiner's machine has it. Each machine draws its ships at now from the host's pictures, so it draws that ship where the host's game has it. The test's pilots wait half a second before they move, so that the test can compare every step exactly.
+- The host's player's pilot reads the ship in the host's game, which runs behind now. So a part of the controls that depends on the ship, such as the mirror flag, sees the ship a few steps old. Each machine now has every ship at now, but a pilot reads a ship node. A later task gives the pilot the ship at now.
+- A joiner's game still runs at now, with its own commands and guesses for the others. Its ships are not what the joiner draws: see the next section.
+
+### Every ship at now
+
+- Every machine keeps every player's ship at now. It takes each ship from the newest picture: from its own game on the host, and from the host's picture on a joiner. Then it steps each ship forward to now with the commands that it knows. A missing command is the newest command that it knows: a guess.
+- When a picture or a command arrives, the machine steps each ship again from the picture. Each tick with nothing new, it steps each ship on by the new steps only. Nothing new means the same commands, so both ways end at the same place.
+- A wrong guess moves the ship. The machine draws the ship where it was, and blends the move away: after 0.1 s, 5 % of it is left. The move and the blend go the short way across the edges of looping space. A move over 10 m is a ship that comes back or passes through a wormhole: it jumps.
+- A test flies a host and two joiners for 4 s, with pilots that change every part of their command each step, and with 10 ms of shake. It compares each machine's ships at each step with the host's game, when the host's game reaches that step:
+
+| Lag | Your own ship | Other ships, on average | Other ships, at most |
+|---|---|---|---|
+| 0 ms | 0 | 0 | 0 |
+| 50 ms | 0 | 0.005 m | 0.084 m |
+| 100 ms | 0 | 0.026 m | 0.28 m |
+| 150 ms | 0 | 0.082 m | 0.80 m |
+
+- A machine knows every command of its own player, so it draws its own ship exactly where the host's game puts it, and never corrects it.
+- The guess matters. With an empty command in place of each guess, the other ships are 3 to 4 times as far off on average: 0.034, 0.12, and 0.28 m.
+- These pilots change their commands far more than a player does. The shooting test measures real flying.
+- Stepping 4 ships 12 steps forward takes about 0.6 ms on an Apple M1: 12 µs a step. The machine does it each frame that brings a picture, so nearly every frame. The task that measures the Steam Deck checks the 1 ms limit.
+- The machine keeps the ships at now, but nothing draws them yet. The task that flies two machines on a LAN draws them in a window.
 
 ### The prototype
 
@@ -376,7 +396,7 @@ The circling test also saves a picture of each machine's view, with Godot's own 
 
 - **Traffic:** the host sends 60 pictures a second. A picture of 4 ships is about 300 bytes. The prototype's picture is 618 bytes, because it sends each ship's whole state as 32-bit floats. The task that measures the traffic packs it smaller. With the other players' commands, each joiner gets about 31 KB a second.
 - A host with 3 joiners sends about 0.6 Mbit a second, and a joiner sends about 4 KB a second. A home connection can do this.
-- **Work for ships:** one step of one ship takes 13.5 µs on an Apple M1. To draw 4 ships at now, over 12 steps, takes 0.33 ms a frame.
+- **Work for ships:** one step of one ship takes 13.5 µs on an Apple M1. To draw 4 ships at now, over 12 steps, takes about 0.6 ms a frame.
 - No machine steps bolts, ribbons, or drones again. So the work stays small in GDScript.
 - **Work for hits:** a bolt checked 27 copies of each body in looping space. One check of a bolt against 4 ships took 48 µs on an Apple M1.
 - Now a bolt checks only the nearest copy of each body. That takes 9 µs, and finds the same hits. It helps the game offline too.
