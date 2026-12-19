@@ -210,7 +210,10 @@ func _test_the_diagram_labels_fit() -> void:
 			diagram.pad = PadLayout.new(name)
 			var labels := diagram.labels()
 			var where := "%s at %s" % [name, size]
-			_check(labels.size() == PadLayout.GROUPS.size(), "%s: every group has a label" % where)
+			var labelled := {}
+			for label: Dictionary in labels:
+				labelled[label["group"]] = true
+			_check(labelled.size() == PadLayout.GROUPS.size(), "%s: every group has a label" % where)
 			var whole := Rect2(Vector2.ZERO, size)
 			for label: Dictionary in labels:
 				_check(whole.encloses(label["rect"]), "%s: the %s label is inside the picture" % [where, label["group"]])
@@ -266,7 +269,7 @@ func _test_a_swap_that_does_not_fit_leaves_the_group_unset() -> void:
 	var diagram := PadDiagram.new()
 	diagram.size = Vector2(1252, 600)
 	diagram.pad = pad
-	_check(diagram.labels().size() == PadLayout.GROUPS.size(), "a group that is not set still has a label")
+	_check(diagram.labels().any(func(label: Dictionary) -> bool: return label["group"] == "strafe_y"), "a group that is not set still has a label")
 	diagram.free()
 
 
