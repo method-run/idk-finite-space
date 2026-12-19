@@ -21,7 +21,9 @@ The game saves each player's layout for their kind of controller. The next time 
 
 ![The picture of the Default layout](media/controller-layout.png)
 
-A picture of a controller shows your layout. Each group of actions has a label, in its own colour, with a line to its buttons. Under the name, the label gives the buttons in the same order: "Forward / back" over "RT / LT" means RT is forward. The back paddles show under the controller.
+A picture of a controller shows your layout. It is drawn in outline, in a rainbow shimmer like the grid's. The body is a crescent, with the bumpers and triggers on its top corners and the back paddles in its hollow. Each group of actions has a label, with a faint line to each of its buttons. Under the name, small icons give the buttons in the same order: for forward / back, the right trigger's icon comes first, so the right trigger is forward.
+
+The icons have no letters for the face buttons, since each kind of controller letters them differently. A triangle points the button's way. A face button is a triangle in a circle, and a D-pad direction a triangle in a rounded square. A trigger is a trigger seen from the side, with L or R, and a bumper a bump like the controller's edge. A stick direction is a circle with L or R and a triangle at its edge, and a stick click a circle with L or R in three rings.
 
 - When a controller joins on the start screen, its player sees their layout first. B says they are ready. After that, A on their card opens it again, and B on their card leaves.
 - Player 1 opens theirs from the "Your controller layout" row of the start screen.
@@ -29,7 +31,7 @@ A picture of a controller shows your layout. Each group of actions has a label, 
 
 On the page:
 
-- Up and down, or Back, go through the groups on the picture, then the rows under it: Invert look up / down, Invert look left / right, and Restore defaults. The group you are on is lit.
+- Up and down, or Back, go through the groups on the picture, then the rows under it: Invert look up / down, Invert look left / right, and Restore defaults. The group you are on has a gold label and gold lines, and its buttons are filled.
 - Left and right change the starter layout.
 - A on a group starts a change. Press the new button. For a pair, press one button of the new pair. When only one button finishes the pair the way the group needs, the pair is done at once. Otherwise the picture rings the buttons that would finish it: press one of them. Back cancels.
 - Across, the left button does the first action, such as roll left. Up and down, the upper button does the first action. For forward / back and colour, the button you press first does the first action.

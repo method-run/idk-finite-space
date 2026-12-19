@@ -156,7 +156,7 @@ func _take(input: String) -> void:
 		elif straight.is_empty() and diagonal.size() == 1:
 			_finish(PadLayout.in_order(at, input, diagonal[0]))
 		elif straight.is_empty() and diagonal.is_empty():
-			_note = "%s does not make a pair for %s. Try another button." % [PadDiagram.short_name(input, seat.controller_kind()), PadLayout.GROUPS[at]["name"]]
+			_note = "That button does not make a pair for %s. Try another button." % PadLayout.GROUPS[at]["name"]
 		else:
 			_first = input
 			_note = ""
