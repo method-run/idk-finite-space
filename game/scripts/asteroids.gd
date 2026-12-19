@@ -1,62 +1,18 @@
 class_name Asteroids
 extends RefCounted
-## Makes lumpy rocks, and scatters a field of them in a level. See Structures.
+## Makes lumpy rocks, and places them in a level. See Structures.
 
 ## The rock's colour: a dark warm grey, so that ships and bolts stand out against it.
 const ROCK := Color(0.32, 0.29, 0.27)
-## The smallest and largest rock, in metres of radius.
-const SMALLEST := 4.0
-const LARGEST := 14.0
 ## How much a rock's surface rises and falls, as a share of its radius.
 const LUMPS := 0.28
 ## How many pieces the rock's surface is cut into, around and from top to bottom. Pieces must stay small, so that
 ## the rock bends smoothly in the curved view.
 const AROUND := 20
 const DOWN := 10
-## How far a rock keeps from a noodle's looping edges, in metres, past its own radius. Collision does not yet reach
-## across an edge, so a rock near one could be flown through from the other side.
-const EDGE_CLEARANCE := 6.0
-## How far a rock keeps from where the players start, in metres.
-const START_CLEARANCE := 40.0
 
 
-## Scatters count rocks in the noodle, clear of the looping edges, of each other, and of the given places.
-static func scatter(structures: Structures, count: int, random: RandomNumberGenerator, keep_clear: Array[Vector3]) -> void:
-	var placed: Array[Vector4] = []  # xyz is the centre, w the radius
-	# All the rocks share one mesh, so that each view draws them all at once.
-	var field := SurfaceTool.new()
-	field.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tries := 0
-	while placed.size() < count and tries < count * 40:
-		tries += 1
-		var radius := lerpf(SMALLEST, LARGEST, pow(random.randf(), 1.6))
-		var room := Space.size / 2.0 - Vector3.ONE * (radius + EDGE_CLEARANCE)
-		if room.x <= 0.0 or room.z <= 0.0:
-			continue
-		var centre := Vector3(random.randf_range(-room.x, room.x), random.randf_range(-room.y, room.y), random.randf_range(-room.z, room.z))
-		if _crowded(centre, radius, placed, keep_clear):
-			continue
-		placed.append(Vector4(centre.x, centre.y, centre.z, radius))
-		var rock := make(radius, random)
-		var turn := Basis.from_euler(Vector3(random.randf() * TAU, random.randf() * TAU, random.randf() * TAU))
-		var place := Transform3D(turn, centre)
-		field.append_from(rock["mesh"], 0, place)
-		structures.add_solid(rock["hull"], place)
-	if not placed.is_empty():
-		structures.add_picture(field.commit(), Looks.solid(ROCK))
-
-
-static func _crowded(centre: Vector3, radius: float, placed: Array[Vector4], keep_clear: Array[Vector3]) -> bool:
-	for other in placed:
-		if Space.offset(centre, Vector3(other.x, other.y, other.z)).length() < radius + other.w + 8.0:
-			return true
-	for point in keep_clear:
-		if Space.offset(centre, point).length() < radius + START_CLEARANCE:
-			return true
-	return false
-
-
-## Puts a rock of about this radius at each centre. The rocks share one mesh, as in scatter().
+## Puts a rock of about this radius at each centre. The rocks share one mesh, so that each view draws them all at once.
 static func place(structures: Structures, centres: Array[Vector3], radius: float, random: RandomNumberGenerator) -> void:
 	var field := SurfaceTool.new()
 	field.begin(Mesh.PRIMITIVE_TRIANGLES)
