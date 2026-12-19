@@ -3,7 +3,6 @@ extends Node
 ## Times the game with the black hole in view, for 4 players. Start the game with the user argument "benchmark":
 ##   finite-space.x86_64 -- benchmark
 ## Add "no-hole" to time the same view without the black hole.
-## Add "asteroids" to time the Asteroids level instead, with the players in the same places, among the rocks.
 ## Add "level=N" to time level N of Levels.ALL instead, counted from 0.
 ## Add "screen=1920x1080" to draw the 3D pictures with as many pixels as a screen of that size, as on a TV.
 ## It scales each view's 3D picture up, so that it works when the window can not be that big.
@@ -28,9 +27,8 @@ static func wanted() -> bool:
 ## Starts the benchmark from the start screen.
 static func start(tree: SceneTree) -> void:
 	var args := OS.get_cmdline_user_args()
-	var key := "asteroids" if "asteroids" in args else "black_hole"
 	for i in Levels.ALL.size():
-		if Levels.ALL[i].get(key, false):
+		if Levels.ALL[i].get("black_hole", false):
 			Levels.current = i
 	for arg in args:
 		if arg.begins_with("level="):

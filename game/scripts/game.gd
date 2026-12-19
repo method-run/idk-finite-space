@@ -113,14 +113,8 @@ func set_up_level() -> void:
 	add_child(ribbons)
 	ribbons.body_destroyed.connect(_on_body_destroyed)
 	add_child(structures)
-	if Levels.is_noodle() and Levels.level().get("hue_walls", true):
+	if Levels.is_noodle():
 		_add_hue_walls()
-	var rocks: int = Levels.level().get("asteroids", 0)
-	if rocks > 0:
-		var starts: Array[Vector3] = []
-		for number in Screens.MOST_PLAYERS:
-			starts.append(Space.wrap(NOODLE_START + Vector3(0.0, number * START_SPACING, 0.0)))
-		Asteroids.scatter(structures, rocks, _random, starts)
 	var rock_radius: float = Levels.level().get("rocks_between_walls", 0.0)
 	if rock_radius > 0.0:
 		# The walls stand a quarter of the way round the ring from the middle, on each side. So the middle, and the

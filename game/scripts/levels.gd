@@ -13,8 +13,6 @@ const ALL := [
 	{"name": "Noodleverse", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "rocks_between_walls": 10.0},
 	{"name": "Mine", "size": Vector3.ZERO, "drones": 6, "interior": "res://levels/mine.tscn", "crash_damage": false},
 	{"name": "Black hole", "size": Vector3.ZERO, "drones": 5, "black_hole": true, "ball_radius": 250.0, "orbiters": true},
-	# Deprecated: only tests use it. It goes once no test does.
-	{"name": "Asteroids", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "asteroids": 60, "hue_walls": false},
 ]
 
 static var current := 0
