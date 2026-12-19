@@ -6,11 +6,17 @@ var _failures := 0
 
 
 func _init() -> void:
+	Controls.register()
 	_test_every_bound_action_is_registered()
-	_test_six_axes_layout()
-	_test_shooter_layout()
-	_test_the_left_trigger_slides_up_in_the_shooter_layout()
-	_test_each_layout_has_its_own_bindings()
+	_test_the_fixed_buttons()
+	_test_the_default_layout()
+	_test_the_stick_moves_layout()
+	_test_the_no_bumpers_layout()
+	_test_every_starter_layout_fits_its_groups()
+	_test_which_pairs_fit()
+	_test_the_layouts_go_round()
+	_test_inverted_look()
+	_test_a_layout_is_saved_for_its_kind_of_controller()
 	_test_the_dead_zone()
 	_test_a_pilot_without_a_controller_does_nothing()
 	_test_controller_kinds()
@@ -25,15 +31,13 @@ func _check(ok: bool, what: String) -> void:
 		print("FAILED: " + what)
 
 
-func _does(input: InputEvent, action: String) -> bool:
-	return InputMap.event_is_action(input, action, true)
-
-
-func _stick(axis: JoyAxis, value: float) -> InputEvent:
-	var input := InputEventJoypadMotion.new()
-	input.axis = axis
-	input.axis_value = value
-	return input
+## True when, in a layout, the input with this name does the action.
+func _does(pad: PadLayout, input: String, action: String) -> bool:
+	var wanted := PadLayout.event_of(input)
+	for event in pad.events_of(action):
+		if event.is_match(wanted, true):
+			return true
+	return false
 
 
 func _button(button: JoyButton) -> InputEvent:
@@ -43,54 +47,104 @@ func _button(button: JoyButton) -> InputEvent:
 	return input
 
 
-func _test_six_axes_layout() -> void:
-	Controls.use_layout(Controls.Layout.SIX_AXES)
-	_check(_does(_stick(JOY_AXIS_TRIGGER_RIGHT, 1.0), "forward"), "six axes: the right trigger moves forward")
-	_check(_does(_stick(JOY_AXIS_TRIGGER_LEFT, 1.0), "back"), "six axes: the left trigger moves back")
-	_check(_does(_stick(JOY_AXIS_LEFT_Y, -1.0), "slide_up"), "six axes: left stick up slides up")
-	_check(_does(_stick(JOY_AXIS_LEFT_X, -1.0), "slide_left"), "six axes: left stick left slides left")
-	_check(_does(_stick(JOY_AXIS_RIGHT_X, 1.0), "turn_right"), "six axes: the right stick turns")
-	_check(_does(_button(JOY_BUTTON_X), "roll_left"), "six axes: the left face button rolls left")
-	_check(_does(_button(JOY_BUTTON_B), "roll_right"), "six axes: the right face button rolls right")
-	_check(not _does(_button(JOY_BUTTON_DPAD_LEFT), "roll_left") and not _does(_button(JOY_BUTTON_DPAD_RIGHT), "roll_right"), "the D-pad does not roll")
-	_check(_does(_button(JOY_BUTTON_RIGHT_SHOULDER), "fire"), "six axes: the right bumper fires")
-	_check(_does(_button(JOY_BUTTON_LEFT_SHOULDER), "fire"), "six axes: the left bumper fires, until there is a second weapon")
-	_check(not _does(_button(JOY_BUTTON_LEFT_SHOULDER), "roll_left"), "six axes: the bumpers do not roll")
-	_check(not _does(_button(JOY_BUTTON_A), "fire"), "six axes: the bottom face button is free")
-	_check(_does(_button(JOY_BUTTON_DPAD_UP), "next_view"), "D-pad up changes the view")
-	_check(not _does(_button(JOY_BUTTON_RIGHT_STICK), "next_view"), "a right stick click does not change the view")
-	_check(not _does(_stick(JOY_AXIS_TRIGGER_RIGHT, 1.0), "fire"), "six axes: the right trigger does not fire")
+func _test_the_fixed_buttons() -> void:
+	_check(InputMap.event_is_action(_button(JOY_BUTTON_START), "menu", true), "Start opens the menu")
+	_check(InputMap.event_is_action(_button(JOY_BUTTON_BACK), "next_layout", true), "Back changes the layout")
+	_check(InputMap.event_is_action(_button(JOY_BUTTON_A), "menu_accept", true), "A chooses in menus")
+	_check(not InputMap.event_is_action(_button(JOY_BUTTON_RIGHT_SHOULDER), "fire", true),
+		"a controller's fire button is the player's own, not in Godot's actions")
 
 
-func _test_shooter_layout() -> void:
-	Controls.use_layout(Controls.Layout.SHOOTER)
-	_check(_does(_stick(JOY_AXIS_TRIGGER_RIGHT, 1.0), "fire"), "shooter: the right trigger fires")
-	_check(_does(_stick(JOY_AXIS_LEFT_Y, -1.0), "forward"), "shooter: left stick up moves forward")
-	_check(_does(_stick(JOY_AXIS_TRIGGER_LEFT, 1.0), "slide_modifier"), "shooter: the left trigger is the slide modifier")
-	_check(not _does(_stick(JOY_AXIS_TRIGGER_RIGHT, 1.0), "forward"), "shooter: the right trigger does not move forward")
-	_check(_does(_button(JOY_BUTTON_LEFT_SHOULDER), "roll_left"), "shooter: the left bumper rolls left")
-	Controls.next_layout()
-	_check(Controls.layout == Controls.Layout.SIX_AXES, "the next layout after the last one is the first one")
+func _test_the_default_layout() -> void:
+	var pad := PadLayout.new("Default")
+	_check(_does(pad, "rt", "forward") and _does(pad, "lt", "back"), "default: the triggers move forward and back")
+	_check(_does(pad, "ls_up", "slide_up") and _does(pad, "ls_left", "slide_left"), "default: the left stick strafes")
+	_check(_does(pad, "rs_right", "turn_right") and _does(pad, "rs_up", "pitch_up"), "default: the right stick looks")
+	_check(_does(pad, "left", "roll_left") and _does(pad, "right", "roll_right"), "default: the left and right face buttons roll")
+	_check(_does(pad, "rb", "fire") and _does(pad, "lb", "fire"), "default: the bumpers fire")
+	_check(not _does(pad, "bottom", "fire"), "default: the bottom face button is free")
+	_check(_does(pad, "l3", "afterburner"), "default: a left stick click burns the afterburner")
+	_check(_does(pad, "dpad_left", "hue_left") and _does(pad, "dpad_right", "hue_right"), "default: the D-pad changes the colour")
+	_check(_does(pad, "dpad_up", "next_view"), "default: D-pad up changes the view")
 
 
-func _test_the_left_trigger_slides_up_in_the_shooter_layout() -> void:
-	var held := {"forward": 1.0}
+func _test_the_stick_moves_layout() -> void:
+	var pad := PadLayout.new("Stick moves")
+	_check(_does(pad, "ls_up", "forward") and _does(pad, "ls_down", "back"), "stick moves: the left stick moves forward and back")
+	_check(_does(pad, "ls_left", "slide_left"), "stick moves: the left stick strafes left and right")
+	_check(_does(pad, "top", "slide_up") and _does(pad, "bottom", "slide_down"), "stick moves: the top and bottom face buttons strafe up and down")
+	_check(_does(pad, "rs_left", "turn_left") and _does(pad, "rs_down", "pitch_down"), "stick moves: the right stick looks every way")
+	_check(not _does(pad, "rt", "forward"), "stick moves: the triggers do not move")
+
+
+func _test_the_no_bumpers_layout() -> void:
+	var pad := PadLayout.new("No bumpers")
+	_check(_does(pad, "rt", "fire") and _does(pad, "lt", "fire"), "no bumpers: the triggers fire")
+	_check(_does(pad, "bottom", "forward") and _does(pad, "right", "back"), "no bumpers: the bottom face button moves forward, the right one back")
+	for action in ["fire", "forward", "back", "roll_left", "roll_right", "afterburner", "next_view", "hue_left", "hue_right"]:
+		_check(not _does(pad, "lb", action) and not _does(pad, "rb", action), "no bumpers: the bumpers do not do %s" % action)
+
+
+func _test_every_starter_layout_fits_its_groups() -> void:
+	for name: String in PadLayout.PRESETS:
+		var preset: Dictionary = PadLayout.PRESETS[name]
+		for group: String in PadLayout.GROUPS:
+			_check(preset.has(group) and not preset[group].is_empty(), "%s binds %s" % [name, group])
+			for binding: Array in preset.get(group, []):
+				_check(PadLayout.fits(group, binding), "in %s, %s fits %s" % [name, binding, group])
+	_check(PadLayout.PRESET_ORDER.size() == PadLayout.PRESETS.size(), "every starter layout is in the order")
+
+
+func _test_which_pairs_fit() -> void:
+	_check(PadLayout.way_of("lt", "rt") == PadLayout.Way.ACROSS, "the triggers are a pair across")
+	_check(PadLayout.way_of("lb", "lt") == PadLayout.Way.UP_DOWN, "a bumper and the trigger above it are a pair up and down")
+	_check(PadLayout.way_of("lb", "rt") == PadLayout.Way.SINGLE, "a bumper and the other side's trigger are not a pair")
+	_check(PadLayout.way_of("bottom", "right") == PadLayout.Way.ANY, "the bottom and right face buttons are a diagonal pair")
+	_check(PadLayout.way_of("dpad_up", "rs_up") == PadLayout.Way.SINGLE, "inputs in two clusters are not a pair")
+	_check(PadLayout.way_of("ls_up", "l3") == PadLayout.Way.SINGLE, "a stick's click does not pair with its directions")
+	_check(PadLayout.fits("move", ["rt", "lt"]) and PadLayout.fits("move", ["dpad_up", "dpad_down"]), "forward and back take a pair either way")
+	_check(PadLayout.fits("hue", ["top", "bottom"]) and PadLayout.fits("hue", ["left", "right"]), "colour takes a pair either way")
+	_check(not PadLayout.fits("look_y", ["rs_left", "rs_right"]), "look up and down does not take a pair across")
+	_check(not PadLayout.fits("strafe_x", ["ls_up", "ls_down"]), "strafe left and right does not take a pair up and down")
+	_check(PadLayout.fits("roll", ["left", "top"]), "a diagonal pair fits a group that needs a pair across")
+	_check(not PadLayout.fits("fire", ["rb", "lb"]) and PadLayout.fits("fire", ["rb"]), "fire takes one input")
+
+
+func _test_the_layouts_go_round() -> void:
+	var pad := PadLayout.new()
+	pad.invert_y = true
+	for i in PadLayout.PRESET_ORDER.size():
+		pad.step_preset(1)
+	_check(pad.preset == "Default", "the next layout after the last one is the first one")
+	pad.step_preset(-1)
+	_check(pad.preset == PadLayout.PRESET_ORDER[-1], "the layout before the first one is the last one")
+	_check(pad.invert_y, "inverted look stays when the layout changes")
+
+
+func _test_inverted_look() -> void:
+	var held := {"pitch_up": 1.0, "turn_right": 1.0}
 	var strength := func(action: String) -> float: return held.get(action, 0.0)
-	var command := PlayerPilot.command_from(strength)
-	_check(is_equal_approx(command.thrust.z, -1.0), "left stick up without the trigger moves forward")
-	held["slide_modifier"] = 1.0
-	command = PlayerPilot.command_from(strength)
-	_check(is_equal_approx(command.thrust.y, 1.0) and is_zero_approx(command.thrust.z), "left stick up with the trigger held slides up")
+	var plain := PlayerPilot.command_from(strength)
+	var inverted := PlayerPilot.command_from(strength, true, true)
+	_check(plain.turn.x > 0.0 and inverted.turn.x < 0.0, "inverted look up and down turns the nose the other way")
+	_check(plain.turn.y < 0.0 and inverted.turn.y > 0.0, "inverted look left and right turns the other way")
 
 
-func _test_each_layout_has_its_own_bindings() -> void:
-	var six: Array = Controls.controller_bindings(Controls.Layout.SIX_AXES)["fire"]
-	var shooter: Array = Controls.controller_bindings(Controls.Layout.SHOOTER)["fire"]
-	var fires_on_trigger := func(bindings: Array) -> bool:
-		return bindings.any(func(input: InputEvent) -> bool:
-			return input is InputEventJoypadMotion and input.axis == JOY_AXIS_TRIGGER_RIGHT)
-	_check(not fires_on_trigger.call(six), "in six axes, the right trigger does not fire, whatever another player uses")
-	_check(fires_on_trigger.call(shooter), "in the shooter layout, the right trigger fires")
+func _test_a_layout_is_saved_for_its_kind_of_controller() -> void:
+	var before := PadLayout.file
+	PadLayout.file = "user://test_controls.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PadLayout.file))
+	_check(PadLayout.saved_for("playstation").preset == "Default", "with nothing saved, a controller starts with the default layout")
+	var pad := PadLayout.new("No bumpers")
+	pad.invert_x = true
+	pad.bind("view", [["r3"]])
+	pad.save("playstation")
+	var back := PadLayout.saved_for("playstation")
+	_check(back.preset == "No bumpers" and back.invert_x and not back.invert_y, "a saved layout comes back, with its inverted look")
+	_check(back.groups["view"] == [["r3"]], "a changed binding comes back")
+	_check(PadLayout.saved_for("xbox").preset == "Default", "a layout is saved for one kind of controller only")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PadLayout.file))
+	PadLayout.file = before
 
 
 func _test_the_dead_zone() -> void:
@@ -119,17 +173,19 @@ func _test_controller_kinds() -> void:
 
 
 func _test_help_uses_the_names_of_the_controller() -> void:
-	Controls.use_layout(Controls.Layout.SIX_AXES)
-	var help := Controls.controller_help("playstation")
-	_check(help.contains("R2 forward") and help.contains("R1 fires") and help.contains("D-pad up"), "the help uses PlayStation names for a PlayStation controller")
-	_check(help.contains("Square and Circle roll"), "the help names the PlayStation face buttons that roll")
-	help = Controls.controller_help("xbox")
-	_check(help.contains("RT forward") and help.contains("RB fires"), "the help uses Xbox names for an Xbox controller")
+	var pad := PadLayout.new("Default")
+	var help := pad.help("playstation")
+	_check(help.contains("Forward / back: R2 / L2") and help.contains("Fire: R1, L1"), "the help uses PlayStation names for a PlayStation controller")
+	_check(help.contains("Roll left / right: Square / Circle"), "the help names the PlayStation face buttons that roll")
+	help = pad.help("xbox")
+	_check(help.contains("RT / LT") and help.contains("Change view: D-pad up"), "the help uses Xbox names for an Xbox controller")
+	_check(PadLayout.new("Stick moves").help("xbox").contains("Forward / back: left stick up / left stick down"), "the help names stick directions")
 
 
 func _test_every_bound_action_is_registered() -> void:
 	var bound: Array = Controls.keyboard_bindings().keys()
-	for chosen in Controls.Layout.values():
-		bound.append_array(Controls.controller_bindings(chosen).keys())
+	bound.append_array(Controls.controller_bindings().keys())
+	for group: String in PadLayout.GROUPS:
+		bound.append_array(PadLayout.GROUPS[group]["actions"])
 	for action: String in bound:
 		_check(action in Controls.ACTIONS, "the action %s is registered" % action)

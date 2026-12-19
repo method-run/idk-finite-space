@@ -281,12 +281,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_menu(view)
 	elif event.is_action_pressed("next_level"):
 		_next_level()
-	elif event.is_action_pressed("next_view"):
+	elif _pressed(event, "next_view", view):
 		view.next_view()
 	elif event.is_action_pressed("next_layout"):
 		var pilot := view.ship.pilot as PlayerPilot
 		if pilot != null:
 			pilot.next_layout()
+
+
+## True when an event is a fresh press of an action: on the keyboard, or on the player's controller in their layout.
+func _pressed(event: InputEvent, action: String, view: PlayerView) -> bool:
+	if event.is_action_pressed(action):
+		return true
+	var pilot := view.ship.pilot as PlayerPilot
+	return pilot != null and (event is InputEventJoypadButton or event is InputEventJoypadMotion) and pilot.pad.pressed(event, action)
 
 
 ## How many players have their menu open.
@@ -450,7 +458,9 @@ func _show_menu_items(view: PlayerView) -> void:
 		"resume": "Resume for everyone" if view.viewer == 0 and views.size() > 1 else "Resume",
 		"split": "Two players: %s" % ("side by side" if side_by_side else "stacked"),
 		"colour": "Colour: %s" % Palette.NAMES[seat.colour],
-		"layout": "Controller layout: %s" % Controls.LAYOUT_NAMES[seat.layout],
+		"layout": "Controller layout: %s" % seat.pad.preset,
+		"invert_y": "Invert look up / down: %s" % ("on" if seat.pad.invert_y else "off"),
+		"invert_x": "Invert look left / right: %s" % ("on" if seat.pad.invert_x else "off"),
 		"handicap": _handicap_text(seat.handicap),
 		"bots": "Bots: %d (for everyone)" % Setup.bots,
 		"drones": "%s (for everyone)" % Setup.drones_text(),
@@ -466,7 +476,7 @@ func _show_menu_items(view: PlayerView) -> void:
 func _help_text(seat: Seat) -> String:
 	var lines: Array[String] = []
 	if seat.device >= 0:
-		lines.append(Controls.controller_help(Controls.controller_kind(Input.get_joy_name(seat.device)), seat.layout))
+		lines.append(seat.pad.help(seat.controller_kind()))
 	if seat.with_keyboard:
 		lines.append(Hud.KEYBOARD_HELP)
 	lines.append("In this menu: D-pad or arrows to move and change, A or Enter to choose, B or Esc to close.")
@@ -490,7 +500,16 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 				_paint(view.ship, pilot.seat.colour_value())
 		"layout":
 			if pilot != null:
-				pilot.next_layout()
+				pilot.next_layout(direction if direction != 0 else 1)
+				_show_menu_items(view)
+		"invert_y", "invert_x":
+			if pilot != null:
+				if item == "invert_y":
+					pilot.pad.invert_y = not pilot.pad.invert_y
+				else:
+					pilot.pad.invert_x = not pilot.pad.invert_x
+				pilot.seat.save_pad()
+				_show_menu_items(view)
 		"handicap":
 			if pilot != null:
 				pilot.seat.handicap = posmod(pilot.seat.handicap + (direction if direction != 0 else 1), ShipStats.MOST_HANDICAP + 1)

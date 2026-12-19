@@ -1,51 +1,59 @@
 ---
 id: controls
 title: Controls
-summary: How you fly with a controller, or with a keyboard and mouse. A controller has two layouts, and the View button changes between them.
+summary: How you fly with a controller, or with a keyboard and mouse. Each player picks one of three controller layouts, saved for their kind of controller.
 parent: game
 kind: reference
 code:
   - game/scripts/controls.gd
+  - game/scripts/pad_layout.gd
 tags: [system/game/controls]
 ---
 # Controls
 
-A controller has two layouts. Press View (Xbox), Create (PlayStation), or Minus (Nintendo) to change the layout. On the keyboard, press F1. The screen shows the current layout, with the button names of your controller.
+Each player has their own controller layout. There are three starter layouts. Press View (Xbox), Create (PlayStation), or Minus (Nintendo) to go to the next one, or change it in your menu. On the keyboard, press F1. Your menu shows your layout, with the button names of your controller.
 
-## Six axes
+The game saves each player's layout for their kind of controller. The next time a controller of that kind joins, it starts with that layout.
 
-Every motion has its own input, and both thumbs stay on the sticks. This is the default layout.
+## The starter layouts
 
-| Action | Xbox | PlayStation |
-|---|---|---|
-| Slide up, down, left, right | Left stick | Left stick |
-| Turn and pitch | Right stick | Right stick |
-| Forward | RT | R2 |
-| Back | LT | L2 |
-| Fire | RB | R1 |
-| Fire (later: second weapon) | LB | L1 |
-| Roll left, right | X, B | Square, Circle |
+| Action | Default | Stick moves | No bumpers |
+|---|---|---|---|
+| Forward / back | RT / LT | Left stick up / down | A / B |
+| Strafe left / right | Left stick | Left stick | Left stick |
+| Strafe up / down | Left stick | Y / A | Left stick |
+| Look | Right stick | Right stick | Right stick |
+| Roll left / right | X / B | X / B | X / Y |
+| Fire | RB, LB | RB, LB | RT, LT |
+| Afterburner | Click the left stick | Click the left stick | Click the left stick |
+| Colour of your energy | D-pad left / right | D-pad left / right | D-pad left / right |
+| Change the view | D-pad up | D-pad up | D-pad up |
 
-## Shooter
+The table uses Xbox names. The buttons are the same by position on every controller: on PlayStation, A is Cross, B is Circle, X is Square, and Y is Triangle.
 
-This layout is like a first-person shooter. Your right thumb stays on the aim stick when you fire.
+- **Default** gives each of the six motions its own input, and the analog triggers give a variable speed forward and back.
+- **Stick moves** is like a first-person shooter: the left stick moves forward, back, left, and right, and the top and bottom face buttons strafe up and down.
+- **No bumpers** fires with the triggers, for controllers whose bumpers are hard to reach. Forward and back are face buttons, so they go at full speed or not at all.
 
-| Action | Xbox | PlayStation |
-|---|---|---|
-| Move forward, back, left, right | Left stick | Left stick |
-| Slide up and down | Hold LT, and push the left stick up or down | Hold L2, and push the left stick up or down |
-| Turn and pitch | Right stick | Right stick |
-| Roll left, right | LB, RB, or X, B | L1, R1, or Square, Circle |
-| Fire | RT, or A | R2, or Cross |
+## In every layout
 
-## In both layouts
-
-- Menu (Xbox), Options (PlayStation), or Plus (Nintendo) changes the level.
+- Menu (Xbox), Options (PlayStation), or Plus (Nintendo) opens your menu. In the menu, the D-pad moves, A chooses, and B closes. These buttons do not change with the layout, so that no player can lose the menu.
 - D-pad up changes the view. It goes through four views in turn: curved from the cockpit, curved from behind the ship, flat from behind the ship, and flat from the cockpit. In the black hole level, it changes between the cockpit and behind the ship.
-- D-pad left and right sweep the colour of your energy around the colour wheel: once around in 2 seconds.
+- The colour of your energy sweeps around the colour wheel: once around in 2 seconds.
 - The sticks ignore small movements, up to 22% of their travel, so that a stick that does not quite centre does not turn the ship.
 - The back paddles on an Xbox Elite or DualSense Edge controller fire.
-- Push the right stick up, and the nose goes up. Set `invert_pitch` in `game/scripts/player_pilot.gd` to change this.
+- Push the right stick up, and the nose goes up. Your menu can invert look up and down, and look left and right. Inverted look turns the mouse too.
+
+### Pairs
+
+Actions come in groups. Some groups are pairs, such as forward and back, and take two inputs that sit next to each other: two directions of a stick or of the D-pad, two face buttons, the two triggers, the two bumpers, or the bumper and trigger on one side.
+
+- Strafe left / right, look left / right, and roll take a pair across.
+- Strafe up / down and look up / down take a pair up and down.
+- Forward / back and colour take a pair either way.
+- A diagonal pair, such as the bottom and right face buttons, fits any group.
+
+Changing single buttons on a diagram of the controller comes next. These rules decide which pairs it offers.
 
 ## Keyboard and mouse
 
@@ -77,9 +85,9 @@ Godot knows most controllers from a shared list of controller mappings. A contro
 <details>
 <summary>Why it works this way</summary>
 
-**Six axes** started as the layout that the project owner asked for: each of the six motions has its own input, and the analog triggers give a variable speed forward and back. At first it fired with the bottom face button, so the right thumb left the aim stick to fire. Then the bumpers fired and the D-pad rolled; now the left and right face buttons roll. Weapons on the index fingers, with both thumbs on the sticks, is what players of Overload describe for its gamepad default. Roll moved to the D-pad, not slide, because slide is the main way to dodge: it must be analog and always under the thumb. On the D-pad, the cost was that you could not roll and slide at the same time. On the face buttons, the cost is that you can not roll and turn at the same time.
+**Default** started as the layout that the project owner asked for: each of the six motions has its own input, and the analog triggers give a variable speed forward and back. At first it fired with the bottom face button, so the right thumb left the aim stick to fire. Then the bumpers fired and the D-pad rolled; now the left and right face buttons roll. Weapons on the index fingers, with both thumbs on the sticks, is what players of Overload describe for its gamepad default. Roll moved off the D-pad, not slide, because slide is the main way to dodge: it must be analog and always under the thumb. On the face buttons, the cost is that you can not roll and turn at the same time.
 
-**Shooter** fixes that weak point. The right trigger fires, so you aim and fire at the same time. To fit six motions on fewer inputs, it uses a "slide modifier", as the Descent games do on the keyboard: hold the left trigger, and the left stick slides up and down instead of forward and back.
+**Stick moves** replaced an older "Shooter" layout. Shooter held the left trigger to make the left stick slide up and down, as the Descent games do on the keyboard. Stick moves puts strafe up and down on the face buttons instead, so it needs no held button.
 
 Players of Descent and Overload with gamepads use both styles. The search found no published default gamepad layout for Overload or Descent 3, so these layouts do not copy one.
 

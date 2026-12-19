@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## Run from the repository root:
 ##   sh scripts/godot.sh --path game -s tools/screenshot.gd -- <file.png> [players] [stacked] [level] [frames] [outside]
-## outside: 1 shows the first player's outside view, 2 opens the first player's menu, 3 opens the start screen's credits,
+## outside: 1 shows the first player's outside view, 2 opens the first player's menu (the seventh argument selects an item), 3 opens the start screen's credits,
 ## 4 shows the first player as having hit every drone, half its health gone. 5 flies the first player forward at full speed. 7 does it with the afterburner, 8 shows that from outside,
 ## and 9 shows it from a second player just behind. 10 puts the bot beside the first player, and prints the
 ## aura's blobs. 11 has the first two players circle each other at 18 m; 14 does the same, with player 2 on the afterburner.
@@ -107,6 +107,10 @@ func _process(_delta: float) -> bool:
 			_world._use_outside_view(_world.views[0], true)
 		if _view_option == 2 and not _world.views[0].menu.is_open:
 			_world._open_menu(_world.views[0])
+			# The seventh argument, when given, is the item to select: the menu scrolls to it.
+			if OS.get_cmdline_user_args().size() > 6:
+				_world.views[0].menu.selected = _burst_frame
+				_world.views[0].menu._show_selection()
 		if _view_option == 10:
 			# The bot sits close beside the first player, to the right, and the aura's blobs are printed.
 			var first: Ship = _world.game.players[0]

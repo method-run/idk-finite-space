@@ -10,13 +10,18 @@ static var all: Array[Seat] = []
 ## 2 players are side by side when this is true, and stacked when it is false.
 static var side_by_side := true
 
-## The player's controller, or -1 when they have none.
-var device := -1
+## The player's controller, or -1 when they have none. A new controller brings the layout saved for its kind.
+var device := -1:
+	set(value):
+		if value != device and value >= 0:
+			pad = PadLayout.saved_for(controller_kind_of(value))
+		device = value
 ## Player 1 also plays with the keyboard and mouse.
 var with_keyboard := false
 ## The index of the player's colour in Palette.COLOURS.
 var colour := 0
-var layout := Controls.layout
+## The player's controller layout.
+var pad := PadLayout.new()
 ## Ships that this player destroyed in this match: other players and the bot. Destroying yourself takes one away.
 var kills := 0
 ## Drones that this player destroyed in this match.
@@ -29,6 +34,20 @@ func _init(for_device := -1, keyboard := false, colour_index := 0) -> void:
 	device = for_device
 	with_keyboard = keyboard
 	colour = colour_index
+
+
+## The kind of the player's controller, for its button names and its saved layout: see Controls.BUTTON_NAMES.
+func controller_kind() -> String:
+	return controller_kind_of(device)
+
+
+static func controller_kind_of(for_device: int) -> String:
+	return Controls.controller_kind(Input.get_joy_name(for_device)) if for_device >= 0 else "xbox"
+
+
+## Saves the player's layout for their kind of controller.
+func save_pad() -> void:
+	pad.save(controller_kind())
 
 
 func colour_value() -> Color:

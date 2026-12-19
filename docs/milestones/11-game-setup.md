@@ -20,7 +20,11 @@ Players can set up a game before it starts, and change it while they play. This 
 - [x] Let player 1 override the pause: their menu alone pauses, and their Resume closes every menu
 - [x] Give each ship a set of stats, and let each player take a handicap
 - [>] Add more stats: momentum, shield strength, tail length, fire rate, and fire range
-- [ ] Add controller presets for each player, and a cheat sheet of the controls
+- [x] Give each player their own controller layout: three starter layouts, inverted look, saved for each kind of controller
+- [ ] Show a diagram of the controller with the player's layout, in the menu and after a controller joins
+- [ ] Change single buttons and pairs on the diagram, with Restore defaults
+- [ ] Add a Keyboard tab: change keys, mouse movement, and the mouse wheel for each action
+- [ ] Let two players share one keyboard, or one keyboard and one mouse
 - [ ] Rework the start screen, so that every player joins, leaves, and sets up the same way
 - [ ] Play it, and tune it
 
@@ -64,8 +68,24 @@ Players can set up a game before it starts, and change it while they play. This 
 
 ### Controls
 
-- Each player picks a preset for their controller. Full rebinding of each button comes later, if the presets are not enough.
-- A cheat sheet in the menu shows the controls of each player's preset.
+- Each player has their own controller layout. They pick one of three starter layouts: Default, Stick moves, and No bumpers. See [Controls](../controls.md "controls").
+- The game saves each player's layout for their kind of controller, in the player's own settings file. The next controller of that kind starts with it. Without a window, as in tests, nothing is saved or read.
+- Each player's menu can invert look up and down, and look left and right.
+- Start, Back, and the menu buttons (D-pad, A, B) are the same in every layout, so that no player can lose the menu.
+- Actions come in groups. A pair group takes two inputs that sit next to each other on the controller. Strafe left / right, look left / right, and roll need a pair across. Strafe up / down and look up / down need a pair up and down. Forward / back and colour take either. A diagonal pair fits any group.
+
+#### The diagram, next
+
+- A diagram of an idealised controller shows each group's name, with a line to its button or buttons.
+- Select goes through the groups, and lights the chosen group and its line. The bottom face button starts a change. The player presses the new button, or either button of a new pair. If that button could make more than one pair, the diagram lights the buttons that would finish it, and waits for one. Select again cancels and goes on to the next group.
+- A button that another group uses goes to that group in a swap, so that no group is left without a button. The diagram flashes the group that changed.
+- Restore defaults goes back to the starter layout. Invert look up and down, and invert look left and right, are on the diagram too.
+- The diagram opens after a controller joins on the start screen, before the player is ready, and from the menu during a game.
+
+#### Keyboard, later
+
+- The Keyboard tab lists each action with its keys, mouse buttons, mouse movement, or mouse wheel. The player can change each one.
+- Each player who plays on the keyboard has their own keys, saved by player number. Only one player can have the mouse.
 
 ### Start screen
 
