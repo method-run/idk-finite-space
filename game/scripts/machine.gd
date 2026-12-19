@@ -31,6 +31,10 @@ extends RefCounted
 ##
 ## Every machine draws every ship at now. It steps each ship forward from the newest picture, with the commands that it
 ## knows, and blends the corrections. The host's machine takes its picture from its own game. See NowShips.
+##
+## Every machine also flies every bolt at now. A bolt starts when the machine knows that its ship fired: at once for
+## its own player, and when the fire command arrives for the others. It starts where the ship was at that step, and
+## moves forward to now.
 
 ## The time of one step of the game, in milliseconds.
 const STEP_MSEC := 1000.0 / 60.0
@@ -118,6 +122,11 @@ var picture_health := PackedFloat32Array()
 var picture_respawn_in := PackedFloat32Array()
 ## Every player's ship at now, as this machine draws it.
 var now := NowShips.new()
+## Every bolt at now, as this machine draws it. Each bolt knows the step at which its ship fired it.
+var now_bolts := Bolts.new()
+## How many steps each new bolt at now was behind now when it started, in all, and how many bolts.
+var bolt_lateness := 0
+var bolt_count := 0
 
 var _parent: Node
 var _pilot: Pilot
@@ -142,6 +151,10 @@ var _now_from := -1
 var _now_dirty := false
 ## This machine's time at its last tick, in milliseconds.
 var _ticked_msec := -INF
+## The step that the bolts at now are at.
+var _bolts_step := -1
+## The bolts at now that this machine has started, by player and step: the step, by a key from both.
+var _started_bolts := {}
 
 
 ## Flies a ship in a machine's game with the commands that the machine knows of its player, step by step, and the
@@ -233,6 +246,9 @@ func leave() -> void:
 		game.free()
 		game = null
 		ship = null
+	if now_bolts != null:
+		now_bolts.free()
+		now_bolts = null
 
 
 func _ask_to_join(now_msec: float) -> void:
@@ -367,6 +383,44 @@ func _send_picture() -> void:
 ## the newest picture: from the host's own game, or from the host's picture on a joiner. A joiner that has no picture
 ## yet steps from its own game. Then it blends the corrections for the time since the last tick.
 func _update_now(now_msec: float) -> void:
+	_move_bolts()
+	_update_ships(now_msec)
+	_start_bolts()
+
+
+## Moves the bolts at now on to the step now.
+func _move_bolts() -> void:
+	var delta := STEP_MSEC / 1000.0
+	if _bolts_step < 0:
+		_bolts_step = step_now
+	while _bolts_step < step_now:
+		_bolts_step += 1
+		now_bolts.step(delta, [] as Array[Body], [], game.structures)
+
+
+## Starts a bolt at now for each shot that a ship fired, once for each player and step. A ship fires at the end of a
+## step, and the bolt moves in that step too. So a bolt of step number moves step_now - number + 1 steps.
+func _start_bolts() -> void:
+	for i in now.shot_steps.size():
+		var player := now.shot_players[i]
+		var number := now.shot_steps[i]
+		var key := number * Screens.MOST_PLAYERS + player
+		if _started_bolts.has(key):
+			continue
+		_started_bolts[key] = number
+		var bolt := now_bolts.fire_from_state(game.players[player], now.shot_states[i], number)
+		if bolt != null:
+			now_bolts.catch_up(bolt, step_now - number + 1, STEP_MSEC / 1000.0, game.structures)
+			bolt_lateness += step_now - number
+			bolt_count += 1
+	now.clear_shots()
+	if step_now % KnownCommands.ROOM == 0:
+		for key: int in _started_bolts.keys():
+			if _started_bolts[key] < step_now - 2 * KnownCommands.ROOM:
+				_started_bolts.erase(key)
+
+
+func _update_ships(now_msec: float) -> void:
 	if _ticked_msec > -INF:
 		now.fade((now_msec - _ticked_msec) / 1000.0)
 	_ticked_msec = now_msec

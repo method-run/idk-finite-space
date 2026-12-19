@@ -41,6 +41,8 @@ const RING_BEND := 0.06
 
 class Bolt:
 	var shooter: Ship
+	## The number of the game's step at which the ship fired it, or -1.
+	var fired_at := -1
 	var position := Vector3.ZERO
 	var direction := Vector3.FORWARD
 	var travelled := 0.0
@@ -116,20 +118,32 @@ func _init() -> void:
 	add_child(shard_drawing)
 
 
-## Fires one bolt from a point, in the direction that the ship points.
-func fire(ship: Ship, from: Vector3) -> void:
+## Fires one bolt from a point, in the direction that the ship points, at the step number step.
+func fire(ship: Ship, from: Vector3, step := -1) -> void:
+	_fire(ship, from, ship.forward(), ship.laser_range(), ship.hue, step)
+
+
+## Fires one bolt from a saved state of a ship, at the step number step. Returns the bolt, or null when there are too
+## many bolts.
+func fire_from_state(ship: Ship, state: ShipState, step: int) -> Bolt:
+	return _fire(ship, state.muzzle(ship), state.forward(), ship.shot_range * state.power, state.hue, step)
+
+
+func _fire(ship: Ship, from: Vector3, direction: Vector3, reach: float, hue: float, step: int) -> Bolt:
 	if bolts.size() >= MOST_BOLTS:
-		return
+		return null
 	var bolt := Bolt.new()
 	bolt.shooter = ship
+	bolt.fired_at = step
 	bolt.position = Space.wrap(from)
-	bolt.direction = ship.forward()
+	bolt.direction = direction
 	bolt.speed = ship.shot_speed
-	bolt.range = ship.laser_range()
+	bolt.range = reach
 	bolt.damage = ship.damage_per_second / ship.fire_rate
-	bolt.colour = ship.shot_colour
-	bolt.hue = ship.hue
+	bolt.colour = Energy.colour(hue)
+	bolt.hue = hue
 	bolts.append(bolt)
+	return bolt
 
 
 ## Throws a few sparks from a laser that sputters: tiny triangles of its colour that fly a little way ahead, spread
@@ -198,52 +212,65 @@ func forget(ship: Ship) -> void:
 func step(delta: float, bodies: Array[Body], barriers: Array = [], structures: Structures = null) -> void:
 	var flying: Array[Bolt] = []
 	for bolt in bolts:
-		_fall(bolt, delta)
-		var move := minf(bolt.speed * delta, bolt.range - bolt.travelled)
-		var ignore: Body = bolt.shooter if bolt.travelled < SAFE_DISTANCE else null
-		if bolt.sparks:
-			bolt.position = Space.wrap(bolt.position + bolt.direction * move)
-			bolt.travelled += move
-			if bolt.travelled < bolt.range and _stays(bolt):
-				flying.append(bolt)
-			continue
-		var wall := structures.first_hit(bolt.position, bolt.direction, move) if structures != null else INF
-		var hit := Space.first_hit(bolt.position, bolt.direction, minf(move, wall), bodies, ignore)
-		if wall < move and hit.body == null:
-			# The bolt stops on a structure.
-			sparks(Space.wrap(bolt.position + bolt.direction * wall), -bolt.direction, Vector3.ZERO, bolt.hue)
-			continue
-		for barrier: Object in barriers:
-			var ribbon: Dictionary = barrier.first_hit(bolt.position, bolt.direction, hit.distance, bolt.passed)
-			while not ribbon.is_empty():
-				# A ribbon or wall takes its share of the bolt. The rest goes on.
-				bolt.power *= 1.0 - Energy.block(ribbon["hue"], bolt.hue) * ribbon["brightness"]
-				bolt.passed.append(ribbon["strand"])
-				if bolt.power < SPENT:
-					break
-				ribbon = barrier.first_hit(bolt.position, bolt.direction, hit.distance, bolt.passed)
-		if bolt.power < SPENT:
-			continue
-		if hit.body != null:
-			var strength := bolt.strength(bolt.travelled + hit.distance)
-			if hit.body is Ship:
-				hit.body.note_threat(bolt.hue)
-			if hit.body is Ship and hit.body.shield_blocks(-bolt.direction):
-				var blocked := Energy.block(hit.body.hue, bolt.hue)
-				strength *= 1.0 - blocked
-				if blocked > 0.0:
-					shield_blocked.emit(bolt.shooter, hit.body)
-			if strength > 0.001:
-				body_hit.emit(bolt.shooter, hit.body)
-				if hit.body.take_damage(bolt.damage * strength):
-					body_destroyed.emit(bolt.shooter, hit.body)
-			continue
-		bolt.position = Space.wrap(bolt.position + bolt.direction * move)
-		bolt.travelled += move
-		if bolt.travelled < bolt.range and _stays(bolt):
+		if _step_bolt(bolt, delta, bodies, barriers, structures):
 			flying.append(bolt)
 	bolts = flying
 	_draw()
+
+
+## Moves one bolt on by steps steps, without the others, and without hits on bodies: as a bolt that started steps
+## steps ago. Takes the bolt away when it ends on a structure, or at its range.
+func catch_up(bolt: Bolt, steps: int, delta: float, structures: Structures = null) -> void:
+	var none: Array[Body] = []
+	for i in steps:
+		if not _step_bolt(bolt, delta, none, [], structures):
+			bolts.erase(bolt)
+			return
+
+
+## Moves one bolt one step. Returns true when it flies on.
+func _step_bolt(bolt: Bolt, delta: float, bodies: Array[Body], barriers: Array, structures: Structures) -> bool:
+	_fall(bolt, delta)
+	var move := minf(bolt.speed * delta, bolt.range - bolt.travelled)
+	var ignore: Body = bolt.shooter if bolt.travelled < SAFE_DISTANCE else null
+	if bolt.sparks:
+		bolt.position = Space.wrap(bolt.position + bolt.direction * move)
+		bolt.travelled += move
+		return bolt.travelled < bolt.range and _stays(bolt)
+	var wall := structures.first_hit(bolt.position, bolt.direction, move) if structures != null else INF
+	var hit := Space.first_hit(bolt.position, bolt.direction, minf(move, wall), bodies, ignore)
+	if wall < move and hit.body == null:
+		# The bolt stops on a structure.
+		sparks(Space.wrap(bolt.position + bolt.direction * wall), -bolt.direction, Vector3.ZERO, bolt.hue)
+		return false
+	for barrier: Object in barriers:
+		var ribbon: Dictionary = barrier.first_hit(bolt.position, bolt.direction, hit.distance, bolt.passed)
+		while not ribbon.is_empty():
+			# A ribbon or wall takes its share of the bolt. The rest goes on.
+			bolt.power *= 1.0 - Energy.block(ribbon["hue"], bolt.hue) * ribbon["brightness"]
+			bolt.passed.append(ribbon["strand"])
+			if bolt.power < SPENT:
+				break
+			ribbon = barrier.first_hit(bolt.position, bolt.direction, hit.distance, bolt.passed)
+	if bolt.power < SPENT:
+		return false
+	if hit.body != null:
+		var strength := bolt.strength(bolt.travelled + hit.distance)
+		if hit.body is Ship:
+			hit.body.note_threat(bolt.hue)
+		if hit.body is Ship and hit.body.shield_blocks(-bolt.direction):
+			var blocked := Energy.block(hit.body.hue, bolt.hue)
+			strength *= 1.0 - blocked
+			if blocked > 0.0:
+				shield_blocked.emit(bolt.shooter, hit.body)
+		if strength > 0.001:
+			body_hit.emit(bolt.shooter, hit.body)
+			if hit.body.take_damage(bolt.damage * strength):
+				body_destroyed.emit(bolt.shooter, hit.body)
+		return false
+	bolt.position = Space.wrap(bolt.position + bolt.direction * move)
+	bolt.travelled += move
+	return bolt.travelled < bolt.range and _stays(bolt)
 
 
 ## The black hole bends a bolt's path toward it, by the bend in PULL and the ring. The bolt keeps its speed.

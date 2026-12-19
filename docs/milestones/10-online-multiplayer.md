@@ -29,7 +29,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Run the host's game a few steps behind now, and send a picture of each step
 - [x] Draw every ship at now on every machine, from the newest picture and the commands, and blend the corrections
 - [x] Add the thrust delay
-- [ ] Fly bolts on every machine, and move each new bolt forward to now
+- [x] Fly bolts on every machine, and move each new bolt forward to now
 - [ ] Decide hits on the shooter's machine, and check each hit in the host's game
 - [ ] Build the shooting test: one bot leads its shots, one bot dodges, with and without lag
 - [ ] Pass the shooting test at 100 ms and at 150 ms of lag
@@ -377,6 +377,29 @@ The game warns every player about a slow connection, and keeps out a connection 
 
 - So the delay takes 60 to 95 % of the error away, in a test whose pilots change their turn each step as much as their thrust. The rest comes from turns, which do not wait.
 
+### Bolts at now, as built
+
+- Every machine keeps its own bolts at now, apart from its game's bolts. Each bolt knows its player and the step at which its ship fired it.
+- A ship's saved state now has its reload: the time until its laser can fire again. As the machine steps each ship at now, it fires as the game does: when the pilot asks, the reload has run out, and the ship has the power.
+- A ship fires a bolt at now only when the machine knows the fire command of that step, not on a guess. Stepping again from a picture fires the same shots again, so the machine starts one bolt for each player and step.
+- The bolt starts where the ship was at the end of that step, and moves forward to now. The game moves a new bolt in the step that fires it, so a bolt of step 10 at step 14 has moved 5 steps.
+- The picture carries the reload as a 64-bit float. As a 32-bit float, a little less reload can make the ship fire a step early.
+- These bolts stop on structures, but they do not hit ships yet. The next task decides hits.
+- A test flies a host and two joiners for 4 s, and each pilot fires 3 steps in 7. It compares each bolt on each machine with the same bolt in the host's game, at each step:
+
+| Lag | Lost messages | Bolts | Missing | Off from the host's game | Another ship's bolt starts, on average |
+|---|---|---|---|---|---|
+| 0 ms | 0 | 104 | 0 | 0 | 0 steps behind now |
+| 50 ms | 0 | 101 | 0 | 0 | 1.2 steps behind |
+| 100 ms | 0 | 104 | 0 | 0 | 2.5 steps behind |
+| 150 ms | 0 | 104 | 0 | 0 | 4.1 steps behind |
+| 150 ms | 10 in 100 | 104 | 0 | 0 | 4.1 steps behind |
+
+- Each bolt is exactly where the host's game has it. A machine knows every command up to the step of the fire command, so it knows exactly where the ship was.
+- At 50, 100, and 150 ms, another ship's bolt first shows about 3, 7, and 11 m from its muzzle, on average. The plan said 8, 11, and 16 m. The test's lag is half each way, and its clocks agree to a few milliseconds.
+- With one step too few to catch up, every bolt is 2.67 m off, and the test fails.
+- Nothing draws these bolts yet. The task that flies two machines on a LAN draws them.
+
 ### The prototype
 
 The prototype is the first 16 tasks. It proves the first rule before the rest is built.
@@ -414,7 +437,7 @@ The circling test also saves a picture of each machine's view, with Godot's own 
 
 ### Cost
 
-- **Traffic:** the host sends 60 pictures a second. A picture of 4 ships is about 300 bytes. The prototype's picture is 618 bytes, because it sends each ship's whole state as 32-bit floats. The task that measures the traffic packs it smaller. With the other players' commands, each joiner gets about 31 KB a second.
+- **Traffic:** the host sends 60 pictures a second. A picture of 4 ships is about 300 bytes. The prototype's picture is 650 bytes, because it sends each ship's whole state as 32-bit floats, and its reload as a 64-bit float. The task that measures the traffic packs it smaller. With the other players' commands, each joiner gets about 31 KB a second.
 - A host with 3 joiners sends about 0.6 Mbit a second, and a joiner sends about 4 KB a second. A home connection can do this.
 - **Work for ships:** one step of one ship takes 13.5 µs on an Apple M1. To draw 4 ships at now, over 12 steps, takes about 0.6 ms a frame.
 - No machine steps bolts, ribbons, or drones again. So the work stays small in GDScript.
