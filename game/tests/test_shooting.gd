@@ -1,31 +1,26 @@
 extends SceneTree
 ## The shooting test: a host and a joiner in one Godot, without a window, with the lag tool between them. The joiner's
 ## bot leads its shots at the host's ship, as the joiner draws it. The host's bot dodges. The test measures how many
-## hits count with lag, as a share of the hits with no lag. See the plan, "The shooting test".
+## hits count with lag, as a share of the hits with no lag. See the plan, "The shooting test, as built".
 ##
-## npm test runs a short test: SHORT_BOLTS bolts for each case. It checks that the parts work, but it fires too few
-## bolts to measure the shares. npm run test:shooting runs the whole test: BOLTS bolts for each case, in about 3
-## minutes. It also checks the shares in the plan's table.
+## The test compares each bolt with a ghost bolt from the same place at the same step. The shooter aims at the target
+## that its machine draws. The ghost aims at the true target, in the host's game, with the same error of aim. The test
+## flies both against the true target. So the share compares the same shots, and needs few of them.
+##
+## Run from the repository root: npm test. npm run test:shooting fires more bolts, for a closer measure.
 
 var _failures := 0
 ## The true time now, in milliseconds. Every lag tool in a test reads it.
 var _now := 0.0
-## The fewest bolts that each case fires, in the whole test and in the short test.
-const BOLTS := 2000
-const SHORT_BOLTS := 300
-## The short test fires too few bolts to measure the plan's shares. But each run gives the same result, so it checks
-## looser shares, to find a large fault: at least 75 % of the hits with no lag count, and the host refuses at most 5 %
-## of the hits. A shooter that aims at the target's place in its own game, behind now, makes 17 to 42 %.
-const SHORT_LEAST := 0.75
-const SHORT_MOST := 0.05
-## The shooter fires from 20 to 120 m away. The test compares the hit rates in each band of distance, because the
-## shooter flies a different path in each case. Close shots hit more often, so a case with more close shots would
-## seem to hit better.
-const BANDS: Array[float] = [20.0, 45.0, 70.0, 95.0, 120.0]
+## The fewest bolts that each case fires, in npm test and in npm run test:shooting.
+const BOLTS := 500
+const MORE_BOLTS := 3000
 ## The longest that one case runs, in milliseconds of game time.
-const LONGEST_MSEC := 600000.0
+const LONGEST_MSEC := 1200000.0
 ## The shooter's bot fires when its aim passes this close to the lead point, as a share of the target's radius.
 const AIM := 0.5
+## The most steps that the test follows a bolt: farther than 120 m, at the bolt's speed.
+const BOLT_STEPS := 60
 
 
 ## A pilot that picks a new thrust in a random direction every 0.2 to 0.6 s. It does not turn, boost, or fire.
@@ -44,6 +39,15 @@ class DodgePilot extends Pilot:
 		return command
 
 
+## Where a shooter aimed for the shot of one step: the target's place and speed that it saw, the step that it saw
+## them at, and the muzzle.
+class Aim:
+	var place := Vector3.ZERO
+	var velocity := Vector3.ZERO
+	var seen := 0
+	var from := Vector3.ZERO
+
+
 ## A pilot that leads its shots at another player's ship, as its machine draws them at now. It aims where a bolt meets
 ## that ship, if that ship keeps its speed. It turns as fast as that point moves, and closes the rest of the angle.
 ## It keeps a distance that changes every 2 s, and it fires only from 20 to 120 m away.
@@ -51,9 +55,9 @@ class LeadPilot extends Pilot:
 	var machine: Machine
 	var target := 0
 	var random := RandomNumberGenerator.new()
-	## The distance from the target, in metres, at each step that the pilot fires, by step number. A bolt that
-	## the ship fires at a step has that step's number.
-	var fire_distances := {}
+	## Where the pilot aimed, at each step that it fires, by step number. A bolt that the ship fires at a step has
+	## that step's number.
+	var aims := {}
 	var _distance := 40.0
 	var _steps_left := 0
 	## The direction to the lead point at the last step, in space, and its step.
@@ -72,9 +76,10 @@ class LeadPilot extends Pilot:
 		var own := states[machine.player_number]
 		var other := states[target]
 		var from := own.muzzle(ship)
-		var to_target := Space.offset(from, machine.now.drawn(target).origin)
-		var aim := to_target + (other.velocity + other.fall) * _meet_time(to_target, other.velocity + other.fall,
-				ship.shot_speed)
+		var place := machine.now.drawn(target).origin
+		var velocity := other.velocity + other.fall
+		var to_target := Space.offset(from, place)
+		var aim := lead(to_target, velocity, ship.shot_speed)
 		# How fast the lead point turns around the shooter, in the shooter's own frame.
 		var aim_turn := Vector3.ZERO
 		var direction := aim.normalized()
@@ -93,19 +98,33 @@ class LeadPilot extends Pilot:
 		command.fire = ahead > 0.0 and Vector2(to_aim.x, to_aim.y).length() < other.radius * AIM \
 				and distance >= 20.0 and distance <= 120.0
 		if command.fire:
-			fire_distances[machine.step_now] = distance
+			var seen := Aim.new()
+			seen.place = place
+			seen.velocity = velocity
+			seen.seen = machine.now.step
+			seen.from = from
+			aims[machine.step_now] = seen
 		return command
 
-	## The time for a bolt at speed to meet a ship at offset that moves at velocity. The bolt does not take the
-	## shooter's speed.
-	static func _meet_time(offset: Vector3, velocity: Vector3, speed: float) -> float:
+	## The offset from the muzzle to where a bolt at speed meets a ship at offset that moves at velocity. The bolt does
+	## not take the shooter's speed.
+	static func lead(offset: Vector3, velocity: Vector3, speed: float) -> Vector3:
 		var a := velocity.length_squared() - speed * speed
 		var b := 2.0 * offset.dot(velocity)
 		var c := offset.length_squared()
 		var room := b * b - 4.0 * a * c
 		if a >= 0.0 or room < 0.0:
-			return 0.0
-		return (-b - sqrt(room)) / (2.0 * a)
+			return offset
+		return offset + velocity * (-b - sqrt(room)) / (2.0 * a)
+
+
+## A bolt that the shooter fired, as the host's game has it: its place at the end of the step fired, its direction, and
+## its speed.
+class Shot:
+	var fired := 0
+	var start := Vector3.ZERO
+	var direction := Vector3.ZERO
+	var speed := 0.0
 
 
 var _started := false
@@ -137,71 +156,43 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _run_all() -> void:
-	var full := OS.get_cmdline_user_args().has("full")
-	var bolts := BOLTS if full else SHORT_BOLTS
-	var cases := [[0.0, 0.0, 0.0], [50.0, 10.0, 1.0], [100.0, 10.0, 1.0], [150.0, 10.0, 1.0]]
-	var no_lag: Dictionary = {}
-	print("  %d bolts for each case. Hit rate by distance: %s m" % [bolts, " | ".join(_band_names())])
-	for case in cases:
+	var bolts := MORE_BOLTS if OS.get_cmdline_user_args().has("more") else BOLTS
+	print("  %d bolts for each case" % bolts)
+	for case in [[0.0, 0.0, 0.0], [50.0, 10.0, 1.0], [100.0, 10.0, 1.0], [150.0, 10.0, 1.0]]:
 		var lag: float = case[0]
 		var result := _shoot(lag, case[1], case[2], bolts)
-		if lag == 0.0:
-			no_lag = result
-		var share := _share(result, no_lag)
-		var refused_share: float = result["refused"] / float(maxi(result["claimed"], 1))
-		var rates: Array[String] = []
-		for band in BANDS.size() - 1:
-			rates.append("%4.1f %%" % (100.0 * result["hits"][band] / maxf(result["fired"][band], 1.0)))
-		print("  %3d ms: %d bolts, %d hits claimed, %d counted, %d refused. Hit rate %s. Share of no lag %.1f %%. Widest hit %.2f m. %.0f s of game in %.0f s."
-				% [lag, result["bolts"], result["claimed"], result["counted"], result["refused"], " | ".join(rates),
-				share * 100.0, result["widest"], result["game_seconds"], result["wall_seconds"]])
+		var share: float = result["counted"] / maxf(result["ghost_hits"], 1.0)
+		var lost: int = result["claimed"] - result["counted"]
+		print("  %3d ms: %d bolts. The ghosts hit %d times, and %d hits count: %.1f %%. %d hits claimed, %d refused, %d never checked. %d true hits miss on the shooter's screen. Widest hit %.2f m. %.0f s of game in %.0f s."
+				% [lag, result["bolts"], result["ghost_hits"], result["counted"], share * 100.0, result["claimed"],
+				result["refused"], lost - result["refused"], result["screen_misses"], result["widest"],
+				result["game_seconds"], result["wall_seconds"]])
 		_check(result["bolts"] >= bolts, "at %d ms of lag, the shooter fires at least %d bolts (%d)"
 				% [lag, bolts, result["bolts"]])
-		for band in BANDS.size() - 1:
-			_check(result["fired"][band] >= bolts / 10, "at %d ms of lag, the shooter fires many bolts from %s m (%d)"
-					% [lag, _band_names()[band], result["fired"][band]])
+		_check(result["ghost_hits"] >= bolts / 5, "at %d ms of lag, the ghosts hit often (%d)" % [lag, result["ghost_hits"]])
+		# The test flies each bolt again against the target's true path. With no lag, the shooter's screen shows the
+		# target within a few centimetres, so the test must find nearly the same hits as the host's game. With 3000
+		# bolts, 3 of 943 true hits miss on the screen: each passes 4 to 22 cm inside the edge of the ship.
+		if lag == 0.0:
+			var most_misses := maxi(2, result["true_hits"] / 100)
+			_check(result["screen_misses"] <= most_misses and result["counted"] <= result["true_hits"],
+					"with no lag, the test finds the same hits as the host's game (%d true hits, %d count)"
+					% [result["true_hits"], result["counted"]])
 		# Only the shooter's machine claims hits, so every hit that counts hits on the shooter's screen.
 		_check(result["counted"] + result["refused"] <= result["claimed"],
 				"at %d ms of lag, the host counts only hits that the shooter claims" % lag)
 		_check(result["widest"] <= Machine.HIT_MARGIN,
 				"at %d ms of lag, no hit that counts passes more than %.1f m outside the ship (%.2f m)"
 				% [lag, Machine.HIT_MARGIN, result["widest"]])
-		if lag > 0.0 and (lag >= 100.0 or not full):
-			var least := (0.95 if lag <= 100.0 else 0.9) if full else SHORT_LEAST
-			var most := (0.01 if lag <= 100.0 else 0.02) if full else SHORT_MOST
-			_check(share >= least, "at %d ms of lag, at least %d %% of the hits with no lag count (%.1f %%)"
-					% [lag, roundi(least * 100.0), share * 100.0])
-			_check(refused_share <= most, "at %d ms of lag, the host refuses at most %d %% of the hits (%.1f %%)"
-					% [lag, roundi(most * 100.0), refused_share * 100.0])
+		var least := 0.99 if lag == 0.0 else (0.95 if lag <= 100.0 else 0.9)
+		_check(share >= least, "at %d ms of lag, at least %d %% of the ghosts' hits hit (%.1f %%)"
+				% [lag, roundi(least * 100.0), share * 100.0])
+		var most := 0.01 if lag <= 100.0 else 0.02
+		_check(lost <= most * result["claimed"], "at %d ms of lag, at most %d %% of the claimed hits do not count (%d of %d)"
+				% [lag, roundi(most * 100.0), lost, result["claimed"]])
 	Levels.current = 0
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
-
-
-## The hits that count in a case, as a share of the hits that the same bolts would make at the hit rate with no lag,
-## band by band.
-func _share(result: Dictionary, no_lag: Dictionary) -> float:
-	var hits := 0.0
-	var expected := 0.0
-	for band in BANDS.size() - 1:
-		hits += result["hits"][band]
-		expected += result["fired"][band] * no_lag["hits"][band] / maxf(no_lag["fired"][band], 1.0)
-	return hits / expected if expected > 0.0 else 0.0
-
-
-func _band_names() -> Array[String]:
-	var names: Array[String] = []
-	for band in BANDS.size() - 1:
-		names.append("%d to %d" % [BANDS[band], BANDS[band + 1]])
-	return names
-
-
-## The band of a distance, or -1 outside the bands.
-func _band(distance: float) -> int:
-	for band in BANDS.size() - 1:
-		if distance >= BANDS[band] and distance <= BANDS[band + 1]:
-			return band
-	return -1
 
 
 ## Plays one case: the joiner shoots at the host's ship, which dodges, until the joiner fires bolts bolts. Returns
@@ -234,39 +225,67 @@ func _shoot(lag: float, shake: float, lost: float, bolts: int) -> Dictionary:
 	shooter.hue = 0.0
 	_run(machines, 1200.0)
 	var claimed := joiner.hits_claimed
-	var counted := host.hits_counted
 	var refused := host.hits_refused
-	# The step of each bolt that the shooter fires from now on, and of each of those bolts that hits and counts.
+	# The target's true state at each step, and each bolt that the shooter fires from now on, by step.
+	var truth := {}
 	var shots := {}
-	var hits := {}
-	host.hit_counted.connect(func(_by: int, fired: int, _target: int) -> void: hits[fired] = true)
-	var first := joiner.step_now
-	while shots.size() < bolts and _now < LONGEST_MSEC:
+	var counted_hits := {}
+	host.hit_counted.connect(func(_by: int, fired: int, _target: int) -> void: counted_hits[fired] = true)
+	var first := host.game.step_number
+	var last_truth := first
+	var shooting := true
+	var stop_msec := LONGEST_MSEC
+	while _now < stop_msec:
 		_now += 1.0
 		for machine in machines:
 			machine.tick(_now)
-		for bolt in joiner.now_bolts.bolts:
-			if bolt.shooter == joiner.ship and bolt.fired_at > first:
-				shots[bolt.fired_at] = true
-	# Lets the last bolts land, and the host check their hits.
-	_run(machines, _now + 2000.0)
-	var fired: Array[int] = []
-	var hit: Array[int] = []
-	fired.resize(BANDS.size() - 1)
-	hit.resize(BANDS.size() - 1)
-	for step: int in shots:
-		var band := _band(aim.fire_distances.get(step, -1.0))
-		if band < 0:
+		while last_truth < host.game.step_number:
+			last_truth += 1
+			var state := target.history.state_at(last_truth)
+			if state != null:
+				truth[last_truth] = state.copy()
+		for bolt in host.game.bolts.bolts:
+			if bolt.shooter == shooter and bolt.fired_at > first and not shots.has(bolt.fired_at):
+				var shot := Shot.new()
+				shot.fired = bolt.fired_at
+				shot.direction = bolt.direction
+				shot.speed = bolt.speed
+				shot.start = bolt.position - bolt.direction * _step_length(bolt.speed) \
+						* (host.game.step_number - bolt.fired_at)
+				shots[bolt.fired_at] = shot
+		# Once the shooter fires enough bolts, the last bolts land, and the host checks their hits.
+		if shooting and shots.size() >= bolts:
+			shooting = false
+			stop_msec = _now + 2000.0
+	var true_hits := 0
+	var ghost_hits := 0
+	var screen_misses := 0
+	var counted_shots := 0
+	for fired: int in shots:
+		var shot: Shot = shots[fired]
+		var seen: Aim = aim.aims.get(fired)
+		var true_state: ShipState = truth.get(seen.seen) if seen != null else null
+		if true_state == null:
 			continue
-		fired[band] += 1
-		if hits.has(step):
-			hit[band] += 1
+		var hit := _hits(shot.start, shot.direction, shot.speed, fired, truth)
+		# The ghost turns the bolt by the angle between the lead point that the shooter saw and the true one.
+		var seen_lead := LeadPilot.lead(Space.offset(seen.from, seen.place), seen.velocity, shot.speed)
+		var true_lead := LeadPilot.lead(Space.offset(seen.from, true_state.position),
+				true_state.velocity + true_state.fall, shot.speed)
+		var turn := Quaternion(seen_lead.normalized(), true_lead.normalized())
+		var ghost_hit := _hits(shot.start, turn * shot.direction, shot.speed, fired, truth)
+		true_hits += int(hit)
+		ghost_hits += int(ghost_hit)
+		counted_shots += int(counted_hits.has(fired))
+		if hit and not counted_hits.has(fired):
+			screen_misses += 1
 	var result := {
 		"bolts": shots.size(),
-		"fired": fired,
-		"hits": hit,
+		"true_hits": true_hits,
+		"ghost_hits": ghost_hits,
+		"screen_misses": screen_misses,
 		"claimed": joiner.hits_claimed - claimed,
-		"counted": host.hits_counted - counted,
+		"counted": counted_shots,
 		"refused": host.hits_refused - refused,
 		"widest": host.widest_hit,
 		"game_seconds": _now / 1000.0,
@@ -275,6 +294,26 @@ func _shoot(lag: float, shake: float, lost: float, bolts: int) -> Dictionary:
 	for machine in machines:
 		machine.leave()
 	return result
+
+
+## True when a bolt that ends the step fired at start, and flies in direction at speed, passes through the target's
+## true hit ball, step by step.
+func _hits(start: Vector3, direction: Vector3, speed: float, fired: int, truth: Dictionary) -> bool:
+	var length := _step_length(speed)
+	for steps in BOLT_STEPS:
+		var state: ShipState = truth.get(fired + steps)
+		if state == null:
+			return false
+		var end := start + direction * length * steps
+		var to_ship := Space.offset(end - direction * length, state.position)
+		var along := clampf(to_ship.dot(direction), 0.0, length)
+		if (to_ship - direction * along).length() <= state.radius:
+			return true
+	return false
+
+
+func _step_length(speed: float) -> float:
+	return speed * Machine.STEP_MSEC / 1000.0
 
 
 ## Moves the true time on to until_msec, 1 ms at a time. Both machines' clocks are the true time.

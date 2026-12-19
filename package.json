@@ -10,7 +10,7 @@
     "plans:check": "idk-plans check --strict",
     "plans:site": "idk-plans site --out _site && mkdir -p _site/docs && cp -R docs/media _site/docs/media",
     "test": "sh scripts/test-game.sh",
-    "test:shooting": "sh scripts/godot.sh --headless --path game -s tests/test_shooting.gd -- full",
+    "test:shooting": "sh scripts/godot.sh --headless --path game -s tests/test_shooting.gd -- more",
     "game": "sh scripts/godot.sh --path game",
     "build": "sh scripts/export.sh",
     "ipad": "sh scripts/export-ipad.sh",
