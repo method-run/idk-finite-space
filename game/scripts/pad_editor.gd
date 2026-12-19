@@ -134,7 +134,8 @@ func _handle_picking(event: InputEvent) -> bool:
 	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		return event is InputEventKey
 	var input := PadLayout.input_of(event)
-	if input == "" or input == _first:
+	# The back paddles are not in the picture, so a player cannot choose them here.
+	if input == "" or input == _first or not PadDiagram.is_drawn(input):
 		return true
 	Sounds.play("click")
 	_take(input)
@@ -185,7 +186,7 @@ func _ringed() -> Array[String]:
 	var out: Array[String] = []
 	if _first != "":
 		var partners := PadLayout.partners_of(at, _first)
-		out.assign(partners[0] + partners[1])
+		out.assign((partners[0] + partners[1]).filter(PadDiagram.is_drawn))
 	return out
 
 
