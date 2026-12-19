@@ -38,6 +38,7 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle o
 | `ship.gd` | How a ship moves and turns. |
 | `pilot.gd`, `player_pilot.gd`, `bot_pilot.gd` | A pilot tells one ship what to do. A player is a pilot, and a bot is a pilot. |
 | `controls.gd` | The keyboard and mouse controls, the controller buttons that are the same for every player, and the button names of each kind of controller. |
+| `pad_diagram.gd` | The picture of a player's controller layout: an idealised controller, with a label and lines for each group of actions. |
 | `pad_layout.gd` | One player's controller layout: the starter layouts, the groups of actions and the pairs that fit them, and saving. |
 | `body.gd`, `drone.gd` | Anything that a beam can hit, and the target drone. |
 | `space.gd` | The shape of space: the edges of looping axes, distances, and beam hits. |

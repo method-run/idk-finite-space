@@ -7,6 +7,7 @@ kind: reference
 code:
   - game/scripts/controls.gd
   - game/scripts/pad_layout.gd
+  - game/scripts/pad_diagram.gd
 tags: [system/game/controls]
 ---
 # Controls
@@ -14,6 +15,14 @@ tags: [system/game/controls]
 Each player has their own controller layout. There are three starter layouts. Press View (Xbox), Create (PlayStation), or Minus (Nintendo) to go to the next one, or change it in your menu. On the keyboard, press F1. Your menu shows your layout, with the button names of your controller.
 
 The game saves each player's layout for their kind of controller. The next time a controller of that kind joins, it starts with that layout.
+
+## The picture of your layout
+
+A picture of a controller shows your layout. Each group of actions has a label, in its own colour, with a line to its buttons. Under the name, the label gives the buttons in the same order: "Forward / back" over "RT / LT" means RT is forward. The back paddles show under the controller.
+
+- When a controller joins on the start screen, its player sees the picture first. Left and right change the layout. A says they are ready, and B leaves.
+- Player 1 sees theirs from the "Your controller layout" row of the start screen.
+- In a game, A on "Controller layout" in your menu opens the picture. Left and right change the layout there too, and A or B goes back to the menu.
 
 ## The starter layouts
 
@@ -53,7 +62,7 @@ Actions come in groups. Some groups are pairs, such as forward and back, and tak
 - Forward / back and colour take a pair either way.
 - A diagonal pair, such as the bottom and right face buttons, fits any group.
 
-Changing single buttons on a diagram of the controller comes next. These rules decide which pairs it offers.
+Changing single buttons on the picture of the controller comes next. These rules decide which pairs it offers.
 
 ## Keyboard and mouse
 
