@@ -1173,6 +1173,10 @@ func _test_the_host_refuses_bad_hits() -> void:
 	first.connection.send(Connection.HOST, _hit(1, number - 3, 0, number))
 	host._read_messages(_now)
 	_check(host._claims.size() == 2, "the host keeps two claims to check (%d)" % host._claims.size())
+	# The shooter's machine sends each hit twice. The host keeps one claim for each bolt.
+	first.connection.send(Connection.HOST, _hit(1, number - 3, 0, number))
+	host._read_messages(_now)
+	_check(host._claims.size() == 2, "the host ignores a second message about the same hit (%d)" % host._claims.size())
 	var refused := host.hits_refused
 	_run(machines, 1200.0)
 	_check(host.hits_refused - refused == 2 and host.hits_counted == 0,
