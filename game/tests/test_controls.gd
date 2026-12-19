@@ -21,6 +21,8 @@ func _init() -> void:
 	_test_a_pilot_without_a_controller_does_nothing()
 	_test_controller_kinds()
 	_test_help_uses_the_names_of_the_controller()
+	_test_the_diagram_labels_fit()
+	_test_the_diagram_names_buttons_in_short()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -189,3 +191,33 @@ func _test_every_bound_action_is_registered() -> void:
 		bound.append_array(PadLayout.GROUPS[group]["actions"])
 	for action: String in bound:
 		_check(action in Controls.ACTIONS, "the action %s is registered" % action)
+
+
+## In the picture of a layout, every group has a label, the labels stay inside the picture and do not overlap,
+## and every button is inside the picture: at full screen, and in a quarter or a half of it.
+func _test_the_diagram_labels_fit() -> void:
+	for name: String in PadLayout.PRESET_ORDER:
+		for size: Vector2 in [Vector2(1252, 600), Vector2(612, 260), Vector2(612, 620), Vector2(1252, 260)]:
+			var diagram := PadDiagram.new()
+			diagram.size = size
+			diagram.pad = PadLayout.new(name)
+			var labels := diagram.labels()
+			var where := "%s at %s" % [name, size]
+			_check(labels.size() == PadLayout.GROUPS.size(), "%s: every group has a label" % where)
+			var whole := Rect2(Vector2.ZERO, size)
+			for label: Dictionary in labels:
+				_check(whole.encloses(label["rect"]), "%s: the %s label is inside the picture" % [where, label["group"]])
+				for other: Dictionary in labels:
+					if other != label:
+						_check(not label["rect"].intersects(other["rect"]), "%s: the %s and %s labels do not overlap" % [where, label["group"], other["group"]])
+			for input: String in PadLayout.INPUTS:
+				_check(whole.has_point(diagram.point_of(input)), "%s: %s is inside the picture" % [where, input])
+			diagram.free()
+
+
+func _test_the_diagram_names_buttons_in_short() -> void:
+	_check(PadDiagram.short_name("rt", "xbox") == "RT", "the picture names the right trigger RT on Xbox")
+	_check(PadDiagram.short_name("rt", "playstation") == "R2", "and R2 on PlayStation")
+	_check(PadDiagram.short_name("ls_up", "xbox") == "LS up", "the picture names left stick up LS up")
+	_check(PadDiagram.short_name("r3", "xbox") == "RS click", "the picture names a right stick click RS click")
+	_check(PadDiagram.short_name("paddle2", "xbox") == "P2", "the picture names back paddle 2 P2")

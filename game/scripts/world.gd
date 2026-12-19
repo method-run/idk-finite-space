@@ -458,7 +458,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"resume": "Resume for everyone" if view.viewer == 0 and views.size() > 1 else "Resume",
 		"split": "Two players: %s" % ("side by side" if side_by_side else "stacked"),
 		"colour": "Colour: %s" % Palette.NAMES[seat.colour],
-		"layout": "Controller layout: %s" % seat.pad.preset,
+		"layout": "Controller layout: %s   (A to see it)" % seat.pad.preset,
 		"invert_y": "Invert look up / down: %s" % ("on" if seat.pad.invert_y else "off"),
 		"invert_x": "Invert look left / right: %s" % ("on" if seat.pad.invert_x else "off"),
 		"handicap": _handicap_text(seat.handicap),
@@ -470,6 +470,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"quit": "End the match (back to the start screen)" if view.viewer == 0 else "Drop out",
 	}
 	view.menu.show_items("Player %d" % (view.viewer + 1), texts, _help_text(seat))
+	view.menu.show_pad(seat.pad, seat.controller_kind())
 
 
 ## The controls of one player: their own controller's buttons, and the keyboard for player 1.
@@ -499,8 +500,11 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 				pilot.seat.colour = Seat.next_free_colour(pilot.seat.colour, direction if direction != 0 else 1)
 				_paint(view.ship, pilot.seat.colour_value())
 		"layout":
-			if pilot != null:
-				pilot.next_layout(direction if direction != 0 else 1)
+			# A opens the picture of the layout. Left and right change it.
+			if direction == 0:
+				view.menu.show_layout()
+			elif pilot != null:
+				pilot.next_layout(direction)
 				_show_menu_items(view)
 		"invert_y", "invert_x":
 			if pilot != null:

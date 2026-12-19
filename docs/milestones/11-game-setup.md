@@ -21,7 +21,7 @@ Players can set up a game before it starts, and change it while they play. This 
 - [x] Give each ship a set of stats, and let each player take a handicap
 - [>] Add more stats: momentum, shield strength, tail length, fire rate, and fire range
 - [x] Give each player their own controller layout: three starter layouts, inverted look, saved for each kind of controller
-- [ ] Show a diagram of the controller with the player's layout, in the menu and after a controller joins
+- [x] Show a diagram of the controller with the player's layout, in the menu and after a controller joins
 - [ ] Change single buttons and pairs on the diagram, with Restore defaults
 - [ ] Add a Keyboard tab: change keys, mouse movement, and the mouse wheel for each action
 - [ ] Let two players share one keyboard, or one keyboard and one mouse
@@ -74,13 +74,17 @@ Players can set up a game before it starts, and change it while they play. This 
 - Start, Back, and the menu buttons (D-pad, A, B) are the same in every layout, so that no player can lose the menu.
 - Actions come in groups. A pair group takes two inputs that sit next to each other on the controller. Strafe left / right, look left / right, and roll need a pair across. Strafe up / down and look up / down need a pair up and down. Forward / back and colour take either. A diagonal pair fits any group.
 
-#### The diagram, next
+#### The diagram
 
-- A diagram of an idealised controller shows each group's name, with a line to its button or buttons.
+- A diagram of an idealised controller shows each group's name, with a line to its button or buttons. Under the name, the label gives the buttons in the same order, by the names of the player's kind of controller.
+- The diagram opens after a controller joins on the start screen, before the player is ready. Player 1 opens theirs from a row of the start screen, and any player from the controller layout item of their menu during a game. Left and right change the starter layout on the diagram.
+- With more than one player on the start screen's diagrams, each has their own quarter of the screen.
+
+#### Changing buttons on the diagram, next
+
 - Select goes through the groups, and lights the chosen group and its line. The bottom face button starts a change. The player presses the new button, or either button of a new pair. If that button could make more than one pair, the diagram lights the buttons that would finish it, and waits for one. Select again cancels and goes on to the next group.
 - A button that another group uses goes to that group in a swap, so that no group is left without a button. The diagram flashes the group that changed.
 - Restore defaults goes back to the starter layout. Invert look up and down, and invert look left and right, are on the diagram too.
-- The diagram opens after a controller joins on the start screen, before the player is ready, and from the menu during a game.
 
 #### Keyboard, later
 

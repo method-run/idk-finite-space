@@ -31,6 +31,10 @@ extends SceneTree
 ## "divers", so that the bot dives into the hole again and again. With --write-movie, it makes a video.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
 ## to the left, louder for each next player.
+## 31 opens every player's menu at the page with the picture of their controller layout. The seventh argument, when
+## given, is the starter layout's place in PadLayout.PRESET_ORDER.
+## 32, on the start screen, has players join and look at their controller layouts. The seventh argument is how many
+## players there are, from 1 to 4. Player 1 looks only when they are alone.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
@@ -97,6 +101,13 @@ func _process(_delta: float) -> bool:
 	if _intro != null:
 		if _view_option == 3:
 			_intro._credits.visible = true
+		if _view_option == 32 and _intro._reviewing.is_empty():
+			# Players join, and look at their controller layouts: the seventh argument is how many, 1 to 4.
+			var count := _burst_frame if OS.get_cmdline_user_args().size() > 6 else 2
+			while Seat.all.size() < count:
+				Seat.join(-1)
+			_intro._reviewing.assign(Seat.all.slice(1 if count > 1 else 0))
+			_intro._show()
 	else:
 		# The world is ready only once the tree runs, so the players join on the first frame.
 		while _world.game.players.size() < _players:
@@ -111,6 +122,13 @@ func _process(_delta: float) -> bool:
 			if OS.get_cmdline_user_args().size() > 6:
 				_world.views[0].menu.selected = _burst_frame
 				_world.views[0].menu._show_selection()
+		if _view_option == 31 and not _world.views[0].menu.is_open:
+			for view: PlayerView in _world.views:
+				var seat: Seat = _world.game.seat_of(view.ship)
+				if OS.get_cmdline_user_args().size() > 6:
+					seat.pad.use_preset(PadLayout.PRESET_ORDER[_burst_frame])
+				_world._open_menu(view)
+				view.menu.show_layout()
 		if _view_option == 10:
 			# The bot sits close beside the first player, to the right, and the aura's blobs are printed.
 			var first: Ship = _world.game.players[0]
