@@ -18,6 +18,8 @@ The game saves each player's layout for their kind of controller. The next time 
 
 ## The picture of your layout
 
+![The picture of the Default layout](media/controller-layout.png)
+
 A picture of a controller shows your layout. Each group of actions has a label, in its own colour, with a line to its buttons. Under the name, the label gives the buttons in the same order: "Forward / back" over "RT / LT" means RT is forward. The back paddles show under the controller.
 
 - When a controller joins on the start screen, its player sees the picture first. Left and right change the layout. A says they are ready, and B leaves.
