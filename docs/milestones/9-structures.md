@@ -22,8 +22,7 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - [ ] Build a kit of parts for temples and stations, in Godot's editor
 - [x] Build one temple or station as a test level: the Mine, rooms and tunnels inside rock, with wormholes
 - [ ] Play the Mine with 2 to 4 players, and change its layout until the fights are good
-- [ ] Let bolts go through the Mine's wormholes
-- [ ] Teach bots to find their way through tunnels and wormholes
+- [x] Teach bots to find their way through tunnels and wormholes
 - [x] Add two big rocks with tunnels that orbit the black hole
 - [x] Choose how ships coast in the black hole level, so that a ship can keep pace with a big rock
 - [x] Measure the frame rate on the Steam Deck with 4 players
@@ -115,10 +114,15 @@ Questions for play tests:
 
 ### Bots
 
-- Bots do not yet think about line of sight. They fire into walls. Smarter bots are on the Later list.
+- Inside rock, a bot that sees its target fights as in open space. A bot that does not see it follows the level's paths: points in the rooms and tunnels, linked where a ship fits straight between them. The game picks the points from the level's shapes when it bakes the rock, in about 40 ms.
+- A bot looks for its way 4 times a second. It flies to the nearest point it sees that is on the shortest way. At a point, it flies on to the next point of the way, even round a corner it can not see past.
+- Each wormhole mouth is two points: one to fly into, and one to come out of. Going through costs as much as 60 m of flight, so a bot uses a wormhole only when it saves a good way. Without that cost, bots went through and straight back.
+- A bot fires only when it sees its target, so it does not fire into walls.
+- In tests, a bot found its way between every two rooms, and from 60 random places. The longest trip took 28 s, from the gallery to the bottom of the shaft.
 
 ## Later
 
+- [>] Let bolts go through the Mine's wormholes. Not needed for now.
 - [>] Doors and gates: a moving part, opened by flying near, by shooting a switch, or by the right colour of energy
 - [>] Walls of blocks that shots break, to open a way in
 - [>] Tunnels that players dig anywhere, as in Red Faction: the wall is cut and rebuilt as shots hit it. It needs limits, as Red Faction had: a cap on holes, fixed hole shapes, and walls that cannot be cut.

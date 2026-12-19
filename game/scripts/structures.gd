@@ -249,6 +249,22 @@ func is_clear(point: Vector3, radius: float) -> bool:
 	return true
 
 
+## True when a ball of this radius goes from a to b without meeting a structure, near enough. It checks five lines:
+## one down the middle, and four at the ball's edge. A sweep of the ball itself is exact, but many times slower.
+func is_open_between(a: Vector3, b: Vector3, radius: float) -> bool:
+	if count == 0:
+		return true
+	var along := b - a
+	if along.length() < 0.001:
+		return is_clear(a, radius)
+	var side := along.cross(Vector3.UP if absf(along.normalized().y) < 0.9 else Vector3.RIGHT).normalized() * radius
+	var other := along.cross(side).normalized() * radius
+	for offset in [Vector3.ZERO, side, -side, other, -other]:
+		if not _state().intersect_ray(PhysicsRayQueryParameters3D.create(a + offset, b + offset)).is_empty():
+			return false
+	return true
+
+
 ## The share of the move, from 0 to 1, that a ball of this radius can make from start before it meets a structure.
 func _sweep(start: Vector3, move: Vector3, radius: float) -> float:
 	PhysicsServer3D.shape_set_data(_ball, radius)
