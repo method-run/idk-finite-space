@@ -17,6 +17,12 @@ const BAKE_WAIT_MSEC := 20000
 var _rock_machines: Array[Machine] = []
 var _waited_since := 0
 const STEP := Machine.STEP_MSEC
+## The most that a machine may draw another ship from where the host's game puts it, in metres, by lag in ms: at
+## most, and on average. The pilots change every part of their command each step. With the guess, the test measures
+## 0.005, 0.026, and 0.082 m on average at 50, 100, and 150 ms. With an empty command in place of each guess, it
+## measures 0.034, 0.123, and 0.282 m.
+const OTHER_SHIP_ERROR := {0.0: 0.001, 50.0: 0.2, 100.0: 0.6, 150.0: 1.6}
+const OTHER_SHIP_AVERAGE_ERROR := {0.0: 0.001, 50.0: 0.01, 100.0: 0.05, 150.0: 0.15}
 
 
 ## A pilot that flies straight ahead at full thrust.
@@ -44,6 +50,14 @@ class WanderPilot extends Pilot:
 		command.fire = _count % 7 < 3
 		command.boost = _count % 50 < 10
 		command.hue = sin(t * 0.2)
+		return command
+
+
+## A pilot like WanderPilot that never fires, so that no ship hits another.
+class CalmWanderPilot extends WanderPilot:
+	func read(ship: Ship) -> ShipCommand:
+		var command := super.read(ship)
+		command.fire = false
 		return command
 
 
@@ -96,6 +110,9 @@ func _process(_delta: float) -> bool:
 	_test_the_host_game_flies_each_ship_as_its_player_does()
 	_test_lost_messages_make_few_guesses()
 	_test_a_joiner_ignores_bad_pictures()
+	_test_every_machine_draws_every_ship_at_now()
+	_test_a_correction_blends_and_a_long_move_jumps()
+	_test_drawing_four_ships_at_now_is_quick()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -744,6 +761,139 @@ func _pilot(number: int, ahead: bool, wander: bool, formation := false) -> Pilot
 	if wander:
 		return WanderPilot.new(number * 10.0)
 	return AheadPilot.new() if ahead else Pilot.new()
+
+
+## Every machine draws every ship at now, near where the host's game puts it when the host's game reaches that step.
+## The pilots change their commands each step, so the guesses are a little wrong. A machine knows all of its own
+## player's commands, so it draws its own ship where the host's game puts it, and does not correct it.
+func _test_every_machine_draws_every_ship_at_now() -> void:
+	for lag in [0.0, 50.0, 100.0, 150.0]:
+		var shake := 10.0 if lag > 0.0 else 0.0
+		var machines := _start_play(3, lag, shake, 0.0)
+		for number in machines.size():
+			machines[number]._pilot = CalmWanderPilot.new(number * 10.0)
+		var host: Machine = machines[0]
+		# Each machine's ships at now, by machine, then by step: each player's place.
+		var drawn: Array[Dictionary] = [{}, {}, {}]
+		# Each player's place in the host's game, by step.
+		var truth := {}
+		var cleared := false
+		while _now < 4000.0:
+			_now += 1.0
+			for number in machines.size():
+				machines[number].tick(_local(number))
+			if _now < 1500.0:
+				continue
+			if not cleared:
+				cleared = true
+				for machine in machines:
+					machine.now.clear_corrections()
+			for number in machines.size():
+				var machine := machines[number]
+				var places := PackedVector3Array()
+				for state in machine.now.states:
+					places.append(state.position)
+				drawn[number][machine.now.step] = places
+			var places := PackedVector3Array()
+			for ship in host.game.players:
+				places.append(ship.position)
+			truth[host.game.step_number] = places
+		var own_worst := 0.0
+		var other_worst := 0.0
+		var other_sum := 0.0
+		var others := 0
+		for number in machines.size():
+			for number_step: int in drawn[number]:
+				if not truth.has(number_step):
+					continue
+				var known := mini(truth[number_step].size(), drawn[number][number_step].size())
+				for player in known:
+					var error := Space.offset(truth[number_step][player], drawn[number][number_step][player]).length()
+					if player == number:
+						own_worst = maxf(own_worst, error)
+					else:
+						other_worst = maxf(other_worst, error)
+						other_sum += error
+						others += 1
+		var own_correction := 0.0
+		var jumps := 0
+		for number in machines.size():
+			own_correction = maxf(own_correction, machines[number].now.largest_correction[number])
+			for count in machines[number].now.jumps:
+				jumps += count
+		print("  at %d ms: own ship %.4f m off at most, other ships %.3f m off on average and %.3f m at most" %
+				[lag, own_worst, other_sum / maxi(others, 1), other_worst])
+		_check(others > 600, "at %d ms of lag, the test compares many ships (%d)" % [lag, others])
+		_check(own_worst < 0.01, "at %d ms of lag, each machine draws its own ship within 1 cm of the host's game (%.4f m)"
+				% [lag, own_worst])
+		_check(own_correction < 0.01, "at %d ms of lag, no machine corrects its own ship by 1 cm or more (%.4f m)"
+				% [lag, own_correction])
+		_check(other_worst < OTHER_SHIP_ERROR[lag], "at %d ms of lag, each machine draws the other ships within %.2f m of the host's game (%.3f m)"
+				% [lag, OTHER_SHIP_ERROR[lag], other_worst])
+		var average := other_sum / maxi(others, 1)
+		_check(average < OTHER_SHIP_AVERAGE_ERROR[lag], "at %d ms of lag, each machine draws the other ships within %.2f m of the host's game on average (%.3f m)"
+				% [lag, OTHER_SHIP_AVERAGE_ERROR[lag], average])
+		_check(jumps == 0, "at %d ms of lag, no ship jumps (%d jumps)" % [lag, jumps])
+		_leave(machines)
+
+
+## A machine moves a corrected ship only a little at once: it blends the correction over a tenth of a second. A move
+## longer than NowShips.JUMP_DISTANCE jumps at once. The blend goes the short way across the edge of looping space.
+func _test_a_correction_blends_and_a_long_move_jumps() -> void:
+	var size := Space.size
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var ships := NowShips.new()
+	var commands: Array[KnownCommands] = [KnownCommands.new()]
+	var state := ShipState.new()
+	state.position = Vector3(39.8, 0.0, 0.0)
+	var states: Array[ShipState] = [state]
+	ships.update(10, states, 10, commands, null)
+	# A correction of 0.4 m that crosses the edge of space: the short way, not 79.6 m.
+	state.position = Vector3(-39.8, 0.0, 0.0)
+	ships.update(10, states, 10, commands, null)
+	var at := ships.drawn(0).origin
+	_check(Space.offset(Vector3(39.8, 0.0, 0.0), at).length() < 0.001,
+			"a corrected ship is drawn where it was, at first (%s)" % at)
+	_check(ships.jumps[0] == 0 and absf(ships.largest_correction[0] - 0.4) < 0.001,
+			"a correction across the edge of space goes the short way (%.3f m)" % ships.largest_correction[0])
+	for i in 6:
+		ships.fade(1.0 / 60.0)
+	_check(ships.drawn_offset(0) <= 0.4 * 0.051, "after a tenth of a second, 5 %% of the correction is left (%.4f m)"
+			% ships.drawn_offset(0))
+	_check(ships.drawn_offset(0) > 0.0, "the correction blends, and does not end at once")
+	state.basis = Basis(Vector3.UP, 0.2)
+	ships.update(10, states, 10, commands, null)
+	_check(ships.drawn(0).basis.is_equal_approx(Basis.IDENTITY), "a corrected turn is drawn as it was, at first")
+	for i in 30:
+		ships.fade(1.0 / 60.0)
+	_check(ships.drawn(0).basis.is_equal_approx(state.basis), "a corrected turn blends away")
+	state.position = Vector3(0.0, 300.0, 0.0)
+	ships.update(10, states, 10, commands, null)
+	_check(ships.jumps[0] == 1 and ships.drawn(0).origin.is_equal_approx(state.position),
+			"a ship that moves 300 m jumps, and does not blend")
+	Space.size = size
+
+
+## Drawing 4 ships at now, 12 steps from the picture, takes about 0.6 ms on an Apple M1. The plan wants under 1 ms on a
+## Steam Deck, which a test here can not measure. Other work on the computer slows the test, so it fails only at 3 ms.
+func _test_drawing_four_ships_at_now_is_quick() -> void:
+	var machines := _start_play(4, 0.0, 0.0, 0.0, false, [], [], true)
+	_run(machines, 1000.0)
+	var host: Machine = machines[0]
+	var states: Array[ShipState] = []
+	for ship in host.game.players:
+		states.append(ShipState.of(ship))
+	var ships := NowShips.new()
+	var from := host.game.step_number
+	var best := INF
+	for i in 20:
+		ships.step = -1
+		var started := Time.get_ticks_usec()
+		ships.update(from, states, from + 12, host.commands, host.game)
+		best = minf(best, Time.get_ticks_usec() - started)
+	print("  4 ships, 12 steps each: %d µs" % best)
+	_check(best < 3000.0, "4 ships at now, 12 steps each, take under 3 ms (%d µs)" % best)
+	_leave(machines)
 
 
 ## Moves the true time on to until_msec, 1 ms at a time. Each machine ticks with its own clock.

@@ -28,6 +28,9 @@ extends RefCounted
 ## needs it: half of the longest time there and back of any joiner, and HOST_EXTRA_STEPS more. After each step, the
 ## host sends a picture of that step to every joiner: every player's ship, its health, and when it comes back. A
 ## joiner's game still runs at now, and the joiner keeps the newest picture.
+##
+## Every machine draws every ship at now. It steps each ship forward from the newest picture, with the commands that it
+## knows, and blends the corrections. The host's machine takes its picture from its own game. See NowShips.
 
 ## The time of one step of the game, in milliseconds.
 const STEP_MSEC := 1000.0 / 60.0
@@ -106,6 +109,8 @@ var picture_step := -1
 var picture: Array[ShipState] = []
 var picture_health := PackedFloat32Array()
 var picture_respawn_in := PackedFloat32Array()
+## Every player's ship at now, as this machine draws it.
+var now := NowShips.new()
 
 var _parent: Node
 var _pilot: Pilot
@@ -123,6 +128,13 @@ var _unpacked := ShipCommand.new()
 var _own := ShipCommand.new()
 ## A state to pack each ship into, or to read each ship of a picture into.
 var _state := ShipState.new()
+## Each player's ship at the step that NowShips steps forward from.
+var _from_states: Array[ShipState] = []
+## The step that NowShips last stepped forward from, and true when a command has arrived since then.
+var _now_from := -1
+var _now_dirty := false
+## This machine's time at its last tick, in milliseconds.
+var _ticked_msec := -INF
 
 
 ## Flies a ship in a machine's game with the commands that the machine knows of its player, step by step. When the
@@ -202,6 +214,7 @@ func tick(now_msec: float) -> void:
 		game.step(STEP_MSEC / 1000.0)
 		if is_host():
 			_send_picture()
+	_update_now(now_msec)
 
 
 ## The host's time at this machine's time now_msec, in milliseconds. The host's clock starts at 0 when the host's
@@ -307,6 +320,8 @@ func _on_commands(from: int, bytes: PackedByteArray) -> void:
 	for i in count:
 		_unpacked.unpack_from(bytes, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE)
 		commands[player].put(newest - i, _unpacked)
+	if newest - count < step_now:
+		_now_dirty = true
 	if is_host():
 		for machine in _player_of_machine:
 			if machine != from:
@@ -344,6 +359,34 @@ func _send_picture() -> void:
 		message.encode_float(at + ShipState.PACKED_SIZE + 4, each.respawn_in())
 	for machine in _player_of_machine:
 		connection.send(machine, message)
+
+
+## Moves every ship at now on to the step now. When a picture or a command has arrived, it steps each ship again from
+## the newest picture: from the host's own game, or from the host's picture on a joiner. A joiner that has no picture
+## yet steps from its own game. Then it blends the corrections for the time since the last tick.
+func _update_now(now_msec: float) -> void:
+	if _ticked_msec > -INF:
+		now.fade((now_msec - _ticked_msec) / 1000.0)
+	_ticked_msec = now_msec
+	var count := game.players.size()
+	var from_step := game.step_number
+	var from_picture := not is_host() and picture_step >= 0 and picture.size() == count
+	if from_picture:
+		from_step = picture_step
+	if from_step == _now_from and not _now_dirty and now.states.size() == count:
+		now.advance(step_now, commands, game)
+		return
+	while _from_states.size() < count:
+		_from_states.append(ShipState.new())
+	_from_states.resize(count)
+	for i in count:
+		if from_picture:
+			_from_states[i].take_state(picture[i])
+		else:
+			_from_states[i].take(game.players[i])
+	now.update(from_step, _from_states, step_now, commands, game)
+	_now_from = from_step
+	_now_dirty = false
 
 
 ## On a joiner: the host sends a picture of a step of its game. The joiner keeps it, when it is newer than the picture
