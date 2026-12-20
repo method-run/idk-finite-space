@@ -36,6 +36,7 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle o
 |---|---|
 | `world.gd` | The test range. Each step, every pilot gives a command, every body moves, and every beam fires. |
 | `ship.gd` | How a ship moves and turns. |
+| `ship_kinds.gd` | The kinds of ship a player can fly, each with its name, model, and ribbon shape. To add a ship, add a kind here. |
 | `ship_model.gd` | The tri-hump ship's shape: three humps on a round core, a hollow cut out of the back that leaves a horn on each hump, cockpits, and engines in the hollow. Its hull is in `models/tri_hump_hull.res`, made by `tools/ship_model_bake.gd`. |
 | `pilot.gd`, `player_pilot.gd`, `bot_pilot.gd` | A pilot tells one ship what to do. A player is a pilot, and a bot is a pilot. |
 | `controls.gd` | The keys and controller buttons that are the same for every player, such as the menu, and the button names of each kind of controller. |

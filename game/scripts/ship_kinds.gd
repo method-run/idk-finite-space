@@ -1,0 +1,37 @@
+class_name ShipKinds
+## The kinds of ship that a player can fly. Each kind has a name, a model, and a ribbon shape. To add a kind, add an
+## entry here and a way to build its model in Ship._build_shape().
+##
+## - name: what the start screen calls it.
+## - ribbon_blades: the shape of its afterburner's ribbon. See Ship.ribbon_blades.
+## - ribbon_reach: how long each blade of the ribbon is at the ship, for a ship of size 1.
+
+const WEDGE := "wedge"
+const TRI_HUMP := "tri_hump"
+## The kinds, in the order that the start screen goes through them.
+const ORDER: Array[String] = [WEDGE, TRI_HUMP]
+## The kind that a new player has, and every bot.
+const DEFAULT := WEDGE
+
+const ALL := {
+	WEDGE: {
+		"name": "Wedge",
+		"ribbon_blades": Ribbons.FLAT,
+		"ribbon_reach": Ribbons.WINGSPAN / 2.0,
+	},
+	TRI_HUMP: {
+		"name": "Tri-hump",
+		# One blade along each hump.
+		"ribbon_blades": ShipModel.HUMP_ANGLES,
+		"ribbon_reach": ShipModel.HUMP_REACH,
+	},
+}
+
+
+static func name_of(kind: String) -> String:
+	return ALL.get(kind, ALL[DEFAULT])["name"]
+
+
+## The kind before or after another, in ORDER, going round.
+static func step(kind: String, direction: int) -> String:
+	return ORDER[posmod(ORDER.find(kind) + direction, ORDER.size())]

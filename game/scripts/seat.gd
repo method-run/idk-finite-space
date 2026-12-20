@@ -1,6 +1,6 @@
 class_name Seat
 extends RefCounted
-## One player in the game: their controller, keyboard, colour, and layout.
+## One player in the game: their controller, keyboard, colour, ship, and layout.
 ##
 ## The seats last when the level changes and when the game goes back to the start screen,
 ## so that the players stay joined. Seat.all is in player order: the first seat is player 1.
@@ -20,6 +20,8 @@ var device := -1:
 var with_keyboard := false
 ## The index of the player's colour in Palette.COLOURS.
 var colour := 0
+## The kind of ship the player flies. See ShipKinds.
+var ship_kind := ShipKinds.DEFAULT
 ## The player's controller layout.
 var pad := PadLayout.new()
 ## The player's keyboard and mouse layout, when they play on the keyboard.
