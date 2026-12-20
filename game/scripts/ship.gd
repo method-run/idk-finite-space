@@ -427,7 +427,7 @@ func _build_glows() -> void:
 	cone.height = 2.6 * size
 	flame_shape.mesh = cone
 	flame_shape.rotation.x = PI / 2.0  # point the tip back
-	var back := ShipModel.BACK_Z + 0.12 + ShipModel.MIDDLE_ENGINE_RADIUS if tri_model else 1.3
+	var back := ShipModel.middle_engine_centre().z + ShipModel.MIDDLE_ENGINE_RADIUS if tri_model else 1.3
 	flame_shape.position.z = (back + 1.3) * size
 	_flame_material = Looks.glow(shot_colour, 0.0)
 	flame_shape.material_override = _flame_material
