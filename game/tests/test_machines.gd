@@ -122,6 +122,7 @@ func _process(_delta: float) -> bool:
 	_test_every_machine_flies_every_bolt_at_now()
 	_test_hits_count_as_the_shooter_sees_them()
 	_test_the_host_refuses_bad_hits()
+	_test_circling_ships_see_each_other_near_their_true_places()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -1193,6 +1194,107 @@ func _test_the_host_refuses_bad_hits() -> void:
 	host.game.step(STEP / 1000.0)
 	_check(target.health == health, "in the host's game, a bolt passes through a ship that no one claims")
 	_leave(machines)
+
+
+## A pilot that circles another player's ship, as players do when they meet: it points its nose at that ship, as its
+## machine draws it, slides sideways, and keeps Circling.DISTANCE away. Two ships with this pilot orbit each other.
+class CirclePilot extends Pilot:
+	var machine: Machine
+	var other := 0
+	## How hard the pilot slides sideways: a lap takes about 4 s.
+	const SLIDE := 0.25
+	## The direction to the other ship at the last step, in space, and its step.
+	var _last := Vector3.ZERO
+	var _last_step := -1
+
+	func read(ship: Ship) -> ShipCommand:
+		var command := ShipCommand.new()
+		var states := machine.now.states
+		if states.size() <= maxi(other, machine.player_number):
+			return command
+		var own := states[machine.player_number]
+		var line := Space.offset(own.position, machine.now.drawn(other).origin)
+		# It turns as fast as the other ship moves across its view, and closes the rest of the angle.
+		var line_turn := Vector3.ZERO
+		if _last_step == machine.now.step - 1:
+			line_turn = own.basis.inverse() * (_last.cross(line.normalized()) * 1000.0 / Machine.STEP_MSEC)
+		_last = line.normalized()
+		_last_step = machine.now.step
+		var to_other := own.basis.inverse() * line
+		var ahead := -to_other.z
+		var close := Vector3(atan2(to_other.y, ahead), atan2(-to_other.x, ahead), 0.0) * 6.0
+		command.turn = ((line_turn + close) / ship.max_turn_rate).clampf(-1.0, 1.0)
+		command.turn.z = 0.0
+		command.thrust = Vector3(SLIDE, 0.0, -clampf((to_other.length() - Circling.DISTANCE) / 6.0, -1.0, 1.0))
+		return command
+
+
+## Two ships circle each other Circling.DISTANCE apart for a full lap, as players do when they meet. Each machine
+## draws the other ship, as its screen shows it, near its place in the host's game at every step. The plan asks for
+## 0.1 m at 150 ms of lag.
+func _test_circling_ships_see_each_other_near_their_true_places() -> void:
+	for lag in [0.0, 50.0, 100.0, 150.0]:
+		var shake := 10.0 if lag > 0.0 else 0.0
+		var machines := _start_play(2, lag, shake, 0.0)
+		var host: Machine = machines[0]
+		for number in machines.size():
+			var pilot := CirclePilot.new()
+			pilot.machine = machines[number]
+			pilot.other = 1 - number
+			machines[number]._pilot = pilot
+		_run(machines, 600.0)
+		# Puts the joiner's ship Circling.DISTANCE in front of the host's, facing it, in the host's game.
+		var first := host.game.players[0]
+		var second := host.game.players[1]
+		second.position = first.position - first.basis.z * Circling.DISTANCE
+		second.basis = first.basis.rotated(first.basis.y, PI)
+		second.velocity = Vector3.ZERO
+		first.velocity = Vector3.ZERO
+		_run(machines, 2000.0)
+		for machine in machines:
+			machine.now.clear_corrections()
+		# Each machine's other ship as its screen draws it, by machine, then by step; each ship's true place by step.
+		var drawn: Array[Dictionary] = [{}, {}]
+		var truth := {}
+		var turned := 0.0
+		var last_line := Space.offset(first.position, second.position)
+		var nearest := INF
+		var farthest := 0.0
+		while turned < TAU and _now < 12000.0:
+			_now += 1.0
+			for number in machines.size():
+				machines[number].tick(_local(number))
+			for number in machines.size():
+				var machine := machines[number]
+				if machine.now.states.size() == 2:
+					drawn[number][machine.now.step] = machine.now.drawn(1 - number).origin
+			if not truth.has(host.game.step_number):
+				truth[host.game.step_number] = PackedVector3Array([first.position, second.position])
+				var line := Space.offset(first.position, second.position)
+				turned += last_line.angle_to(line)
+				last_line = line
+				nearest = minf(nearest, line.length())
+				farthest = maxf(farthest, line.length())
+		var worst := 0.0
+		var sum := 0.0
+		var count := 0
+		for number in machines.size():
+			for step: int in drawn[number]:
+				if truth.has(step):
+					var error := Space.offset(truth[step][1 - number], drawn[number][step]).length()
+					worst = maxf(worst, error)
+					sum += error
+					count += 1
+		print("  circling at %d ms: a lap in %.1f s, %.1f to %.1f m apart. The other ship is drawn %.4f m off on average, %.3f m at most"
+				% [lag, (_now - 2000.0) / 1000.0, nearest, farthest, sum / maxi(count, 1), worst])
+		_check(turned >= TAU, "at %d ms of lag, the ships circle each other for a full lap" % lag)
+		_check(nearest > Circling.DISTANCE - 4.0 and farthest < Circling.DISTANCE + 4.0,
+				"at %d ms of lag, the ships stay about %d m apart (%.1f to %.1f m)"
+				% [lag, Circling.DISTANCE, nearest, farthest])
+		_check(count > 300, "at %d ms of lag, the test compares many steps (%d)" % [lag, count])
+		_check(worst <= 0.1, "at %d ms of lag, each machine draws the other ship within 0.1 m of its true place (%.3f m)"
+				% [lag, worst])
+		_leave(machines)
 
 
 ## A HIT message.
