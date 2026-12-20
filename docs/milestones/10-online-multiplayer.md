@@ -282,6 +282,17 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The tool reads the time from a clock that it is given. A test moves that clock itself, so the test runs faster than real time and gives the same result each time.
 - The game must ask for messages each step. The tool starts the delay of a message that came in when the game asks, so a later ask adds to the delay.
 
+### The ENet connection
+
+- The ENet connection links machines over UDP, for a LAN or a typed address. The host listens on port 41960.
+- Each joiner links only to the host. The host passes each joiner's message on to the other joiners at once, so two joiners' lags add.
+- Each message carries one byte more. From a joiner, it says which machine the message is for. From the host, it says which machine sent it.
+- The host knows which joiner sent each message, so a joiner can not say that it is another machine.
+- The host gives each joiner its machine number when the joiner links. ENet sends that number again until it arrives. Game messages are not sent again.
+- The host takes 3 joiners. A fourth joiner gets no number. When a joiner leaves, the next joiner takes its number.
+- The connection sends each message at once, and does not wait for the next frame.
+- The test links machines over 127.0.0.1, so no other computer and no firewall question takes part. It also plays a host and a joiner for a second in real time.
+
 ### Machines in one Godot
 
 - A machine holds its own game, its connection, and its player. It steps its game 60 times a second by the host's clock, and reads its messages each frame.

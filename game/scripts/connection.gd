@@ -37,3 +37,8 @@ func send(_to: int, _bytes: PackedByteArray) -> void:
 ## The messages that arrived since the last call, oldest first.
 func receive() -> Array[Message]:
 	return []
+
+
+## Breaks the links to the other machines. The connection sends and receives nothing after it.
+func close() -> void:
+	pass

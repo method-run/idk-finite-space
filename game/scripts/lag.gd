@@ -94,6 +94,12 @@ func receive() -> Array[Connection.Message]:
 	return arrived
 
 
+func close() -> void:
+	_outgoing.clear()
+	_incoming.clear()
+	_inner.close()
+
+
 ## How many messages wait in the tool, either way.
 func waiting() -> int:
 	return _outgoing.size() + _incoming.size()
