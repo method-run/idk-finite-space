@@ -1,0 +1,140 @@
+extends SceneTree
+## Checks an online game as the players see it: a host's world and a joiner's world, in one Godot, linked over ENet
+## on 127.0.0.1. It also checks the command-line words for an online game.
+## Run from the repository root: npm test
+
+## How long the worlds may take to link and start, in milliseconds.
+const WAIT_MSEC := 4000
+
+var _failures := 0
+var _host: World
+var _joiner: World
+var _started := 0
+var _phase := 0
+var _frames := 0
+var _bots_before := 0
+
+
+## Flies forward and turns, so that the host's game, which runs behind now, has each ship in another place than now.
+class AheadPilot extends Pilot:
+	func read(_ship: Ship) -> ShipCommand:
+		var command := ShipCommand.new()
+		command.thrust = Vector3.FORWARD
+		command.turn = Vector3(0.0, 0.5, 0.0)
+		return command
+
+
+func _init() -> void:
+	_test_the_words()
+	Seat.all.clear()
+	Seat.ensure_first()
+	var port := _free_port()
+	_check(port > 0, "a host can listen on a port of 127.0.0.1")
+	if port == 0:
+		_finish()
+		return
+	# The host listens only on 127.0.0.1, so that the computer's firewall does not ask about the test.
+	_host = _world(["host", "bind=127.0.0.1", "port=%d" % port, "delay=1"])
+	_joiner = _world(["join=127.0.0.1", "port=%d" % port])
+	_started = Time.get_ticks_msec()
+
+
+func _world(words: Array) -> World:
+	var world: World = load("res://world.tscn").instantiate()
+	world.online_words = PackedStringArray(words)
+	root.add_child(world)
+	return world
+
+
+func _free_port() -> int:
+	var random := RandomNumberGenerator.new()
+	random.randomize()
+	for i in 20:
+		var port := random.randi_range(42000, 48000)
+		var probe := EnetConnection.listen(port, "127.0.0.1")
+		if probe != null:
+			probe.close()
+			return port
+	return 0
+
+
+func _process(_delta: float) -> bool:
+	_frames += 1
+	match _phase:
+		0:
+			if _host.machine != null and _joiner.machine != null and _host._online_ready and _joiner._online_ready \
+					and _host.game.players.size() == 2:
+				_phase = 1
+				_frames = 0
+				_check(_joiner._view_pilot(_joiner.views[0]) == _joiner.machine.player_pilot(), "the player's controls are the machine's pilot, not the ship's")
+				for world in [_host, _joiner]:
+					world.machine._pilot = AheadPilot.new()
+			elif Time.get_ticks_msec() - _started > WAIT_MSEC:
+				_check(false, "the joiner's world joins the host's world within %d ms" % WAIT_MSEC)
+				_phase = 3
+		1:
+			# Some frames of play, so that pictures and commands flow both ways.
+			if _frames >= 30:
+				_check_playing()
+				_phase = 2
+				_frames = 0
+		2:
+			if _frames == 1:
+				_host.queue_free()
+				_joiner.queue_free()
+			if _frames >= 3:
+				_phase = 3
+		3:
+			_finish()
+	return false
+
+
+func _check_playing() -> void:
+	var host := _host.machine
+	var joiner := _joiner.machine
+	_check(host.is_host() and not joiner.is_host(), "one world hosts, and the other joins")
+	_check(host.thrust_delay == 1 and joiner.thrust_delay == 1, "the host's delay=1 sets the thrust delay on every machine")
+	_check(_joiner.game.players.size() == 2 and joiner.player_number == 1, "the joiner's game has both players, and the joiner is player 2")
+	_check(_host.views.size() == 1 and _joiner.views.size() == 1, "each world has one view: its own player's")
+	_check(_host.views[0].ship == host.ship and _joiner.views[0].ship == joiner.ship and joiner.ship == _joiner.game.players[1], "each view follows its own player's ship")
+	var host_ship := _host.game.players[0]
+	_check(host_ship.transform.origin.distance_to(_host._true_places[0].origin) > 0.1, "the host's game runs behind now, so the host draws its ship ahead of its place in the game (%.2f m)" % host_ship.transform.origin.distance_to(_host._true_places[0].origin))
+	for world in [_host, _joiner]:
+		var machine: Machine = world.machine
+		var drawn := true
+		for i in world.game.players.size():
+			drawn = drawn and world.game.players[i].transform.is_equal_approx(machine.now.drawn(i))
+		_check(drawn, "between frames, the %s's world puts each ship where the machine draws it at now" % ("host" if machine.is_host() else "joiner"))
+		_check(machine.now_bolts.is_inside_tree(), "the world draws the bolts at now")
+	_check(joiner.picture_step > 0, "the joiner gets pictures of the host's game")
+	_bots_before = Setup.bots
+	_joiner._on_menu_chosen("bots", 1, _joiner.views[0])
+	_check(Setup.bots == _bots_before, "online, a menu item that would change only this machine's game does nothing")
+	var true_place := _joiner._true_places[1] if _joiner._true_places.size() > 1 else Transform3D()
+	_joiner._put_ships_back()
+	_check(_joiner.game.players[1].transform == true_place, "before the game steps, each ship goes back to its place in the game")
+
+
+func _test_the_words() -> void:
+	_check(not Online.wanted(PackedStringArray(["bots=2"])), "no online game without host or join")
+	_check(Online.wanted(PackedStringArray(["host"])) and Online.hosting(PackedStringArray(["host"])), "host asks to host")
+	var join := PackedStringArray(["join=192.168.1.20", "port=5000", "delay=9"])
+	_check(Online.wanted(join) and not Online.hosting(join) and Online.address(join) == "192.168.1.20", "join=ADDRESS asks to join that address")
+	_check(Online.port(join) == 5000 and Online.port(PackedStringArray(["port=x"])) == EnetConnection.PORT and Online.port(PackedStringArray(["port=70000"])) == EnetConnection.PORT, "port=N sets the port, and a bad port keeps the usual one")
+	_check(Online.bind_address(join) == "*" and Online.bind_address(PackedStringArray(["bind=127.0.0.1"])) == "127.0.0.1", "a host listens on every network, unless bind=ADDRESS asks for one")
+	_check(Online.thrust_delay(join) == Machine.MOST_THRUST_DELAY and Online.thrust_delay(PackedStringArray()) == Machine.THRUST_DELAY, "delay=N sets the thrust delay, no longer than the longest")
+	var lagged := Online.link(PackedStringArray(["join=127.0.0.1", "port=1", "lag=100"]))
+	_check(lagged is Lag, "lag=100 puts the lag tool on the connection")
+	if lagged != null:
+		lagged.close()
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_failures += 1
+		print("FAILED: " + what)
+
+
+func _finish() -> void:
+	print("%d failed" % _failures if _failures > 0 else "all passed")
+	quit(1 if _failures > 0 else 0)

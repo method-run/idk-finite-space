@@ -293,6 +293,19 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The connection sends each message at once, and does not wait for the next frame.
 - The test links machines over 127.0.0.1, so no other computer and no firewall question takes part. It also plays a host and a joiner for a second in real time.
 
+### Playing online from the command line
+
+- Until the start screen has Host and Join, the command line starts an online game. The game then skips the start screen.
+- `host` hosts on port 41960, on every network of the computer. `join=ADDRESS` joins the host at that address.
+- `port=N` picks another port. `delay=N` sets the thrust delay on the host, from 0 to 3 steps. `lag=`, `shake=`, and `lost=` add the lag tool to that machine.
+- `bind=127.0.0.1` makes the host listen only on its own computer. The tests use it, so that the firewall does not ask about them.
+- The world ticks the machine each frame. It moves each ship to where the machine draws it at now, and the views draw that. Before the game steps again, each ship goes back to its place in the game.
+- The world draws the bolts at now, not the bolts of its own game.
+- Each machine has one player for now. A controller's A does not add a player.
+- The menu items that would change only one machine's game do nothing online: colour, handicap, bots, difficulty, drones, and the next level. The game does not pause online.
+- Player 1's Quit ends the program, because the start screen would start the same online game again.
+- Two worlds in one Godot share one 3D space, so each draws the other's ships too. The test that runs a host's world and a joiner's world in one Godot checks only numbers. For a picture, run the host in another Godot.
+
 ### Machines in one Godot
 
 - A machine holds its own game, its connection, and its player. It steps its game 60 times a second by the host's clock, and reads its messages each frame.

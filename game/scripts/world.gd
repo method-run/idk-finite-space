@@ -44,15 +44,108 @@ var _grid_material: ShaderMaterial
 var _black_hole: BlackHole
 ## In the black hole level, each ship's image that lingers at the black sphere after it goes through, by ship.
 var _fall_images := {}
+## Online: this machine, with its own game, its connection, and its player. Null in a game on one machine.
+var machine: Machine
+## The words that ask for an online game: the command line, unless a test gives others. See Online.
+var online_words := OS.get_cmdline_user_args()
+## Online: true once the host has welcomed this machine, and the world is set up.
+var _online_ready := false
+## Online: the place of each player's ship in the machine's game, while the views draw it at now.
+var _true_places: Array[Transform3D] = []
+## Online: what the screen says while this machine joins, or why it can not.
+var _online_note := Label.new()
 
 
 func _exit_tree() -> void:
 	Sounds.stop_engines()
+	if machine != null:
+		machine.leave()
+		machine.connection.close()
 
 
 func _ready() -> void:
 	Controls.register()
+	if Online.wanted(online_words):
+		_start_online()
+		return
 	add_child(game)
+	_hear(game)
+	game.set_up_level()
+	_set_up()
+
+
+## Starts an online game from the command line: hosts, or joins a host. See Online. A joiner sets up its world when
+## the host welcomes it.
+func _start_online() -> void:
+	Seat.ensure_first()
+	_online_note.position = Vector2(40.0, 40.0)
+	_online_note.add_theme_font_size_override("font_size", 28)
+	add_child(_online_note)
+	var words := online_words
+	var link := Online.link(words)
+	if link == null:
+		_online_note.text = "Can not listen on port %d. Is another game hosting?" % Online.port(words) \
+				if Online.hosting(words) else "Can not join \"%s\"." % Online.address(words)
+		return
+	# The machine makes its own game.
+	game.free()
+	game = null
+	var pilot := PlayerPilot.new(Seat.all[0])
+	if Online.hosting(words):
+		machine = Machine.host(self, link, pilot, _now_msec(), Online.thrust_delay(words), _hear)
+	else:
+		machine = Machine.join(self, link, pilot, _hear)
+		_online_note.text = "Joining %s on port %d ..." % [Online.address(words), Online.port(words)]
+
+
+static func _now_msec() -> float:
+	return Time.get_ticks_usec() / 1000.0
+
+
+## Online, each frame: the machine moves its game on to now, and the views draw every ship where the machine draws
+## it at now. The ships go back to their places in the game before the game steps again.
+func _process(delta: float) -> void:
+	if machine == null:
+		return
+	_put_ships_back()
+	machine.tick(_now_msec())
+	if not machine.is_playing():
+		return
+	if not _online_ready:
+		_online_ready = true
+		_online_note.queue_free()
+		_set_up()
+	_draw_ships_at_now()
+	Sounds.update_engines(game.ships, views, delta)
+	_show_views(delta)
+
+
+func _draw_ships_at_now() -> void:
+	_true_places.clear()
+	for i in game.players.size():
+		var ship := game.players[i]
+		_true_places.append(ship.transform)
+		if i < machine.now.states.size():
+			ship.transform = machine.now.drawn(i)
+
+
+func _put_ships_back() -> void:
+	for i in mini(_true_places.size(), game.players.size() if game != null else 0):
+		game.players[i].transform = _true_places[i]
+	_true_places.clear()
+
+
+## The pilot that reads the controls of a view's player. Online, the player's ship flies with the commands that
+## the machine knows, so the pilot is the machine's.
+func _view_pilot(view: PlayerView) -> PlayerPilot:
+	if machine != null and view.ship == machine.ship:
+		return machine.player_pilot() as PlayerPilot
+	return view.ship.pilot as PlayerPilot
+
+
+## Listens to what happens in the game, to show it and play its sounds.
+func _hear(heard: Game) -> void:
+	game = heard
 	game.ship_made.connect(_on_ship_made)
 	game.body_added.connect(_on_body_added)
 	game.mover_added.connect(func(picture: Node3D) -> void: _draw(picture))
@@ -65,7 +158,10 @@ func _ready() -> void:
 	game.drone_burst.connect(func(drone: Drone) -> void:
 		Sounds.play_at("drone_explosion", drone.position, drone.motion, views, drone))
 	game.passing_wormhole.connect(func(ship: Ship) -> void: _fall_images[ship].start(ship))
-	game.set_up_level()
+
+
+## Builds what the players see, once the game has its level and its first ships.
+func _set_up() -> void:
 	RenderingServer.global_shader_parameter_set("noodle_size", Space.size)
 	RenderingServer.global_shader_parameter_set("noodle_draw_from", Space.DRAW_FROM)
 	RenderingServer.global_shader_parameter_set("noodle_draw_to", Space.DRAW_TO)
@@ -74,7 +170,12 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("noodle_light_speed", Space.LIGHT_SPEED)
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	_add_screens()
-	_draw(game.bolts.drawing)
+	if machine != null:
+		# Online, every machine draws the bolts at now, not the bolts of its own game. See Machine.
+		add_child(machine.now_bolts)
+		_draw(machine.now_bolts.drawing)
+	else:
+		_draw(game.bolts.drawing)
 	# Shards fade within 25 m, so their copies reach only the nearest noodles: 9 copies, not 25.
 	_draw(game.bolts.shard_drawing, 0.0, 1)
 	_draw(game.ribbons.drawing)
@@ -103,11 +204,13 @@ func _ready() -> void:
 		add_child(_black_hole)
 
 	Seat.ensure_first()
-	for seat in Seat.all:
-		add_player(seat)
+	if machine != null:
+		_add_view(0, machine.ship)
+	else:
+		for seat in Seat.all:
+			add_player(seat)
+		game.add_bots_and_drones()
 	Input.joy_connection_changed.connect(_on_controller_connection)
-
-	game.add_bots_and_drones()
 
 	if Levels.is_noodle():
 		_minimap = Minimap.new(Space.size)
@@ -149,6 +252,10 @@ func drop_out(number: int) -> void:
 ## Player 1 ends the match for everyone, and the game goes back to the start screen. The players stay joined.
 func end_match() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if machine != null:
+		# The start screen would start the same online game again, from the command line. Online play ends the game.
+		get_tree().quit()
+		return
 	get_tree().change_scene_to_file("res://intro.tscn")
 
 
@@ -189,8 +296,8 @@ func _rebuild_views() -> void:
 
 ## The player whose controller is device, or -1. The keyboard and mouse belong to the first player.
 func player_of_device(device: int) -> int:
-	for i in game.players.size():
-		var pilot := game.players[i].pilot as PlayerPilot
+	for i in views.size():
+		var pilot := _view_pilot(views[i])
 		if pilot != null and pilot.device == device:
 			return i
 	return -1
@@ -207,11 +314,12 @@ func _player_of_event(event: InputEvent) -> int:
 		return found
 	var pressed: bool = event is InputEventJoypadButton and event.pressed
 	var pushed: bool = event is InputEventJoypadMotion and absf(event.axis_value) > STICK_TO_TAKE
-	var first := game.players[0].pilot as PlayerPilot
+	var first := _view_pilot(views[0]) if not views.is_empty() else null
 	if first != null and first.device < 0 and (pressed or pushed):
 		first.device = event.device
 		return 0
-	if pressed and event.button_index == JOY_BUTTON_A and game.players.size() < Screens.MOST_PLAYERS:
+	# Online, a machine has one player for now.
+	if pressed and event.button_index == JOY_BUTTON_A and game.players.size() < Screens.MOST_PLAYERS and machine == null:
 		var seat := Seat.join(event.device)
 		if seat != null:
 			add_player(seat)
@@ -270,6 +378,8 @@ func _draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if views.is_empty():
+		return
 	var number := _player_of_event(event)
 	if number < 0:
 		return
@@ -280,19 +390,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("menu"):
 		_open_menu(view)
-	elif event.is_action_pressed("next_level"):
+	elif event.is_action_pressed("next_level") and machine == null:
 		_next_level()
 	elif _pressed(event, "next_view", view):
 		view.next_view()
 	elif event.is_action_pressed("next_layout"):
-		var pilot := view.ship.pilot as PlayerPilot
+		var pilot := _view_pilot(view)
 		if pilot != null:
 			pilot.next_layout()
 
 
 ## True when an event is a fresh press of an action, in the player's keyboard layout or their controller layout.
 func _pressed(event: InputEvent, action: String, view: PlayerView) -> bool:
-	var pilot := view.ship.pilot as PlayerPilot
+	var pilot := _view_pilot(view)
 	if pilot == null:
 		return false
 	if event is InputEventKey or event is InputEventMouseButton:
@@ -314,6 +424,8 @@ static func should_pause(open_menus: int, player_count: int, first_open: bool) -
 ## Each step, the game moves on, unless it is paused, and then every view shows it.
 ## The game stops while half or more of the players, or player 1, have their menu open. With one player, the menu stops it.
 func _physics_process(delta: float) -> void:
+	if machine != null:
+		return
 	var was_paused := game.paused
 	game.paused = should_pause(menus_open(), game.players.size(), not views.is_empty() and views[0].menu.is_open)
 	if game.paused and not was_paused:
@@ -334,7 +446,7 @@ func _show_views(delta: float) -> void:
 		view.hud.show_aim(view.camera(), view.ship, view.curve, not view.is_outside() and not view.circling, view.tracking)
 		if view.circling:
 			view.hud.reticle.visible = false
-		var pilot := view.ship.pilot as PlayerPilot
+		var pilot := _view_pilot(view)
 		if pilot != null:
 			pilot.menu_open = view.menu.is_open
 		view.hud.visible = not view.menu.is_open
@@ -447,7 +559,7 @@ func _on_body_hit(shooter: Ship, body: Body) -> void:
 
 
 func _open_menu(view: PlayerView) -> void:
-	var pilot := view.ship.pilot as PlayerPilot
+	var pilot := _view_pilot(view)
 	if pilot != null and pilot.with_keyboard:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	view.menu.open()
@@ -455,7 +567,7 @@ func _open_menu(view: PlayerView) -> void:
 
 
 func _show_menu_items(view: PlayerView) -> void:
-	var pilot := view.ship.pilot as PlayerPilot
+	var pilot := _view_pilot(view)
 	var seat := pilot.seat if pilot != null else Seat.new()
 	var texts := {
 		"resume": "Resume for everyone" if view.viewer == 0 and views.size() > 1 else "Resume",
@@ -487,9 +599,16 @@ func _help_text(seat: Seat) -> String:
 	return "\n".join(lines)
 
 
+## Online, these menu items wait for the task that makes the menu and the settings work across machines: each would
+## change only this machine's game.
+const _NOT_ONLINE := ["colour", "handicap", "bots", "difficulty", "bots_fight", "drones", "next_level"]
+
+
 func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
+	if machine != null and item in _NOT_ONLINE:
+		return
 	var number := views.find(view)
-	var pilot := view.ship.pilot as PlayerPilot
+	var pilot := _view_pilot(view)
 	match item:
 		"resume":
 			# Player 1 overrides the vote: their Resume closes every menu, so the game goes on.

@@ -36,6 +36,9 @@ func _ready() -> void:
 	if Benchmark.wanted():
 		Benchmark.start.call_deferred(get_tree())
 		return
+	if Online.wanted():
+		get_tree().change_scene_to_file.call_deferred("res://world.tscn")
+		return
 	_build()
 	_show()
 
