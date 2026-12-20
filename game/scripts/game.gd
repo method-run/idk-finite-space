@@ -162,7 +162,7 @@ func add_player(seat: Seat, pilot: Pilot) -> Ship:
 		# Above or below the disk's plane, in turn, so that each player sees the disk as an oval, not edge on.
 		var up := BLACK_HOLE_START_ABOVE * (1.0 if number % 2 == 0 else -1.0)
 		start = Vector3(sin(angle) * cos(up), sin(up), cos(angle) * cos(up)) * BLACK_HOLE_START_DISTANCE
-	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot)
+	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot, 1.0, seat.ship_kind)
 	ShipStats.for_player().with_handicap(seat.handicap).apply(ship)
 	if Levels.has_black_hole():
 		ship.basis = Basis.looking_at(-start, Vector3.UP)
@@ -622,8 +622,9 @@ func _add_hue_walls() -> void:
 		hue_walls.add(y + way * WALL_GAP, hue, 0, 0.0, Space.size.x / 4.0)
 
 
-func _add_ship(at: Vector3, colour: Color, hue: float, pilot: Pilot, size := 1.0) -> Ship:
+func _add_ship(at: Vector3, colour: Color, hue: float, pilot: Pilot, size := 1.0, kind := ShipKinds.DEFAULT) -> Ship:
 	var ship := Ship.new()
+	ship.kind = kind
 	ship.size = size
 	ship.position = at
 	ship.colour = colour
