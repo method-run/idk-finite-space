@@ -23,7 +23,7 @@ Players can set up a game before it starts, and change it while they play. This 
 - [x] Give each player their own controller layout: three starter layouts, inverted look, saved for each kind of controller
 - [x] Show a diagram of the controller with the player's layout, in the menu and after a controller joins
 - [x] Change single buttons and pairs on the diagram, with Restore defaults
-- [ ] Add a Keyboard tab: change keys, mouse movement, and the mouse wheel for each action
+- [x] Add a Keyboard tab: change keys, mouse movement, and the mouse wheel for each action
 - [ ] Let two players share one keyboard, or one keyboard and one mouse
 - [ ] Rework the start screen, so that every player joins, leaves, and sets up the same way
 - [ ] Play it, and tune it
@@ -88,10 +88,12 @@ Players can set up a game before it starts, and change it while they play. This 
 - Restore defaults goes back to the starter layout. Invert look up and down, and invert look left and right, are rows under the diagram.
 - On the start screen, B on the diagram says the player is ready, since A starts a change.
 
-#### Keyboard, later
+#### Keyboard
 
-- The Keyboard tab lists each action with its keys, mouse buttons, mouse movement, or mouse wheel. The player can change each one.
+- The Keyboard tab lists each action with its keys and mouse buttons, then mouse movement and the mouse wheel, each of which drives an action pair. The player can change each one. Esc, F1, and F2 are fixed.
 - Each player who plays on the keyboard has their own keys, saved by player number. Only one player can have the mouse.
+- Tab, or LB and RB, switch between the Controller and Keyboard tabs. Only a keyboard player has the Keyboard tab.
+- The menu keys stay fixed: arrows and W A S D move, Enter and Space choose, Backspace goes back, and Esc closes.
 
 ### Start screen
 

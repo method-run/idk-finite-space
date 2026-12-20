@@ -7,9 +7,9 @@ extends RefCounted
 ## Only the names on screen change: "A" on Xbox is "Cross" on PlayStation.
 ##
 ## Each player has their own controller and their own layout: see PadLayout. strength() reads one controller,
-## so that each controller drives only its own ship. Godot's input actions, from register(), hold the keyboard and
-## the buttons that are the same for every player: Start for the menu, Back for the next layout, and the D-pad, A,
-## and B in menus. The world uses them for presses, and then asks which controller pressed.
+## so that each controller drives only its own ship. Godot's input actions, from register(), hold the keys and
+## buttons that are the same for every player: Esc or Start for the menu, F1 or Back for the next layout, and the
+## arrows, D-pad, Enter, A, and B in menus. Each keyboard player's flying keys are in their KeyLayout. The world uses them for presses, and then asks which controller pressed.
 
 const STICK_DEADZONE := 0.22
 
@@ -56,7 +56,8 @@ static func controller_bindings() -> Dictionary:
 	return _controller_bindings
 
 
-## For each action, the keys and mouse buttons that do it.
+## For each fixed action, the keys that do it: the menu, F1 for the next controller layout, and F2 for the next
+## level. The keys that fly are in each player's KeyLayout.
 static func keyboard_bindings() -> Dictionary:
 	if _keyboard_bindings.is_empty():
 		_building = {}
@@ -66,17 +67,13 @@ static func keyboard_bindings() -> Dictionary:
 
 
 ## How strongly one player does an action, from 0 to 1: on their own controller (device, or -1 for none)
-## in their own layout, and on the keyboard and mouse if with_keyboard is true.
-static func strength(action: String, pad: PadLayout, device: int, with_keyboard: bool) -> float:
+## in their own layout, and on the keyboard and mouse buttons in their keyboard layout, if they have one.
+static func strength(action: String, pad: PadLayout, device: int, keys: KeyLayout) -> float:
 	var strongest := 0.0
 	if device >= 0:
 		strongest = pad.strength(action, device)
-	if with_keyboard:
-		for input: InputEvent in keyboard_bindings().get(action, []):
-			if input is InputEventKey and Input.is_physical_key_pressed(input.physical_keycode):
-				strongest = 1.0
-			elif input is InputEventMouseButton and Input.is_mouse_button_pressed(input.button_index):
-				strongest = 1.0
+	if keys != null:
+		strongest = maxf(strongest, keys.strength(action))
 	return strongest
 
 
@@ -86,27 +83,8 @@ static func axis_strength(value: float, direction: float) -> float:
 
 
 static func _add_keyboard_and_mouse() -> void:
-	_add("forward", _key(KEY_W))
-	_add("back", _key(KEY_S))
-	_add("slide_left", _key(KEY_A))
-	_add("slide_right", _key(KEY_D))
-	_add("slide_up", _key(KEY_SPACE))
-	_add("slide_down", _key(KEY_SHIFT))
-	_add("turn_left", _key(KEY_LEFT))
-	_add("turn_right", _key(KEY_RIGHT))
-	_add("pitch_up", _key(KEY_UP))
-	_add("pitch_down", _key(KEY_DOWN))
-	_add("roll_left", _key(KEY_Q))
-	_add("roll_right", _key(KEY_E))
-	_add("fire", _mouse(MOUSE_BUTTON_LEFT))
-	_add("fire", _key(KEY_F))
-	_add("afterburner", _mouse(MOUSE_BUTTON_RIGHT))
-	_add("afterburner", _key(KEY_CTRL))
-	_add("hue_left", _key(KEY_Z))
-	_add("hue_right", _key(KEY_X))
 	_add("next_layout", _key(KEY_F1))
 	_add("next_level", _key(KEY_F2))
-	_add("next_view", _key(KEY_C))
 	_add("menu", _key(KEY_ESCAPE))
 	_add("menu_up", _key(KEY_UP))
 	_add("menu_up", _key(KEY_W))
@@ -195,8 +173,3 @@ static func _button(button: JoyButton) -> InputEvent:
 	input.button_index = button
 	return input
 
-
-static func _mouse(button: MouseButton) -> InputEvent:
-	var input := InputEventMouseButton.new()
-	input.button_index = button
-	return input

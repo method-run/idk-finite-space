@@ -1,6 +1,6 @@
 class_name PlayerPilot
 extends Pilot
-## Reads one player's controller, and for the first player the keyboard and mouse too. See controls.gd for the layouts.
+## Reads one player's controller, and for the first player the keyboard and mouse too. See PadLayout and KeyLayout.
 
 ## The player: their controller, keyboard, colour, and layout.
 var seat: Seat
@@ -23,6 +23,8 @@ var menu_open := false
 var mouse_sensitivity := 0.08
 
 var _mouse_moved := Vector2.ZERO
+## Wheel notches not yet used up, each worth KeyLayout.WHEEL_READS reads at full strength. Up and left are negative.
+var _wheel := Vector2.ZERO
 
 
 func _init(for_seat: Seat = null) -> void:
@@ -35,7 +37,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	var mouse_is_captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if event is InputEventMouseMotion and mouse_is_captured:
 		_mouse_moved += event.relative
-	elif event is InputEventMouseButton and event.pressed:
+	elif event is InputEventMouseButton and event.pressed and mouse_is_captured and KeyLayout._is_wheel(event.button_index):
+		var notches := KeyLayout.WHEEL_READS * maxf(event.factor, 1.0)
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP: _wheel.y -= notches
+			MOUSE_BUTTON_WHEEL_DOWN: _wheel.y += notches
+			MOUSE_BUTTON_WHEEL_LEFT: _wheel.x -= notches
+			MOUSE_BUTTON_WHEEL_RIGHT: _wheel.x += notches
+	elif event is InputEventMouseButton and event.pressed and not KeyLayout._is_wheel(event.button_index):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -48,14 +57,16 @@ func next_layout(direction := 1) -> void:
 func read(ship: Ship) -> ShipCommand:
 	if menu_open:
 		_mouse_moved = Vector2.ZERO
+		_wheel = Vector2.ZERO
 		return ShipCommand.new()
-	var command := command_from(func(action: String) -> float:
-		return Controls.strength(action, pad, device, with_keyboard), pad.invert_y, pad.invert_x)
-	var up := -_mouse_moved.y * mouse_sensitivity * (-1.0 if pad.invert_y else 1.0)
-	var right := _mouse_moved.x * mouse_sensitivity * (-1.0 if pad.invert_x else 1.0)
-	command.turn.x = clampf(command.turn.x + up, -1.0, 1.0)
-	command.turn.y = clampf(command.turn.y - right, -1.0, 1.0)
+	var keys: KeyLayout = seat.keys if with_keyboard else null
+	# The mouse and the wheel add to the actions that their keyboard layout gives them, such as turn right.
+	var wheel_now := _wheel.clamp(-Vector2.ONE, Vector2.ONE)
+	_wheel -= wheel_now
+	var mouse: Dictionary = keys.analog(_mouse_moved * mouse_sensitivity, wheel_now) if keys != null else {}
 	_mouse_moved = Vector2.ZERO
+	var command := command_from(func(action: String) -> float:
+		return minf(Controls.strength(action, pad, device, keys) + mouse.get(action, 0.0), 1.0), pad.invert_y, pad.invert_x)
 	if ship != null and ship.mirrored:
 		mirror(command)
 	return command

@@ -37,6 +37,7 @@ extends SceneTree
 ## players there are, from 1 to 4. Player 1 looks only when they are alone.
 ## 33, on the start screen, shows player 1 changing forward / back, with RT pressed and the buttons that finish the
 ## pair ringed.
+## 34, on the start screen, shows player 1's Keyboard tab, choosing a new key for fire.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
@@ -110,10 +111,17 @@ func _process(_delta: float) -> bool:
 				Seat.join(-1)
 			_intro._reviewing.assign(Seat.all.slice(1 if count > 1 else 0))
 			_intro._show()
+		if _view_option == 34 and _intro._reviewing.is_empty():
+			_intro._review(Seat.all[0])
+			var keys: KeyEditor = _intro._editor_of(Seat.all[0])._keys
+			keys.at = "fire"
+			keys._picking = true
+			_intro._show()
 		if _view_option == 33 and _intro._reviewing.is_empty():
 			# Player 1 changes forward / back: they pressed RT, and the page rings the buttons that finish the pair.
 			_intro._review(Seat.all[0])
-			var editor: PadEditor = _intro._editor_of(Seat.all[0])
+			_intro._editor_of(Seat.all[0])._show_tab(false)
+			var editor: PadEditor = _intro._editor_of(Seat.all[0])._pad
 			editor._picking = true
 			editor._first = "rt"
 			_intro._show()

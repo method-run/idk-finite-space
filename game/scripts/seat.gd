@@ -22,6 +22,8 @@ var with_keyboard := false
 var colour := 0
 ## The player's controller layout.
 var pad := PadLayout.new()
+## The player's keyboard and mouse layout, when they play on the keyboard.
+var keys: KeyLayout = null
 ## Ships that this player destroyed in this match: other players and the bot. Destroying yourself takes one away.
 var kills := 0
 ## Drones that this player destroyed in this match.
@@ -34,6 +36,8 @@ func _init(for_device := -1, keyboard := false, colour_index := 0) -> void:
 	device = for_device
 	with_keyboard = keyboard
 	colour = colour_index
+	if keyboard:
+		keys = KeyLayout.saved_for(1)
 
 
 ## The kind of the player's controller, for its button names and its saved layout: see Controls.BUTTON_NAMES.
@@ -48,6 +52,12 @@ static func controller_kind_of(for_device: int) -> String:
 ## Saves the player's layout for their kind of controller.
 func save_pad() -> void:
 	pad.save(controller_kind())
+
+
+## Saves the player's keyboard layout for their player number.
+func save_keys() -> void:
+	if keys != null:
+		keys.save(maxi(all.find(self), 0) + 1)
 
 
 func colour_value() -> Color:
