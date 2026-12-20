@@ -38,6 +38,9 @@ extends SceneTree
 ## 33, on the start screen, shows player 1 changing forward / back, with RT pressed and the buttons that finish the
 ## pair ringed.
 ## 34, on the start screen, shows player 1's Keyboard tab, choosing a new key for fire.
+## 35 shows the first player in the tracking view, from just behind their ship. The seventh argument: 0 sits still,
+## 1 fires, and 2 burns the afterburner.
+## 36 draws the minimap over the whole screen, on black.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
@@ -129,6 +132,21 @@ func _process(_delta: float) -> bool:
 		# The world is ready only once the tree runs, so the players join on the first frame.
 		while _world.game.players.size() < _players:
 			_world.add_player(Seat.join(-1), Pilot.new())
+		if _view_option == 35 and not _world.views[0].tracking:
+			# The first player in the tracking view. The seventh argument: 0 sits still, 1 fires, 2 burns the afterburner.
+			_world.views[0].use_tracking(true)
+			if _burst_frame > 0:
+				var shooter: Ship = _world.game.players[0]
+				shooter.pilot = ForwardPilot.new()
+				shooter.pilot.fire = _burst_frame == 1
+				shooter.pilot.boost = _burst_frame == 2
+				shooter.add_child(shooter.pilot)
+		if _view_option == 36 and _world._minimap != null:
+			# The map fills the screen, on black.
+			_world._minimap_panel.position = Vector2.ZERO
+			_world._minimap_panel.size = Vector2(root.size)
+			_world._minimap_panel.color = Color.BLACK
+			_world._minimap.size = Vector2(root.size)
 		if _view_option == 8 and not _world.views[0].is_outside():
 			_world._use_outside_view(_world.views[0], true)
 		if _view_option == 1 and not _world.views[0].is_outside():
