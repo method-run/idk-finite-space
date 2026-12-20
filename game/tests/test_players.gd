@@ -33,6 +33,7 @@ func _run() -> void:
 	_test_no_more_than_four_players()
 	_test_the_bot_aims_at_the_nearest_player()
 	_test_players_have_different_colours()
+	_test_players_choose_their_ship()
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
 	await _test_the_menu_sets_bots_and_drones()
@@ -539,3 +540,23 @@ func _test_shields_while_circling() -> void:
 	_check(blocks > 0 and hits > 0, "circling and firing, some bolts are blocked and some hit")
 	_check(blocked_in_front, "circling, the shield blocks only bolts from in front")
 	_check(hurt_from_side, "circling, bolts that hurt come from outside the shield")
+
+
+## Each player flies the kind of ship they chose. The first ship, the wedge, is the default, and each kind brings its
+## own model and ribbon.
+func _test_players_choose_their_ship() -> void:
+	_check(Seat.new().ship_kind == ShipKinds.WEDGE, "a new player flies the wedge")
+	_check(ShipKinds.step(ShipKinds.WEDGE, 1) == ShipKinds.TRI_HUMP and ShipKinds.step(ShipKinds.TRI_HUMP, 1) == ShipKinds.WEDGE, "the start screen goes round the kinds")
+	for kind: String in ShipKinds.ORDER:
+		_check(ShipKinds.name_of(kind) != "", "%s has a name" % kind)
+	var wedge := Ship.new()
+	root.add_child(wedge)
+	_check(wedge.body_parts.size() == 2 and wedge.ribbon_blades == Ribbons.FLAT, "the wedge keeps its hull and wings, and its flat ribbon")
+	var tri := Ship.new()
+	tri.kind = ShipKinds.TRI_HUMP
+	root.add_child(tri)
+	var blades: Array[float] = []
+	blades.assign(ShipModel.HUMP_ANGLES)
+	_check(tri.body_parts.size() == 8 and tri.ribbon_blades == blades, "the tri-hump ship has its hull, four engines, three cockpits, and a blade along each hump")
+	wedge.free()
+	tri.free()

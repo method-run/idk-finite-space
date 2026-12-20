@@ -3,14 +3,14 @@ extends Control
 ## The first screen. Player 1 picks a test level, players join and choose their colours, and Start begins.
 ##
 ## Player 1 has the keyboard, and the first controller that is used. Player 1 moves up and down the list,
-## and left and right change the level, their colour, or their controller layout. Another controller presses A to
-## join, left and right to change its colour, and B to leave. Start, or Begin in the list, starts the match.
+## and left and right change the level, their colour, their ship, or their controller layout. Another controller
+## presses A to join, left and right to change its colour, up and down to change its ship, and B to leave. Start, or Begin in the list, starts the match.
 ## Credits shows Godot's licence notice and the licences of the libraries inside Godot.
 ##
 ## A player who joins sees their controller layout first, on a page where they can change it: see ControlsPage. B says
 ## they are ready. Player 1 opens theirs with A on the controller layout row, and another player with A on their card.
 
-const ROWS: Array[String] = ["level", "colour", "controller", "begin", "credits", "quit"]
+const ROWS: Array[String] = ["level", "colour", "ship", "controller", "begin", "credits", "quit"]
 const SELECTED := Color(1.0, 1.0, 1.0)
 const NOT_SELECTED := Color(0.65, 0.68, 0.75)
 ## How far one press scrolls the credits, in pixels.
@@ -97,7 +97,7 @@ func _handle_first(event: InputEvent) -> void:
 		_change(ROWS[_row], 1)
 	elif event.is_action_pressed("menu_accept"):
 		match ROWS[_row]:
-			"level", "colour":
+			"level", "colour", "ship":
 				_change(ROWS[_row], 1)
 			"controller":
 				_review(Seat.all[0])
@@ -117,6 +117,10 @@ func _handle_other(event: InputEvent, seat: Seat) -> void:
 		seat.colour = Seat.next_free_colour(seat.colour, -1)
 	elif event.is_action_pressed("menu_right"):
 		seat.colour = Seat.next_free_colour(seat.colour, 1)
+	elif event.is_action_pressed("menu_up"):
+		seat.ship_kind = ShipKinds.step(seat.ship_kind, -1)
+	elif event.is_action_pressed("menu_down"):
+		seat.ship_kind = ShipKinds.step(seat.ship_kind, 1)
 	elif event.is_action_pressed("menu_accept"):
 		_review(seat)
 	elif event.is_action_pressed("menu_back"):
@@ -164,6 +168,8 @@ func _change(row: String, direction: int) -> void:
 			Levels.current = posmod(Levels.current + direction, Levels.ALL.size())
 		"colour":
 			Seat.all[0].colour = Seat.next_free_colour(Seat.all[0].colour, direction)
+		"ship":
+			Seat.all[0].ship_kind = ShipKinds.step(Seat.all[0].ship_kind, direction)
 		"controller":
 			Seat.all[0].pad.step_preset(direction)
 			Seat.all[0].save_pad()
@@ -191,6 +197,7 @@ func _show() -> void:
 	var texts := {
 		"level": "Level:  <  %s  >" % Levels.level()["name"],
 		"colour": "Your colour:  <  %s  >" % Palette.NAMES[Seat.all[0].colour],
+		"ship": "Your ship:  <  %s  >" % ShipKinds.name_of(Seat.all[0].ship_kind),
 		"controller": "Your controller layout:  <  %s  >   (A to see it)" % Seat.all[0].pad.preset,
 		"begin": "Begin",
 		"credits": "Credits and licences",
@@ -207,10 +214,10 @@ func _show() -> void:
 				plays_with.append("Keyboard")
 			if seat.device >= 0:
 				plays_with.append(Input.get_joy_name(seat.device))
-			var how := "  Ready.  < > colour, A controls, B leaves" if i > 0 else ""
+			var how := "  Ready.  < > colour, up / down ship, A controls, B leaves" if i > 0 else ""
 			if seat in _reviewing:
 				how = "  Looking at the controls"
-			_cards[i].text = "Player %d\n%s\n%s%s" % [i + 1, Palette.NAMES[seat.colour], " + ".join(plays_with), how]
+			_cards[i].text = "Player %d\n%s, %s\n%s%s" % [i + 1, Palette.NAMES[seat.colour], ShipKinds.name_of(seat.ship_kind), " + ".join(plays_with), how]
 			_swatches[i].color = seat.colour_value()
 		else:
 			_cards[i].text = "Player %d\nPress A on a controller to join" % (i + 1)

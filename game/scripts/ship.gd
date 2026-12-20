@@ -375,19 +375,28 @@ var ribbon_blades: Array[float] = Ribbons.FLAT.duplicate()
 var ribbon_reach := Ribbons.WINGSPAN / 2.0
 ## The glow of the tri-hump model's cockpits, in the ship's colour.
 var _glass_material: ShaderMaterial
-## True to give ships the tri-hump model (see ShipModel), and false for the first ship: a wedge with a flat wing.
-static var tri_model := true
+## The kind of ship: its model and its ribbon. See ShipKinds. Set it before the ship joins the scene.
+var kind := ShipKinds.DEFAULT
 
 
 func _build_shape(shape_material: Material) -> void:
-	if tri_model:
-		_build_tri_model(shape_material)
-		# Three blades, one along each hump.
-		ribbon_blades.assign(ShipModel.HUMP_ANGLES)
-		ribbon_reach = ShipModel.HUMP_REACH
-	else:
-		_build_wedge(shape_material)
+	var entry: Dictionary = ShipKinds.ALL.get(kind, ShipKinds.ALL[ShipKinds.DEFAULT])
+	ribbon_blades.assign(entry["ribbon_blades"])
+	ribbon_reach = entry["ribbon_reach"]
+	match kind:
+		ShipKinds.TRI_HUMP:
+			_build_tri_model(shape_material)
+		_:
+			_build_wedge(shape_material)
 	_build_glows()
+
+
+## How far behind the ship's middle its afterburner's flame starts, for a ship of size 1: behind the model's engine.
+func _flame_back() -> float:
+	match kind:
+		ShipKinds.TRI_HUMP:
+			return ShipModel.middle_engine_centre().z + ShipModel.MIDDLE_ENGINE_RADIUS
+	return 1.3
 
 
 ## The tri-hump model. Its cockpits glow softly in the ship's colour.
@@ -435,8 +444,7 @@ func _build_glows() -> void:
 	cone.height = 2.6 * size
 	flame_shape.mesh = cone
 	flame_shape.rotation.x = PI / 2.0  # point the tip back
-	var back := ShipModel.middle_engine_centre().z + ShipModel.MIDDLE_ENGINE_RADIUS if tri_model else 1.3
-	flame_shape.position.z = (back + 1.3) * size
+	flame_shape.position.z = (_flame_back() + 1.3) * size
 	_flame_material = Looks.glow(shot_colour, 0.0)
 	flame_shape.material_override = _flame_material
 	add_child(flame_shape)
