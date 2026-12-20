@@ -7,7 +7,7 @@ extends Control
 ## join, left and right to change its colour, and B to leave. Start, or Begin in the list, starts the match.
 ## Credits shows Godot's licence notice and the licences of the libraries inside Godot.
 ##
-## A player who joins sees their controller layout first, on a page where they can change it: see PadEditor. B says
+## A player who joins sees their controller layout first, on a page where they can change it: see ControlsPage. B says
 ## they are ready. Player 1 opens theirs with A on the controller layout row, and another player with A on their card.
 
 const ROWS: Array[String] = ["level", "colour", "controller", "begin", "credits", "quit"]
@@ -142,8 +142,8 @@ func _review(seat: Seat) -> void:
 
 
 ## The layout page of a player, opened for them if it showed someone else.
-func _editor_of(seat: Seat) -> PadEditor:
-	var editor: PadEditor = _panels[Seat.all.find(seat)]["editor"]
+func _editor_of(seat: Seat) -> ControlsPage:
+	var editor: ControlsPage = _panels[Seat.all.find(seat)]["editor"]
 	if editor.seat != seat:
 		editor.open(seat)
 	return editor
@@ -324,7 +324,7 @@ func _build_panels() -> void:
 		var title := Label.new()
 		title.add_theme_color_override("font_color", NOT_SELECTED)
 		column.add_child(title)
-		var editor := PadEditor.new()
+		var editor := ControlsPage.new()
 		editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(editor)
 		_panels.append({"box": box, "swatch": swatch, "title": title, "editor": editor})

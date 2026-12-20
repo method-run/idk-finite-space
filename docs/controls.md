@@ -9,6 +9,9 @@ code:
   - game/scripts/pad_layout.gd
   - game/scripts/pad_diagram.gd
   - game/scripts/pad_editor.gd
+  - game/scripts/key_layout.gd
+  - game/scripts/key_editor.gd
+  - game/scripts/controls_page.gd
 tags: [system/game/controls]
 ---
 # Controls
@@ -84,19 +87,35 @@ Changing single buttons on the picture of the controller comes next. These rules
 
 ## Keyboard and mouse
 
+The default keys:
+
 | Action | Keys |
 |---|---|
 | Move forward, back, left, right | W, S, A, D |
 | Slide up, down | Space, Shift |
 | Turn and pitch | Mouse, or the arrow keys |
 | Roll left, right | Q, E |
-| Fire | Mouse button, or F |
+| Fire | Left click, or F |
+| Afterburner | Right click, or Ctrl |
 | Change the view, as D-pad up | C |
 | Colour of your energy | Z, X |
 | Next level | F2 |
 | Next controller layout | F1 |
 
 Click in the window to turn with the mouse. Press Esc to free the mouse.
+
+### Change your keys
+
+![The Keyboard and mouse tab, choosing a new key for fire](media/keyboard-tab.png)
+
+The controls page in your menu, and on the start screen, has a Keyboard and mouse tab for the player who plays on the keyboard. Tab, or LB or RB on a controller, switches between it and the Controller tab. A player with no controller starts on the Keyboard tab.
+
+- The list gives each action with its keys and mouse buttons. Up and down move in it.
+- Enter on an action starts a change: press the new key or mouse button. Esc cancels. Esc, F1, and F2 are fixed, so you cannot choose them.
+- A new key replaces all of the action's keys. A key that another action had goes to that action, in place of your action's old key. The list shows the action that changed in gold.
+- Mouse left / right, mouse up / down, wheel up / down, and wheel left / right each drive an action pair, or nothing. Left and right change the pair. By default the mouse looks, and the wheel does nothing. Moving the mouse right or down, or the wheel down or right, does the second action of the pair: look right, look down, or back. One notch of the wheel does it for a tenth of a second.
+- Restore defaults goes back to the default keys.
+- The game saves your keys for your player number. Every change is saved at once.
 
 <details>
 <summary>How it works</summary>

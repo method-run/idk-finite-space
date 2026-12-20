@@ -5,7 +5,7 @@ extends CanvasLayer
 ## The D-pad or arrow keys move up and down, and left and right change a setting.
 ## A or Enter chooses. B, Backspace, Start, or Esc closes the menu. The world does what the player chooses.
 ##
-## A on the controller layout opens the page where the player sees and changes their layout: see PadEditor.
+## A on the controller layout opens the page where the player sees and changes their controls: see ControlsPage.
 ## B goes back to the list.
 
 ## The player chose item. direction is -1 or 1 for left or right on a setting, and 0 for A or Enter.
@@ -30,7 +30,7 @@ var _help := Label.new()
 ## The menu scrolls when it is taller than the player's part of the screen, as with 4 players.
 var _scroll := ScrollContainer.new()
 ## The page where the player sees and changes their controller layout.
-var _editor := PadEditor.new()
+var _editor := ControlsPage.new()
 ## The player whose menu this is, for the layout page.
 var _seat: Seat
 

@@ -30,6 +30,12 @@ func _init() -> void:
 	_test_restore_defaults()
 	_test_events_name_their_inputs()
 	_test_changing_buttons_on_the_page()
+	_test_the_default_keys()
+	_test_keyboard_action_names()
+	_test_a_key_taken_from_another_action_swaps()
+	_test_the_mouse_drives_its_pair()
+	_test_a_keyboard_layout_is_saved_for_its_player()
+	_test_changing_keys_on_the_page()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -331,3 +337,107 @@ func _test_changing_buttons_on_the_page() -> void:
 	editor.handle(_press(JOY_BUTTON_BACK))
 	_check(not editor.is_picking() and seat.pad.groups["strafe_y"] == [["rs_up", "rs_down"]], "Back cancels a change")
 	editor.free()
+
+
+func _key(key: Key) -> InputEvent:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = true
+	return event
+
+
+func _test_the_default_keys() -> void:
+	var keys := KeyLayout.new()
+	_check(keys.pressed(_key(KEY_W), "forward"), "W moves forward")
+	_check(keys.pressed(_key(KEY_C), "next_view"), "C changes the view")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	_check(keys.pressed(click, "fire") and keys.pressed(_key(KEY_F), "fire"), "a left click and F fire")
+	_check(keys.axes["mouse_x"] == "look_x" and keys.axes["mouse_y"] == "look_y", "the mouse looks")
+	_check(not keys.is_changed(), "the default layout is not changed")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	_check(KeyLayout.input_of(wheel) == 0, "the wheel is not a key")
+	for action in KeyLayout.actions():
+		_check(not keys.keys.get(action, []).is_empty(), "%s has a key" % action)
+
+
+func _test_keyboard_action_names() -> void:
+	_check(KeyLayout.action_name("forward") == "Forward" and KeyLayout.action_name("back") == "Back", "forward and back are named")
+	_check(KeyLayout.action_name("slide_right") == "Strafe right", "strafe right is named from its group")
+	_check(KeyLayout.action_name("pitch_down") == "Look down", "look down is named from its group")
+	_check(KeyLayout.action_name("next_view") == "Change view", "a single action takes its group's name")
+	_check(KeyLayout.input_name(-MOUSE_BUTTON_RIGHT) == "Right click" and KeyLayout.input_name(KEY_SPACE) == "Space", "inputs are named")
+
+
+func _test_a_key_taken_from_another_action_swaps() -> void:
+	var keys := KeyLayout.new()
+	var changed := keys.rebind("forward", KEY_S)
+	_check(keys.keys["forward"] == [KEY_S], "forward takes S")
+	_check(changed == ["back"] and keys.keys["back"] == [KEY_W], "back takes forward's old W in a swap")
+	changed = keys.rebind("afterburner", -MOUSE_BUTTON_LEFT)
+	_check(keys.keys["fire"] == [-MOUSE_BUTTON_RIGHT, KEY_F], "fire takes the right click in place of the left, and keeps F")
+	_check(keys.is_changed(), "the layout shows as changed")
+	_check(keys.set_axis("mouse_y", "look_x") == "mouse_x" and keys.axes["mouse_x"] == "look_y", "two ways of the mouse swap their pairs")
+	keys.restore()
+	_check(not keys.is_changed(), "Restore defaults goes back to the default keys")
+
+
+func _test_the_mouse_drives_its_pair() -> void:
+	var keys := KeyLayout.new()
+	var moved := keys.analog(Vector2(0.5, -0.25), Vector2.ZERO)
+	_check(is_equal_approx(moved.get("turn_right", 0.0), 0.5) and is_equal_approx(moved.get("pitch_up", 0.0), 0.25), "the mouse right and up turns right and pitches up")
+	keys.set_axis("wheel_y", "move")
+	moved = keys.analog(Vector2.ZERO, Vector2(0.0, -1.0))
+	_check(moved.get("forward", 0.0) == 1.0, "the wheel up moves forward, once it drives forward / back")
+	var seat := Seat.new(-1, true)
+	seat.keys = keys
+	var pilot := PlayerPilot.new(seat)
+	pilot._mouse_moved = Vector2(100.0, 0.0)
+	var command := pilot.read(null)
+	_check(command.turn.y < 0.0, "a pilot turns right when the mouse moves right")
+
+
+func _test_a_keyboard_layout_is_saved_for_its_player() -> void:
+	var before := PadLayout.file
+	PadLayout.file = "user://test_controls.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PadLayout.file))
+	var keys := KeyLayout.new()
+	keys.rebind("fire", KEY_G)
+	keys.set_axis("wheel_y", "hue")
+	keys.save(1)
+	var back := KeyLayout.saved_for(1)
+	_check(back.keys["fire"] == [KEY_G] and back.axes["wheel_y"] == "hue", "a saved keyboard layout comes back")
+	_check(not KeyLayout.saved_for(2).is_changed(), "a keyboard layout is saved for one player only")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PadLayout.file))
+	PadLayout.file = before
+
+
+## On the Keyboard tab: Enter on an action, then the new key. Esc cancels, and a fixed key is refused.
+func _test_changing_keys_on_the_page() -> void:
+	var seat := Seat.new(-1, true)
+	var page := ControlsPage.new()
+	page.open(seat)
+	_check(page._on_keys(), "a keyboard player with no controller starts on the Keyboard tab")
+	var editor: KeyEditor = page._keys
+	page.handle(_key(KEY_DOWN))
+	_check(editor.at == "back", "down goes to the next action")
+	var enter := InputEventKey.new()
+	enter.physical_keycode = KEY_ENTER
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+	page.handle(enter)
+	_check(page.is_picking(), "Enter starts a change")
+	page.handle(_key(KEY_F1))
+	_check(page.is_picking() and seat.keys.keys["back"] == [KEY_S], "F1 is fixed, so it is refused")
+	page.handle(_key(KEY_K))
+	_check(not page.is_picking() and seat.keys.keys["back"] == [KEY_K], "K becomes back")
+	page.handle(enter)
+	page.handle(_key(KEY_ESCAPE))
+	_check(not page.is_picking() and seat.keys.keys["back"] == [KEY_K], "Esc cancels a change")
+	var tab := _key(KEY_TAB)
+	page.handle(tab)
+	_check(not page._on_keys(), "Tab goes to the Controller tab")
+	page.free()

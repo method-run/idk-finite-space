@@ -5,10 +5,6 @@ extends CanvasLayer
 ##
 ## When the player hits a ship or a drone, a tiny health bar shows under it on this player's screen for a moment.
 
-const KEYBOARD_HELP := """Keyboard: W A S D move, Space up, Shift down, Q E roll
-  click to turn with the mouse, click or F to fire, right-click or Ctrl for the afterburner, Z X colour
-  C changes the view, F1 changes the controller layout, Esc menu"""
-
 const MARGIN := 16.0
 const HEALTH_SIZE := Vector2(180.0, 10.0)
 ## How long a hit bar shows under a ship that this player hit, in seconds. It fades in the last half second.

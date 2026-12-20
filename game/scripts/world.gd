@@ -290,12 +290,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			pilot.next_layout()
 
 
-## True when an event is a fresh press of an action: on the keyboard, or on the player's controller in their layout.
+## True when an event is a fresh press of an action, in the player's keyboard layout or their controller layout.
 func _pressed(event: InputEvent, action: String, view: PlayerView) -> bool:
-	if event.is_action_pressed(action):
-		return true
 	var pilot := view.ship.pilot as PlayerPilot
-	return pilot != null and (event is InputEventJoypadButton or event is InputEventJoypadMotion) and pilot.pad.pressed(event, action)
+	if pilot == null:
+		return false
+	if event is InputEventKey or event is InputEventMouseButton:
+		return pilot.with_keyboard and pilot.seat.keys != null and pilot.seat.keys.pressed(event, action)
+	return (event is InputEventJoypadButton or event is InputEventJoypadMotion) and pilot.pad.pressed(event, action)
 
 
 ## How many players have their menu open.
@@ -480,7 +482,7 @@ func _help_text(seat: Seat) -> String:
 	if seat.device >= 0:
 		lines.append(seat.pad.help(seat.controller_kind()))
 	if seat.with_keyboard:
-		lines.append(Hud.KEYBOARD_HELP)
+		lines.append(seat.keys.help() if seat.keys != null else "")
 	lines.append("In this menu: D-pad or arrows to move and change, A or Enter to choose, B or Esc to close.")
 	return "\n".join(lines)
 
