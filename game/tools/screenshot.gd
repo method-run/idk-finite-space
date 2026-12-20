@@ -164,6 +164,7 @@ func _process(_delta: float) -> bool:
 					seat.pad.use_preset(PadLayout.PRESET_ORDER[_burst_frame])
 				_world._open_menu(view)
 				view.menu.show_layout()
+				view.menu._editor._show_tab(false)
 		if _view_option == 10:
 			# The bot sits close beside the first player, to the right, and the aura's blobs are printed.
 			var first: Ship = _world.game.players[0]
