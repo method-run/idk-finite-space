@@ -368,6 +368,11 @@ func _respawn() -> void:
 	flame = 0.0
 
 
+## The shape of the ribbon that the afterburner lays: blades out from its spine, as angles in degrees around the
+## ship's long axis, from its right toward its up. Each ship's shape stands for it. See Ribbons.
+var ribbon_blades: Array[float] = Ribbons.FLAT.duplicate()
+## How long each blade is at the ship, for a ship of size 1. It fans out to twice that.
+var ribbon_reach := Ribbons.WINGSPAN / 2.0
 ## The glow of the tri-hump model's cockpits, in the ship's colour.
 var _glass_material: ShaderMaterial
 ## True to give ships the tri-hump model (see ShipModel), and false for the first ship: a wedge with a flat wing.
@@ -377,6 +382,9 @@ static var tri_model := true
 func _build_shape(shape_material: Material) -> void:
 	if tri_model:
 		_build_tri_model(shape_material)
+		# Three blades, one along each hump.
+		ribbon_blades.assign(ShipModel.HUMP_ANGLES)
+		ribbon_reach = ShipModel.HUMP_REACH
 	else:
 		_build_wedge(shape_material)
 	_build_glows()

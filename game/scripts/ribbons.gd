@@ -1,8 +1,10 @@
 class_name Ribbons
 extends Node3D
 ## The ribbons of light that ships leave behind them while their afterburner burns, as light cycles leave walls.
-## A ribbon lies flat in the plane of the ship's wings. It leaves the ship as wide as its wings, and fans out to
-## twice that.
+## A ribbon has a shape across it, which its ship gives: blades that run out from its spine, each at an angle around
+## the ship's long axis (see Ship.ribbon_blades). The first ship's ribbon is flat, in the plane of its wings: two
+## blades, out to the left and to the right. The tri-hump ship's has three blades, one along each hump. Each blade
+## leaves the ship as long as the ship's ribbon reach, and fans out to twice that.
 ## When the afterburner stops, the ribbon fades away from its tip toward the ship, as fast as it was laid down.
 ## Each part of a ribbon has the colour of the ship's energy when it was laid. Colours follow Energy's rule:
 ## - A ship's hull goes through a ribbon, and takes damage. Its own too.
@@ -21,6 +23,8 @@ signal ship_crashed(owner: Ship, ship: Ship)
 const LAY_EVERY := 0.05
 ## A ship's wingspan, for a ship of size 1. See Ship._build().
 const WINGSPAN := 3.6
+## The flat ribbon's blades: out to the ship's right, and to its left. See Ship.ribbon_blades.
+const FLAT: Array[float] = [0.0, 180.0]
 ## How long a part of a ribbon takes to fan out to twice the wingspan, in seconds.
 const FAN_TIME := 1.0
 ## How far behind the ship's centre a ribbon leaves it, for a ship of size 1: at the rim of the shield at the back,
@@ -59,8 +63,13 @@ class Strand:
 	## The middle of the ribbon at each point. The points run on from the first without wrapping, so that the
 	## ribbon is drawn in one piece; the neighbour noodles draw its copies.
 	var points: Array[Vector3] = []
-	## The way of the ship's wings at each point.
+	## The way of the ship's wings at each point, and its up.
 	var sides: Array[Vector3] = []
+	var ups: Array[Vector3] = []
+	## The blades of the ribbon, as angles in degrees around the ship's long axis, from its right toward its up.
+	var blades: Array[float] = []
+	## How long each blade is at the ship, for a ship of size 1.
+	var reach := WINGSPAN / 2.0
 	## When each point was laid.
 	var laid: Array[float] = []
 	## When the first point was laid. It stays when that point fades out.
@@ -126,10 +135,16 @@ func brightness(strand: Strand, index: int) -> float:
 	return clampf((gone_at - time) / FADE_TIME, 0.0, 1.0)
 
 
-## Half the width of a strand at a point now.
+## How long each blade of a strand is at a point now: half the width of a flat ribbon.
 func half_width(strand: Strand, index: int) -> float:
 	var fanned := clampf((time - strand.laid[index]) / FAN_TIME, 0.0, 1.0)
-	return WINGSPAN * strand.ship.size / 2.0 * (1.0 + fanned)
+	return strand.reach * strand.ship.size * (1.0 + fanned)
+
+
+## The way a blade runs out from the spine of a strand at a point.
+static func blade_way(strand: Strand, index: int, blade: int) -> Vector3:
+	var angle := deg_to_rad(strand.blades[blade])
+	return strand.sides[index] * cos(angle) + strand.ups[index] * sin(angle)
 
 
 ## Where a line first meets a ribbon, other than the strands in passed: a dictionary with the distance along
@@ -147,13 +162,14 @@ func first_hit(origin: Vector3, direction: Vector3, max_range: float, passed: Ar
 			for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
 				if (brightness(strand, i) + brightness(strand, i + 1)) / 2.0 < FAINTEST:
 					continue
-				var corners := _corners(strand, i, origin)
-				for triangle in [[0, 1, 2], [2, 1, 3]]:
-					var meets: Variant = Geometry3D.segment_intersects_triangle(Vector3.ZERO, end, corners[triangle[0]], corners[triangle[1]], corners[triangle[2]])
-					if meets != null and (meets as Vector3).length() < nearest:
-						nearest = (meets as Vector3).length()
-						var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
-						hit = {"distance": nearest, "strand": strand, "hue": strand.hues[i], "brightness": bright}
+				for blade in strand.blades.size():
+					var corners := _corners(strand, i, origin, blade)
+					for triangle in [[0, 1, 2], [2, 1, 3]]:
+						var meets: Variant = Geometry3D.segment_intersects_triangle(Vector3.ZERO, end, corners[triangle[0]], corners[triangle[1]], corners[triangle[2]])
+						if meets != null and (meets as Vector3).length() < nearest:
+							nearest = (meets as Vector3).length()
+							var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
+							hit = {"distance": nearest, "strand": strand, "hue": strand.hues[i], "brightness": bright}
 	return hit
 
 
@@ -169,6 +185,8 @@ func _lay(ship: Ship, delta: float) -> void:
 		strand = Strand.new()
 		strand.ship = ship
 		strand.started = time
+		strand.blades = ship.ribbon_blades.duplicate()
+		strand.reach = ship.ribbon_reach
 		strands.append(strand)
 		_laying[ship] = strand
 		_since_laid[ship] = LAY_EVERY
@@ -183,6 +201,7 @@ func _lay(ship: Ship, delta: float) -> void:
 		var last := strand.points[-1]
 		strand.points.append(last + Space.offset(last, tail))
 	strand.sides.append(ship.basis.x)
+	strand.ups.append(ship.basis.y)
 	strand.laid.append(time)
 	strand.hues.append(ship.hue)
 
@@ -194,6 +213,7 @@ func _fade() -> void:
 		while strand.points.size() > 1 and brightness(strand, 0) <= 0.0 and brightness(strand, 1) <= 0.0:
 			strand.points.pop_front()
 			strand.sides.pop_front()
+			strand.ups.pop_front()
 			strand.laid.pop_front()
 			strand.hues.pop_front()
 		var gone := strand.stopped != INF and (strand.points.size() < 2 or brightness(strand, strand.points.size() - 1) <= 0.0)
@@ -202,14 +222,14 @@ func _fade() -> void:
 	strands = left
 
 
-## The four corners of the part of a strand from point i to i + 1, from a point near it, in its nearest copy:
-## the near left, near right, far left, and far right.
-func _corners(strand: Strand, i: int, from: Vector3) -> Array[Vector3]:
+## The four corners of one blade's part of a strand, from point i to i + 1, from a point near it, in its nearest
+## copy: the near spine, the near edge, the far spine, and the far edge.
+func _corners(strand: Strand, i: int, from: Vector3, blade: int) -> Array[Vector3]:
 	var near := Space.offset(from, strand.points[i])
 	var far := near + (strand.points[i + 1] - strand.points[i])
-	var near_side := strand.sides[i] * half_width(strand, i)
-	var far_side := strand.sides[i + 1] * half_width(strand, i + 1)
-	return [near - near_side, near + near_side, far - far_side, far + far_side]
+	var near_edge := blade_way(strand, i, blade) * half_width(strand, i)
+	var far_edge := blade_way(strand, i + 1, blade) * half_width(strand, i + 1)
+	return [near, near + near_edge, far, far + far_edge]
 
 
 ## True when a group of points of a strand may be within reach of a point.
@@ -219,7 +239,7 @@ func _near_group(strand: Strand, start: int, point: Vector3, reach: float) -> bo
 	var spread := 0.0
 	for i in range(start, last + 1):
 		spread = maxf(spread, (strand.points[i] - middle).length())
-	var widest := WINGSPAN * strand.ship.size
+	var widest := 2.0 * strand.reach * strand.ship.size
 	return Space.offset(middle, point).length() <= spread + widest + reach
 
 
@@ -240,14 +260,15 @@ func _crash(body: Body, delta: float) -> void:
 				var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
 				if bright < FAINTEST:
 					continue
-				var corners := _corners(strand, i, body.position)
-				for triangle in [[0, 1, 2], [2, 1, 3]]:
-					var closest := _closest_on_triangle(Vector3.ZERO, corners[triangle[0]], corners[triangle[1]], corners[triangle[2]])
-					if closest.length() < body.radius and closest.length() < nearest.length():
-						nearest = closest
-						facing = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
-						nearest_bright = bright
-						nearest_hue = strand.hues[i]
+				for blade in strand.blades.size():
+					var corners := _corners(strand, i, body.position, blade)
+					for triangle in [[0, 1, 2], [2, 1, 3]]:
+						var closest := _closest_on_triangle(Vector3.ZERO, corners[triangle[0]], corners[triangle[1]], corners[triangle[2]])
+						if closest.length() < body.radius and closest.length() < nearest.length():
+							nearest = closest
+							facing = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
+							nearest_bright = bright
+							nearest_hue = strand.hues[i]
 		if nearest != Vector3.INF:
 			_strike(body, strand, nearest, facing, nearest_bright, nearest_hue, delta)
 			if not body.alive:
@@ -340,11 +361,13 @@ func _draw() -> void:
 	for strand in strands:
 		var centres: Array[Vector3] = []
 		var sides: Array[Vector3] = []
+		var ups: Array[Vector3] = []
 		var halves: Array[float] = []
 		var shades: Array[Color] = []
 		for i in strand.points.size():
 			centres.append(strand.points[i])
 			sides.append(strand.sides[i])
+			ups.append(strand.ups[i])
 			halves.append(half_width(strand, i))
 			shades.append(Energy.colour(strand.hues[i]) * brightness(strand, i) * _band(strand.laid[i]))
 		if _laying.get(strand.ship) == strand and not centres.is_empty():
@@ -352,10 +375,16 @@ func _draw() -> void:
 			var tail := ship.position + ship.basis.z * TAIL * ship.size
 			centres.append(centres[-1] + Space.offset(centres[-1], tail))
 			sides.append(ship.basis.x)
-			halves.append(WINGSPAN * ship.size / 2.0)
+			ups.append(ship.basis.y)
+			halves.append(strand.reach * ship.size)
 			shades.append(Energy.colour(ship.hue) * _band(time))
-		for i in centres.size() - 1:
-			_draw_piece(triangles, colours, centres[i], sides[i] * halves[i], shades[i], centres[i + 1], sides[i + 1] * halves[i + 1], shades[i + 1])
+		for blade: float in strand.blades:
+			var cosine := cos(deg_to_rad(blade))
+			var sine := sin(deg_to_rad(blade))
+			for i in centres.size() - 1:
+				var near_edge := (sides[i] * cosine + ups[i] * sine) * halves[i]
+				var far_edge := (sides[i + 1] * cosine + ups[i + 1] * sine) * halves[i + 1]
+				_draw_piece(triangles, colours, centres[i], near_edge, shades[i], centres[i + 1], far_edge, shades[i + 1])
 	if triangles.is_empty():
 		return
 	var arrays := []
@@ -370,15 +399,15 @@ func _band(laid: float) -> float:
 	return 0.75 + 0.25 * sin(TAU * (laid + BAND_SPEED * time) / BAND_TIME)
 
 
-## One piece of a ribbon, from a near middle and side to a far one: the flat piece, and the strips along its two
-## long edges, across it, so that it shows when it is seen edge on.
-func _draw_piece(triangles: PackedVector3Array, colours: PackedColorArray, near: Vector3, near_side: Vector3, near_shade: Color, far: Vector3, far_side: Vector3, far_shade: Color) -> void:
-	var corners: Array[Vector3] = [near - near_side, near + near_side, far - far_side, far + far_side]
+## One piece of one blade of a ribbon, from a near spine point and edge to a far one: the flat piece, and a strip
+## along its outer edge, across it, so that it shows when it is seen edge on.
+func _draw_piece(triangles: PackedVector3Array, colours: PackedColorArray, near: Vector3, near_edge: Vector3, near_shade: Color, far: Vector3, far_edge: Vector3, far_shade: Color) -> void:
+	var corners: Array[Vector3] = [near, near + near_edge, far, far + far_edge]
 	for corner in [0, 1, 2, 2, 1, 3]:
 		triangles.append(corners[corner])
 		colours.append(near_shade if corner < 2 else far_shade)
 	var across := (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized() * THICKNESS / 2.0
-	for edge in [[0, 2], [1, 3]]:
+	for edge in [[1, 3]]:
 		var a := corners[edge[0]]
 		var b := corners[edge[1]]
 		for point in [a - across, a + across, b - across, b - across, a + across, b + across]:
