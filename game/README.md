@@ -36,6 +36,7 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle o
 |---|---|
 | `world.gd` | The test range. Each step, every pilot gives a command, every body moves, and every beam fires. |
 | `ship.gd` | How a ship moves and turns. |
+| `ship_model.gd` | The tri-hump ship's shape: three humps around the long axis, with cockpits, engines, and tail fins. |
 | `pilot.gd`, `player_pilot.gd`, `bot_pilot.gd` | A pilot tells one ship what to do. A player is a pilot, and a bot is a pilot. |
 | `controls.gd` | The keys and controller buttons that are the same for every player, such as the menu, and the button names of each kind of controller. |
 | `controls_page.gd` | A player's controls page, with the Controller tab and, for a keyboard player, the Keyboard tab. |

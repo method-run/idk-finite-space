@@ -220,6 +220,8 @@ func set_hue(new_hue: float) -> void:
 		_shield_material.set_shader_parameter("colour", shot_colour)
 	if _sputter_material != null:
 		_sputter_material.set_shader_parameter("colour", shot_colour)
+	if _glass_material != null:
+		_glass_material.set_shader_parameter("colour", shot_colour)
 
 
 ## How far the laser reaches now: its full range times the power not spent. Borrowed power does not count, so
@@ -366,7 +368,35 @@ func _respawn() -> void:
 	flame = 0.0
 
 
+## The glow of the tri-hump model's cockpits, in the ship's colour.
+var _glass_material: ShaderMaterial
+## True to give ships the tri-hump model (see ShipModel), and false for the first ship: a wedge with a flat wing.
+static var tri_model := true
+
+
 func _build_shape(shape_material: Material) -> void:
+	if tri_model:
+		_build_tri_model(shape_material)
+	else:
+		_build_wedge(shape_material)
+	_build_glows()
+
+
+## The tri-hump model. Its cockpits glow softly in the ship's colour.
+func _build_tri_model(shape_material: Material) -> void:
+	_glass_material = Looks.glow(shot_colour, 0.5)
+	var glass := _glass_material
+	for part: Array in ShipModel.parts(size):
+		var shape := MeshInstance3D.new()
+		shape.mesh = part[0]
+		shape.transform = part[1]
+		shape.material_override = glass if part[2] else shape_material
+		add_child(shape)
+		body_parts.append(shape)
+
+
+## The first ship: a wedge with a flat wing.
+func _build_wedge(shape_material: Material) -> void:
 	var hull := MeshInstance3D.new()
 	var hull_mesh := PrismMesh.new()
 	hull_mesh.size = Vector3(1.2, 3.0, 0.6) * size
@@ -385,6 +415,9 @@ func _build_shape(shape_material: Material) -> void:
 	add_child(wings)
 	body_parts.append(wings)
 
+
+## The flame, the sputter, and the shield.
+func _build_glows() -> void:
 	# The afterburner's flame: a cone behind the ship that glows while it burns. Its material is shared with the
 	# ship's copies, so they all burn together.
 	var flame_shape := MeshInstance3D.new()
@@ -394,7 +427,8 @@ func _build_shape(shape_material: Material) -> void:
 	cone.height = 2.6 * size
 	flame_shape.mesh = cone
 	flame_shape.rotation.x = PI / 2.0  # point the tip back
-	flame_shape.position.z = (1.3 + 1.3) * size
+	var back := ShipModel.BACK_Z + 0.12 + ShipModel.MIDDLE_ENGINE_RADIUS if tri_model else 1.3
+	flame_shape.position.z = (back + 1.3) * size
 	_flame_material = Looks.glow(shot_colour, 0.0)
 	flame_shape.material_override = _flame_material
 	add_child(flame_shape)
