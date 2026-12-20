@@ -24,6 +24,7 @@ func _init() -> void:
 	_test_ribbons_block_bolts_by_colour()
 	_test_ribbons_push_drones_aside()
 	_test_a_ship_circling_crosses_the_other_ships_ribbon()
+	_test_a_tri_ribbon_has_a_blade_along_each_hump()
 	Space.size = Vector3.ZERO
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
@@ -350,3 +351,26 @@ func _test_a_ship_circling_crosses_the_other_ships_ribbon() -> void:
 	b.free()
 	ribbons.free()
 	Space.size = Vector3.ZERO
+
+
+## The tri-hump ship's ribbon has three blades, one up and two down to the sides, each from the spine out. A line
+## from the side meets the top blade above the spine, and a lower blade below it.
+func _test_a_tri_ribbon_has_a_blade_along_each_hump() -> void:
+	var ribbons := Ribbons.new()
+	var ship := _burner()
+	ship.ribbon_blades.assign(ShipModel.HUMP_ANGLES)
+	ship.ribbon_reach = ShipModel.HUMP_REACH
+	_steps(ribbons, [ship], 90 + SPOOL)
+	var strand: Ribbons.Strand = ribbons.strands[0]
+	_check(strand.blades.size() == 3, "the tri ribbon has three blades")
+	var k := strand.points.size() / 2
+	var centre := strand.points[k]
+	var reach := ribbons.half_width(strand, k)
+	_check(Ribbons.blade_way(strand, k, 0).dot(Vector3.UP) > 0.99, "the first blade runs up, along the top hump")
+	var start := centre + Vector3.RIGHT * (reach + 2.0)
+	var above := ribbons.first_hit(start + Vector3.UP * reach * 0.5, Vector3.LEFT, 2.0 * reach + 4.0)
+	_check(not above.is_empty() and absf(above["distance"] - (reach + 2.0)) < 0.3, "a line from the side, above the spine, meets the top blade, where a flat ribbon has none")
+	var below := ribbons.first_hit(start - Vector3.UP * reach * 0.5, Vector3.LEFT, 2.0 * reach + 4.0)
+	_check(not below.is_empty() and absf(below["distance"] - (reach + 2.0 - reach * cos(PI / 6.0))) < 0.3, "a line from the side, below the spine, meets the lower right blade near its edge")
+	ship.free()
+	ribbons.free()
