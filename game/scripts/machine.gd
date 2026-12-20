@@ -210,6 +210,9 @@ class ReplayPilot extends Pilot:
 		return _command
 
 
+var _made := Callable()
+
+
 func _init(parent: Node, link: Connection, pilot: Pilot) -> void:
 	_parent = parent
 	connection = link
@@ -217,17 +220,29 @@ func _init(parent: Node, link: Connection, pilot: Pilot) -> void:
 
 
 ## Starts the host's machine and its game, in the level that Levels.current gives. Its player number is 0.
-static func host(parent: Node, link: Connection, pilot: Pilot, now_msec: float, delay := THRUST_DELAY) -> Machine:
+## made, when given, gets the machine's game before the game sets up its level and adds its ships. So it can hear
+## every ship that the game makes.
+static func host(parent: Node, link: Connection, pilot: Pilot, now_msec: float, delay := THRUST_DELAY,
+		made := Callable()) -> Machine:
 	var machine := Machine.new(parent, link, pilot)
+	machine._made = made
 	machine.thrust_delay = clampi(delay, 0, MOST_THRUST_DELAY)
 	machine._start(Levels.current, 1, 0, now_msec)
 	machine.behind = HOST_EXTRA_STEPS
 	return machine
 
 
-## Starts a joiner's machine. It asks the host to join at its first tick().
-static func join(parent: Node, link: Connection, pilot: Pilot) -> Machine:
-	return Machine.new(parent, link, pilot)
+## Starts a joiner's machine. It asks the host to join at its first tick(). made, when given, gets the machine's game
+## when the host welcomes it, as for host().
+static func join(parent: Node, link: Connection, pilot: Pilot, made := Callable()) -> Machine:
+	var machine := Machine.new(parent, link, pilot)
+	machine._made = made
+	return machine
+
+
+## The pilot that reads this machine's player's controls.
+func player_pilot() -> Pilot:
+	return _pilot
 
 
 func is_host() -> bool:
@@ -699,6 +714,8 @@ func _start(level: int, count: int, number: int, now_msec: float) -> void:
 	Levels.current = level
 	game = Game.new()
 	game.online = true
+	if _made.is_valid():
+		_made.call(game)
 	_parent.add_child(game)
 	game.set_up_level()
 	# The player's pilot reads its controls in the game's tree, but no ship of the game flies with it.
