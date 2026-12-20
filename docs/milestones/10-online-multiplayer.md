@@ -454,7 +454,20 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Lag costs about 2 to 4 % of the hits at 100 and 150 ms. The lost hits are true hits that miss the target on the shooter's screen, because the screen guesses where the target is.
 - The host refuses no hit, and the widest hit passes 8 cm outside the ship. So this test does not need the 1 m margin.
 - The shooter's machine sends each hit twice: at once, and again at the next step. The host keeps one claim for each bolt. Before, the lag tool's 1 lost message in 100 lost 1 or 2 good hits in each case. Now it loses none. A hit message is 11 bytes, and a player makes at most about 10 hits a second, so the copy costs about 0.1 KB a second.
-- This test does not yet have the circling ships, the check of your own ship, or the time on a Steam Deck from the table above.
+- The machines test checks the other rows of the table above:
+  - **Your own ship:** at every lag, no machine corrects its own ship by 1 cm or more.
+  - **Circling ships:** two ships circle each other 18 m apart for a full lap, as players do when they meet. Each pilot points its nose at the other ship, as its machine draws it, slides sideways, and keeps 18 m away. A lap takes 5 s, and the ships stay 18.0 to 18.5 m apart. Each machine draws the other ship, as its screen shows it, near its place in the host's game at every step:
+
+| Lag | On average | At most | Without the thrust delay, at most |
+|---|---|---|---|
+| 0 ms | 0 m | 0 m | 0.005 m |
+| 50 ms | 0.0002 m | 0.004 m | 0.019 m |
+| 100 ms | 0.003 m | 0.014 m | 0.034 m |
+| 150 ms | 0.008 m | 0.066 m | 0.079 m |
+
+  - A fault check: a machine that draws the other ship from its own game, behind now, draws it 10 to 17 m off. The test fails at every lag.
+  - The circling pilots change their commands smoothly, so the thrust delay matters less here than for a dodging ship.
+- Still open from the table: the time to draw 4 ships at now on a Steam Deck. It takes about 0.6 ms on an Apple M1. The world does not draw a machine's view yet, so the circling test saves no picture. The LAN task adds both.
 
 ### The prototype
 
