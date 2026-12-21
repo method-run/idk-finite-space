@@ -553,9 +553,10 @@ func _on_body_destroyed(_shooter: Ship, body: Body) -> void:
 
 ## Shows the health of what a player hit, on that player's screen.
 func _on_body_hit(shooter: Ship, body: Body) -> void:
-	var number := game.players.find(shooter)
-	if number >= 0 and body != shooter:
-		views[number].hud.note_hit(body)
+	# Online, a machine has a view only for its own player.
+	for view in views:
+		if view.ship == shooter and body != shooter:
+			view.hud.note_hit(body)
 
 
 func _open_menu(view: PlayerView) -> void:
