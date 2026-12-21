@@ -137,7 +137,9 @@ func show_hit_bars(delta: float, camera: Camera3D, centre: Vector3, curve: float
 ## so the rings and the dot show how shots curve. In the flat view, the power ring goes around the dot, and the
 ## thinner ring fades out.
 ## shown is false in the outside view, where the power ring stays in the middle.
-func show_aim(camera: Camera3D, ship: Ship, curve: float, shown: bool, tracking := false) -> void:
+## The power ring, and the marks along the line that shots fly. reach is how far a shot flies before it stops on
+## something: the dot goes there, on what it would hit, and the rings past it are hidden.
+func show_aim(camera: Camera3D, ship: Ship, curve: float, shown: bool, tracking := false, reach := INF) -> void:
 	reticle.ring_scale = Reticle.TRACKING_RING_SCALE if tracking else 1.0
 	if not shown or camera == null:
 		_place_reticle(_screen_middle())
@@ -146,8 +148,13 @@ func show_aim(camera: Camera3D, ship: Ship, curve: float, shown: bool, tracking 
 		return
 	var points: Array = []
 	var distances: Array[float] = Reticle.AIM_DISTANCES.duplicate()
-	distances.append(ship.shot_range)
-	for distance in distances:
+	distances.append(minf(ship.shot_range, reach))
+	for i in distances.size():
+		var distance := distances[i]
+		# The power ring always shows. A further ring past what the shot hits is hidden.
+		if i > 0 and i < distances.size() - 1 and distance > reach:
+			points.append(null)
+			continue
 		# Along the shot's own line, not in the nearest copy: a shot that goes past half a loop ends in the copy ahead.
 		var at := Space.bend_way(ship.forward() * distance, ship.position, curve)
 		points.append(null if camera.is_position_behind(at) else _on_screen(camera, at))

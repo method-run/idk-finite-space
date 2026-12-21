@@ -34,6 +34,7 @@ func _process(_delta: float) -> bool:
 		return false
 	_started = true
 	_test_a_bolt_stops_on_a_structure()
+	_test_the_aim_stops_where_a_shot_would()
 	_test_a_ship_cannot_fly_into_a_structure()
 	_test_a_ship_slides_along_a_structure()
 	_test_a_fast_ship_cannot_pass_through()
@@ -103,6 +104,25 @@ func _test_a_bolt_stops_on_a_structure() -> void:
 	var distance := _structures.first_hit(Vector3(0.0, 0.0, 30.0), Vector3.FORWARD, 50.0)
 	_check(absf(distance - 20.0) < 0.6, "a bolt 30 m from the rock's centre meets it about 20 m on (got %.2f)" % distance)
 	_check(_structures.first_hit(Vector3(0.0, 15.0, 30.0), Vector3.FORWARD, 50.0) == INF, "a bolt that passes by goes on")
+
+
+## The reticle's dot goes where the ship's shot would stop: on a structure, or on a body in front of it.
+func _test_the_aim_stops_where_a_shot_would() -> void:
+	var ship := _ship_at(Vector3(0.0, 0.0, 30.0))
+	var none: Array[Body] = []
+	var reach := Game.shot_reach(ship, none, _structures)
+	_check(absf(reach - 20.0) < 0.6, "a ship aimed at the rock 30 m away aims at its surface, about 20 m on (got %.2f)" % reach)
+	ship.basis = Basis.looking_at(Vector3.UP)
+	_check(Game.shot_reach(ship, none, _structures) == ship.shot_range, "a ship aimed past it aims at its full range")
+	ship.basis = Basis.IDENTITY
+	var drone := Body.new()
+	drone.position = Vector3(0.0, 0.0, 22.0)
+	root.add_child(drone)
+	var bodies: Array[Body] = [drone, ship]
+	reach = Game.shot_reach(ship, bodies, _structures)
+	_check(reach < 8.0, "a body in front of the rock takes the aim first, and the ship's own body does not (got %.2f)" % reach)
+	drone.free()
+	ship.free()
 
 
 func _test_a_ship_cannot_fly_into_a_structure() -> void:

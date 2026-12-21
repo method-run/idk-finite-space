@@ -308,6 +308,18 @@ func step(delta: float) -> void:
 
 
 ## The bodies that bolts can hit: all of them, but online, not the ships.
+## How far a ship's shot flies before it stops on a body or a structure, up to its range: where the reticle's dot goes.
+func aim_reach(ship: Ship) -> float:
+	return shot_reach(ship, bodies, structures)
+
+
+static func shot_reach(ship: Ship, targets: Array[Body], walls: Structures) -> float:
+	var reach := ship.shot_range
+	if walls != null:
+		reach = minf(reach, walls.first_hit(ship.position, ship.forward(), reach))
+	return Space.first_hit(ship.position, ship.forward(), reach, targets, ship).distance
+
+
 func _bodies_for_bolts() -> Array[Body]:
 	if not online:
 		return bodies
