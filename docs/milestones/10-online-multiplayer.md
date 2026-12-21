@@ -493,6 +493,16 @@ The game warns every player about a slow connection, and keeps out a connection 
   - The circling pilots change their commands smoothly, so the thrust delay matters less here than for a dodging ship.
 - Still open from the table: the time to draw 4 ships at now on a Steam Deck. It takes about 0.6 ms on an Apple M1. The world does not draw a machine's view yet, so the circling test saves no picture. The LAN task adds both.
 
+### Health and deaths, as built
+
+- Each picture from the host carries every ship's health, and how long until it comes back when it is dead.
+- A joiner's ships take their health from the newest picture. A ship that loses health glows, as in a game on one machine.
+- A ship dies on the joiner when the picture says that it is dead. Its sound plays then.
+- A ship comes back on the joiner only when the picture says that it is back. The joiner's own game never brings it back, so only the host's game decides.
+- The shooter's screen shows its hit, with the target's health bar, as soon as the shooter's machine finds the hit. The bar then follows the host's game. So the bar can drop a moment after the hit shows.
+- The host has a view only for its own player. So the host's world finds the view of a hit by its ship, not by its player number.
+- Kills and scores do not travel yet. They are part of the task for the menu, the settings, and the scores.
+
 ### The prototype
 
 The prototype is the first 16 tasks. It proves the first rule before the rest is built.

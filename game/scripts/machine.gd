@@ -146,6 +146,8 @@ var hits_counted := 0
 var hits_refused := 0
 ## On the host: the host's game counts a hit, by the bolt that the shooter fired at the step fired.
 signal hit_counted(shooter: int, fired: int, target: int)
+## This machine's player hits a player's ship, on this machine's screen. The host checks the hit later.
+signal hit_claimed(target: int)
 ## On the host: the farthest that a bolt of a counted hit passed outside the ship, in metres. 0 when every counted
 ## bolt passed through the ship.
 var widest_hit := 0.0
@@ -465,6 +467,7 @@ func _move_bolts() -> void:
 ## host's machine keeps the claim for its own game.
 func _claim(fired: int, target: int, number: int) -> void:
 	hits_claimed += 1
+	hit_claimed.emit(target)
 	if is_host():
 		_claims.append(PackedInt32Array([player_number, fired, target, number]))
 		return
@@ -627,6 +630,17 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 		picture_health[i] = bytes.decode_float(at + ShipState.PACKED_SIZE)
 		picture_respawn_in[i] = bytes.decode_float(at + ShipState.PACKED_SIZE + 4)
 	picture_step = number
+	_take_health()
+
+
+## On a joiner: each ship takes its health from the newest picture. A ship dies and comes back when the host's game
+## says, and the game tells the world, for the sounds.
+func _take_health() -> void:
+	for i in picture_health.size():
+		var ship := game.players[i]
+		match ship.take_picture(picture_health[i], picture_respawn_in[i]):
+			Body.DIED:
+				game.body_destroyed.emit(null, ship)
 
 
 ## On the host: a joiner asks to join. The host adds a player for it, and welcomes it. A joiner that asks again, after a
