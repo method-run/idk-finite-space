@@ -2,8 +2,9 @@ class_name PadEditor
 extends VBoxContainer
 ## The page where a player sees their controller layout and changes it. The pause menu and the start screen show it.
 ##
-## Up and down, or Back, go through the groups of actions on the picture, then the rows under it: invert look up /
-## down, invert look left / right, and Restore defaults. Left and right change the starter layout.
+## Up and down, or Select (the Back button), go through the labels on the picture: the left column top to bottom,
+## then the right column, then Restore defaults at the bottom. The left column has the two switches that turn look
+## round, under the look labels. A turns a switch on or off. Left and right change the starter layout.
 ##
 ## A on a group starts a change. The player presses the new button. For a pair, they press one button of the new
 ## pair. When only one button finishes the pair the way the group needs, the pair is done. Otherwise the picture
@@ -15,14 +16,12 @@ extends VBoxContainer
 ## The layout changed: the owner shows the new layout name.
 signal changed
 
-const ROWS: Array[String] = ["invert_y", "invert_x", "restore"]
-const SELECTED := Color(1.0, 1.0, 1.0)
 const NOT_SELECTED := Color(0.65, 0.68, 0.75)
 ## How long the groups that changed in a swap flash, in seconds.
 const FLASH_TIME := 1.6
 
 var seat: Seat
-## What the player is on: a group of PadLayout.GROUPS, or one of ROWS.
+## What the player is on: a group of PadLayout.GROUPS, a switch of PadDiagram.TOGGLES, or PadDiagram.RESTORE.
 var at := "move"
 ## While the player is choosing a new button: the first button they pressed, or "" before they press one.
 var _picking := false
@@ -33,7 +32,6 @@ var _note := ""
 
 var _title := Label.new()
 var _diagram := PadDiagram.new()
-var _rows := Label.new()
 var _help := Label.new()
 
 
@@ -44,8 +42,6 @@ func _init() -> void:
 	add_child(_title)
 	_diagram.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_diagram)
-	_rows.add_theme_font_size_override("font_size", 14)
-	add_child(_rows)
 	_help.add_theme_font_size_override("font_size", 13)
 	_help.add_theme_color_override("font_color", NOT_SELECTED)
 	# The help does not wrap: a wrapping label in a box with no width yet asks for a huge height.
@@ -57,7 +53,7 @@ func _init() -> void:
 ## Starts on the first group, with nothing being changed.
 func open(for_seat: Seat) -> void:
 	seat = for_seat
-	at = PadLayout.GROUPS.keys()[0]
+	at = places()[0]
 	_cancel()
 	_flash_left = 0.0
 	show_layout()
@@ -68,12 +64,9 @@ func is_picking() -> bool:
 	return _picking
 
 
-## The places that up and down go through: every group, then the rows.
+## The places that up and down go through, in order. See PadDiagram.places().
 func places() -> Array[String]:
-	var out: Array[String] = []
-	out.assign(PadLayout.GROUPS.keys())
-	out.append_array(ROWS)
-	return out
+	return PadDiagram.places()
 
 
 ## Handles one input of this page's player. Returns true when the page used it. B, Start, and Esc are left to the
@@ -218,21 +211,11 @@ func show_layout() -> void:
 	var pad := seat.pad
 	_diagram.pad = pad
 	_diagram.kind = seat.controller_kind()
-	_diagram.lit = at if PadLayout.GROUPS.has(at) else ""
+	_diagram.lit = at
 	_diagram.ringed = _ringed()
 	_diagram.pressed = _first
 	_diagram.queue_redraw()
 	_title.text = "Controller layout:  <  %s%s  >" % [pad.preset, " (changed)" if pad.is_changed() else ""]
-	var texts := {
-		"invert_y": "Invert look up / down: %s" % ("on" if pad.invert_y else "off"),
-		"invert_x": "Invert look left / right: %s" % ("on" if pad.invert_x else "off"),
-		"restore": "Restore defaults",
-	}
-	var parts: Array[String] = []
-	for row in ROWS:
-		parts.append(("> " if row == at else "  ") + texts[row])
-	_rows.text = "    ".join(parts)
-	_rows.add_theme_color_override("font_color", SELECTED if at in ROWS else NOT_SELECTED)
 	_help.text = _help_text()
 
 
@@ -253,5 +236,5 @@ func _help_text() -> String:
 			lines.append("Press either button of the new pair for %s.   Back cancels." % name)
 	else:
 		var what := "A changes %s.   " % name if name != "" else "A chooses.   "
-		lines.append("%sUp, down, or Back: next.   < > changes the starter layout." % what)
+		lines.append("%sUp, down, or Select: next.   < > changes the starter layout." % what)
 	return "\n".join(lines)

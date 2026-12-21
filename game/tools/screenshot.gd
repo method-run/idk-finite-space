@@ -125,6 +125,7 @@ func _process(_delta: float) -> bool:
 			_intro._review(Seat.all[0])
 			_intro._editor_of(Seat.all[0])._show_tab(false)
 			var editor: PadEditor = _intro._editor_of(Seat.all[0])._pad
+			editor.at = "move"
 			editor._picking = true
 			editor._first = "rt"
 			_intro._show()
