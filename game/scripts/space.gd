@@ -191,7 +191,12 @@ static func _ball_distance(to_ball: Vector3, direction: Vector3, radius: float) 
 ## The same bend as noodle_bend() in shaders/noodle_bend.gdshaderinc: change both together.
 ## The point is taken in its copy nearest to centre.
 static func bend(point: Vector3, centre: Vector3, curve: float) -> Vector3:
-	var d := offset(centre, point)
+	return bend_way(offset(centre, point), centre, curve)
+
+
+## Where a point shows in the bent picture of a player at centre, when it is the way d from them. Unlike bend(), the
+## point stays in the copy that d reaches, even past half a loop: the aim marks of a long shot stay ahead of the ship.
+static func bend_way(d: Vector3, centre: Vector3, curve: float) -> Vector3:
 	if size.y <= 0.0 or curve < 0.001:
 		return centre + d
 	var radius := size.y / (TAU * curve)

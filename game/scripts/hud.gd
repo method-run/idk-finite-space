@@ -148,7 +148,8 @@ func show_aim(camera: Camera3D, ship: Ship, curve: float, shown: bool, tracking 
 	var distances: Array[float] = Reticle.AIM_DISTANCES.duplicate()
 	distances.append(ship.shot_range)
 	for distance in distances:
-		var at := Space.bend(ship.position + ship.forward() * distance, ship.position, curve)
+		# Along the shot's own line, not in the nearest copy: a shot that goes past half a loop ends in the copy ahead.
+		var at := Space.bend_way(ship.forward() * distance, ship.position, curve)
 		points.append(null if camera.is_position_behind(at) else _on_screen(camera, at))
 	var end: Variant = points.pop_back()
 	var near: Variant = points[0]
