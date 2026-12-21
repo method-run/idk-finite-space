@@ -72,7 +72,7 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 9
+const VERSION := 10
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, the joiner's time, then how many players it brings.
@@ -91,7 +91,7 @@ const VERSION := 9
 ##   and how many points follow. Then each point: its number as 4 bytes, the point, the side, the up, when it was
 ##   laid, and its hue. See Ribbons.take_strand().
 ## - PICTURE: the step number as 4 bytes, how many ships follow, and then each player's ship in order: its state, its
-##   health, and the seconds until it comes back. See ShipState.pack_into().
+##   health, the seconds until it comes back, and 1 when it fired at this step. See ShipState.pack_into().
 ## - HIT: the shooter's player number, the step at which it fired the bolt as 4 bytes, the player number of the ship
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
@@ -105,7 +105,7 @@ const HIT_SIZE := 11
 const COMMANDS_HEAD := 7
 ## The size of a PICTURE message before its ships, and the size of each ship in it.
 const PICTURE_HEAD := 6
-const PICTURE_SHIP_SIZE := ShipState.PACKED_SIZE + 8
+const PICTURE_SHIP_SIZE := ShipState.PACKED_SIZE + 9
 ## The size of a DRONES message before its drones: the kind, the step, the first drone's number, how many drones the
 ## message has, and how many drones the game has.
 const DRONES_HEAD := 8
@@ -445,7 +445,7 @@ func _send_commands() -> void:
 
 ## A machine sends its player's commands. This machine keeps them. The host also passes them on to every other joiner
 ## at once. A machine ignores a message that is broken, that does not come from that player's machine, or that has
-## steps far after its own now. A joiner also ignores players who joined after it, for now.
+## steps far after its own now. A joiner ignores a player who joined after it until the host's picture has their ship.
 func _on_commands(from: int, bytes: PackedByteArray) -> void:
 	if not is_playing() or bytes.size() < COMMANDS_HEAD:
 		return
@@ -494,6 +494,12 @@ func _send_picture() -> void:
 	message.resize(PICTURE_HEAD + count * PICTURE_SHIP_SIZE)
 	message.encode_u32(1, game.step_number)
 	message[5] = count
+	# The ships that fired at this step. A joiner may get a shooter's command after this picture, through the host,
+	# and so not see the shot when it steps that ship. The picture has it.
+	var fired := {}
+	for bolt in game.bolts.bolts:
+		if bolt.fired_at == game.step_number and not bolt.sparks and not bolt.shard:
+			fired[bolt.shooter] = true
 	for i in count:
 		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
 		var each := game.players[i]
@@ -501,6 +507,7 @@ func _send_picture() -> void:
 		_state.pack_into(message, at)
 		message.encode_float(at + ShipState.PACKED_SIZE, each.health)
 		message.encode_float(at + ShipState.PACKED_SIZE + 4, each.respawn_in())
+		message[at + ShipState.PACKED_SIZE + 8] = 1 if fired.has(each) else 0
 	for machine in _players_of_machine:
 		connection.send(machine, message)
 
@@ -851,9 +858,14 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 	for i in count:
 		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
 		if not _state.unpack_from(bytes, at) or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE)) \
-				or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE + 4)):
+				or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE + 4)) or bytes[at + ShipState.PACKED_SIZE + 8] > 1:
 			return
-	var known := mini(count, game.players.size())
+	# A player who joined after this machine: the host's picture has their ship, so this machine adds them, in order.
+	while game.players.size() < count:
+		commands.append(KnownCommands.new())
+		game.add_player(_seat(game.players.size()), ReplayPilot.new(commands.back(), self))
+		_now_dirty = true
+	var known := count
 	while picture.size() < known:
 		picture.append(ShipState.new())
 	picture_health.resize(known)
@@ -863,6 +875,11 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 		picture[i].unpack_from(bytes, at)
 		picture_health[i] = bytes.decode_float(at + ShipState.PACKED_SIZE)
 		picture_respawn_in[i] = bytes.decode_float(at + ShipState.PACKED_SIZE + 4)
+		# A shot of another machine's player: the bolt starts from the picture, unless this machine started it already.
+		if bytes[at + ShipState.PACKED_SIZE + 8] == 1 and not i in players:
+			now.shot_players.append(i)
+			now.shot_steps.append(number)
+			now.shot_states.append(picture[i].copy())
 	picture_step = number
 	_take_health()
 
