@@ -111,6 +111,9 @@ const ROUTE_CELL := 0.17
 ## reaches each way along that line, in pixels.
 const CROSS_GAP := 4.0
 const CAP := 3.0
+## True to lay out the lines from ways out of the controller that are worked out once, with short joins to the
+## labels: see PadEgress. False to lay out each line in full with PadRoutes, each time the layout changes.
+const EGRESS := true
 
 var pad := PadLayout.new():
 	set(value):
@@ -238,6 +241,11 @@ func unit() -> float:
 
 ## Where an input is drawn, and where its line ends.
 func point_of(input: String) -> Vector2:
+	return _to_screen(spot_of(input))
+
+
+## Where an input is drawn, and where its line ends, in units.
+static func spot_of(input: String) -> Vector2:
 	var cluster: String = PadLayout.INPUTS[input]["cluster"]
 	var at: Vector2 = PadLayout.INPUTS[input]["at"]
 	match cluster:
@@ -246,10 +254,10 @@ func point_of(input: String) -> Vector2:
 			if input.ends_with("b"):
 				var band := bumper_shape(left)
 				var middle := band.size() / 4
-				return _to_screen((band[middle] + band[band.size() - 1 - middle]) / 2.0)
-			return _to_screen(trigger_point(left))
+				return (band[middle] + band[band.size() - 1 - middle]) / 2.0
+			return trigger_point(left)
 	var out := {"face": FACE_OUT, "dpad": DPAD_OUT}.get(cluster, STICK_OUT) as float
-	return _to_screen(_middle_of(cluster) + way_in_cluster(input) * out)
+	return _middle_of(cluster) + way_in_cluster(input) * out
 
 
 ## True for an input that the picture draws: every one but the back paddles.
@@ -699,9 +707,28 @@ func _finish(key: String, done: Dictionary) -> void:
 	queue_redraw()
 
 
-## What the lines are laid out from: the grid, with the buttons marked, and for each label in order, front first,
-## where its line starts and the buttons it goes to.
+## What the lines are laid out from: see _egress_plan() and _route_plan().
 func _plan() -> Dictionary:
+	return _egress_plan() if EGRESS else _route_plan()
+
+
+## What PadEgress lays out the lines from: the controller's scene in units, where the units are on the screen, and for
+## each label in order, front first, where its line starts, its box, and the buttons its lines go to.
+func _egress_plan() -> Dictionary:
+	var order := labels()
+	order.sort_custom(_in_front)
+	var items: Array = []
+	for label: Dictionary in order:
+		items.append({
+			"group": label["group"], "start": _line_start(label), "rect": label["rect"], "right": label["right"],
+			"targets": _line_ends(label["group"], label["right"]),
+		})
+	return {"egress": true, "scene": egress_scene(), "origin": _to_screen(Vector2.ZERO), "unit": unit(), "labels": items}
+
+
+## What PadRoutes lays out the lines from: the grid, with the buttons marked, and for each label in order, front first,
+## where its line starts and the buttons it goes to.
+func _route_plan() -> Dictionary:
 	var block_x := _block_x()
 	var left_edge := block_x.x + _block_width(false) + GAP
 	var top := maxf(_to_screen(Vector2(0.0, TOP)).y - 0.3 * unit(), 0.0)
@@ -747,6 +774,8 @@ func _line_ends(group: String, right: bool) -> Array:
 ## Lays out the lines of a plan: {routes: {group: [lines]}, order: groups front first}. Each label's lines are laid
 ## out in the order of the labels, top to bottom, then left to right, so that the first is in front.
 static func lay_out(plan: Dictionary) -> Dictionary:
+	if plan.has("egress"):
+		return PadEgress.lay_out(plan)
 	var out := {"routes": {}, "order": []}
 	var grid: PadRoutes = plan["grid"]
 	if grid == null:
@@ -776,35 +805,66 @@ static func _in_front(a: Dictionary, b: Dictionary) -> bool:
 ## Marks the buttons and clusters on the grid that the lines are laid out on, a little bigger than they are drawn, so
 ## that lines keep clear of them.
 func _add_obstacles(grid: PadRoutes) -> void:
-	var u := unit()
+	var shapes := obstacles()
+	for button: Array in shapes["buttons"]:
+		grid.add_button(_on_screen(button[0]), button[1])
+	grid.add_edge(_on_screen(body_outline()))
+	for area: Array in shapes["areas"]:
+		grid.add_cluster(_on_screen(area[0]), area[1])
+
+
+## What the lines keep clear of, in units, a little bigger than it is drawn: {buttons, areas}. Each of buttons is
+## [shape, input], with Back and Start as buttons too, and each of areas is [shape, cluster]: the round of a cluster.
+## The shapes are worked out once.
+static func obstacles() -> Dictionary:
+	if _shapes.has("obstacles"):
+		return _shapes["obstacles"]
 	var margin := 0.1
+	var buttons: Array = []
 	for input: String in PadLayout.INPUTS:
 		if not is_drawn(input):
 			continue
 		var cluster: String = PadLayout.INPUTS[input]["cluster"]
-		var at := point_of(input)
+		var at := spot_of(input)
 		var way := way_in_cluster(input)
 		match cluster:
 			"shoulders":
 				var left: bool = PadLayout.INPUTS[input]["at"].x < 0.0
 				var shape := bumper_shape(left) if input.ends_with("b") else trigger_shape(left)
-				for grown in Geometry2D.offset_polygon(_on_screen(shape), margin * u):
-					grid.add_button(grown, input)
+				for grown in Geometry2D.offset_polygon(shape, margin):
+					buttons.append([grown, input])
 			"face":
-				grid.add_button(_circle(at, (FACE_BUTTON + margin) * u), input)
+				buttons.append([_circle(at, FACE_BUTTON + margin), input])
 			"dpad":
-				var middle := _to_screen(_middle_of(cluster))
-				var side := way.orthogonal() * (0.25 + margin) * u
-				grid.add_button(PackedVector2Array([middle + way * CROSS_HALF * u - side, middle + way * CROSS_HALF * u + side, middle + way * (CROSS_REACH + margin) * u + side, middle + way * (CROSS_REACH + margin) * u - side]), input)
+				var middle := _middle_of(cluster)
+				var side := way.orthogonal() * (0.25 + margin)
+				var near := middle + way * CROSS_HALF
+				var far := middle + way * (CROSS_REACH + margin)
+				buttons.append([PackedVector2Array([near - side, near + side, far + side, far - side]), input])
 			_:
-				grid.add_button(_circle(at, (0.45 if way == Vector2.ZERO else 0.17 + margin) * u + margin * u), input)
+				buttons.append([_circle(at, (0.45 if way == Vector2.ZERO else 0.17 + margin) + margin), input])
 	for side in [-1.0, 1.0]:
-		var centre := _to_screen(Vector2(PILL.x * side, PILL.y))
-		grid.add_button(_circle(centre, (PILL_SIZE.x / 2.0 + margin) * u), "back_button" if side < 0.0 else "start_button")
-	grid.add_edge(_on_screen(body_outline()))
+		buttons.append([_circle(Vector2(PILL.x * side, PILL.y), PILL_SIZE.x / 2.0 + margin), "back_button" if side < 0.0 else "start_button"])
+	var areas: Array = []
 	for cluster: String in MIDDLES:
 		var radius: float = {"dpad": DPAD_RADIUS, "face": FACE_RADIUS}.get(cluster, STICK_RADIUS)
-		grid.add_cluster(_circle(_to_screen(MIDDLES[cluster]), (radius + margin) * u), cluster)
+		areas.append([_circle(MIDDLES[cluster], radius + margin), cluster])
+	_shapes["obstacles"] = {"buttons": buttons, "areas": areas}
+	return _shapes["obstacles"]
+
+
+## What PadEgress lays out its ways out round, in units: {points, clusters, buttons, areas, edge}. points and clusters
+## give each drawn input's place and cluster, buttons and areas are as obstacles() gives them, and edge is the body's
+## outline.
+static func egress_scene() -> Dictionary:
+	var points := {}
+	var clusters := {}
+	for input: String in PadLayout.INPUTS:
+		if is_drawn(input):
+			points[input] = spot_of(input)
+			clusters[input] = PadLayout.INPUTS[input]["cluster"]
+	var shapes := obstacles()
+	return {"points": points, "clusters": clusters, "buttons": shapes["buttons"], "areas": shapes["areas"], "edge": body_outline()}
 
 
 static func _circle(centre: Vector2, radius: float, steps := 24) -> PackedVector2Array:
