@@ -78,6 +78,10 @@ class Strand:
 	var stopped := INF
 	## The hue of each point, the ship's when it was laid.
 	var hues: Array[float] = []
+	## Online: the strand's number in the host's game, and the number of its last point, counted from its first point
+	## ever. Faded points leave the front, so the first point that is left can have any number.
+	var serial := 0
+	var last_index := -1
 
 
 var strands: Array[Strand] = []
@@ -92,6 +96,19 @@ var _laying := {}
 var _since_laid := {}
 ## When each ship last touched each strand, by "ship id:strand id".
 var _touched := {}
+## Online, on a joiner: the host's game lays every ribbon, and decides every crash. This only fades and draws the
+## points that the host sends. See take_strand().
+var follows_host := false
+## Online: the world draws the ribbons once each frame, with redraw(), after it puts each ship at now.
+var drawn_by_caller := false
+## Online, the strand that a joiner keeps for each of the host's strands, by its serial.
+var _by_serial := {}
+var _next_serial := 0
+## How long after a strand stops the host still sends it, in seconds, so that a lost message does not lose its end.
+const SEND_AFTER_STOP := 1.0
+## How many of a strand's newest points each message carries. A message goes each LAY_EVERY, so a lost message does
+## not lose a point.
+const POINTS_PER_MESSAGE := 4
 
 
 func _init() -> void:
@@ -103,13 +120,66 @@ func _init() -> void:
 ## Lays, fades, and draws the ribbons, and crashes bodies into them.
 func step(delta: float, ships: Array[Ship], bodies: Array[Body]) -> void:
 	time += delta
-	for ship in ships:
-		_lay(ship, delta)
+	if not follows_host:
+		for ship in ships:
+			_lay(ship, delta)
 	_fade()
-	for body in bodies:
-		if body.alive:
-			_crash(body, delta)
+	if not follows_host:
+		for body in bodies:
+			if body.alive:
+				_crash(body, delta)
+	if not drawn_by_caller:
+		_draw()
+
+
+## Draws the ribbons now. Online, the world calls it each frame, once it has put each ship at now, so that each
+## laying ribbon runs on to its ship as the players see it.
+func redraw() -> void:
 	_draw()
+
+
+## Online, on the host: the strands that a message should carry: each strand that a ship lays now, or that stopped
+## less than SEND_AFTER_STOP ago.
+func strands_to_send() -> Array[Strand]:
+	var sending: Array[Strand] = []
+	for strand in strands:
+		if strand.stopped == INF or time - strand.stopped < SEND_AFTER_STOP:
+			sending.append(strand)
+	return sending
+
+
+## Online, on a joiner: takes a strand from the host's game, laid by ship: when it started and stopped, its blades
+## and reach, and some of its newest points. Each point is [index, point, side, up, laid, hue]. It adds the points
+## after the last one that it has, and skips the rest. A strand that it does not have yet starts with the first of
+## them.
+func take_strand(ship: Ship, serial: int, started: float, stopped: float, blades: Array[float], reach: float,
+		points: Array) -> void:
+	var strand: Strand = _by_serial.get(serial)
+	if strand == null:
+		if stopped != INF and time - stopped > FADE_TIME + SEND_AFTER_STOP:
+			return
+		strand = Strand.new()
+		strand.ship = ship
+		strand.serial = serial
+		strand.started = started
+		strand.blades = blades
+		strand.reach = reach
+		strands.append(strand)
+		_by_serial[serial] = strand
+	for each: Array in points:
+		if each[0] <= strand.last_index:
+			continue
+		strand.last_index = each[0]
+		strand.points.append(each[1] if strand.points.is_empty() else strand.points[-1] + Space.offset(strand.points[-1], each[1]))
+		strand.sides.append(each[2])
+		strand.ups.append(each[3])
+		strand.laid.append(each[4])
+		strand.hues.append(each[5])
+	strand.stopped = stopped
+	if stopped == INF:
+		_laying[ship] = strand
+	elif _laying.get(ship) == strand:
+		_laying.erase(ship)
 
 
 ## Ends the ribbon that a ship lays now, as when it jumps through the wormhole. If the afterburner still burns, the
@@ -187,6 +257,8 @@ func _lay(ship: Ship, delta: float) -> void:
 		strand.started = time
 		strand.blades = ship.ribbon_blades.duplicate()
 		strand.reach = ship.ribbon_reach
+		strand.serial = _next_serial
+		_next_serial = (_next_serial + 1) % 65536
 		strands.append(strand)
 		_laying[ship] = strand
 		_since_laid[ship] = LAY_EVERY
@@ -204,6 +276,7 @@ func _lay(ship: Ship, delta: float) -> void:
 	strand.ups.append(ship.basis.y)
 	strand.laid.append(time)
 	strand.hues.append(ship.hue)
+	strand.last_index += 1
 
 
 ## Takes away the points that have faded out, and the strands that have none left.
@@ -219,6 +292,11 @@ func _fade() -> void:
 		var gone := strand.stopped != INF and (strand.points.size() < 2 or brightness(strand, strand.points.size() - 1) <= 0.0)
 		if not gone:
 			left.append(strand)
+		elif follows_host and time - strand.stopped < SEND_AFTER_STOP + FADE_TIME:
+			# The host still sends it for a while. Keep it, faded, so that a late message does not start it again.
+			left.append(strand)
+		elif follows_host:
+			_by_serial.erase(strand.serial)
 	strands = left
 
 

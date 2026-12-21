@@ -84,8 +84,12 @@ var step_number := 0
 ## ship flies with the same command on every machine. See ShipCommand.round_for_message().
 var online := false
 ## Online, on a joiner: the host's game decides each drone's hits, bursts, and comebacks, and how many drones there
-## are. This game only moves its drones, and takes the rest from the host. See Machine.
-var follows_host := false
+## are, and lays every ribbon. This game only moves its drones and fades its ribbons, and takes the rest from the
+## host. See Machine.
+var follows_host := false:
+	set(value):
+		follows_host = value
+		ribbons.follows_host = value
 
 var bolts := Bolts.new()
 var ribbons := Ribbons.new()
@@ -280,6 +284,8 @@ func seat_of(ship: Ship) -> Seat:
 func start_at(number: int, delta: float) -> void:
 	step_number = number
 	_clock = number * delta
+	# The ribbons' times are the host's, from the host's first step.
+	ribbons.time = number * delta
 	_move_orbiters()
 
 

@@ -522,6 +522,17 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Online, the host's game throws its shards with its own random numbers, so a test gives the same shards each time. In a game on one machine, shards still use Godot's random numbers.
 - A joiner's own copy of a ship can be a metre from the host's, after a drone bumps it. So whether a joiner's shard would hit can not be tested. The test checks the rule instead: a joiner's shards have nothing to hit.
 
+### Ribbons, as built
+
+- The host's game lays every ribbon, because only it has each ship's true path. Each strand has a serial number, and each point a number from the strand's first point.
+- Each time ribbons lay a point, every 3 steps, the host sends each strand that a ship lays now, or that stopped less than a second ago, with its 4 newest points. So a lost message loses no point. 4 burning ships cost about 18 KB a second to each joiner.
+- A joiner adds the points that it does not have. Its ribbons use the host's times, from the host's first step, so they fan out and fade on every machine as in the host's game.
+- A joiner never lays a ribbon, and never crashes a ship into one. Only the host's game deals that damage, and every machine shows it from the pictures.
+- The newest point is always a little behind the ship at now. So each machine draws the last piece from the newest point to the ship as it draws it, after it puts the ships at now.
+- A bolt at now loses to ribbons and hue walls the share that the host's game takes from its own bolt. So the shooter does not see a hit through a ribbon that the host then refuses.
+- In a test at 100 ms of lag, with 1 message in 100 lost, every point of each ribbon on the joiner is where the host's game laid it, with its time and colour.
+- When your own ship meets a ribbon, the host decides first, so your ship can jump a little. The last part of this work predicts your own ship against ribbons.
+
 ### The prototype
 
 The prototype is the first 16 tasks. It proves the first rule before the rest is built.

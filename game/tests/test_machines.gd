@@ -29,6 +29,18 @@ const OTHER_SHIP_AVERAGE_ERROR := {0.0: 0.001, 50.0: 0.003, 100.0: 0.015, 150.0:
 
 
 ## A pilot that flies straight ahead at full thrust.
+## A pilot that burns its afterburner while burn is true, and turns, so that its ship lays a curved ribbon.
+class BurnPilot extends Pilot:
+	var burn := true
+
+	func read(_ship: Ship) -> ShipCommand:
+		var command := ShipCommand.new()
+		command.thrust = Vector3.FORWARD
+		command.boost = burn
+		command.turn = Vector3(0.0, 0.6, 0.0)
+		return command
+
+
 class AheadPilot extends Pilot:
 	func read(_ship: Ship) -> ShipCommand:
 		var command := ShipCommand.new()
@@ -134,6 +146,8 @@ func _process(_delta: float) -> bool:
 	_test_the_host_retires_the_same_drones_on_every_machine()
 	_test_shards_hurt_ships_in_the_host_game()
 	Setup.drones = 0
+	_test_every_machine_has_the_host_ribbons()
+	_test_a_bolt_at_now_loses_to_a_ribbon()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -1544,3 +1558,93 @@ func _test_shards_hurt_ships_in_the_host_game() -> void:
 	_check(is_equal_approx(on_joiner.health, target.health), "the joiner shows the damage from the host's game (%.2f, %.2f)" % [on_joiner.health, target.health])
 	_check(not joiner.game.drones()[host.game.drones().find(drone)].alive, "the drone burst on the joiner too")
 	_leave(machines)
+
+
+## The host's game lays each ribbon, and a joiner has the same points, with the same times and colours. A joiner lays
+## no ribbon of its own, and fades each ribbon as the host does. 1 message in 100 is lost.
+func _test_every_machine_has_the_host_ribbons() -> void:
+	var machines := _start_play(2, 100.0, 10.0, 1.0)
+	var host: Machine = machines[0]
+	var joiner: Machine = machines[1]
+	_run(machines, 600.0)
+	var host_pilot := BurnPilot.new()
+	var joiner_pilot := BurnPilot.new()
+	host._pilot = host_pilot
+	joiner._pilot = joiner_pilot
+	_run(machines, _now + 1500.0)
+	_check(joiner.game.ribbons.follows_host and not host.game.ribbons.follows_host, "only a joiner's ribbons follow the host's")
+	var host_strands := host.game.ribbons.strands
+	var joiner_strands := joiner.game.ribbons.strands
+	_check(host_strands.size() == 2 and joiner_strands.size() == 2, "each machine has one ribbon for each burning ship (%d, %d)" % [host_strands.size(), joiner_strands.size()])
+	var compared := 0
+	var worst := 0.0
+	var same_times := true
+	for strand in joiner_strands:
+		var on_host: Ribbons.Strand
+		for each in host_strands:
+			if each.serial == strand.serial:
+				on_host = each
+		if on_host == null:
+			_check(false, "each of the joiner's ribbons is one of the host's")
+			continue
+		_check(strand.ship == joiner.game.players[host.game.players.find(on_host.ship)], "a ribbon on the joiner belongs to the same player")
+		for i in strand.points.size():
+			var index := strand.last_index - (strand.points.size() - 1 - i)
+			var host_i := on_host.points.size() - 1 - (on_host.last_index - index)
+			if host_i < 0 or host_i >= on_host.points.size():
+				continue
+			compared += 1
+			worst = maxf(worst, Space.offset(strand.points[i], on_host.points[host_i]).length())
+			same_times = same_times and is_equal_approx(strand.laid[i], on_host.laid[host_i]) and is_equal_approx(strand.hues[i], on_host.hues[host_i])
+	_check(compared > 30, "the test compares many points (%d)" % compared)
+	_check(worst < 0.001, "each point of a ribbon on the joiner is where the host's game laid it (%.4f m at worst)" % worst)
+	_check(same_times, "each point has the time and the colour of the host's")
+	host_pilot.burn = false
+	joiner_pilot.burn = false
+	_run(machines, _now + 600.0)
+	var stopped := true
+	for strand in joiner_strands:
+		stopped = stopped and strand.stopped != INF
+	_check(stopped, "a ribbon stops on the joiner when it stops in the host's game")
+	_run(machines, _now + 3000.0)
+	_check(host.game.ribbons.strands.is_empty(), "the ribbons fade in the host's game")
+	var bright := 0.0
+	for strand in joiner.game.ribbons.strands:
+		for i in strand.points.size():
+			bright = maxf(bright, joiner.game.ribbons.brightness(strand, i))
+	_check(bright == 0.0, "the ribbons fade on the joiner too")
+	_leave(machines)
+
+
+## A ribbon takes its share of a bolt at now, as of the game's bolts: a ribbon of the bolt's colour stops it, so the
+## bolt does not hit a ship behind it.
+func _test_a_bolt_at_now_loses_to_a_ribbon() -> void:
+	var ribbons := Ribbons.new()
+	var strand := Ribbons.Strand.new()
+	strand.ship = Ship.new()
+	strand.blades = Ribbons.FLAT.duplicate()
+	for z: float in [-5.0, 5.0]:
+		strand.points.append(Vector3(0.0, 10.0, z))
+		strand.sides.append(Vector3.RIGHT)
+		strand.ups.append(Vector3.UP)
+		strand.laid.append(0.0)
+		strand.hues.append(0.3)
+	ribbons.strands.append(strand)
+	var results := []
+	for barriers: Array in [[], [ribbons]]:
+		var bolts := Bolts.new()
+		var shooter := Ship.new()
+		shooter.hue = 0.3
+		var bolt := bolts._fire(shooter, Vector3.ZERO, Vector3.UP, 100.0, 0.3, 0)
+		bolt.travelled = Bolts.SAFE_DISTANCE
+		var hits := []
+		for i in 20:
+			hits.append_array(bolts.step_against(1.0 / 60.0, PackedVector3Array([Vector3(0.0, 20.0, 0.0)]),
+					PackedFloat32Array([1.5]), [null] as Array[Ship], null, barriers))
+		results.append(hits.size())
+		bolts.free()
+		shooter.free()
+	_check(results[0] == 1, "with no ribbon, a bolt at now hits the ship")
+	_check(results[1] == 0, "a ribbon of the bolt's colour stops a bolt at now before the ship behind it")
+	strand.ship.free()
+	ribbons.free()

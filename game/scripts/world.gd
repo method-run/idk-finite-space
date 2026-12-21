@@ -143,6 +143,7 @@ func _draw_ships_at_now() -> void:
 			_true_drone_places.append(drone.transform)
 			if drone.alive:
 				drone.transform = drone.ahead(machine.behind * Machine.STEP_MSEC / 1000.0)
+	game.ribbons.redraw()
 
 
 func _put_ships_back() -> void:
@@ -194,6 +195,8 @@ func _set_up() -> void:
 	if machine != null:
 		# Online, every machine draws the bolts at now, not the bolts of its own game. See Machine.
 		add_child(machine.now_bolts)
+		# The ribbons are drawn after the ships move to now, so that a ribbon runs on to its ship as the players see it.
+		game.ribbons.drawn_by_caller = true
 		_draw(machine.now_bolts.drawing)
 	else:
 		_draw(game.bolts.drawing)
