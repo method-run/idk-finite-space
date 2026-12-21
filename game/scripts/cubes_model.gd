@@ -47,10 +47,11 @@ const DOME_LARGEST := 0.26
 const DOME_GAP := 0.015
 ## How far behind the ship's middle the engines end: the bay's floor, where the flame starts.
 const ENGINE_BACK := BLOCK_MAX.z - BAY_DEPTH
-## The ribbon's blades: out to the big block's four long edges, as an X.
-const RIBBON_BLADES: Array[float] = [45.0, 135.0, 225.0, 315.0]
-## How long each blade is at the ship: about as far as the big block's long edges are from the middle.
-const RIBBON_REACH := 1.4
+## The ribbon: two upright bands, one along each side of the big block. Each band is two blades, up and down,
+## from the middle of its side, so that a band is as tall as the side at the ship, and fans out to twice that.
+const RIBBON_BLADES: Array[float] = [90.0, 270.0, 90.0, 270.0]
+const RIBBON_ORIGINS: Array[Vector2] = [Vector2(BLOCK_MAX.x, 0.0), Vector2(BLOCK_MAX.x, 0.0), Vector2(BLOCK_MIN.x, 0.0), Vector2(BLOCK_MIN.x, 0.0)]
+const RIBBON_REACH := BLOCK_MAX.y
 ## The grid that the masts, beams and panels line up on, in metres.
 const GRID := 0.02
 ## The seed that places the antennae, beams and panels.

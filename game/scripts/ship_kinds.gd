@@ -5,6 +5,7 @@ class_name ShipKinds
 ## - name: what the start screen calls it.
 ## - ribbon_blades: the shape of its afterburner's ribbon. See Ship.ribbon_blades.
 ## - ribbon_reach: how long each blade of the ribbon is at the ship, for a ship of size 1.
+## - ribbon_origins: where each blade starts, away from the spine. Not given when every blade starts at the spine.
 
 const WEDGE := "wedge"
 const TRI_HUMP := "tri_hump"
@@ -28,8 +29,9 @@ const ALL := {
 	},
 	CUBES: {
 		"name": "Cubes",
-		# One blade out to each long edge of the big block.
+		# Two upright bands, one along each side of the big block.
 		"ribbon_blades": CubesModel.RIBBON_BLADES,
+		"ribbon_origins": CubesModel.RIBBON_ORIGINS,
 		"ribbon_reach": CubesModel.RIBBON_REACH,
 	},
 }

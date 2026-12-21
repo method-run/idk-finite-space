@@ -564,7 +564,9 @@ func _test_players_choose_their_ship() -> void:
 	cubes.kind = ShipKinds.CUBES
 	root.add_child(cubes)
 	blades.assign(CubesModel.RIBBON_BLADES)
-	_check(cubes.body_parts.size() == 2 and cubes.ribbon_blades == blades, "the cubes ship has one mesh for its body and one for its glow, and a blade to each long edge")
+	var origins: Array[Vector2] = []
+	origins.assign(CubesModel.RIBBON_ORIGINS)
+	_check(cubes.body_parts.size() == 2 and cubes.ribbon_blades == blades and cubes.ribbon_origins == origins, "the cubes ship has one mesh for its body and one for its glow, and two bands, one along each side")
 	var ball_box := AABB(-Vector3.ONE * cubes.radius, Vector3.ONE * 2.0 * cubes.radius)
 	_check(CubesModel.BLOCK_MAX.length() < cubes.radius and ball_box.encloses(cubes.body_parts[0].mesh.get_aabb()), "the cubes ship's big block fits in its ball, and its antennae fit in the box around the ball")
 	wedge.free()

@@ -3,9 +3,10 @@ extends Node3D
 ## The ribbons of light that ships leave behind them while their afterburner burns, as light cycles leave walls.
 ## A ribbon has a shape across it, which its ship gives: blades that run out from its spine, each at an angle around
 ## the ship's long axis (see Ship.ribbon_blades). The first ship's ribbon is flat, in the plane of its wings: two
-## blades, out to the left and to the right. The tri-hump ship's has three blades, one along each hump. The cubes
-## ship's has four, as an X, one to each long edge of its big block. Each blade leaves the ship as long as the
-## ship's ribbon reach, and fans out to twice that.
+## blades, out to the left and to the right. The tri-hump ship's has three blades, one along each hump. A blade can
+## also start away from the spine, at its origin (see Ship.ribbon_origins). The cubes ship's ribbon is two upright
+## bands, one along each side of its big block: each band is two blades, up and down, from the middle of that side.
+## Each blade leaves the ship as long as the ship's ribbon reach, and fans out to twice that.
 ## When the afterburner stops, the ribbon fades away from its tip toward the ship, as fast as it was laid down.
 ## Each part of a ribbon has the colour of the ship's energy when it was laid. Colours follow Energy's rule:
 ## - A ship's hull goes through a ribbon, and takes damage. Its own too.
@@ -72,6 +73,9 @@ class Strand:
 	var ups: Array[Vector3] = []
 	## The blades of the ribbon, as angles in degrees around the ship's long axis, from its right toward its up.
 	var blades: Array[float] = []
+	## Where each blade starts, for a ship of size 1: how far to the ship's right, and how far up, from the spine.
+	## Empty when every blade starts at the spine.
+	var origins: Array[Vector2] = []
 	## How long each blade is at the ship, for a ship of size 1.
 	var reach := WINGSPAN / 2.0
 	## When each point was laid.
@@ -168,6 +172,8 @@ func take_strand(ship: Ship, serial: int, started: float, stopped: float, blades
 		strand.started = started
 		strand.blades = blades
 		strand.reach = reach
+		# The host does not send the origins. They come from the ship's kind, which the joiner knows.
+		strand.origins = ship.ribbon_origins.duplicate()
 		strands.append(strand)
 		_by_serial[serial] = strand
 	for each: Array in points:
@@ -221,6 +227,14 @@ static func blade_way(strand: Strand, index: int, blade: int) -> Vector3:
 	return strand.sides[index] * cos(angle) + strand.ups[index] * sin(angle)
 
 
+## Where a blade of a strand starts at a point, from the spine: zero when it starts at the spine.
+static func blade_origin(strand: Strand, index: int, blade: int) -> Vector3:
+	if blade >= strand.origins.size():
+		return Vector3.ZERO
+	var origin := strand.origins[blade] * strand.ship.size
+	return strand.sides[index] * origin.x + strand.ups[index] * origin.y
+
+
 ## Where a line first meets a ribbon, other than the strands in passed: a dictionary with the distance along
 ## the line, the strand, its hue there, and how bright it is. Empty when it meets none.
 func first_hit(origin: Vector3, direction: Vector3, max_range: float, passed: Array = []) -> Dictionary:
@@ -260,6 +274,7 @@ func _lay(ship: Ship, delta: float) -> void:
 		strand.ship = ship
 		strand.started = time
 		strand.blades = ship.ribbon_blades.duplicate()
+		strand.origins = ship.ribbon_origins.duplicate()
 		strand.reach = ship.ribbon_reach
 		strand.serial = _next_serial
 		_next_serial = (_next_serial + 1) % 65536
@@ -307,8 +322,8 @@ func _fade() -> void:
 ## The four corners of one blade's part of a strand, from point i to i + 1, from a point near it, in its nearest
 ## copy: the near spine, the near edge, the far spine, and the far edge.
 func _corners(strand: Strand, i: int, from: Vector3, blade: int) -> Array[Vector3]:
-	var near := Space.offset(from, strand.points[i])
-	var far := near + (strand.points[i + 1] - strand.points[i])
+	var near := Space.offset(from, strand.points[i]) + blade_origin(strand, i, blade)
+	var far := near - blade_origin(strand, i, blade) + (strand.points[i + 1] - strand.points[i]) + blade_origin(strand, i + 1, blade)
 	var near_edge := blade_way(strand, i, blade) * half_width(strand, i)
 	var far_edge := blade_way(strand, i + 1, blade) * half_width(strand, i + 1)
 	return [near, near + near_edge, far, far + far_edge]
@@ -321,7 +336,10 @@ func _near_group(strand: Strand, start: int, point: Vector3, reach: float) -> bo
 	var spread := 0.0
 	for i in range(start, last + 1):
 		spread = maxf(spread, (strand.points[i] - middle).length())
-	var widest := 2.0 * strand.reach * strand.ship.size
+	var farthest_origin := 0.0
+	for origin in strand.origins:
+		farthest_origin = maxf(farthest_origin, origin.length())
+	var widest := (2.0 * strand.reach + farthest_origin) * strand.ship.size
 	return Space.offset(middle, point).length() <= spread + widest + reach
 
 
@@ -494,13 +512,16 @@ func _draw() -> void:
 				ups.append(ship.basis.y)
 				halves.append(strand.reach * ship.size)
 				shades.append(Energy.colour(ship.hue) * _band(time))
-		for blade: float in strand.blades:
-			var cosine := cos(deg_to_rad(blade))
-			var sine := sin(deg_to_rad(blade))
+		for blade in strand.blades.size():
+			var cosine := cos(deg_to_rad(strand.blades[blade]))
+			var sine := sin(deg_to_rad(strand.blades[blade]))
+			var origin := strand.origins[blade] * strand.ship.size if blade < strand.origins.size() else Vector2.ZERO
 			for i in centres.size() - 1:
+				var near := centres[i] + sides[i] * origin.x + ups[i] * origin.y
+				var far := centres[i + 1] + sides[i + 1] * origin.x + ups[i + 1] * origin.y
 				var near_edge := (sides[i] * cosine + ups[i] * sine) * halves[i]
 				var far_edge := (sides[i + 1] * cosine + ups[i + 1] * sine) * halves[i + 1]
-				_draw_piece(triangles, colours, centres[i], near_edge, shades[i], centres[i + 1], far_edge, shades[i + 1])
+				_draw_piece(triangles, colours, near, near_edge, shades[i], far, far_edge, shades[i + 1])
 	if triangles.is_empty():
 		return
 	var arrays := []
