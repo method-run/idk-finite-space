@@ -541,6 +541,14 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A joiner's hue walls still hold back and bog down ships, so a ship there moves as it does in the host's game.
 - Bolts at now lose to hue walls what the host's bolts lose. See "Ribbons, as built".
 
+### The black hole and the wormhole, as built
+
+- A ship's saved state already steps through the hole's pull, the ball's wall, and the wormhole, and it carries the ship's mirror. So every machine moves each ship through them the same way. See test_online.
+- The host's game runs a few steps behind now. So a ship passes the wormhole at now before it passes in the host's game. The view's mirror and the controls must follow the pass at now, as the player sees it:
+  - The world draws each ship's mirror at now, with its place, and puts the game's mirror back before the game steps.
+  - The machine reads the controls with the ship's mirror at now. Without this, the host's player steered the wrong way for 6 steps after each pass.
+- The last piece of a ribbon runs on to its ship at now. After a jump through the wormhole, it would cross the level. So a piece longer than 40 m is not drawn. The host's game cuts the ribbon when its own ship passes, as before.
+
 ### The prototype
 
 The prototype is the first 16 tasks. It proves the first rule before the rest is built.

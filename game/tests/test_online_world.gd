@@ -125,6 +125,15 @@ func _check_playing() -> void:
 			break
 	_check(drawn_ahead and moved, "the host draws each drone ahead of its place in the game, at now")
 	_check(_joiner.game.drones().size() == drones.size() and drones.size() > 0, "the joiner's world has the host's drones")
+	# The ship's mirror at now: as if the host's ship had passed the wormhole at now, and not yet in the host's game.
+	_host._put_ships_back()
+	host.now.states[0].mirrored = true
+	_host._draw_ships_at_now()
+	_check(host_ship.mirrored, "the host's world draws its ship's mirror at now, so the view flips as the ship passes the wormhole")
+	_host._put_ships_back()
+	_check(not host_ship.mirrored, "before the game steps, the ship's mirror goes back to the game's")
+	host.now.states[0].mirrored = false
+	_host._draw_ships_at_now()
 	_host._put_ships_back()
 	_check(_host._true_drone_places.is_empty(), "before the game steps, each drone goes back to its place in the game")
 	var true_place := _joiner._true_places[1] if _joiner._true_places.size() > 1 else Transform3D()

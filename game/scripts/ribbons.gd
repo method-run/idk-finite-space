@@ -52,6 +52,9 @@ const CRASH_AGAIN_AFTER := 0.3
 ## How thick a ribbon looks, so that it shows when it is seen edge on. Each long edge has a strip this wide
 ## that stands across the ribbon. It is only for the picture: crashes use the flat ribbon.
 const THICKNESS := 0.6
+## Online, the newest point of a ribbon is a little behind its ship at now, and the last piece runs on to the ship. A
+## piece longer than this, in metres, is a jump, as through the wormhole, and is not drawn.
+const LONGEST_RUN_ON := 40.0
 ## Parts fainter than this do nothing.
 const FAINTEST := 0.05
 ## Points are checked in groups of this many: a group far from a body is skipped.
@@ -451,11 +454,13 @@ func _draw() -> void:
 		if _laying.get(strand.ship) == strand and not centres.is_empty():
 			var ship := strand.ship
 			var tail := ship.position + ship.basis.z * TAIL * ship.size
-			centres.append(centres[-1] + Space.offset(centres[-1], tail))
-			sides.append(ship.basis.x)
-			ups.append(ship.basis.y)
-			halves.append(strand.reach * ship.size)
-			shades.append(Energy.colour(ship.hue) * _band(time))
+			var run_on := Space.offset(centres[-1], tail)
+			if run_on.length() <= LONGEST_RUN_ON:
+				centres.append(centres[-1] + run_on)
+				sides.append(ship.basis.x)
+				ups.append(ship.basis.y)
+				halves.append(strand.reach * ship.size)
+				shades.append(Energy.colour(ship.hue) * _band(time))
 		for blade: float in strand.blades:
 			var cosine := cos(deg_to_rad(blade))
 			var sine := sin(deg_to_rad(blade))

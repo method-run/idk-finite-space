@@ -29,6 +29,27 @@ const OTHER_SHIP_AVERAGE_ERROR := {0.0: 0.001, 50.0: 0.003, 100.0: 0.015, 150.0:
 
 
 ## A pilot that flies straight ahead at full thrust.
+## A pilot that notes how the ship's mirror stands each time the machine reads it, against the mirror at now, and
+## swaps its controls as a player's pilot does.
+class MirrorPilot extends Pilot:
+	var machine: Machine
+	var reads := 0
+	var behind_now := 0
+	var mirrored_reads := 0
+
+	func read(ship: Ship) -> ShipCommand:
+		reads += 1
+		if ship.mirrored != machine.now.states[machine.player_number].mirrored:
+			behind_now += 1
+		if ship.mirrored:
+			mirrored_reads += 1
+		var command := ShipCommand.new()
+		command.turn = Vector3(0.0, 0.5, 0.0)
+		if ship.mirrored:
+			PlayerPilot.mirror(command)
+		return command
+
+
 ## A pilot that burns its afterburner while burn is true, and turns, so that its ship lays a curved ribbon.
 class BurnPilot extends Pilot:
 	var burn := true
@@ -148,6 +169,8 @@ func _process(_delta: float) -> bool:
 	Setup.drones = 0
 	_test_every_machine_has_the_host_ribbons()
 	_test_a_bolt_at_now_loses_to_a_ribbon()
+	_test_the_controls_flip_as_the_ship_passes_the_wormhole_at_now()
+	_test_a_ribbon_does_not_run_on_across_a_jump()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -1647,4 +1670,52 @@ func _test_a_bolt_at_now_loses_to_a_ribbon() -> void:
 	_check(results[0] == 1, "with no ribbon, a bolt at now hits the ship")
 	_check(results[1] == 0, "a ribbon of the bolt's colour stops a bolt at now before the ship behind it")
 	strand.ship.free()
+	ribbons.free()
+
+
+
+## In the black hole level, the host's own ship falls into the hole and passes the wormhole. The host's game runs a few
+## steps behind now, but the controls swap left and right by the ship's mirror at now, as the player sees it.
+func _test_the_controls_flip_as_the_ship_passes_the_wormhole_at_now() -> void:
+	Levels.current = _level_named("Black hole")
+	var machines := _start_play(2, 100.0, 10.0, 0.0)
+	var host: Machine = machines[0]
+	_run(machines, 600.0)
+	var pilot := MirrorPilot.new()
+	pilot.machine = host
+	host._pilot = pilot
+	var ship := host.game.players[0]
+	ship.position = Vector3(0.0, 0.0, 30.0)
+	ship.velocity = Vector3(0.0, 0.0, -30.0)
+	_run(machines, _now + 2500.0)
+	_check(host.behind > 0, "the host's game runs behind now (%d steps)" % host.behind)
+	_check(pilot.mirrored_reads > 0, "the host's ship passes the wormhole, so the test covers a pass")
+	_check(pilot.behind_now == 0, "each time the machine reads the controls, the ship's mirror is the mirror at now (%d reads behind)" % pilot.behind_now)
+	_check(not host.game.players[0].mirrored or host.now.states[0].mirrored, "the game's ship keeps its own mirror between reads")
+	_leave(machines)
+	Levels.current = _level_named("Mine")
+
+
+## Online, the last piece of a ribbon runs on to its ship at now. When the ship jumps far, as through the wormhole,
+## the piece would cross the level, so it is not drawn.
+func _test_a_ribbon_does_not_run_on_across_a_jump() -> void:
+	var ribbons := Ribbons.new()
+	root.add_child(ribbons)
+	var ship := Ship.new()
+	ship.boosting = true
+	var ships: Array[Ship] = [ship]
+	var none: Array[Body] = []
+	for i in 10:
+		ship.position = Vector3(0.0, 0.0, -i * 2.0)
+		ribbons.step(1.0 / 60.0 * 3.0, ships, none)
+	var near := ribbons.drawing.mesh.get_aabb().size.length()
+	ship.position = Vector3(25.0, 0.0, -18.0)
+	ribbons.redraw()
+	var after_short := ribbons.drawing.mesh.get_aabb().size.length()
+	ship.position = Vector3(0.0, 200.0, 0.0)
+	ribbons.redraw()
+	var after_jump := ribbons.drawing.mesh.get_aabb().size.length()
+	_check(after_short > near + 10.0, "a ribbon runs on to its ship 25 m to the side")
+	_check(after_jump < near + 5.0, "a ribbon does not run on to its ship after a jump of 200 m (%.0f m across)" % after_jump)
+	ship.free()
 	ribbons.free()
