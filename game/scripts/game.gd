@@ -83,6 +83,9 @@ var step_number := 0
 ## True when the game plays online. Then each step rounds every ship's command to what a message carries, so that each
 ## ship flies with the same command on every machine. See ShipCommand.round_for_message().
 var online := false
+## Online, on a joiner: the host's game decides each drone's hits, bursts, and comebacks, and how many drones there
+## are. This game only moves its drones, and takes the rest from the host. See Machine.
+var follows_host := false
 
 var bolts := Bolts.new()
 var ribbons := Ribbons.new()
@@ -142,6 +145,24 @@ func add_bots_and_drones() -> void:
 	retire_drones()
 
 
+## Online, on the host: adds the drones that the level and the settings ask for, and no bots. Bots online come later.
+func add_drones() -> void:
+	Setup.read_command_line()
+	_level_drones = Levels.level()["drones"]
+	retire_drones()
+
+
+## The drones, retired ones too, in the order that every machine keeps them.
+func drones() -> Array[Drone]:
+	return _drones
+
+
+## Online, on a joiner: makes drones until there are count. The host's game says where each is, and which are retired.
+func keep_drones(count: int) -> void:
+	while _drones.size() < count:
+		_add_drone()
+
+
 ## Adds a player's ship, flown by pilot, in the colour and with the handicap of seat.
 ## Each new player means fewer drones. See retire_drones().
 ## Returns the new ship, or null when there are already Screens.MOST_PLAYERS players.
@@ -193,6 +214,8 @@ static func drone_count(level_drones: int, player_count: int) -> int:
 
 ## Makes as many drones as the game needs now, and retires the rest. A retired drone flies off and stays away.
 func retire_drones() -> void:
+	if follows_host:
+		return
 	var keep := drone_count(_level_drones, players.size())
 	while _drones.size() < keep:
 		_add_drone()
@@ -290,7 +313,7 @@ func step(delta: float) -> void:
 			body.motion = Vector3.ZERO
 		body.show_motion()
 	for drone in _drones:
-		drone.sense(ships, delta)
+		drone.sense(ships, delta, not follows_host)
 		for ship in ships:
 			Drone.bump(ship, drone)
 	ribbons.step(delta, ships, bodies)
@@ -320,10 +343,14 @@ static func shot_reach(ship: Ship, targets: Array[Body], walls: Structures) -> f
 	return Space.first_hit(ship.position, ship.forward(), reach, targets, ship).distance
 
 
+## The bodies that bolts can hit. Online, not the ships: see Machine. On a joiner, none: the host's game decides every
+## hit on a drone.
 func _bodies_for_bolts() -> Array[Body]:
 	if not online:
 		return bodies
 	var targets: Array[Body] = []
+	if follows_host:
+		return targets
 	for body in bodies:
 		if not body is Ship:
 			targets.append(body)
@@ -378,6 +405,8 @@ func _random_point(open_reach: float, clear: float) -> Vector3:
 
 func _add_drone() -> void:
 	var drone := Drone.new()
+	if online:
+		drone.pick_with(_random)
 	drone.position = _random_drone_position()
 	drone.burst.connect(_on_drone_burst)
 	_add_body(drone)

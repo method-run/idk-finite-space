@@ -37,6 +37,8 @@ const SHARD_REACH := 25.0
 const SHARD_DAMAGE := 0.3
 ## How fast a drone tumbles, in turns a second.
 const TUMBLE := 0.05
+## The size of a drone's state in a message, in bytes. See pack_into().
+const PACKED_SIZE := 73
 
 var wander := 6.0
 ## The colour of the drone: a hue on the colour wheel, from 0 to 1.
@@ -62,6 +64,16 @@ func _init() -> void:
 	colour = Energy.colour(hue)
 
 
+## Gives the drone its colour, its age, and its tumble from random, in place of Godot's own random numbers. Online,
+## the host's game uses its own random numbers, so that a test gives the same drones each time.
+func pick_with(random: RandomNumberGenerator) -> void:
+	hue = random.randf()
+	hue_way = 1.0 if random.randf() < 0.5 else -1.0
+	_age = random.randf() * 100.0
+	_tumble_axis = Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0)).normalized()
+	colour = Energy.colour(hue)
+
+
 ## A drone's mass, for bumps: as big as it is, by volume, as a ship's.
 func mass() -> float:
 	return pow(radius, 3.0)
@@ -71,10 +83,103 @@ func _move(delta: float) -> void:
 	_age += delta
 	home = Space.wrap(home + drift * delta)
 	drift *= exp(-DRIFT_DAMPING * delta)
-	position = home + wander * Vector3(cos(_age * 0.5), sin(_age * 0.35), sin(_age * 0.5))
+	position = home + _sway(_age)
 	basis = basis.rotated(_tumble_axis, TAU * TUMBLE * delta).orthonormalized()
 	hue = fposmod(hue + hue_way * delta / HUE_TIME, 1.0)
 	set_colour(Energy.colour(hue))
+
+
+## How far the drone sways from its home at an age, in metres.
+func _sway(age: float) -> Vector3:
+	return wander * Vector3(cos(age * 0.5), sin(age * 0.35), sin(age * 0.5))
+
+
+## Where the drone will be, and how it will be turned, seconds from now, when nothing bumps it. Online, the host's
+## game runs behind now, and the host draws each drone at now with this.
+func ahead(seconds: float) -> Transform3D:
+	var drifted := drift * (1.0 - exp(-DRIFT_DAMPING * seconds)) / DRIFT_DAMPING
+	var at := Space.wrap(home + drifted + _sway(_age + seconds))
+	return Transform3D(basis.rotated(_tumble_axis, TAU * TUMBLE * seconds).orthonormalized(), at)
+
+
+## Writes the drone's state into bytes at at, in PACKED_SIZE bytes: its home, drift, age, turn, tumble, colour,
+## health, time to come back, fuse, and whether it is alive, retired, and which way its colour sweeps. With these,
+## every machine moves the drone the same way.
+func pack_into(bytes: PackedByteArray, at: int) -> void:
+	_put_vector(bytes, at, home)
+	_put_vector(bytes, at + 12, drift)
+	bytes.encode_float(at + 24, _age)
+	var turn := basis.get_rotation_quaternion()
+	bytes.encode_float(at + 28, turn.x)
+	bytes.encode_float(at + 32, turn.y)
+	bytes.encode_float(at + 36, turn.z)
+	bytes.encode_float(at + 40, turn.w)
+	_put_vector(bytes, at + 44, _tumble_axis)
+	bytes.encode_float(at + 56, hue)
+	# A burst takes infinite damage, and a message carries only numbers.
+	bytes.encode_float(at + 60, maxf(health, 0.0))
+	bytes.encode_float(at + 64, respawn_in())
+	bytes.encode_float(at + 68, _fuse if _fuse != INF else -1.0)
+	bytes[at + 72] = (1 if alive else 0) | (2 if retired else 0) | (4 if hue_way > 0.0 else 0)
+
+
+## True when bytes at at hold a drone's state that makes sense: every number is a number.
+static func is_packed(bytes: PackedByteArray, at: int) -> bool:
+	if at + PACKED_SIZE > bytes.size():
+		return false
+	for i in 18:
+		if not is_finite(bytes.decode_float(at + i * 4)):
+			return false
+	var turn := Quaternion(bytes.decode_float(at + 28), bytes.decode_float(at + 32), bytes.decode_float(at + 36),
+			bytes.decode_float(at + 40))
+	return absf(turn.length() - 1.0) < 0.01 and _get_vector(bytes, at + 44).length() > 0.5
+
+
+## Online, on a joiner: takes the drone's state from the host's game at a step, and moves it on steps steps of delta
+## seconds, to this game's step. The host's game decides when it dies and comes back, as for Body.take_picture().
+## A drone that starts to wait for its burst dings. Returns Body.DIED, Body.CAME_BACK, or 0. Check the bytes first
+## with is_packed().
+func take_packed(bytes: PackedByteArray, at: int, steps: int, delta: float) -> int:
+	var flags := bytes[at + 72]
+	var is_retired := flags & 2 != 0
+	if is_retired != retired:
+		retire(is_retired)
+	if retired:
+		return 0
+	var is_alive := flags & 1 != 0
+	var was_lit := is_lit()
+	var result := take_picture(bytes.decode_float(at + 60), 0.0 if is_alive else maxf(bytes.decode_float(at + 64), 0.001))
+	if not alive:
+		return result
+	home = _get_vector(bytes, at)
+	drift = _get_vector(bytes, at + 12)
+	_age = bytes.decode_float(at + 24)
+	basis = Basis(Quaternion(bytes.decode_float(at + 28), bytes.decode_float(at + 32), bytes.decode_float(at + 36),
+			bytes.decode_float(at + 40)).normalized())
+	_tumble_axis = _get_vector(bytes, at + 44).normalized()
+	hue = bytes.decode_float(at + 56)
+	hue_way = 1.0 if flags & 4 != 0 else -1.0
+	var fuse := bytes.decode_float(at + 68)
+	_fuse = fuse if fuse >= 0.0 else INF
+	position = Space.wrap(home + _sway(_age))
+	for i in steps:
+		_move(delta)
+	position = Space.wrap(position)
+	set_colour(Energy.colour(hue))
+	if is_lit() and not was_lit:
+		hit_glow = 1.0
+		dinged.emit(self)
+	return result
+
+
+static func _put_vector(bytes: PackedByteArray, at: int, vector: Vector3) -> void:
+	bytes.encode_float(at, vector.x)
+	bytes.encode_float(at + 4, vector.y)
+	bytes.encode_float(at + 8, vector.z)
+
+
+static func _get_vector(bytes: PackedByteArray, at: int) -> Vector3:
+	return Vector3(bytes.decode_float(at), bytes.decode_float(at + 4), bytes.decode_float(at + 8))
 
 
 func take_damage(amount: float) -> bool:
@@ -86,19 +191,23 @@ func take_damage(amount: float) -> bool:
 
 
 ## Ticks, dings, and bursts, as ships come near. Call it each step, after the drone moves.
-func sense(ships: Array[Ship], delta: float) -> void:
+## Online, on a joiner, decides is false: only the host's game makes a drone ding and burst, so the drone only ticks.
+func sense(ships: Array[Ship], delta: float, decides := true) -> void:
 	if not alive or retired:
 		return
 	if _fuse != INF:
-		_fuse -= delta
-		if _fuse <= 0.0:
-			take_damage(INF)
+		if decides:
+			_fuse -= delta
+			if _fuse <= 0.0:
+				take_damage(INF)
 		return
 	var nearest := INF
 	for ship in ships:
 		if ship.alive:
 			nearest = minf(nearest, Space.offset(position, ship.position).length() - radius - ship.radius)
 	if nearest <= BURST_REACH:
+		if not decides:
+			return
 		_fuse = FUSE
 		hit_glow = 1.0
 		dinged.emit(self)

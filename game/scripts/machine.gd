@@ -72,7 +72,7 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 6
+const VERSION := 7
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, then the joiner's time.
@@ -83,12 +83,14 @@ const VERSION := 6
 ## - COMMANDS: a player number, the newest step number as 4 bytes, how many commands follow, and then the commands,
 ##   from the newest step back. Each command is ShipCommand.PACKED_SIZE bytes. This kind is the only one whose size
 ##   changes.
+## - DRONES: the step, the first drone's number, how many drones follow, and how many drones the game has. Then each
+##   drone's state. See Drone.pack_into().
 ## - PICTURE: the step number as 4 bytes, how many ships follow, and then each player's ship in order: its state, its
 ##   health, and the seconds until it comes back. See ShipState.pack_into().
 ## - HIT: the shooter's player number, the step at which it fired the bolt as 4 bytes, the player number of the ship
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
-enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7 }
+enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8 }
 const HELLO_SIZE := 10
 const WELCOME_SIZE := 21
 const WHAT_TIME_SIZE := 13
@@ -99,6 +101,14 @@ const COMMANDS_HEAD := 7
 ## The size of a PICTURE message before its ships, and the size of each ship in it.
 const PICTURE_HEAD := 6
 const PICTURE_SHIP_SIZE := ShipState.PACKED_SIZE + 8
+## The size of a DRONES message before its drones: the kind, the step, the first drone's number, how many drones the
+## message has, and how many drones the game has.
+const DRONES_HEAD := 8
+## The most drones in one DRONES message, so that a message fits in one packet on the internet.
+const DRONES_PER_MESSAGE := 16
+## The host sends every drone's state each DRONE_EVERY steps, and at once when a drone is hit, dings, dies, comes
+## back, or retires. A drone moves the same way on every machine until a ship bumps it, so it needs few messages.
+const DRONE_EVERY := 6
 
 ## This machine's game. Null on a joiner until the host welcomes it.
 var game: Game
@@ -213,6 +223,10 @@ class ReplayPilot extends Pilot:
 
 
 var _made := Callable()
+## On the host: what each drone was like in the last DRONES message, to see when one changes. See _send_drones().
+var _drone_marks := PackedFloat32Array()
+## On a joiner: the host's step of each drone's newest state.
+var _drone_steps := PackedInt32Array()
 
 
 func _init(parent: Node, link: Connection, pilot: Pilot) -> void:
@@ -230,6 +244,7 @@ static func host(parent: Node, link: Connection, pilot: Pilot, now_msec: float, 
 	machine._made = made
 	machine.thrust_delay = clampi(delay, 0, MOST_THRUST_DELAY)
 	machine._start(Levels.current, 1, 0, now_msec)
+	machine.game.add_drones()
 	machine.behind = HOST_EXTRA_STEPS
 	return machine
 
@@ -282,6 +297,7 @@ func tick(now_msec: float) -> void:
 		if is_host():
 			_check_claims()
 			_send_picture()
+			_send_drones()
 	_update_now(now_msec)
 
 
@@ -342,6 +358,8 @@ func _read_messages(now_msec: float) -> void:
 				_on_picture(message.from, bytes)
 			Kind.HIT:
 				_on_hit(message.from, bytes)
+			Kind.DRONES:
+				_on_drones(message.from, bytes)
 
 
 ## Reads this machine's player's command of the step now, and keeps it. The pilot reads the player's ship in this
@@ -432,6 +450,66 @@ func _send_picture() -> void:
 		message.encode_float(at + ShipState.PACKED_SIZE + 4, each.respawn_in())
 	for machine in _player_of_machine:
 		connection.send(machine, message)
+
+
+## On the host: sends every drone's state, each DRONE_EVERY steps, or at once when a drone changed in a way that it
+## does not when it only moves.
+func _send_drones() -> void:
+	var drones := game.drones()
+	if drones.is_empty() or _player_of_machine.is_empty():
+		return
+	var marks := PackedFloat32Array()
+	for drone in drones:
+		marks.append_array([drone.health, 1.0 if drone.alive else 0.0, 1.0 if drone.retired else 0.0,
+				1.0 if drone.is_lit() else 0.0])
+	if game.step_number % DRONE_EVERY != 0 and marks == _drone_marks:
+		return
+	_drone_marks = marks
+	for first in range(0, drones.size(), DRONES_PER_MESSAGE):
+		var count := mini(DRONES_PER_MESSAGE, drones.size() - first)
+		var message := PackedByteArray([Kind.DRONES])
+		message.resize(DRONES_HEAD + count * Drone.PACKED_SIZE)
+		message.encode_u32(1, game.step_number)
+		message[5] = first
+		message[6] = count
+		message[7] = drones.size()
+		for i in count:
+			drones[first + i].pack_into(message, DRONES_HEAD + i * Drone.PACKED_SIZE)
+		for machine in _player_of_machine:
+			connection.send(machine, message)
+
+
+## On a joiner: the host sends the state of some drones at a step. The joiner makes drones until it has as many as
+## the host, and takes the state of each drone in the message, when it is newer than the state that the drone has. It
+## moves each drone on to its own game's step. It ignores a message that is broken, or that does not come from the
+## host.
+func _on_drones(from: int, bytes: PackedByteArray) -> void:
+	if not is_playing() or is_host() or from != Connection.HOST or bytes.size() < DRONES_HEAD:
+		return
+	var number := int(bytes.decode_u32(1))
+	var first := int(bytes[5])
+	var count := int(bytes[6])
+	var total := int(bytes[7])
+	if count < 1 or count > DRONES_PER_MESSAGE or first + count > total or total > Setup.MOST_DRONES \
+			or bytes.size() != DRONES_HEAD + count * Drone.PACKED_SIZE:
+		return
+	if number > step_now + AHEAD_STEPS or number < game.step_number - MOST_BEHIND * 2:
+		return
+	for i in count:
+		if not Drone.is_packed(bytes, DRONES_HEAD + i * Drone.PACKED_SIZE):
+			return
+	game.keep_drones(total)
+	var drones := game.drones()
+	_drone_steps.resize(drones.size())
+	var steps := maxi(game.step_number - number, 0)
+	for i in count:
+		var index := first + i
+		if _drone_steps[index] > 0 and number <= _drone_steps[index]:
+			continue
+		_drone_steps[index] = number
+		var drone := drones[index]
+		if drone.take_packed(bytes, DRONES_HEAD + i * Drone.PACKED_SIZE, steps, STEP_MSEC / 1000.0) == Body.DIED:
+			drone.burst.emit(drone)
 
 
 ## Moves every ship at now on to the step now. When a picture or a command has arrived, it steps each ship again from
@@ -728,6 +806,8 @@ func _start(level: int, count: int, number: int, now_msec: float) -> void:
 	Levels.current = level
 	game = Game.new()
 	game.online = true
+	# The host is always player 0.
+	game.follows_host = number != 0
 	if _made.is_valid():
 		_made.call(game)
 	_parent.add_child(game)

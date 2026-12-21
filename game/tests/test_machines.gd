@@ -98,6 +98,8 @@ func _process(_delta: float) -> bool:
 		return _check_rock_when_baked()
 	_started = true
 	Levels.current = _level_named("Mine")
+	# No drones, but in the drone tests. See below.
+	Setup.drones = 0
 	_test_a_joiner_joins_through_the_lag_tool()
 	_test_lost_messages_ask_again_and_add_one_player()
 	_test_each_machine_steps_its_own_game()
@@ -124,6 +126,13 @@ func _process(_delta: float) -> bool:
 	_test_the_host_refuses_bad_hits()
 	_test_circling_ships_see_each_other_near_their_true_places()
 	_test_a_joiner_takes_health_and_deaths_from_the_host()
+	# Drones bump ships, and their messages take the lag tool's random draws. Only the drone tests have drones, so that
+	# the others measure what they were made for.
+	Setup.drones = -1
+	_test_every_machine_moves_each_drone_the_same_way()
+	_test_a_joiner_takes_drone_deaths_and_dings_from_the_host()
+	_test_the_host_retires_the_same_drones_on_every_machine()
+	Setup.drones = 0
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -1386,4 +1395,125 @@ func _test_a_joiner_takes_health_and_deaths_from_the_host() -> void:
 
 	joiner._claim(joiner.step_now, 0, joiner.step_now)
 	_check(claimed == [0], "the joiner says when its player hits a ship, so that its screen shows the hit at once")
+	_leave(machines)
+
+
+## The host's game moves the drones, and a joiner's game moves them the same way, from the host's states. Each machine
+## has every drone at the same place at the same step. The host's game runs behind now, and the host draws each drone
+## ahead to now.
+func _test_every_machine_moves_each_drone_the_same_way() -> void:
+	var machines := _play(2, 100.0, 10.0, 1.0, 1000.0)
+	var host: Machine = machines[0]
+	var joiner: Machine = machines[1]
+	var host_drones := host.game.drones()
+	_check(host_drones.size() > 0, "the host's game has drones online (%d)" % host_drones.size())
+	_check(joiner.game.drones().size() == host_drones.size(), "the joiner has as many drones as the host (%d, %d)" % [joiner.game.drones().size(), host_drones.size()])
+	_check(joiner.game.follows_host and not host.game.follows_host, "only a joiner's game follows the host's")
+	_check(joiner.game._bodies_for_bolts().is_empty(), "a joiner's bolts hit no drone: the host's game decides")
+	var at_joiner := {}
+	var ahead_at_host := {}
+	var worst := 0.0
+	var worst_ahead := 0.0
+	var compared := 0
+	var host_step := host.game.step_number
+	var joiner_step := joiner.game.step_number
+	var until := _now + 2000.0
+	while _now < until:
+		_now += 1.0
+		for number in machines.size():
+			machines[number].tick(_local(number))
+		if joiner.game.step_number != joiner_step:
+			joiner_step = joiner.game.step_number
+			at_joiner[joiner_step] = _drone_places(joiner.game)
+		if host.game.step_number != host_step:
+			host_step = host.game.step_number
+			var places := _drone_places(host.game)
+			var ahead := PackedVector3Array()
+			for drone in host_drones:
+				ahead.append(drone.ahead(host.behind * Machine.STEP_MSEC / 1000.0).origin)
+			ahead_at_host[host_step + host.behind] = ahead
+			if at_joiner.has(host_step):
+				compared += 1
+				for i in places.size():
+					if _moves(host_drones[i]):
+						worst = maxf(worst, Space.offset(places[i], at_joiner[host_step][i]).length())
+			if ahead_at_host.has(host_step):
+				for i in places.size():
+					if _moves(host_drones[i]):
+						worst_ahead = maxf(worst_ahead, Space.offset(places[i], ahead_at_host[host_step][i]).length())
+	_check(compared > 60, "the test compares many steps (%d)" % compared)
+	_check(worst < 0.01, "at 100 ms of lag, every drone is at the same place on the joiner as in the host's game, at the same step (%.4f m at worst)" % worst)
+	_check(worst_ahead < 0.01, "the host draws each drone where it will be at now (%.4f m at worst)" % worst_ahead)
+	_leave(machines)
+
+
+## True for a drone that moves: alive, and not retired. The others stay still, and are not drawn.
+func _moves(drone: Drone) -> bool:
+	return drone.alive and not drone.retired
+
+
+func _drone_places(game: Game) -> PackedVector3Array:
+	var places := PackedVector3Array()
+	for drone in game.drones():
+		places.append(drone.position)
+	return places
+
+
+## Only the host's game makes a drone ding, burst, and come back. A joiner shows each, once.
+func _test_a_joiner_takes_drone_deaths_and_dings_from_the_host() -> void:
+	var machines := _play(2, 100.0, 10.0, 0.0, 1000.0)
+	var host: Machine = machines[0]
+	var joiner: Machine = machines[1]
+	# A drone that is alive and far from every ship, so that no ship makes it ding.
+	var index := 0
+	for i in host.game.drones().size():
+		var drone := host.game.drones()[i]
+		var far := true
+		for ship in host.game.players:
+			far = far and Space.offset(drone.position, ship.position).length() > Drone.TICK_REACH + 20.0
+		if _moves(drone) and far:
+			index = i
+			break
+	var on_host := host.game.drones()[index]
+	var on_joiner := joiner.game.drones()[index]
+	_check(_moves(on_host), "the test finds a drone that is alive")
+	var bursts := [0]
+	var dings := [0]
+	on_joiner.burst.connect(func(_drone: Drone) -> void: bursts[0] += 1)
+	on_joiner.dinged.connect(func(_drone: Drone) -> void: dings[0] += 1)
+
+	on_host.take_damage(0.1)
+	_run(machines, _now + 300.0)
+	_check(is_equal_approx(on_joiner.health, on_host.health) and on_joiner.health < 1.0, "a drone's health on the joiner follows the host's game (%.2f, %.2f)" % [on_joiner.health, on_host.health])
+
+	on_host._fuse = Drone.FUSE
+	_run(machines, _now + 200.0)
+	_check(on_joiner.is_lit() and dings[0] == 1, "a drone that dings in the host's game dings once on the joiner (%d)" % dings[0])
+	_run(machines, _now + 600.0)
+	_check(not on_host.alive and not on_joiner.alive and not on_joiner.visible, "a drone that bursts in the host's game bursts on the joiner")
+	_check(bursts[0] == 1, "the drone bursts once on the joiner, with its sound and shards (%d)" % bursts[0])
+	# A shorter wait on the joiner would bring the drone back early, if the joiner's own game could.
+	on_joiner.respawn_delay = 0.5
+	_run(machines, _now + on_host.respawn_delay * 1000.0 - 1200.0)
+	_check(not on_joiner.alive, "the joiner does not bring the drone back before the host does")
+	_run(machines, _now + 1400.0)
+	_check(on_host.alive and on_joiner.alive and on_joiner.visible, "the drone comes back on the joiner when it comes back in the host's game")
+	_check(Space.offset(on_host.ahead(host.behind * Machine.STEP_MSEC / 1000.0).origin, on_joiner.position).length() < 0.5, "it comes back at the host's place for it")
+	_check(bursts[0] == 1, "the drone burst once")
+	_leave(machines)
+
+
+## Each player who joins means fewer drones. The host's game retires them, and every machine retires the same ones.
+func _test_the_host_retires_the_same_drones_on_every_machine() -> void:
+	var machines := _play(3, 50.0, 10.0, 0.0, 2000.0)
+	var host: Machine = machines[0]
+	var joiner: Machine = machines[1]
+	var host_retired := []
+	var joiner_retired := []
+	for drone in host.game.drones():
+		host_retired.append(drone.retired)
+	for drone in joiner.game.drones():
+		joiner_retired.append(drone.retired)
+	_check(host.game.players.size() == 3 and true in host_retired and false in host_retired, "with 3 players, the host has retired some drones, not all")
+	_check(joiner_retired == host_retired, "the joiner retires the same drones as the host (%s, %s)" % [str(joiner_retired), str(host_retired)])
 	_leave(machines)
