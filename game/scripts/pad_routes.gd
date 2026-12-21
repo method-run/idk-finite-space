@@ -341,6 +341,20 @@ func _points(cells: Array, button: Vector2, label: Vector2, earlier: Array[Packe
 	for i in range(1, parts.size()):
 		out.append(_crossing(parts[i - 1], parts[i]))
 	out.append(end)
+	return _without_turn_backs(out)
+
+
+## A line with no point where it turns back on itself: such a point is dropped, and the line runs on straight. It
+## happens where a label starts short of the grid's edge, so the last cell is past the label.
+static func _without_turn_backs(line: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array([line[0]])
+	for i in range(1, line.size()):
+		if out.size() >= 2 and i < line.size():
+			var before := out[-1] - out[-2]
+			var after := line[i] - out[-1]
+			if before.length() > 0.001 and after.length() > 0.001 and before.normalized().dot(after.normalized()) < -0.99:
+				out.remove_at(out.size() - 1)
+		out.append(line[i])
 	return out
 
 

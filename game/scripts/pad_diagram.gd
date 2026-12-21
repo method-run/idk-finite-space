@@ -32,7 +32,10 @@ const LINE_ROOM := 1.6
 ## How far the controller reaches out from its middle, each way, in units.
 const HALF_WIDTH := 5.45
 ## How far apart labels are, one above the other, in pixels.
-const LABEL_GAP := 4.0
+## The room between labels, and the extra room above each section's header but the first, for each pixel of the
+## name size. They shrink with the names, so that small pictures still fit.
+const LABEL_GAP := 0.45
+const SECTION_GAP := 0.65
 ## The marker colour: what the picture draws in it takes the rainbow shimmer.
 const RAINBOW := Color(1.0, 0.0, 1.0)
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -43,14 +46,15 @@ const NOT_SET := Color(1.0, 0.45, 0.4)
 const FILL_ALPHA := 0.35
 
 ## The sections of labels, in order down each side. Every group is in one. "invert_y" and "invert_x" are not groups:
-## they are the switches that turn look round, each a label with a box that is ticked when it is on. See TOGGLES.
+## they are the switches that turn look round, each a small label with a box that is ticked when it is on, under the
+## look label that it goes with. See TOGGLES.
 const SECTIONS := [
-	{"name": "Movement", "right": false, "groups": ["strafe_x", "strafe_y", "look_x", "look_y", "invert_y", "invert_x", "roll", "move", "afterburner"]},
+	{"name": "Movement", "right": false, "groups": ["strafe_x", "strafe_y", "look_x", "invert_x", "look_y", "invert_y", "roll", "move", "afterburner"]},
 	{"name": "Actions", "right": true, "groups": ["fire", "hue"]},
 	{"name": "View", "right": true, "groups": ["view"]},
 ]
 ## The switches among the labels, and their names.
-const TOGGLES := {"invert_y": "Invert look up / down", "invert_x": "Invert look left / right"}
+const TOGGLES := {"invert_y": "Invert", "invert_x": "Invert"}
 ## The button under the controller that puts the starter layout back. The player comes to it last.
 const RESTORE := "restore"
 ## The menu buttons, which are the same for every player: [name, button]. "back_button" and "start_button" are the
@@ -59,31 +63,45 @@ const MENU_BUTTONS := [["Next layout", "back_button"], ["Confirm", "bottom"], ["
 
 ## The body's outline: the right half's corners, from the top middle round to the bottom middle, each as (x, y,
 ## radius) in units of PadLayout.INPUTS. Each corner is rounded off with its radius. The left half mirrors the right.
-const BODY_CORNERS: Array[Vector3] = [Vector3(0.0, -2.95, 7.0), Vector3(2.75, -2.62, 1.7), Vector3(5.4, 1.8, 0.3), Vector3(4.42, 3.08, 0.3)]
+const BODY_CORNERS: Array[Vector3] = [Vector3(0.0, -2.95, 7.0), Vector3(2.75, -2.62, 1.7), Vector3(5.4, 1.8, 0.6), Vector3(4.42, 3.08, 0.6)]
 ## The right bumper: a band along the body's edge, from BUMPER_FROM_X along the top to BUMPER_TO_Y down the side,
 ## BUMPER_DEPTH thick. The left one mirrors it.
-const BUMPER_FROM_X := 1.25
-const BUMPER_TO_Y := -0.5
+const BUMPER_FROM_X := 0.95
+const BUMPER_TO_Y := -1.3
 const BUMPER_DEPTH := 0.42
+## How round the bumper's two outer corners are, in units.
+const BUMPER_ROUND := 0.2
 ## The right trigger's corners, as (x, y, radius): a flat top and an upright outer side. It stands behind the bumper,
 ## so only the part outside the bumper and the body shows.
-const TRIGGER_CORNERS: Array[Vector3] = [Vector3(1.8, -3.22, 0.1), Vector3(3.7, -3.22, 0.3), Vector3(3.7, -1.2, 0.1), Vector3(2.4, -2.4, 0.0)]
-## Where each cluster's middle is drawn.
+const TRIGGER_CORNERS: Array[Vector3] = [Vector3(1.8, -3.22, 0.1), Vector3(3.3, -3.22, 0.3), Vector3(3.3, -1.7, 0.1), Vector3(2.4, -2.4, 0.0)]
+## Where each cluster's middle is drawn. The D-pad, the face buttons, and the sticks are the same size, and the
+## gaps between the D-pad and the left stick, between the sticks, and between the right stick and the face buttons
+## are about the same, so lines thread between them cleanly.
 const MIDDLES := {
-	"dpad": Vector2(-2.6, -0.4), "face": Vector2(2.6, -0.4), "left_stick": Vector2(-1.45, 1.65), "right_stick": Vector2(1.45, 1.65),
+	"dpad": Vector2(-2.45, -0.66), "face": Vector2(2.45, -0.66), "left_stick": Vector2(-1.4, 1.9), "right_stick": Vector2(1.4, 1.9),
 }
 ## The picture's top and bottom, in units, and the room under the controller for the menu buttons.
 const TOP := -3.5
 const BOTTOM := 3.2
 const MENU_ROOM := 2.4
-const DPAD_RADIUS := 1.05
-const FACE_RADIUS := 1.1
+const DPAD_RADIUS := 0.95
+const FACE_RADIUS := 0.95
 const STICK_RADIUS := 0.95
-## How far a face button, a D-pad arrow, and a stick arrow are from the middle of their cluster.
-const FACE_OUT := 0.67
-const DPAD_OUT := 0.57
-const STICK_OUT := 0.78
-const FACE_BUTTON := 0.29
+## The radius of a stick's inner ring.
+const STICK_INNER := 0.45
+## How far a face button, a D-pad arrow, and a stick arrow are from the middle of their cluster. A stick's arrows
+## are halfway between its two rings.
+const FACE_OUT := 0.58
+const DPAD_OUT := 0.5
+const STICK_OUT := (STICK_RADIUS + STICK_INNER) / 2.0
+const FACE_BUTTON := 0.25
+## The D-pad's cross: how far each arm reaches from the middle, and half its width.
+const CROSS_REACH := 0.76
+const CROSS_HALF := 0.23
+## How far each filled triangle reaches from its middle to its tip, on a D-pad arrow, a face button, and a stick.
+const DPAD_ARROW := 0.12
+const FACE_ARROW := 0.1
+const STICK_ARROW := 0.1
 ## Back and Start: where the right one is, and its size.
 const PILL := Vector2(0.82, -1.6)
 const PILL_SIZE := Vector2(0.62, 0.34)
@@ -177,7 +195,7 @@ static func places() -> Array[String]:
 	return out
 
 
-## How wide a column of labels is: its widest header, name, or row of icons, in pixels.
+## How wide a column of labels is: its widest header or name, or the widest row of icons, in pixels.
 func _block_width(right: bool) -> float:
 	var font := get_theme_default_font()
 	var big := font_sizes().x
@@ -187,11 +205,14 @@ func _block_width(right: bool) -> float:
 			continue
 		widest = maxf(widest, font.get_string_size(section["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 12.0)
 		for group: String in section["groups"]:
-			var name := font.get_string_size(name_of(group), HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
-			var icons := 0.0
-			for part: Array in _icon_parts(group):
-				icons += part[1]
-			widest = maxf(widest, big + 5.0 + maxf(name, icons))
+			if not TOGGLES.has(group):
+				widest = maxf(widest, font.get_string_size(name_of(group), HORIZONTAL_ALIGNMENT_LEFT, -1, big).x)
+	# Room for the widest row of icons any layout can have: two pairs. The width does not depend on the layout, so
+	# that the labels and the controller stay where they are when the player changes a button.
+	var icon := font_sizes().y + 5.0
+	var small := font_sizes().y
+	var signs := font.get_string_size(" / ", HORIZONTAL_ALIGNMENT_LEFT, -1, small).x * 2.0 + font.get_string_size(", ", HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
+	widest = maxf(widest, icon * 4.0 * 1.3 + signs)
 	return ceilf(widest)
 
 
@@ -226,7 +247,7 @@ func point_of(input: String) -> Vector2:
 				var band := bumper_shape(left)
 				var middle := band.size() / 4
 				return _to_screen((band[middle] + band[band.size() - 1 - middle]) / 2.0)
-			return _to_screen(_centroid(trigger_shape(left)))
+			return _to_screen(trigger_point(left))
 	var out := {"face": FACE_OUT, "dpad": DPAD_OUT}.get(cluster, STICK_OUT) as float
 	return _to_screen(_middle_of(cluster) + way_in_cluster(input) * out)
 
@@ -274,9 +295,50 @@ static func bumper_shape(left: bool) -> PackedVector2Array:
 				inner.append(p)
 				outer.append(p + Vector2(along.y, -along.x).normalized() * BUMPER_DEPTH)
 		outer.reverse()
-		inner.append_array(outer)
-		_shapes[key] = _mirrored_points(inner, left)
+		var band := PackedVector2Array(inner)
+		band.append_array(_round_end(outer, inner[-1], inner[0], BUMPER_ROUND))
+		_shapes[key] = _mirrored_points(band, left)
 	return _shapes[key]
+
+
+## A bumper's outer edge, with both its corners rounded by radius. The band comes to the edge's first point from
+## before_first, and leaves its last point toward after_last.
+static func _round_end(edge: PackedVector2Array, before_first: Vector2, after_last: Vector2, radius: float) -> PackedVector2Array:
+	var first := edge[0]
+	var last := edge[edge.size() - 1]
+	var keep := PackedVector2Array()
+	for p in edge:
+		if p.distance_to(first) > radius and p.distance_to(last) > radius:
+			keep.append(p)
+	if keep.size() < 2:
+		return edge
+	var out := _corner_curve(first, first + (before_first - first).normalized() * radius, keep[0])
+	out.append_array(keep)
+	out.append_array(_corner_curve(last, keep[keep.size() - 1], last + (after_last - last).normalized() * radius))
+	return out
+
+
+## The points of a curve round a corner, from a point before it to a point after it.
+static func _corner_curve(corner: Vector2, before: Vector2, after: Vector2, steps := 6) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in steps + 1:
+		var t := float(i) / steps
+		out.append(before.lerp(corner, t).lerp(corner.lerp(after, t), t))
+	return out
+
+
+## Where a trigger's line ends, in units: the middle of the part of the trigger that shows above the bumper. The
+## part that shows down the side, under the bumper, is too thin for a line.
+static func trigger_point(left: bool) -> Vector2:
+	var key := "trigger point %s" % left
+	if not _shapes.has(key):
+		var below := PackedVector2Array([Vector2(-9.0, -2.7), Vector2(9.0, -2.7), Vector2(9.0, 9.0), Vector2(-9.0, 9.0)])
+		var top := PackedVector2Array()
+		for piece in Geometry2D.clip_polygons(trigger_shape(left), below):
+			if absf(_area(piece)) > absf(_area(top)):
+				top = piece
+		_shapes[key] = PackedVector2Array([_centroid(top if top.size() > 2 else trigger_shape(left))])
+	return _shapes[key][0]
 
 
 ## The part of a trigger that shows, in units: what is outside the bumper and the body, as a closed outline.
@@ -385,16 +447,16 @@ func font_sizes() -> Vector2i:
 	return Vector2i(big, maxi(big - 3, 7))
 
 
-## How tall a label is, for a name size: with its row of icons, or for a switch, without.
+## How tall a label is, for a name size: with its row of icons, or for a switch, one small line.
 static func _label_height(big: int, toggle := false) -> float:
-	return big + 6.0 if toggle else big + 4.0 + maxi(big - 3, 7) + 5.0
+	return maxi(big - 3, 7) + 4.0 if toggle else big + 4.0 + maxi(big - 3, 7) + 5.0
 
 
 ## How tall a section's labels are, with the gaps after them.
 static func _section_height(section: Dictionary, big: int) -> float:
 	var total := 0.0
 	for group: String in section["groups"]:
-		total += _label_height(big, TOGGLES.has(group)) + LABEL_GAP
+		total += _label_height(big, TOGGLES.has(group)) + LABEL_GAP * big
 	return total
 
 
@@ -409,7 +471,7 @@ func _column_height(big: int) -> float:
 		var height := 0.0
 		for section: Dictionary in SECTIONS:
 			if section["right"] == right:
-				height += _header_height(big) + LABEL_GAP + _section_height(section, big)
+				height += (SECTION_GAP * big if height > 0.0 else 0.0) + _header_height(big) + LABEL_GAP * big + _section_height(section, big)
 		tallest = maxf(tallest, height)
 	return tallest
 
@@ -460,17 +522,21 @@ func _column_layout() -> Array[Dictionary]:
 		var height := 0.0
 		for section: Dictionary in SECTIONS:
 			if section["right"] == right:
-				height += _header_height(big) + LABEL_GAP + _section_height(section, big)
+				height += (SECTION_GAP * big if height > 0.0 else 0.0) + _header_height(big) + LABEL_GAP * big + _section_height(section, big)
 		var y := maxf((size.y - height) / 2.0, 0.0)
+		var first := true
 		for section: Dictionary in SECTIONS:
 			if section["right"] != right:
 				continue
+			if not first:
+				y += SECTION_GAP * big
+			first = false
 			out.append({"header": section["name"], "rect": Rect2(x, y, width, _header_height(big))})
-			y += _header_height(big) + LABEL_GAP
+			y += _header_height(big) + LABEL_GAP * big
 			for group: String in section["groups"]:
 				var tall := _label_height(big, TOGGLES.has(group))
 				out.append({"group": group, "rect": Rect2(x, y, width, tall), "right": right})
-				y += tall + LABEL_GAP
+				y += tall + LABEL_GAP * big
 	return out
 
 
@@ -491,12 +557,10 @@ func _draw() -> void:
 		var group: String = label["group"]
 		var colour := _label_colour(group)
 		var rect: Rect2 = label["rect"]
-		var glyph := float(sizes.x)
-		_draw_glyph(group, rect.position + Vector2(glyph / 2.0, sizes.x * 0.55), glyph, colour)
-		draw_string(font, rect.position + Vector2(glyph + 5.0, sizes.x), name_of(group), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - glyph - 5.0, sizes.x, colour)
+		draw_string(font, rect.position + Vector2(0.0, sizes.x), name_of(group), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, sizes.x, colour)
 		var icons_top := rect.position.y + sizes.x + 4.0
 		if pad.groups.get(group, []).is_empty():
-			draw_string(font, Vector2(rect.position.x + glyph + 5.0, icons_top + sizes.y), "Not set", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, sizes.y, NOT_SET)
+			draw_string(font, Vector2(rect.position.x, icons_top + sizes.y), "Not set", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, sizes.y, NOT_SET)
 		else:
 			_draw_icons(group, rect, icons_top, colour)
 	for toggle in toggles():
@@ -520,39 +584,53 @@ func _draw_header(name: String, rect: Rect2) -> void:
 	draw_string(font, box.position + Vector2(6.0, (box.size.y + big * 0.7) / 2.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, RAINBOW)
 
 
-## A switch's label: a box, ticked when the switch is on, and its name. It has no row of icons, so it is shorter.
+## A switch's label: a small box, ticked when the switch is on, and a small name, set in under its look label.
 func _draw_toggle(toggle: String, rect: Rect2) -> void:
 	var font := get_theme_default_font()
 	var sizes := font_sizes()
 	var colour := _label_colour(toggle)
-	var glyph := float(sizes.x)
+	var small := float(sizes.y)
 	var on: bool = pad.invert_y if toggle == "invert_y" else pad.invert_x
-	var box := Rect2(rect.position + Vector2(glyph * 0.12, sizes.x * 0.55 - glyph * 0.38), Vector2.ONE * glyph * 0.76)
-	_outline(_rounded_rect(box, glyph * 0.12), colour)
+	# The switch sits under its look label, set in a little.
+	var indent := small * 0.8
+	var box := Rect2(rect.position + Vector2(indent, small * 0.1), Vector2.ONE * small * 0.8)
+	_outline(_rounded_rect(box, small * 0.12), colour)
 	if on:
 		var c := box.get_center()
 		var r := box.size.x / 2.0
 		draw_polyline(PackedVector2Array([c + Vector2(-0.55, 0.0) * r, c + Vector2(-0.15, 0.45) * r, c + Vector2(0.6, -0.5) * r]), colour, 1.6, true)
-	draw_string(font, rect.position + Vector2(glyph + 5.0, sizes.x), name_of(toggle), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - glyph - 5.0, sizes.x, colour)
+	draw_string(font, rect.position + Vector2(indent + small + 3.0, small * 0.85), name_of(toggle), HORIZONTAL_ALIGNMENT_LEFT, -1, sizes.y, colour)
 
 
-## The button that restores the starter layout: in the middle, at the bottom of the picture.
+## The button that restores the starter layout: in the middle, under the menu buttons, with a gap.
 func _draw_restore() -> void:
 	var font := get_theme_default_font()
 	var big := font_sizes().x
 	var name := "Restore defaults"
 	var width := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 12.0
-	var rect := Rect2(size.x / 2.0 - width / 2.0, size.y - _header_height(big) - 2.0, width, _header_height(big))
+	var top := minf(_menu_bottom() + 0.45 * unit(), size.y - _header_height(big) - 2.0)
+	var rect := Rect2(size.x / 2.0 - width / 2.0, top, width, _header_height(big))
 	var colour := _label_colour(RESTORE)
 	_outline(_rounded_rect(rect, 3.0), colour)
 	draw_string(font, rect.position + Vector2(6.0, (rect.size.y + big * 0.7) / 2.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, colour)
+
+
+## The top of the menu buttons' header: a little way under the controller.
+func _menu_top() -> float:
+	return _to_screen(Vector2(0.0, BOTTOM)).y + 0.35 * unit()
+
+
+## The bottom of the menu buttons' row of icons.
+func _menu_bottom() -> float:
+	var sizes := font_sizes()
+	return _menu_top() + _header_height(sizes.x) + 2.0 + sizes.y + 4.0 + sizes.y + 5.0
 
 
 ## The menu buttons under the controller, under a header: each name, with its button's icon under it.
 func _draw_menu_buttons() -> void:
 	var font := get_theme_default_font()
 	var sizes := font_sizes()
-	var top := _to_screen(Vector2(0.0, BOTTOM)).y + 4.0
+	var top := _menu_top()
 	var header_width := font.get_string_size("Menu buttons", HORIZONTAL_ALIGNMENT_LEFT, -1, sizes.x).x + 12.0
 	_draw_header("Menu buttons", Rect2(size.x / 2.0 - header_width / 2.0, top, header_width, _header_height(sizes.x)))
 	top += _header_height(sizes.x) + 2.0
@@ -581,7 +659,7 @@ func _line_start(label: Dictionary) -> Vector2:
 		return Vector2(rect.position.x - GAP, y)
 	var name: String = PadLayout.GROUPS[label["group"]]["name"]
 	var width := get_theme_default_font().get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, sizes.x).x
-	return Vector2(minf(rect.position.x + sizes.x + 5.0 + width + GAP, rect.end.x), y)
+	return Vector2(minf(rect.position.x + width + GAP, rect.end.x), y)
 
 
 ## The lines: {group: [lines]}, in pixels. When the size or the layout changes, new lines are laid out in the
@@ -680,7 +758,7 @@ static func lay_out(plan: Dictionary) -> Dictionary:
 		if not lines.is_empty() and lines[0][-1].distance_to(label["start"]) > 0.5:
 			var first := lines[0]
 			first.append(label["start"])
-			lines[0] = first
+			lines[0] = PadRoutes._without_turn_backs(first)
 		out["routes"][label["group"]] = lines
 		out["order"].append(label["group"])
 	return out
@@ -717,7 +795,7 @@ func _add_obstacles(grid: PadRoutes) -> void:
 			"dpad":
 				var middle := _to_screen(_middle_of(cluster))
 				var side := way.orthogonal() * (0.25 + margin) * u
-				grid.add_button(PackedVector2Array([middle + way * 0.25 * u - side, middle + way * 0.25 * u + side, middle + way * (0.84 + margin) * u + side, middle + way * (0.84 + margin) * u - side]), input)
+				grid.add_button(PackedVector2Array([middle + way * CROSS_HALF * u - side, middle + way * CROSS_HALF * u + side, middle + way * (CROSS_REACH + margin) * u + side, middle + way * (CROSS_REACH + margin) * u - side]), input)
 			_:
 				grid.add_button(_circle(at, (0.45 if way == Vector2.ZERO else 0.17 + margin) * u + margin * u), input)
 	for side in [-1.0, 1.0]:
@@ -842,47 +920,7 @@ func _draw_trace(line: PackedVector2Array, in_front: Array[PackedVector2Array], 
 		draw_polyline(run, colour, width, true)
 
 
-## A small picture of what a group does, size pixels high, centred on centre. Strafing is a square with arrows,
-## looking an eye with arrows, rolling a round arrow, forward and back a double arrow, the afterburner two chevrons,
-## firing three bolts, colour two rings, and the view an eye in a frame.
-func _draw_glyph(group: String, centre: Vector2, size_px: float, colour: Color) -> void:
-	var r := size_px / 2.0
-	match group:
-		"strafe_x", "strafe_y":
-			var way := Vector2.RIGHT if group == "strafe_x" else Vector2.DOWN
-			_outline(_rounded_rect(Rect2(centre - Vector2(r, r) * 0.32, Vector2(r, r) * 0.64), r * 0.1), colour)
-			_outline(_triangle(centre + way * r * 0.72, way, r * 0.26), colour)
-			_outline(_triangle(centre - way * r * 0.72, -way, r * 0.26), colour)
-		"look_x", "look_y":
-			var way := Vector2.RIGHT if group == "look_x" else Vector2.DOWN
-			draw_arc(centre, r * 0.36, 0.0, TAU, 16, colour, 1.2, true)
-			draw_circle(centre, r * 0.1, colour)
-			_outline(_triangle(centre + way * r * 0.76, way, r * 0.24), colour)
-			_outline(_triangle(centre - way * r * 0.76, -way, r * 0.24), colour)
-		"roll":
-			draw_arc(centre, r * 0.7, deg_to_rad(-60.0), deg_to_rad(220.0), 20, colour, 1.3, true)
-			var tip := centre + Vector2.from_angle(deg_to_rad(-60.0)) * r * 0.7
-			_outline(_triangle(tip, Vector2.from_angle(deg_to_rad(-150.0)), r * 0.3), colour)
-		"move":
-			draw_line(centre + Vector2(0.0, -r * 0.55), centre + Vector2(0.0, r * 0.55), colour, 1.3, true)
-			_outline(_triangle(centre + Vector2(0.0, -r * 0.7), Vector2.UP, r * 0.3), colour)
-			_outline(_triangle(centre + Vector2(0.0, r * 0.7), Vector2.DOWN, r * 0.3), colour)
-		"afterburner":
-			for dx in [-0.35, 0.25]:
-				draw_polyline(PackedVector2Array([centre + Vector2(dx - 0.25, -0.6) * r, centre + Vector2(dx + 0.25, 0.0) * r, centre + Vector2(dx - 0.25, 0.6) * r]), colour, 1.4, true)
-		"fire":
-			for i in 3:
-				var x := (-0.85 + i * 0.62) * r
-				draw_line(centre + Vector2(x, 0.0), centre + Vector2(x + 0.38 * r, 0.0), colour, 1.6, true)
-		"hue":
-			draw_arc(centre + Vector2(-r * 0.25, 0.0), r * 0.5, 0.0, TAU, 18, colour, 1.2, true)
-			draw_arc(centre + Vector2(r * 0.25, 0.0), r * 0.5, 0.0, TAU, 18, colour, 1.2, true)
-		"view":
-			_outline(_rounded_rect(Rect2(centre - Vector2(r * 0.9, r * 0.65), Vector2(r * 1.8, r * 1.3)), r * 0.2), colour)
-			draw_arc(centre, r * 0.28, 0.0, TAU, 14, colour, 1.2, true)
-
-
-## The parts of a group's row of icons, in action order, each [part, width in pixels]: an input, or "/" between the
+## The parts of a group's row of icons, left before right, each [part, width in pixels]: an input, or "/" between the
 ## two of a pair, or "," between bindings.
 func _icon_parts(group: String) -> Array:
 	var font := get_theme_default_font()
@@ -890,6 +928,14 @@ func _icon_parts(group: String) -> Array:
 	var icon := small + 5.0
 	var parts: Array = []
 	var bindings: Array = pad.groups.get(group, []).filter(func(binding: Array) -> bool: return binding.all(is_drawn))
+	# Left before right: in each pair, and among single buttons.
+	if bindings.all(func(binding: Array) -> bool: return binding.size() == 1):
+		bindings.sort_custom(func(a: Array, b: Array) -> bool: return _left_of(a[0], b[0]))
+	else:
+		bindings = bindings.map(func(binding: Array) -> Array:
+			var sorted := binding.duplicate()
+			sorted.sort_custom(_left_of)
+			return sorted)
 	for b in bindings.size():
 		if b > 0:
 			parts.append(", ")
@@ -907,7 +953,7 @@ func _draw_icons(group: String, rect: Rect2, top: float, colour: Color) -> void:
 	var font := get_theme_default_font()
 	var small := font_sizes().y
 	var icon := small + 5.0
-	var x := rect.position.x + font_sizes().x + 5.0
+	var x := rect.position.x
 	for entry: Array in _icon_parts(group):
 		var part: String = entry[0]
 		var width: float = entry[1]
@@ -916,6 +962,11 @@ func _draw_icons(group: String, rect: Rect2, top: float, colour: Color) -> void:
 		else:
 			draw_icon(part, Vector2(x + width / 2.0, top + icon / 2.0), icon, colour)
 		x += width
+
+
+## True when input a is on the left of input b on the controller, by more than a little.
+static func _left_of(a: String, b: String) -> bool:
+	return PadLayout.INPUTS[a]["at"].x < PadLayout.INPUTS[b]["at"].x - 0.01
 
 
 ## How wide an input's icon is, for its height.
@@ -938,10 +989,10 @@ func draw_icon(input: String, centre: Vector2, size_px: float, colour: Color) ->
 	match cluster:
 		"dpad":
 			_outline(_rounded_rect(Rect2(centre - Vector2(r, r) * 0.85, Vector2(r, r) * 1.7), r * 0.35), colour)
-			_outline(_triangle(centre, way, r * 0.42), colour)
+			_fill(_triangle(centre, way, r * 0.34), colour)
 		"face":
 			draw_arc(centre, r * 0.88, 0.0, TAU, 24, colour, 1.3, true)
-			_outline(_triangle(centre, way, r * 0.42), colour)
+			_fill(_triangle(centre, way, r * 0.34), colour)
 		"shoulders":
 			var shape := bumper_shape(at.x < 0.0) if input.ends_with("b") else trigger_shape(at.x < 0.0)
 			_outline(_fit_into(Array(shape), Rect2(centre - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8)), colour)
@@ -953,7 +1004,7 @@ func draw_icon(input: String, centre: Vector2, size_px: float, colour: Color) ->
 			else:
 				draw_arc(centre, r * 0.62, 0.0, TAU, 24, colour, 1.3, true)
 				_letter(side, centre, r, colour)
-				_outline(_triangle(centre + way * r * 0.86, way, r * 0.2), colour)
+				_fill(_triangle(centre + way * r * 0.82, way, r * 0.16), colour)
 
 
 func _letter(letter: String, centre: Vector2, r: float, colour: Color) -> void:
@@ -974,19 +1025,19 @@ func _draw_controller() -> void:
 	for stick in ["left_stick", "right_stick"]:
 		var middle := _to_screen(_middle_of(stick))
 		draw_arc(middle, STICK_RADIUS * u, 0.0, TAU, 40, RAINBOW, 1.6, true)
-		draw_arc(middle, 0.45 * u, 0.0, TAU, 32, RAINBOW, 1.6, true)
+		draw_arc(middle, STICK_INNER * u, 0.0, TAU, 32, RAINBOW, 1.6, true)
 		for way in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-			_outline(_stick_arrow(middle, way), RAINBOW)
+			_fill(_stick_arrow(middle, way), RAINBOW)
 	var dpad := _to_screen(_middle_of("dpad"))
 	draw_arc(dpad, DPAD_RADIUS * u, 0.0, TAU, 40, RAINBOW, 1.6, true)
 	_outline(_cross(dpad), RAINBOW)
 	for way in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		_outline(_triangle(dpad + way * DPAD_OUT * u, way, 0.17 * u), RAINBOW)
+		_fill(_triangle(dpad + way * DPAD_OUT * u, way, DPAD_ARROW * u), RAINBOW)
 	var face := _to_screen(_middle_of("face"))
 	draw_arc(face, FACE_RADIUS * u, 0.0, TAU, 40, RAINBOW, 1.6, true)
 	for way in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		draw_arc(face + way * FACE_OUT * u, FACE_BUTTON * u, 0.0, TAU, 28, RAINBOW, 1.4, true)
-		_outline(_triangle(face + way * FACE_OUT * u, way, 0.14 * u), RAINBOW)
+		_fill(_triangle(face + way * FACE_OUT * u, way, FACE_ARROW * u), RAINBOW)
 	# Back and Start, which are the same for everyone: bullets that point left and right.
 	for side in [-1.0, 1.0]:
 		var centre := _to_screen(Vector2(PILL.x * side, PILL.y))
@@ -1012,28 +1063,28 @@ func _fill_input(input: String) -> void:
 			draw_colored_polygon(_on_screen(shape), fill)
 		"left_stick", "right_stick":
 			if way == Vector2.ZERO:
-				draw_circle(_to_screen(middle), 0.45 * u, fill)
+				draw_circle(_to_screen(middle), STICK_INNER * u, fill)
 			else:
-				draw_colored_polygon(_stick_arrow(_to_screen(middle), way), fill)
+				# The arrow itself is filled, so a disc round it shows that it is lit.
+				draw_circle(point_of(input), STICK_ARROW * 2.2 * u, fill)
 		"face":
 			draw_circle(point_of(input), FACE_BUTTON * u, fill)
 		"dpad":
-			var side := way.orthogonal() * 0.25
-			var reach := 0.84
-			draw_colored_polygon(_on_screen([middle + way * 0.25 - side, middle + way * 0.25 + side, middle + way * reach + side, middle + way * reach - side]), fill)
+			var side := way.orthogonal() * CROSS_HALF
+			draw_colored_polygon(_on_screen([middle + way * CROSS_HALF - side, middle + way * CROSS_HALF + side, middle + way * CROSS_REACH + side, middle + way * CROSS_REACH - side]), fill)
 
 
-## The outline of a stick's arrow, near the edge of its ring.
+## A stick's arrow, halfway between its two rings.
 func _stick_arrow(middle: Vector2, way: Vector2) -> PackedVector2Array:
 	var u := unit()
-	return _triangle(middle + way * STICK_OUT * u, way, 0.15 * u)
+	return _triangle(middle + way * STICK_OUT * u, way, STICK_ARROW * u)
 
 
 ## The D-pad's cross, as a closed outline.
 func _cross(middle: Vector2) -> PackedVector2Array:
 	var u := unit()
-	var w := 0.25
-	var reach := 0.84
+	var w := CROSS_HALF
+	var reach := CROSS_REACH
 	var corners: Array[Vector2] = [
 		Vector2(-w, -reach), Vector2(w, -reach), Vector2(w, -w), Vector2(reach, -w), Vector2(reach, w), Vector2(w, w),
 		Vector2(w, reach), Vector2(-w, reach), Vector2(-w, w), Vector2(-reach, w), Vector2(-reach, -w), Vector2(-w, -w),
@@ -1100,6 +1151,12 @@ static func _spline(points: PackedVector2Array, closed: bool, steps := 8) -> Pac
 	if not closed:
 		out.append(points[count - 1])
 	return out
+
+
+## Draws a filled shape, with a thin edge so that small shapes keep smooth sides.
+func _fill(points: PackedVector2Array, colour: Color) -> void:
+	draw_colored_polygon(points, colour)
+	_outline(points.duplicate(), colour)
 
 
 ## Draws a shape's outline. A closed shape joins its last point to its first.
