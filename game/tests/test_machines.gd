@@ -123,6 +123,7 @@ func _process(_delta: float) -> bool:
 	_test_hits_count_as_the_shooter_sees_them()
 	_test_the_host_refuses_bad_hits()
 	_test_circling_ships_see_each_other_near_their_true_places()
+	_test_a_joiner_takes_health_and_deaths_from_the_host()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -1349,3 +1350,40 @@ func _level_named(name: String) -> int:
 		if Levels.ALL[number]["name"] == name:
 			return number
 	return 0
+
+
+## The host's game decides each ship's health, and when it dies and comes back. A joiner shows what the host's pictures
+## say, and its own game never brings a ship back by itself.
+func _test_a_joiner_takes_health_and_deaths_from_the_host() -> void:
+	var machines := _play(2, 100.0, 10.0, 0.0, 1000.0)
+	var host: Machine = machines[0]
+	var joiner: Machine = machines[1]
+	var on_host := host.game.players[1]
+	var on_joiner := joiner.game.players[1]
+	var deaths := [0]
+	joiner.game.body_destroyed.connect(func(_shooter: Ship, body: Body) -> void:
+		if body == on_joiner:
+			deaths[0] += 1)
+	var claimed := []
+	joiner.hit_claimed.connect(func(target: int) -> void: claimed.append(target))
+
+	on_host.take_damage(0.3 * on_host.toughness)
+	_run(machines, _now + 400.0)
+	_check(is_equal_approx(on_joiner.health, on_host.health) and on_joiner.health < 0.8, "the joiner shows the health of the host's game (%.2f, %.2f)" % [on_joiner.health, on_host.health])
+	_check(on_joiner.hit_glow > 0.0 or on_joiner.health < 1.0, "a ship that loses health on the joiner glows")
+
+	# A shorter wait on the joiner would bring the ship back early, if the joiner's own game could.
+	on_joiner.respawn_delay = 0.5
+	on_host.take_damage(10.0 * on_host.toughness)
+	_run(machines, _now + 400.0)
+	_check(not on_joiner.alive and not on_joiner.visible, "a ship that dies in the host's game dies on the joiner")
+	_check(deaths[0] == 1, "the joiner's game says once that the ship died, for its sound (%d)" % deaths[0])
+	_run(machines, _now + on_host.respawn_delay * 1000.0 - 600.0)
+	_check(not on_joiner.alive, "the joiner does not bring the ship back before the host does")
+	_run(machines, _now + 800.0)
+	_check(on_host.alive and on_joiner.alive and on_joiner.visible and is_equal_approx(on_joiner.health, 1.0), "the ship comes back on the joiner when it comes back in the host's game, with all its health")
+	_check(deaths[0] == 1, "the ship died once")
+
+	joiner._claim(joiner.step_now, 0, joiner.step_now)
+	_check(claimed == [0], "the joiner says when its player hits a ship, so that its screen shows the hit at once")
+	_leave(machines)

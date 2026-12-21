@@ -7,6 +7,10 @@ var radius := 1.5
 var colour := Color.ORANGE
 var respawn_delay := 2.0
 
+## What take_picture() returns.
+const DIED := 1
+const CAME_BACK := 2
+
 var health := 1.0
 var alive := true
 ## A retired body is out of the game: it is not drawn, can not be hit, and does not come back.
@@ -81,6 +85,28 @@ func step(delta: float) -> void:
 	_respawn_in -= delta
 	if _respawn_in <= 0.0:
 		_respawn()
+
+
+## Online, on a joiner: takes the body's health from the host's picture. comes_back_in is more than 0 while the body
+## is destroyed in the host's game. A body that this destroys waits for a picture that says it is back, so only the
+## host's game decides when it comes back. Returns DIED, CAME_BACK, or 0.
+func take_picture(new_health: float, comes_back_in: float) -> int:
+	if comes_back_in > 0.0:
+		if not alive:
+			return 0
+		alive = false
+		visible = false
+		health = 0.0
+		_respawn_in = INF
+		return DIED
+	if not alive:
+		_respawn()
+		health = new_health
+		return CAME_BACK
+	if new_health < health - 0.001:
+		hit_glow = 1.0
+	health = new_health
+	return 0
 
 
 ## Seconds until the body comes back, while it is destroyed.

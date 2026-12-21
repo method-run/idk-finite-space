@@ -96,6 +96,13 @@ func _start_online() -> void:
 	else:
 		machine = Machine.join(self, link, pilot, _hear)
 		_online_note.text = "Joining %s on port %d ..." % [Online.address(words), Online.port(words)]
+	# The player sees their hit at once, on their own screen. The target's health follows from the host's game.
+	machine.hit_claimed.connect(_on_hit_claimed)
+
+
+func _on_hit_claimed(target: int) -> void:
+	if not views.is_empty() and target < game.players.size():
+		views[0].hud.note_hit(game.players[target])
 
 
 static func _now_msec() -> float:
