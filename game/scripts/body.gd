@@ -109,6 +109,18 @@ func take_picture(new_health: float, comes_back_in: float) -> int:
 	return 0
 
 
+## Keeps a destroyed body from coming back, as when a ship loses its last life.
+func stay_destroyed() -> void:
+	if not alive:
+		_respawn_in = INF
+
+
+## Lets a body that stays destroyed come back again, after the usual delay, as when the win rule changes.
+func may_come_back() -> void:
+	if not alive and not retired and _respawn_in == INF:
+		_respawn_in = respawn_delay
+
+
 ## Seconds until the body comes back, while it is destroyed.
 func respawn_in() -> float:
 	return _respawn_in if not alive else 0.0

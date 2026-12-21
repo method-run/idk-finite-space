@@ -14,9 +14,9 @@ signal chosen(item: String, direction: int)
 signal layout_changed
 
 ## The items, in order. The world gives each one its text: see show_items().
-const ITEMS: Array[String] = ["resume", "split", "colour", "layout", "invert_y", "invert_x", "handicap", "bots", "difficulty", "bots_fight", "drones", "next_level", "quit"]
+const ITEMS: Array[String] = ["resume", "split", "colour", "layout", "invert_y", "invert_x", "handicap", "bots", "difficulty", "bots_fight", "drones", "win", "next_level", "quit"]
 ## Items that left and right change.
-const SETTINGS: Array[String] = ["split", "colour", "layout", "invert_y", "invert_x", "handicap", "bots", "difficulty", "bots_fight", "drones"]
+const SETTINGS: Array[String] = ["split", "colour", "layout", "invert_y", "invert_x", "handicap", "bots", "difficulty", "bots_fight", "drones", "win"]
 const SELECTED := Color(1.0, 1.0, 1.0)
 const NOT_SELECTED := Color(0.65, 0.68, 0.75)
 

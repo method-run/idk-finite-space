@@ -57,6 +57,8 @@ signal fired(ship: Ship)
 signal body_hit(shooter: Ship, body: Body)
 ## A body is destroyed. The shooter is null when no ship did it, as when the accretion disk burns a ship.
 signal body_destroyed(shooter: Ship, body: Body)
+## The match is over: a ship won, or nobody did (winner is null). See Match.
+signal match_over(winner: Ship)
 ## A drone bursts into shards.
 signal drone_burst(drone: Drone)
 ## A ship touches the black sphere. It is still where it touched, and goes through the wormhole next.
@@ -93,6 +95,8 @@ var follows_host := false:
 		ribbons.follows_host = value
 		hue_walls.follows_host = value
 
+## How the game is won, and the count toward it. Online play keeps no match yet: the host's game would have to send it.
+var match_state := Match.new()
 var bolts := Bolts.new()
 var ribbons := Ribbons.new()
 var hue_walls := HueWalls.new()
@@ -207,6 +211,7 @@ func remove_player(ship: Ship) -> void:
 	bodies.erase(ship)
 	bolts.forget(ship)
 	ribbons.forget(ship)
+	match_state.forget(ship)
 	player_removed.emit(ship)
 	ship.queue_free()
 	retire_drones()
@@ -652,6 +657,8 @@ func _fire(ship: Ship, delta: float) -> void:
 ## A drone counts on its own.
 func _on_body_destroyed(shooter: Ship, body: Body) -> void:
 	body_destroyed.emit(shooter, body)
+	if not online and match_state.note_destroyed(shooter, body, ships):
+		match_over.emit(match_state.winner)
 	if not shooter in players:
 		return
 	var seat := seat_of(shooter)

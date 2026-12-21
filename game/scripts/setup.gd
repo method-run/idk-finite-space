@@ -2,8 +2,8 @@ class_name Setup
 extends RefCounted
 ## Settings for the whole game, which any player can change in their menu. They last until the game quits.
 ##
-## For tests, the command line sets them too: "bots=0", "drones=20", "difficulty=4", "bots-fight", or
-## "real-inertia", after "--".
+## For tests, the command line sets them too: "bots=0", "drones=20", "difficulty=4", "bots-fight", "real-inertia",
+## "win=kills:10", or "win=lives:3", after "--".
 
 ## The most bots, and the most drones, that a game can have.
 const MOST_BOTS := 4
@@ -24,6 +24,14 @@ static var bots_fight := false
 ## testing. Bots do not fly well with it. See Game.set_frame() and ShipState._move_with_inertia().
 static var real_inertia := false
 
+## How the game is won. See Match. One of WIN_RULES: none, kills (first to win_count kills), or lives (win_count
+## lives each; the last ship that flies wins).
+static var win_rule := &"none"
+static var win_count := 10
+const WIN_RULES: Array[StringName] = [&"none", &"kills", &"lives"]
+## The count that each rule starts with.
+const WIN_COUNTS := {&"none": 0, &"kills": 10, &"lives": 3}
+
 static var _read := false
 
 
@@ -41,6 +49,11 @@ static func read_command_line() -> void:
 			bots = clampi(arg.trim_prefix("bots=").to_int(), 0, MOST_BOTS)
 		elif arg.begins_with("difficulty="):
 			difficulty = clampi(arg.trim_prefix("difficulty=").to_int(), 0, DIFFICULTIES.size() - 1)
+		elif arg.begins_with("win="):
+			var parts := arg.trim_prefix("win=").split(":")
+			if StringName(parts[0]) in WIN_RULES:
+				win_rule = StringName(parts[0])
+				win_count = maxi(parts[1].to_int(), 1) if parts.size() > 1 else WIN_COUNTS[win_rule]
 		elif arg.begins_with("drones="):
 			drones = clampi(arg.trim_prefix("drones=").to_int(), 0, MOST_DRONES)
 
@@ -55,6 +68,28 @@ static func drone_count(level_drones: int, player_count: int) -> int:
 ## How skilled the bots are, from 0 to 1. At 1, a bot's ship can do all that a player's ship can.
 static func skill() -> float:
 	return difficulty / float(DIFFICULTIES.size() - 1)
+
+
+## The ways to win that the menu steps through, as [rule, count].
+const WIN_CHOICES := [[&"none", 0], [&"kills", 5], [&"kills", 10], [&"kills", 20], [&"lives", 1], [&"lives", 3], [&"lives", 5]]
+
+
+## Steps the win setting through WIN_CHOICES.
+static func step_win(direction: int) -> void:
+	var at := WIN_CHOICES.find([win_rule, win_count if win_rule != &"none" else 0])
+	var next: Array = WIN_CHOICES[posmod(at + direction, WIN_CHOICES.size())]
+	win_rule = next[0]
+	win_count = maxi(next[1], 1)
+
+
+## The text for the win setting.
+static func win_text() -> String:
+	match win_rule:
+		&"kills":
+			return "Win: first to %d kills" % win_count
+		&"lives":
+			return "Win: %d %s each, last ship standing" % [win_count, "life" if win_count == 1 else "lives"]
+	return "Win: no limit"
 
 
 ## The text for the drones setting.
