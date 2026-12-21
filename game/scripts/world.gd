@@ -52,6 +52,7 @@ var online_words := OS.get_cmdline_user_args()
 var _online_ready := false
 ## Online: the place of each player's ship in the machine's game, while the views draw it at now.
 var _true_places: Array[Transform3D] = []
+var _true_mirrors: Array[bool] = []
 ## Online, on the host: the place of each drone in the game, while the views draw it at now.
 var _true_drone_places: Array[Transform3D] = []
 ## Online: what the screen says while this machine joins, or why it can not.
@@ -131,11 +132,16 @@ func _process(delta: float) -> void:
 
 func _draw_ships_at_now() -> void:
 	_true_places.clear()
+	_true_mirrors.clear()
 	for i in game.players.size():
 		var ship := game.players[i]
 		_true_places.append(ship.transform)
+		_true_mirrors.append(ship.mirrored)
 		if i < machine.now.states.size():
 			ship.transform = machine.now.drawn(i)
+			# The view's mirror flips as the ship passes through the wormhole at now, not when the host's game, a few
+			# steps behind, passes it.
+			ship.mirrored = machine.now.states[i].mirrored
 	# The host's game runs behind now. A joiner's game runs at now, so its drones are at now already.
 	_true_drone_places.clear()
 	if machine.is_host():
@@ -149,7 +155,9 @@ func _draw_ships_at_now() -> void:
 func _put_ships_back() -> void:
 	for i in mini(_true_places.size(), game.players.size() if game != null else 0):
 		game.players[i].transform = _true_places[i]
+		game.players[i].mirrored = _true_mirrors[i]
 	_true_places.clear()
+	_true_mirrors.clear()
 	if game != null:
 		var drones := game.drones()
 		for i in mini(_true_drone_places.size(), drones.size()):

@@ -377,7 +377,13 @@ func _read_messages(now_msec: float) -> void:
 ## Reads this machine's player's command of the step now, and keeps it. The pilot reads the player's ship in this
 ## machine's game, which runs behind now on the host.
 func _read_pilot() -> void:
+	# The controls swap left and right by the ship's mirror at now, as the player sees it. The host's game, a few steps
+	# behind now, may not have passed the wormhole yet.
+	var was_mirrored := ship.mirrored
+	if player_number < now.states.size():
+		ship.mirrored = now.states[player_number].mirrored
 	_own.take(_pilot.read(ship))
+	ship.mirrored = was_mirrored
 	_own.round_for_message()
 	commands[player_number].put(step_now, _own)
 
