@@ -72,6 +72,8 @@ const JOIN_UPRIGHT := 1.0
 const JOIN_CROSS := 40.0
 const JOIN_SHIFT := 0.05
 const JOIN_CLASH := 1000.0
+## How far off its label's height a join may end, in pixels, so that it runs level all the way.
+const SNAP := 6.0
 ## How far from a bend a crossing must be, in pixels, so that its gap is on a straight part.
 const BEND_CLEAR := 8.0
 
@@ -387,6 +389,129 @@ func _search(id: int, taken: int, aim := NAN, reach := 0.0) -> Array:
 	return out
 
 
+## The cells of a line from a button to a label's first line, which it joins as near the buttons as it can: [cell,
+## way] from the button's cell to a cell of the first line. Empty when there is none. It leaves its button straight,
+## toward its side, and meets the first line across a straight part of it, not along it and not at a bend. It keeps
+## clear of the lines in taken.
+func _search_to(id: int, trunk: Array, taken: int) -> Array:
+	var way_out := _outs[id]
+	var input := _names.find(way_out["input"])
+	var area := _names.find(way_out["cluster"])
+	var toward: int = way_out["toward"]
+	var from := _cell_of(way_out["point"])
+	# The first line's cells, each with the way it runs there, or -1 at its bends and its ends.
+	var goal := {}
+	for i in trunk.size():
+		var bent: bool = i == 0 or i == trunk.size() - 1 or trunk[i + 1][1] != trunk[i][1] or trunk[i][1] != trunk[i - 1][1]
+		goal[trunk[i][0]] = -1 if bent else trunk[i][1]
+	var count := columns * rows * 8
+	var best := PackedFloat32Array()
+	best.resize(count)
+	best.fill(INF)
+	var back := PackedInt32Array()
+	back.resize(count)
+	back.fill(-1)
+	var heap := _Heap.new()
+	for way in 8:
+		var turn := absi(posmod(way - toward + 4, 8) - 4)
+		if turn >= STUB_TURN.size():
+			continue
+		var cost := STUB_TURN[turn]
+		var at := from
+		var previous := -1
+		var ok := true
+		for step in STUB:
+			var next := at + WAYS[way]
+			if goal.has(next) or not _open(next, way, input, area, -2, toward):
+				ok = false
+				break
+			cost += _length(way) + _meeting(at, next, way, false, taken)
+			var state := (next.y * columns + next.x) * 8 + way
+			if cost < best[state]:
+				best[state] = cost
+				back[state] = previous
+			previous = state
+			at = next
+		if ok:
+			heap.push(cost + _to_trunk(at, goal), previous)
+	var found := -1
+	var done := PackedByteArray()
+	done.resize(count)
+	while not heap.is_empty():
+		var state: int = heap.pop()[1]
+		if done[state]:
+			continue
+		done[state] = 1
+		var here := state / 8
+		var at := Vector2i(here % columns, here / columns)
+		if goal.has(at):
+			found = state
+			break
+		var way := state % 8
+		for turn in TURNS:
+			var next_way := posmod(way + turn, 8)
+			var next := at + WAYS[next_way]
+			var meets := goal.has(next)
+			if meets:
+				var there: int = goal[next]
+				if there == -1 or there % 4 == next_way % 4 or turn != 0:
+					continue
+			elif not _open(next, next_way, input, area, -2, toward):
+				continue
+			var next_cost: float = best[state] + _length(next_way) + (BEND if turn != 0 else 0.0)
+			if not meets:
+				next_cost += _meeting(at, next, next_way, turn != 0, taken)
+				if next_way % 2 == 0 and maxi(absi(next.x - from.x), absi(next.y - from.y)) > NEAR:
+					next_cost += LEVEL
+			var next_state := (next.y * columns + next.x) * 8 + next_way
+			if next_cost < best[next_state]:
+				best[next_state] = next_cost
+				back[next_state] = state
+				heap.push(next_cost + _to_trunk(next, goal), next_state)
+	if found == -1:
+		return []
+	var out: Array = []
+	var state := found
+	while state != -1:
+		out.append([Vector2i((state / 8) % columns, (state / 8) / columns), state % 8])
+		state = back[state]
+	out.reverse()
+	out.push_front([from, out[0][1]])
+	return out
+
+
+## The fewest steps from a cell to the nearest cell of a first line, with a 45-degree step as long as it is.
+static func _to_trunk(at: Vector2i, goal: Dictionary) -> float:
+	var nearest := INF
+	for cell: Vector2i in goal:
+		var d := (cell - at).abs()
+		nearest = minf(nearest, maxi(d.x, d.y) + 0.4142 * mini(d.x, d.y))
+	return nearest
+
+
+## A branch's cells as points in units: from its button to where its last part meets the first line, trunk.
+func _branch_points(cells: Array, button: Vector2, trunk: PackedVector2Array) -> PackedVector2Array:
+	var parts: Array = []
+	for i in range(1, cells.size()):
+		var way: int = cells[i][1]
+		if parts.is_empty() or parts[-1][1] != way:
+			parts.append([_centre(cells[i - 1][0]), way])
+	parts[0][0] = button
+	var out := PackedVector2Array([button])
+	for i in range(1, parts.size()):
+		out.append(_crossing(parts[i - 1], parts[i]))
+	var from := out[-1]
+	var end := _centre(cells[-1][0])
+	var reach := from + Vector2(WAYS[parts[-1][1]]).normalized() * (from.distance_to(end) + 2.0 * cell)
+	for k in trunk.size() - 1:
+		var meets: Variant = Geometry2D.segment_intersects_segment(from, reach, trunk[k], trunk[k + 1])
+		if meets != null:
+			end = meets
+			break
+	out.append(end)
+	return out
+
+
 ## True when a way out can step into a cell: it is on the grid, no other button is over it, it is in no cluster but the
 ## button's own, the body's edge does not run that way through it, and it is in a port column only as the end of the
 ## way out, running level into its own port.
@@ -541,6 +666,8 @@ static func lay_out(plan: Dictionary) -> Dictionary:
 	# The ways out of the lines that show, front first, and for each side, the joins to lay out.
 	var taken := 0
 	var items: Array = [[], []]
+	# The lines from a label's other buttons to its first line, each [label, line].
+	var branches: Array = []
 	for i in labels.size():
 		var label: Dictionary = labels[i]
 		var right: bool = label["right"]
@@ -548,9 +675,22 @@ static func lay_out(plan: Dictionary) -> Dictionary:
 		# The label's height, and how far a join can climb at 45 degrees between the port column and the label.
 		var aim := (start.y - origin.y) / unit
 		var reach := maxf(absf(start.x - origin.x) / unit - PORT_X - LABEL_LEVEL, 0.0)
+		# The label's first line, in units and as cells, which the lines to its other buttons join.
+		var trunk := PackedVector2Array()
+		var trunk_cells: Array = []
 		for input: String in label["targets"]:
 			var name := key(input, right)
 			var id: int = planner._ids[name]
+			if not trunk_cells.is_empty():
+				var branch := board._search_to(id, trunk_cells, taken)
+				if not branch.is_empty():
+					board._claim(id, branch)
+					taken |= 1 << id
+					var line := PackedVector2Array()
+					for p in board._branch_points(branch, planner._outs[id]["point"], trunk):
+						line.append(origin + p * unit)
+					branches.append([i, line])
+					continue
 			var cells := board._pick(done["ways"][name], taken, aim, reach)
 			if cells.is_empty():
 				cells = board._search(id, taken, aim, reach)
@@ -560,8 +700,12 @@ static func lay_out(plan: Dictionary) -> Dictionary:
 			board._claim(id, cells)
 			taken |= 1 << id
 			var way := PackedVector2Array()
-			for p in board._points(cells, planner._outs[id]["point"]):
+			var points := board._points(cells, planner._outs[id]["point"])
+			for p in points:
 				way.append(origin + p * unit)
+			if trunk_cells.is_empty():
+				trunk_cells = cells
+				trunk = points
 			items[int(right)].append({"label": i, "way": way, "start": start})
 	var lines := {}
 	for right: bool in [false, true]:
@@ -576,6 +720,10 @@ static func lay_out(plan: Dictionary) -> Dictionary:
 			if not lines.has(i):
 				lines[i] = []
 			lines[i].append(_joined(side[k]["way"], joins[k]))
+	for branch: Array in branches:
+		if not lines.has(branch[0]):
+			lines[branch[0]] = []
+		lines[branch[0]].append(branch[1])
 	for i in labels.size():
 		var group: String = labels[i]["group"]
 		var found: Array[PackedVector2Array] = []
@@ -650,7 +798,8 @@ static func _shapes(port: Vector2, start: Vector2, low: float, spacing: float) -
 	var out: Array = []
 	var rise := absf(start.y - port.y)
 	var way := signf(start.y - port.y)
-	if rise < 0.5:
+	# A join only a few pixels off its label's height runs level: a step that small looks fussy.
+	if rise < SNAP:
 		out.append([PackedVector2Array([port, Vector2(start.x, port.y)]), 0.0])
 		return out
 	var high := port.x
