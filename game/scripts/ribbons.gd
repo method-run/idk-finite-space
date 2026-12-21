@@ -327,38 +327,78 @@ func _near_group(strand: Strand, start: int, point: Vector3, reach: float) -> bo
 ## Crashes a body into each ribbon it touches, at the nearest point of that ribbon.
 func _crash(body: Body, delta: float) -> void:
 	for strand in strands:
-		var own := strand.ship == body
-		var nearest := Vector3.INF
-		var facing := Vector3.ZERO
-		var nearest_bright := 0.0
-		var nearest_hue := 0.0
-		for start in range(0, strand.points.size() - 1, GROUP):
-			if not _near_group(strand, start, body.position, body.radius):
-				continue
-			for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
-				if own and minf(time, strand.stopped) - strand.laid[i] < OWN_SAFE_TIME:
-					continue
-				var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
-				if bright < FAINTEST:
-					continue
-				for blade in strand.blades.size():
-					var corners := _corners(strand, i, body.position, blade)
-					for triangle in [[0, 1, 2], [2, 1, 3]]:
-						var closest := _closest_on_triangle(Vector3.ZERO, corners[triangle[0]], corners[triangle[1]], corners[triangle[2]])
-						if closest.length() < body.radius and closest.length() < nearest.length():
-							nearest = closest
-							facing = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
-							nearest_bright = bright
-							nearest_hue = strand.hues[i]
-		if nearest != Vector3.INF:
-			_strike(body, strand, nearest, facing, nearest_bright, nearest_hue, delta)
+		var touch := _touch(strand, body.position, body.radius, strand.ship == body)
+		if not touch.is_empty():
+			_strike(body, strand, touch[0], touch[1], touch[2], touch[3], delta)
 			if not body.alive:
 				return
 
 
+## Online: holds back a ship's saved state where it touches a ribbon, as the game holds back the ship, but hurts it
+## not. ship is the state's ship, which gives its own ribbon. See ShipState.step().
+func hold_back(state: ShipState, ship: Ship, delta: float) -> void:
+	for strand in strands:
+		var touch := _touch(strand, state.position, state.radius, strand.ship == ship)
+		if touch.is_empty():
+			continue
+		var away := _away(touch[0], touch[1])
+		push_back(state, state.radius, touch[0], away, hold(state, touch[0], touch[3], touch[2]), delta)
+
+
+## Where a ball touches a strand: the way to the nearest point of the strand, the strand's face there, how bright
+## it is, and its hue. Empty when the ball does not touch it. own skips the part that the ship laid just now.
+func _touch(strand: Strand, centre: Vector3, radius: float, own: bool) -> Array:
+	var nearest := Vector3.INF
+	var facing := Vector3.ZERO
+	var nearest_bright := 0.0
+	var nearest_hue := 0.0
+	for start in range(0, strand.points.size() - 1, GROUP):
+		if not _near_group(strand, start, centre, radius):
+			continue
+		for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
+			if own and minf(time, strand.stopped) - strand.laid[i] < OWN_SAFE_TIME:
+				continue
+			var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
+			if bright < FAINTEST:
+				continue
+			for blade in strand.blades.size():
+				var corners := _corners(strand, i, centre, blade)
+				for triangle in [[0, 1, 2], [2, 1, 3]]:
+					var closest := _closest_on_triangle(Vector3.ZERO, corners[triangle[0]], corners[triangle[1]], corners[triangle[2]])
+					if closest.length() < radius and closest.length() < nearest.length():
+						nearest = closest
+						facing = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
+						nearest_bright = bright
+						nearest_hue = strand.hues[i]
+	if nearest == Vector3.INF:
+		return []
+	return [nearest, facing, nearest_bright, nearest_hue]
+
+
+## The way out of a ribbon, from a ball that touches it: away from the ribbon's face, on the ball's side.
+static func _away(to_ribbon: Vector3, facing: Vector3) -> Vector3:
+	if to_ribbon.length() < 0.001:
+		return facing
+	return -facing if facing.dot(to_ribbon) > 0.0 else facing
+
+
+## Holds back a ship, or a ship's saved state, that touches a ribbon or a hue wall, by the share held. A wall pushes
+## it back out and takes its speed into the ribbon. Less than a wall bogs it down. Returns true when it meets a wall.
+static func push_back(mover: Object, radius: float, to_ribbon: Vector3, away: Vector3, held: float, delta: float) -> bool:
+	var into: float = mover.velocity.dot(-away)
+	if held >= WALL:
+		mover.position = Space.wrap(mover.position + away * (radius - to_ribbon.length()))
+		if into > 0.0:
+			mover.velocity += away * into
+		return true
+	if held > 0.0 and into > 0.0:
+		mover.velocity += away * into * (1.0 - exp(-BOG * held * delta))
+	return false
+
+
 ## The share by which a ribbon of a hue and brightness holds back a ship's shield, where it touches the ribbon.
 ## No shield there, no hold.
-static func hold(ship: Ship, to_ribbon: Vector3, ribbon_hue: float, bright: float) -> float:
+static func hold(ship: Object, to_ribbon: Vector3, ribbon_hue: float, bright: float) -> float:
 	if not ship.shield_blocks(to_ribbon):
 		return 0.0
 	return Energy.block(ship.hue, ribbon_hue) * bright
@@ -367,9 +407,7 @@ static func hold(ship: Ship, to_ribbon: Vector3, ribbon_hue: float, bright: floa
 ## A body touches a ribbon. to_ribbon is the way from the body to the nearest point of the ribbon, and facing is
 ## the ribbon's face there.
 func _strike(body: Body, strand: Strand, to_ribbon: Vector3, facing: Vector3, bright: float, ribbon_hue: float, delta: float) -> void:
-	var away := -facing if facing.dot(to_ribbon) > 0.0 else facing
-	if to_ribbon.length() < 0.001:
-		away = facing
+	var away := _away(to_ribbon, facing)
 	var key := "%d:%d" % [body.get_instance_id(), strand.get_instance_id()]
 	var first_touch: bool = time - _touched.get(key, -INF) > CRASH_AGAIN_AFTER
 	_touched[key] = time
@@ -382,18 +420,12 @@ func _strike(body: Body, strand: Strand, to_ribbon: Vector3, facing: Vector3, br
 	var ship := body as Ship
 	ship.note_threat(ribbon_hue)
 	var held := hold(ship, to_ribbon, ribbon_hue, bright)
-	var into := ship.velocity.dot(-away)
-	if held >= WALL:
-		# The shield meets a wall: the ship is pushed back out, loses its speed into the ribbon, and is not hurt.
-		ship.position = Space.wrap(ship.position + away * (ship.radius - to_ribbon.length()))
-		if into > 0.0:
-			ship.velocity += away * into
+	# A wall: the ship is pushed back out, loses its speed into the ribbon, and is not hurt. Less: the shield bogs
+	# down in the ribbon, but goes through.
+	if push_back(ship, ship.radius, to_ribbon, away, held, delta):
 		if first_touch:
 			ship_crashed.emit(strand.ship, ship)
 		return
-	if held > 0.0 and into > 0.0:
-		# The shield bogs down in the ribbon, but goes through.
-		ship.velocity += away * into * (1.0 - exp(-BOG * held * delta))
 	if not first_touch:
 		return
 	ship_crashed.emit(strand.ship, ship)

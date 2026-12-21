@@ -35,7 +35,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [ ] Pass the shooting test at 100 ms and at 150 ms of lag
 - [ ] Fly two machines on a LAN with added lag, and choose the thrust delay by feel
 - [x] Send the rest of the game: ribbons, drones, bursts, hue walls, the black hole, and the wormhole
-- [ ] Predict your own ship against ribbons and hue walls
+- [x] Predict your own ship against ribbons and hue walls
 - [ ] Let a machine that plays online have more than one player, with split screen, and send each player's commands
 - [ ] Fly 3 and 4 machines, with the host passing commands between joiners
 - [ ] Make the menu, the settings, the scores, and the pause work across machines
@@ -548,6 +548,13 @@ The game warns every player about a slow connection, and keeps out a connection 
   - The world draws each ship's mirror at now, with its place, and puts the game's mirror back before the game steps.
   - The machine reads the controls with the ship's mirror at now. Without this, the host's player steered the wrong way for 6 steps after each pass.
 - The last piece of a ribbon runs on to its ship at now. After a jump through the wormhole, it would cross the level. So a piece longer than 40 m is not drawn. The host's game cuts the ribbon when its own ship passes, as before.
+
+### Your own ship against ribbons and hue walls, as built
+
+- Each machine draws every ship at now by stepping its saved state. That step left out ribbons and hue walls, which only the host's game had. So a ship at now flew through a wall, and the host's picture then pulled it back by about 2 m.
+- Now a saved state's step meets ribbons and hue walls as the game's ships do, after it moves: a wall of the ship's colour holds it back, and other colours bog it down. It deals no damage. Only the host's game does.
+- The game's ships and the saved states use the same code to push and bog down, so they can not drift apart. A test checks that both end in the same place, at a hue wall and at a ribbon.
+- The step at now uses each machine's own copy of the ribbons. On a joiner, the newest points come a little late, so a ship can still meet a brand-new ribbon late. A ship's own newest ribbon does not hold it back, so this matters only for other ships' ribbons.
 
 ### The prototype
 

@@ -49,6 +49,7 @@ func _process(_delta: float) -> bool:
 		Setup.real_inertia = false
 		_test_a_history_drops_skipped_steps()
 		_test_a_joiner_game_deals_no_damage_of_its_own()
+		_test_a_saved_ship_meets_ribbons_and_hue_walls()
 		for i in 3:
 			_mines.append(_new_game("Mine"))
 		_waited_since = Time.get_ticks_msec()
@@ -293,4 +294,56 @@ func _test_a_joiner_game_deals_no_damage_of_its_own() -> void:
 			_check(crashed.health < 1.0, "a hard crash hurts a ship in a game on its own")
 			_check(burnt.health < 1.0, "the disk hurts a ship in a game on its own")
 		game.free()
+	Levels.current = 0
+
+
+## A saved ship state, stepped on its own, meets ribbons and hue walls as the game's ship does: a wall of the ship's
+## colour holds it back, and a wall of a near colour bogs it down. So a machine draws a ship at now where the host's
+## game will put it, and a ship does not jump back after it meets a wall.
+func _test_a_saved_ship_meets_ribbons_and_hue_walls() -> void:
+	for case in ["hue wall", "ribbon"]:
+		for apart: float in [0.0, 0.2]:
+			var game := _new_game("Noodleverse")
+			var wall: HueWalls.Wall = game.hue_walls.walls[0]
+			var ship := game.add_player(Seat.new(), Pilot.new())
+			ship.toughness = 1.0e9
+			ship.set_hue(fposmod(wall.hue + apart, 1.0))
+			ship.basis = Basis.looking_at(Vector3.UP, Vector3.BACK)
+			ship.update_shield()
+			var meets := wall.y
+			if case == "hue wall":
+				ship.position = Vector3(0.0, wall.y - 4.0, 0.0)
+			else:
+				# A still ribbon of the wall's colour, across the ship's path, laid long ago by a ship that is not in
+				# the game. It is far from the hue walls.
+				meets = wall.y - 100.0
+				ship.position = Vector3(0.0, meets - 4.0, 0.0)
+				var strand := Ribbons.Strand.new()
+				strand.ship = Ship.new()
+				strand.blades = Ribbons.FLAT.duplicate()
+				for x: float in [-10.0, 10.0]:
+					strand.points.append(Vector3(x, meets, 0.0))
+					strand.sides.append(Vector3.BACK)
+					strand.ups.append(Vector3.UP)
+					strand.laid.append(-100.0)
+					strand.hues.append(wall.hue)
+				game.ribbons.strands.append(strand)
+			ship.velocity = Vector3.UP * 20.0
+			var state := ShipState.of(ship)
+			var command := ShipCommand.new()
+			for n in 40:
+				game.step(STEP)
+				state.step(command, ship, STEP, game.structures, game.interior, game.ribbons, game.hue_walls)
+			var what := "a %s of %s" % [case, "the ship's colour" if apart == 0.0 else "a near colour"]
+			if apart == 0.0:
+				_check(ship.position.y < meets, "%s holds back the game's ship, so the test covers it" % what)
+			else:
+				_check(ship.position.y > meets and ship.velocity.y < 19.0, "%s bogs down the game's ship, so the test covers it (%.1f m/s)" % [what, ship.velocity.y])
+			var off := Space.offset(ship.position, state.position).length()
+			var speed_off := (ship.velocity - state.velocity).length()
+			_check(off < 0.001 and speed_off < 0.001, "%s holds back a saved ship as it holds back the game's ship (%.3f m, %.3f m/s apart)" % [what, off, speed_off])
+			_check(state.alive, "%s does not hurt a saved ship" % what)
+			for strand in game.ribbons.strands:
+				strand.ship.free()
+			game.free()
 	Levels.current = 0

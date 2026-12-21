@@ -124,7 +124,7 @@ func _step_ship(i: int, number: int, known: KnownCommands, game: Game) -> void:
 	var state := states[i]
 	var ship := game.players[i]
 	var delta := Machine.STEP_MSEC / 1000.0
-	state.step(_used[i], ship, delta, game.structures, game.interior)
+	state.step(_used[i], ship, delta, game.structures, game.interior, game.ribbons, game.hue_walls)
 	if state.fires(_used[i], ship, delta) and known.at(number) != null:
 		shot_players.append(i)
 		shot_steps.append(number)
