@@ -25,6 +25,12 @@ extends Control
 
 ## How far the labels are from each other, and from the controller, in pixels.
 const GAP := 6.0
+## The least room between a column of labels and the edge of the picture, in pixels.
+const EDGE := 14.0
+## The least room between a column of labels and the controller, for the lines, in units.
+const LINE_ROOM := 1.6
+## How far the controller reaches out from its middle, each way, in units.
+const HALF_WIDTH := 5.45
 ## How far apart labels are, one above the other, in pixels.
 const LABEL_GAP := 4.0
 ## The marker colour: what the picture draws in it takes the rainbow shimmer.
@@ -36,12 +42,17 @@ const NOT_SET := Color(1.0, 0.45, 0.4)
 ## How see-through the fill of the chosen group's buttons is.
 const FILL_ALPHA := 0.35
 
-## The sections of labels, in order down each side. Every group is in one.
+## The sections of labels, in order down each side. Every group is in one. "invert_y" and "invert_x" are not groups:
+## they are the switches that turn look round, each a label with a box that is ticked when it is on. See TOGGLES.
 const SECTIONS := [
-	{"name": "Movement", "right": false, "groups": ["strafe_x", "strafe_y", "look_x", "look_y", "roll", "move", "afterburner"]},
+	{"name": "Movement", "right": false, "groups": ["strafe_x", "strafe_y", "look_x", "look_y", "invert_y", "invert_x", "roll", "move", "afterburner"]},
 	{"name": "Actions", "right": true, "groups": ["fire", "hue"]},
 	{"name": "View", "right": true, "groups": ["view"]},
 ]
+## The switches among the labels, and their names.
+const TOGGLES := {"invert_y": "Invert look up / down", "invert_x": "Invert look left / right"}
+## The button under the controller that puts the starter layout back. The player comes to it last.
+const RESTORE := "restore"
 ## The menu buttons, which are the same for every player: [name, button]. "back_button" and "start_button" are the
 ## small pills in the middle of the controller.
 const MENU_BUTTONS := [["Next layout", "back_button"], ["Confirm", "bottom"], ["Back", "right"], ["Menu", "start_button"]]
@@ -64,7 +75,7 @@ const MIDDLES := {
 ## The picture's top and bottom, in units, and the room under the controller for the menu buttons.
 const TOP := -3.5
 const BOTTOM := 3.2
-const MENU_ROOM := 1.7
+const MENU_ROOM := 2.4
 const DPAD_RADIUS := 1.05
 const FACE_RADIUS := 1.1
 const STICK_RADIUS := 0.95
@@ -78,8 +89,8 @@ const PILL := Vector2(0.82, -1.6)
 const PILL_SIZE := Vector2(0.62, 0.34)
 ## The cells of the grid that the lines are laid out on, in units. See PadRoutes.
 const ROUTE_CELL := 0.17
-## Where a line crosses one in front of it: how far it stops short on each side, and how far its cap reaches each
-## way, in pixels.
+## Where a line crosses one in front of it: how far it stops short of that line on each side, and how far its cap
+## reaches each way along that line, in pixels.
 const CROSS_GAP := 4.0
 const CAP := 3.0
 
@@ -110,6 +121,9 @@ var pulse := 0.0
 var _routes := {}
 var _route_order: Array[String] = []
 var _routes_key := ""
+## Lines laid out before, by layout key, so that a picture that opens again, or another player's picture of the same
+## layout, does not lay them out again.
+static var _laid_out := {}
 ## The task that lays out the lines in the background, or -1.
 var _task := -1
 ## The body, bumper, and trigger outlines, in units, worked out once.
@@ -141,9 +155,59 @@ static func short_name(input: String, for_kind: String) -> String:
 	return Controls.input_name(input, for_kind)
 
 
-## How wide each column of labels is, in pixels.
+## How much width the picture keeps for each column of labels, in pixels: the controller gets the rest.
 func label_width() -> float:
 	return size.x * 0.22
+
+
+## The name on a label: a group's, or a switch's.
+static func name_of(place: String) -> String:
+	return TOGGLES[place] if TOGGLES.has(place) else PadLayout.GROUPS[place]["name"]
+
+
+## Every place on the picture, in the order that the player goes through them: the left column, top to bottom, then
+## the right column, then the button that restores the starter layout.
+static func places() -> Array[String]:
+	var out: Array[String] = []
+	for right: bool in [false, true]:
+		for section: Dictionary in SECTIONS:
+			if section["right"] == right:
+				out.append_array(section["groups"])
+	out.append(RESTORE)
+	return out
+
+
+## How wide a column of labels is: its widest header, name, or row of icons, in pixels.
+func _block_width(right: bool) -> float:
+	var font := get_theme_default_font()
+	var big := font_sizes().x
+	var widest := 0.0
+	for section: Dictionary in SECTIONS:
+		if section["right"] != right:
+			continue
+		widest = maxf(widest, font.get_string_size(section["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 12.0)
+		for group: String in section["groups"]:
+			var name := font.get_string_size(name_of(group), HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+			var icons := 0.0
+			for part: Array in _icon_parts(group):
+				icons += part[1]
+			widest = maxf(widest, big + 5.0 + maxf(name, icons))
+	return ceilf(widest)
+
+
+## Where the left and right columns of labels start, in pixels. Each column is in the middle of the room between the
+## controller and its edge of the picture. Then both move out from the controller by the same amount, so that they
+## are as far from it as each other, with room for the lines, but never nearer the edge than EDGE.
+func _block_x() -> Vector2:
+	var u := unit()
+	var near_left := size.x / 2.0 - HALF_WIDTH * u
+	var near_right := size.x / 2.0 + HALF_WIDTH * u
+	var left_width := _block_width(false)
+	var right_width := _block_width(true)
+	var gap := maxf(maxf((near_left - left_width) / 2.0, (size.x - near_right - right_width) / 2.0), LINE_ROOM * u)
+	gap = minf(gap, minf(near_left - left_width - EDGE, size.x - EDGE - right_width - near_right))
+	gap = maxf(gap, 0.0)
+	return Vector2(near_left - gap - left_width, near_right + gap)
 
 
 ## How big the controller is drawn: pixels for one unit of PadLayout.INPUTS.
@@ -321,9 +385,17 @@ func font_sizes() -> Vector2i:
 	return Vector2i(big, maxi(big - 3, 7))
 
 
-## How tall a label is, for a name size, with its row of icons.
-static func _label_height(big: int) -> float:
-	return big + 4.0 + maxi(big - 3, 7) + 5.0
+## How tall a label is, for a name size: with its row of icons, or for a switch, without.
+static func _label_height(big: int, toggle := false) -> float:
+	return big + 6.0 if toggle else big + 4.0 + maxi(big - 3, 7) + 5.0
+
+
+## How tall a section's labels are, with the gaps after them.
+static func _section_height(section: Dictionary, big: int) -> float:
+	var total := 0.0
+	for group: String in section["groups"]:
+		total += _label_height(big, TOGGLES.has(group)) + LABEL_GAP
+	return total
 
 
 static func _header_height(big: int) -> float:
@@ -337,7 +409,7 @@ func _column_height(big: int) -> float:
 		var height := 0.0
 		for section: Dictionary in SECTIONS:
 			if section["right"] == right:
-				height += _header_height(big) + LABEL_GAP + section["groups"].size() * (_label_height(big) + LABEL_GAP)
+				height += _header_height(big) + LABEL_GAP + _section_height(section, big)
 		tallest = maxf(tallest, height)
 	return tallest
 
@@ -356,7 +428,7 @@ func headers() -> Array[Dictionary]:
 func labels() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for entry: Dictionary in _column_layout():
-		if entry.has("group"):
+		if entry.has("group") and not TOGGLES.has(entry["group"]):
 			var group: String = entry["group"]
 			var inputs: Array = []
 			for binding: Array in pad.groups.get(group, []):
@@ -367,18 +439,28 @@ func labels() -> Array[Dictionary]:
 	return out
 
 
+## Where the switches go: a list of {group, rect}, with group the switch's name in TOGGLES.
+func toggles() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry: Dictionary in _column_layout():
+		if entry.has("group") and TOGGLES.has(entry["group"]):
+			out.append(entry)
+	return out
+
+
 ## The headers and labels of both columns, top to bottom: each {header, rect} or {group, rect, right}. Each column is
-## in the middle of the picture, from top to bottom.
+## in the middle of the picture, from top to bottom, and across as _block_x() places it.
 func _column_layout() -> Array[Dictionary]:
 	var big := font_sizes().x
-	var width := label_width()
+	var block_x := _block_x()
 	var out: Array[Dictionary] = []
 	for right: bool in [false, true]:
-		var x := size.x - width if right else 0.0
+		var width := _block_width(right)
+		var x := block_x.y if right else block_x.x
 		var height := 0.0
 		for section: Dictionary in SECTIONS:
 			if section["right"] == right:
-				height += _header_height(big) + LABEL_GAP + section["groups"].size() * (_label_height(big) + LABEL_GAP)
+				height += _header_height(big) + LABEL_GAP + _section_height(section, big)
 		var y := maxf((size.y - height) / 2.0, 0.0)
 		for section: Dictionary in SECTIONS:
 			if section["right"] != right:
@@ -386,8 +468,9 @@ func _column_layout() -> Array[Dictionary]:
 			out.append({"header": section["name"], "rect": Rect2(x, y, width, _header_height(big))})
 			y += _header_height(big) + LABEL_GAP
 			for group: String in section["groups"]:
-				out.append({"group": group, "rect": Rect2(x, y, width, _label_height(big)), "right": right})
-				y += _label_height(big) + LABEL_GAP
+				var tall := _label_height(big, TOGGLES.has(group))
+				out.append({"group": group, "rect": Rect2(x, y, width, tall), "right": right})
+				y += tall + LABEL_GAP
 	return out
 
 
@@ -410,13 +493,16 @@ func _draw() -> void:
 		var rect: Rect2 = label["rect"]
 		var glyph := float(sizes.x)
 		_draw_glyph(group, rect.position + Vector2(glyph / 2.0, sizes.x * 0.55), glyph, colour)
-		draw_string(font, rect.position + Vector2(glyph + 5.0, sizes.x), PadLayout.GROUPS[group]["name"], HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - glyph - 5.0, sizes.x, colour)
+		draw_string(font, rect.position + Vector2(glyph + 5.0, sizes.x), name_of(group), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - glyph - 5.0, sizes.x, colour)
 		var icons_top := rect.position.y + sizes.x + 4.0
 		if pad.groups.get(group, []).is_empty():
 			draw_string(font, Vector2(rect.position.x + glyph + 5.0, icons_top + sizes.y), "Not set", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, sizes.y, NOT_SET)
 		else:
 			_draw_icons(group, rect, icons_top, colour)
+	for toggle in toggles():
+		_draw_toggle(toggle["group"], toggle["rect"])
 	_draw_menu_buttons()
+	_draw_restore()
 	if pressed != "":
 		draw_arc(point_of(pressed), 0.5 * unit(), 0.0, TAU, 32, Color.WHITE, 3.0, true)
 	for input in ringed:
@@ -432,6 +518,34 @@ func _draw_header(name: String, rect: Rect2) -> void:
 	var box := Rect2(rect.position + Vector2(0.0, 1.0), Vector2(width + 12.0, rect.size.y - 2.0))
 	_outline(_rounded_rect(box, 3.0), RAINBOW)
 	draw_string(font, box.position + Vector2(6.0, (box.size.y + big * 0.7) / 2.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, RAINBOW)
+
+
+## A switch's label: a box, ticked when the switch is on, and its name. It has no row of icons, so it is shorter.
+func _draw_toggle(toggle: String, rect: Rect2) -> void:
+	var font := get_theme_default_font()
+	var sizes := font_sizes()
+	var colour := _label_colour(toggle)
+	var glyph := float(sizes.x)
+	var on: bool = pad.invert_y if toggle == "invert_y" else pad.invert_x
+	var box := Rect2(rect.position + Vector2(glyph * 0.12, sizes.x * 0.55 - glyph * 0.38), Vector2.ONE * glyph * 0.76)
+	_outline(_rounded_rect(box, glyph * 0.12), colour)
+	if on:
+		var c := box.get_center()
+		var r := box.size.x / 2.0
+		draw_polyline(PackedVector2Array([c + Vector2(-0.55, 0.0) * r, c + Vector2(-0.15, 0.45) * r, c + Vector2(0.6, -0.5) * r]), colour, 1.6, true)
+	draw_string(font, rect.position + Vector2(glyph + 5.0, sizes.x), name_of(toggle), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - glyph - 5.0, sizes.x, colour)
+
+
+## The button that restores the starter layout: in the middle, at the bottom of the picture.
+func _draw_restore() -> void:
+	var font := get_theme_default_font()
+	var big := font_sizes().x
+	var name := "Restore defaults"
+	var width := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 12.0
+	var rect := Rect2(size.x / 2.0 - width / 2.0, size.y - _header_height(big) - 2.0, width, _header_height(big))
+	var colour := _label_colour(RESTORE)
+	_outline(_rounded_rect(rect, 3.0), colour)
+	draw_string(font, rect.position + Vector2(6.0, (rect.size.y + big * 0.7) / 2.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, colour)
 
 
 ## The menu buttons under the controller, under a header: each name, with its button's icon under it.
@@ -474,6 +588,8 @@ func _line_start(label: Dictionary) -> Vector2:
 ## background, and the picture keeps its old lines until they are ready. See lay_out().
 func routes() -> Dictionary:
 	var key := _layout_key()
+	if key != _routes_key and _laid_out.has(key):
+		_finish(key, _laid_out[key])
 	if key != _routes_key and _task == -1:
 		var plan := _plan()
 		_task = WorkerThreadPool.add_task(func() -> void:
@@ -497,6 +613,9 @@ func _finish(key: String, done: Dictionary) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	_routes_key = key
+	if _laid_out.size() > 32:
+		_laid_out.clear()
+	_laid_out[key] = done
 	_routes = done["routes"]
 	_route_order.assign(done["order"])
 	queue_redraw()
@@ -505,8 +624,10 @@ func _finish(key: String, done: Dictionary) -> void:
 ## What the lines are laid out from: the grid, with the buttons marked, and for each label in order, front first,
 ## where its line starts and the buttons it goes to.
 func _plan() -> Dictionary:
-	var width := label_width()
-	var bounds := Rect2(width + GAP, 0.0, size.x - 2.0 * (width + GAP), _to_screen(Vector2(0.0, BOTTOM)).y)
+	var block_x := _block_x()
+	var left_edge := block_x.x + _block_width(false) + GAP
+	var top := maxf(_to_screen(Vector2(0.0, TOP)).y - 0.3 * unit(), 0.0)
+	var bounds := Rect2(left_edge, top, block_x.y - GAP - left_edge, _to_screen(Vector2(0.0, BOTTOM)).y - top)
 	var plan := {"grid": null, "labels": []}
 	if bounds.size.x < 10.0 or bounds.size.y < 10.0:
 		return plan
@@ -517,9 +638,7 @@ func _plan() -> Dictionary:
 	order.sort_custom(_in_front)
 	for label: Dictionary in order:
 		var right: bool = label["right"]
-		var inputs: Array = label["inputs"].duplicate()
-		# The button nearest the label's side has the line to the label, and the others join it.
-		inputs.sort_custom(func(a: String, b: String) -> bool: return (point_of(a).x > point_of(b).x) == right)
+		var inputs := _line_ends(label["group"], right)
 		var ends: Array = []
 		for input: String in inputs:
 			ends.append({"input": input, "cluster": PadLayout.INPUTS[input]["cluster"], "point": point_of(input)})
@@ -530,6 +649,21 @@ func _plan() -> Dictionary:
 			"toward": PadRoutes.RIGHT if right else PadRoutes.LEFT,
 		})
 	return plan
+
+
+## The buttons that a label's lines go to: for each binding, the button nearest the label's side, as a pair's
+## buttons sit next to each other. The first has the line to the label, and the others join it.
+func _line_ends(group: String, right: bool) -> Array:
+	var out: Array = []
+	for binding: Array in pad.groups.get(group, []):
+		var nearest := ""
+		for input: String in binding:
+			if is_drawn(input) and (nearest == "" or (point_of(input).x > point_of(nearest).x) == right):
+				nearest = input
+		if nearest != "" and not nearest in out:
+			out.append(nearest)
+	out.sort_custom(func(a: String, b: String) -> bool: return (point_of(a).x > point_of(b).x) == right)
+	return out
 
 
 ## Lays out the lines of a plan: {routes: {group: [lines]}, order: groups front first}. Each label's lines are laid
@@ -672,17 +806,22 @@ func _draw_trace(line: PackedVector2Array, in_front: Array[PackedVector2Array], 
 		if length < 0.01:
 			continue
 		var way := (b - a) / length
-		var cuts: Array[float] = []
+		# Each crossing, as [distance along this part, the way of the line in front].
+		var cuts: Array = []
 		for front in in_front:
 			for k in front.size() - 1:
 				var meets: Variant = Geometry2D.segment_intersects_segment(a, b, front[k], front[k + 1])
 				if meets != null:
-					cuts.append(a.distance_to(meets))
-		cuts.sort()
-		var cap := way.orthogonal() * CAP
+					cuts.append([a.distance_to(meets), (front[k + 1] - front[k]).normalized()])
+		cuts.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 		var from := 0.0
-		for cut in cuts:
-			var stop := cut - CROSS_GAP
+		for crossing: Array in cuts:
+			var cut: float = crossing[0]
+			# The cap lies along the line in front, so the two ends look like they pass under it.
+			var cap: Vector2 = crossing[1] * CAP
+			# How far to stop short along this part, so that the gap is CROSS_GAP from the line in front.
+			var gap := CROSS_GAP / maxf(absf(way.cross(crossing[1])), 0.3)
+			var stop := cut - gap
 			if stop > from:
 				if run.is_empty():
 					run.append(a + way * from)
@@ -690,7 +829,7 @@ func _draw_trace(line: PackedVector2Array, in_front: Array[PackedVector2Array], 
 				draw_polyline(run, colour, width, true)
 				draw_line(a + way * stop - cap, a + way * stop + cap, colour, width, true)
 			run = PackedVector2Array()
-			from = maxf(from, cut + CROSS_GAP)
+			from = maxf(from, cut + gap)
 			if from < length:
 				var resume := a + way * from
 				draw_line(resume - cap, resume + cap, colour, width, true)
@@ -743,13 +882,14 @@ func _draw_glyph(group: String, centre: Vector2, size_px: float, colour: Color) 
 			draw_arc(centre, r * 0.28, 0.0, TAU, 14, colour, 1.2, true)
 
 
-## The icons of a group's buttons, in action order: "/" between the two of a pair, "," between bindings.
-func _draw_icons(group: String, rect: Rect2, top: float, colour: Color) -> void:
+## The parts of a group's row of icons, in action order, each [part, width in pixels]: an input, or "/" between the
+## two of a pair, or "," between bindings.
+func _icon_parts(group: String) -> Array:
 	var font := get_theme_default_font()
 	var small := font_sizes().y
 	var icon := small + 5.0
 	var parts: Array = []
-	var bindings: Array = pad.groups[group].filter(func(binding: Array) -> bool: return binding.all(is_drawn))
+	var bindings: Array = pad.groups.get(group, []).filter(func(binding: Array) -> bool: return binding.all(is_drawn))
 	for b in bindings.size():
 		if b > 0:
 			parts.append(", ")
@@ -757,20 +897,25 @@ func _draw_icons(group: String, rect: Rect2, top: float, colour: Color) -> void:
 			if i > 0:
 				parts.append(" / ")
 			parts.append(bindings[b][i])
-	var widths: Array[float] = []
-	var total := 0.0
-	for part: String in parts:
+	return parts.map(func(part: String) -> Array:
 		var width := font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x if part.contains(" ") else icon * _icon_width(part)
-		widths.append(width)
-		total += width
+		return [part, width])
+
+
+## The icons of a group's buttons, in action order: "/" between the two of a pair, "," between bindings.
+func _draw_icons(group: String, rect: Rect2, top: float, colour: Color) -> void:
+	var font := get_theme_default_font()
+	var small := font_sizes().y
+	var icon := small + 5.0
 	var x := rect.position.x + font_sizes().x + 5.0
-	for i in parts.size():
-		var part: String = parts[i]
+	for entry: Array in _icon_parts(group):
+		var part: String = entry[0]
+		var width: float = entry[1]
 		if part.contains(" "):
 			draw_string(font, Vector2(x, top + icon * 0.8), part, HORIZONTAL_ALIGNMENT_LEFT, -1, small, NAMES)
 		else:
-			draw_icon(part, Vector2(x + widths[i] / 2.0, top + icon / 2.0), icon, colour)
-		x += widths[i]
+			draw_icon(part, Vector2(x + width / 2.0, top + icon / 2.0), icon, colour)
+		x += width
 
 
 ## How wide an input's icon is, for its height.

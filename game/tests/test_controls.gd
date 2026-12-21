@@ -232,7 +232,7 @@ func _test_the_diagram_labels_fit() -> void:
 			diagram.free()
 
 
-## In the picture of each layout, each line runs as a trace on a circuit board: from each button of its label, level,
+## In the picture of each layout, each line runs as a trace on a circuit board: from one button of each binding, level,
 ## upright, or at 45 degrees, turning by 45 degrees at a time, and clear of the other buttons.
 func _test_the_diagram_lines_run_like_traces() -> void:
 	for name: String in PadLayout.PRESET_ORDER:
@@ -245,8 +245,10 @@ func _test_the_diagram_lines_run_like_traces() -> void:
 			var group: String = label["group"]
 			var lines: Array = routes.get(group, [])
 			var starts: Array = lines.map(func(line: PackedVector2Array) -> Vector2: return line[0])
-			for input: String in label["inputs"]:
+			# One line for each binding, to the button of a pair nearest the label.
+			for input: String in diagram._line_ends(group, label["right"]):
 				_check(starts.any(func(at: Vector2) -> bool: return at.distance_to(diagram.point_of(input)) < 1.0), "%s: a line goes to %s for %s" % [name, input, group])
+			_check(lines.size() == diagram._line_ends(group, label["right"]).size(), "%s: %s has one line for each binding" % [name, group])
 			var straight := true
 			var gentle := true
 			var clear := true
@@ -357,7 +359,12 @@ func _test_changing_buttons_on_the_page() -> void:
 	seat.device = 0
 	var editor := PadEditor.new()
 	editor.open(seat)
-	_check(editor.at == "move", "the page starts on forward / back")
+	_check(editor.at == "strafe_x", "the page starts on the top left label")
+	_check(PadDiagram.places().slice(3, 6) == ["look_y", "invert_y", "invert_x"], "the switches that turn look round come under the look labels")
+	_check(PadDiagram.places()[-1] == PadDiagram.RESTORE and PadDiagram.places().find("fire") > PadDiagram.places().find("afterburner"), "the left column comes first, then the right, then Restore defaults")
+	editor.handle(_press(JOY_BUTTON_BACK))
+	_check(editor.at == "strafe_y", "Select goes to the next label, as down does")
+	editor.at = "move"
 	editor.handle(_press(JOY_BUTTON_A))
 	_check(editor.is_picking(), "A starts a change")
 	editor.handle(_press(JOY_BUTTON_LEFT_SHOULDER))
@@ -365,7 +372,7 @@ func _test_changing_buttons_on_the_page() -> void:
 	editor.handle(_press(JOY_BUTTON_RIGHT_SHOULDER))
 	_check(not editor.is_picking() and seat.pad.groups["move"] == [["lb", "rb"]], "RB finishes the pair: LB forward, RB back")
 	_check(["rt"] in seat.pad.groups["fire"] and ["lt"] in seat.pad.groups["fire"], "fire takes the triggers in the swap")
-	editor.handle(_press(JOY_BUTTON_DPAD_DOWN))
+	editor.at = "strafe_x"
 	editor.handle(_press(JOY_BUTTON_DPAD_DOWN))
 	_check(editor.at == "strafe_y", "down goes to the next group")
 	editor.handle(_press(JOY_BUTTON_A))

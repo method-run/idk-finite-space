@@ -19,14 +19,19 @@ const WAYS: Array[Vector2i] = [
 const RIGHT := 0
 const LEFT := 4
 ## What each step costs: its length in cells, more for a bend, and much more to run along another line.
-const BEND := 6.0
+const BEND := 10.0
 const ALONG := 60.0
 const CROSS := 3.0
 const CROSS_AT_BEND := 30.0
 ## How much the search trusts its guess of the cost still to go. Over 1, it finds a good line fast, if not the best.
-const GREED := 1.3
+const GREED := 2.0
 ## For running in the cell next to another line: lines keep a cell apart where they can.
-const BESIDE := 0.0
+const BESIDE := 8.0
+## What a level or upright step costs on top of its length, away from the ends: lines run at 45 degrees where they
+## can, and level or upright only near their buttons and labels.
+const LEVEL := 0.6
+## How near an end, in cells, a line may run level or upright at no extra cost.
+const ENDS := 3
 ## How many cells a line runs straight out of its button.
 const STUB := 3
 ## What a stub costs for each step of its way from the way to its label, out of 4.
@@ -191,8 +196,8 @@ func _meeting(owner: int, from: Vector2i, to: Vector2i, way: int, bends: bool) -
 						if other[0] == line[0]:
 							cost += CROSS_AT_BEND if line[2] or other[2] else CROSS
 							break
-	# Beside another line that runs the same way.
-	for turn in [2, 6]:
+	# Beside another line that runs the same way: in any cell round this one but ahead and behind.
+	for turn in [1, 2, 3, 5, 6, 7]:
 		var next: Vector2i = to + WAYS[(way + turn) % 8]
 		if _inside(next):
 			var next_key := next.y * columns + next.x
@@ -272,6 +277,8 @@ func _search(owner: int, end: Dictionary, start: Vector2, toward: int, tree: Dic
 			if not _inside(next) or not _free(next, input, cluster):
 				continue
 			var next_cost: float = cost + _length(next_way) + (BEND if turn != 0 else 0.0)
+			if next_way % 2 == 0 and _guess(next, from) > ENDS and (joining or _guess(next, goal) > ENDS):
+				next_cost += LEVEL
 			next_cost += _meeting(owner, at, next, next_way, turn != 0)
 			var next_state := (next.y * columns + next.x) * 8 + next_way
 			if next_cost < best[next_state]:
