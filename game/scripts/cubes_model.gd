@@ -1,16 +1,21 @@
 class_name CubesModel
 ## The cubes ship: a big block with a deep slot cut into its front, and a smaller block that overlaps its lower left
-## front corner. A lattice of thin rods and panels stands on the top right of the big block. A spray of antennae and
-## solar panels leans out back from its top left back corner. Machine panels cover its right side and its bottom.
-## Seen from the front and a little to the side, it is the user's sketch.
+## front corner, with a square hole cut into its front. Clusters of antennae and flat panels sprout from the top of the
+## big block and from its left side. Seen from the front and a
+## little to the side, it is the user's sketch.
 ##
-## The slot goes in from the front, and is open to the left, so the front face is a C. The big block is made of
-## four boxes around the slot, so the slot has real inner walls. The walls are darker, so the slot reads as deep. The
-## small block has a diamond window on its front. Four square engines stand out of the back face. The window and the
-## engines glow in the ship's colour.
+## The slot goes in from the front, and is open to the left, so the front face is a C. The big block is made of four
+## boxes around the slot, and the small block of five boxes round its hole, so the cutouts have real walls. The
+## cutouts are clean: their walls are only a little darker, so they read as deep. The engine bay is a shallow cut in
+## the back face, made of two wide boxes that overlap, nearly filled with half spheres of many sizes that glow in the
+## ship's colour. The sides with nothing on them are plain.
 ##
-## The rods, panels and antennae are a little out of line, so they look messy. A fixed seed places them, so every
-## cubes ship looks the same, every time.
+## The clusters line up with the ship's axes, like machinery. Each grows from rows that run mostly front to back, along
+## the way the ship flies, with a few short rows across. The antennae stand straight out of the hull, with lengths
+## that differ a lot, and the longest stand well past every panel. Flat panels lie across them, in the plane of their
+## row. Beams run along each row and across it, and cross at right angles. Every part lines up with the x, y and z
+## axes, on a fine grid. The ends are ragged, so the clusters look as if they
+## go on into finer and finer detail. A fixed seed places everything, so every cubes ship looks the same.
 ##
 ## All boxes go into one mesh, and all glowing parts into a second mesh, so the ship costs two draws. Vertex colours
 ## shade the body colour: white keeps it, and darker greys darken it. All sizes are for a ship of size 1, in metres.
@@ -19,30 +24,43 @@ class_name CubesModel
 ## The big block, from its lowest corner to its highest.
 const BLOCK_MIN := Vector3(-1.1, -0.85, -1.0)
 const BLOCK_MAX := Vector3(1.1, 0.85, 1.0)
-## The slot in the big block's front. It is open at the front and at the left.
-const SLOT_MIN := Vector3(-1.1, -0.32, -1.0)
+## The slot in the big block's front, in two parts. It is open at the front and at the left. Its floor has a step:
+## on the left, over the small block, the floor is higher, so the big block keeps a band over the small block; on the
+## right, the floor is lower, so no edge of the slot lines up with the top of the small block.
+const SLOT_MIN := Vector3(-1.1, -0.16, -1.0)
 const SLOT_MAX := Vector3(0.6, 0.28, 0.0)
+const STEP_MIN := Vector3(-0.3, -0.48, -1.0)
+const STEP_MAX := Vector3(0.6, -0.16, 0.0)
 ## The small block, over the big block's lower left front corner.
 const SMALL_MIN := Vector3(-1.6, -1.15, -1.3)
 const SMALL_MAX := Vector3(-0.65, -0.32, -0.4)
-## The engines: square nozzles that stand this far out of the back face, at these places across it.
-const ENGINE_HALF := 0.22
-const ENGINE_WALL := 0.05
-const ENGINE_OUT := 0.16
-const ENGINE_PLACES: Array[Vector2] = [Vector2(-0.5, 0.4), Vector2(0.5, 0.4), Vector2(-0.5, -0.4), Vector2(0.5, -0.4)]
-## How far behind the ship's middle the engines end.
-const ENGINE_BACK := BLOCK_MAX.z + ENGINE_OUT
+## The engine bay: two wide, shallow boxes cut into the back face, which overlap. Half spheres of many sizes fill its
+## floor, nearly packed, and glow in the ship's colour.
+const BAY_A_MIN := Vector3(-0.85, -0.45, BLOCK_MAX.z - BAY_DEPTH)
+const BAY_A_MAX := Vector3(0.45, 0.65, BLOCK_MAX.z + 0.001)
+const BAY_B_MIN := Vector3(-0.35, -0.7, BLOCK_MAX.z - BAY_DEPTH)
+const BAY_B_MAX := Vector3(0.85, 0.3, BLOCK_MAX.z + 0.001)
+const BAY_DEPTH := 0.2
+## The sizes of the half spheres, and the room between them.
+const DOME_SMALLEST := 0.06
+const DOME_LARGEST := 0.26
+const DOME_GAP := 0.015
+## How far behind the ship's middle the engines end: the bay's floor, where the flame starts.
+const ENGINE_BACK := BLOCK_MAX.z - BAY_DEPTH
 ## The ribbon's blades: out to the big block's four long edges, as an X.
 const RIBBON_BLADES: Array[float] = [45.0, 135.0, 225.0, 315.0]
 ## How long each blade is at the ship: about as far as the big block's long edges are from the middle.
 const RIBBON_REACH := 1.4
-## The seed that places the rods and panels.
+## The grid that the masts, beams and panels line up on, in metres.
+const GRID := 0.02
+## The seed that places the antennae, beams and panels.
 const SEED := 20261221
-## How dark the slot's walls are, and its back wall, which gets the least light.
-const SLOT_SHADE := 0.5
-const SLOT_BACK_SHADE := 0.3
-## How dark the insides of the engines and the window's backing are.
-const DEEP_SHADE := 0.15
+## The square hole in the small block's front: its half width, and how deep it goes.
+const HOLE_HALF := 0.25
+const HOLE_DEPTH := 0.65
+## How dark the walls of the slot and the hole are, and their back walls, which get the least light.
+const CUT_SHADE := 0.7
+const CUT_BACK_SHADE := 0.5
 
 static var _hull: ArrayMesh = null
 static var _glass: ArrayMesh = null
@@ -64,12 +82,9 @@ static func _build() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
 	_add_block(hull)
-	_add_slot_pipes(hull)
-	_add_small_block(hull, glass)
-	_add_engines(hull, glass)
-	_add_lattice(hull, rng)
-	_add_antennae(hull, rng)
-	_add_machine_panels(hull, rng)
+	_add_small_block(hull)
+	_add_domes(glass, rng)
+	_add_clusters(hull, rng)
 	# Corners that share a face share a vertex too.
 	hull.index()
 	glass.index()
@@ -77,140 +92,268 @@ static func _build() -> void:
 	_glass = glass.commit()
 
 
-## The big block: four boxes around the slot. One box is behind the slot, one above, one below, and one to its right.
-## The faces that look into the slot are darker.
+## The big block, with the slot, the engine bay, and the small block's hole cut out of it. The small block's hole goes through the
+## big block too, where the two overlap, so no corner of the big block shows in the hole.
 static func _add_block(tool: SurfaceTool) -> void:
-	var slot_side := func(centre: Vector3, normal: Vector3) -> float:
-		if not _in_slot(centre):
-			return 1.0
-		return SLOT_BACK_SHADE if normal.z < -0.5 else SLOT_SHADE
-	_span(tool, Vector3(BLOCK_MIN.x, BLOCK_MIN.y, SLOT_MAX.z), BLOCK_MAX, slot_side)
-	_span(tool, Vector3(BLOCK_MIN.x, SLOT_MAX.y, BLOCK_MIN.z), Vector3(BLOCK_MAX.x, BLOCK_MAX.y, SLOT_MAX.z), slot_side)
-	_span(tool, BLOCK_MIN, Vector3(BLOCK_MAX.x, SLOT_MIN.y, SLOT_MAX.z), slot_side)
-	_span(tool, Vector3(SLOT_MAX.x, SLOT_MIN.y, BLOCK_MIN.z), Vector3(BLOCK_MAX.x, SLOT_MAX.y, SLOT_MAX.z), slot_side)
+	_add_cut(tool, BLOCK_MIN, BLOCK_MAX, [[SLOT_MIN, SLOT_MAX], [STEP_MIN, STEP_MAX], _hole(), [BAY_A_MIN, BAY_A_MAX], [BAY_B_MIN, BAY_B_MAX]])
 
 
-## True when a point is in the slot, or on its walls.
-static func _in_slot(point: Vector3) -> bool:
+## The small block, with a square hole in its front, which goes most of the way through it.
+static func _add_small_block(tool: SurfaceTool) -> void:
+	_add_cut(tool, SMALL_MIN, SMALL_MAX, [_hole()])
+
+
+## The small block's hole, as [lowest corner, highest corner].
+static func _hole() -> Array:
+	var middle := (SMALL_MIN + SMALL_MAX) / 2.0
+	return [
+		Vector3(middle.x - HOLE_HALF, middle.y - HOLE_HALF, SMALL_MIN.z - 0.001),
+		Vector3(middle.x + HOLE_HALF, middle.y + HOLE_HALF, SMALL_MIN.z + HOLE_DEPTH),
+	]
+
+
+## A box with other boxes cut out of it: what is left is split into boxes. The faces that look into a cut are a little
+## darker, and its back faces, which look forward, darker still. Two solids that meet in a cut give it the same faces,
+## so they draw the same.
+static func _add_cut(tool: SurfaceTool, low: Vector3, high: Vector3, cuts: Array) -> void:
+	var pieces: Array = [[low, high]]
+	for cut: Array in cuts:
+		var next: Array = []
+		for piece: Array in pieces:
+			next.append_array(_minus(piece[0], piece[1], cut[0], cut[1]))
+		pieces = next
+	for piece: Array in pieces:
+		var face_side := func(centre: Vector3, normal: Vector3) -> float:
+			return _cut_shade(piece[0], piece[1], centre, normal, cuts)
+		_span(tool, piece[0], piece[1], face_side)
+
+
+## The shade of a face of a box, from its middle and the way it faces: darker when it is a wall of one of the cuts,
+## that is, when it lies in the plane of the cut's face and covers some of it.
+static func _cut_shade(low: Vector3, high: Vector3, centre: Vector3, normal: Vector3, cuts: Array) -> float:
+	var axis := 0 if absf(normal.x) > 0.5 else (1 if absf(normal.y) > 0.5 else 2)
+	for cut: Array in cuts:
+		var cut_low: Vector3 = cut[0]
+		var cut_high: Vector3 = cut[1]
+		# The face looks into the cut: it lies on the cut's far wall, the one that faces the same way.
+		var wall: float = cut_low[axis] if normal[axis] > 0.0 else cut_high[axis]
+		if absf(centre[axis] - wall) > 0.001:
+			continue
+		var covers := true
+		for other in 3:
+			if other != axis and (minf(high[other], cut_high[other]) - maxf(low[other], cut_low[other]) < 0.002):
+				covers = false
+		if covers:
+			return CUT_BACK_SHADE if normal.z < -0.5 else CUT_SHADE
+	return 1.0
+
+
+## What is left of a box when another box is cut out of it, as up to six boxes, each [lowest corner, highest corner].
+static func _minus(low: Vector3, high: Vector3, cut_low: Vector3, cut_high: Vector3) -> Array:
+	var a := cut_low.max(low)
+	var b := cut_high.min(high)
+	if a.x >= b.x or a.y >= b.y or a.z >= b.z:
+		return [[low, high]]
+	var out: Array = []
+	# The slabs beside the cut, along x, then y, then z.
+	if low.x < a.x:
+		out.append([low, Vector3(a.x, high.y, high.z)])
+	if b.x < high.x:
+		out.append([Vector3(b.x, low.y, low.z), high])
+	if low.y < a.y:
+		out.append([Vector3(a.x, low.y, low.z), Vector3(b.x, a.y, high.z)])
+	if b.y < high.y:
+		out.append([Vector3(a.x, b.y, low.z), Vector3(b.x, high.y, high.z)])
+	if low.z < a.z:
+		out.append([Vector3(a.x, a.y, low.z), Vector3(b.x, b.y, a.z)])
+	if b.z < high.z:
+		out.append([Vector3(a.x, a.y, b.z), Vector3(b.x, b.y, high.z)])
+	return out
+
+
+## True when a point is in a box, or on its faces.
+static func _in_box(point: Vector3, low: Vector3, high: Vector3) -> bool:
 	var edge := Vector3.ONE * 0.001
-	return AABB(SLOT_MIN - edge, SLOT_MAX - SLOT_MIN + 2.0 * edge).has_point(point)
+	return AABB(low - edge, high - low + 2.0 * edge).has_point(point)
 
 
-## Pipes along the slot's back wall, so that the slot has something in it.
-static func _add_slot_pipes(tool: SurfaceTool) -> void:
-	# Each pipe is its height, and its half thickness.
-	for pipe: Vector2 in [Vector2(0.15, 0.07), Vector2(-0.12, 0.05), Vector2(-0.22, 0.04)]:
-		var from := Vector3(SLOT_MIN.x + 0.15, pipe.x, SLOT_MAX.z - pipe.y)
-		var to := Vector3(SLOT_MAX.x, pipe.x, SLOT_MAX.z - pipe.y)
-		_rod(tool, from, to, 2.0 * pipe.y, 0.55)
+## The clusters of antennae: on the top, a long row front to back and a short row across it; on the left side, a long
+## row front to back and a short row up and down.
+static func _add_clusters(tool: SurfaceTool, rng: RandomNumberGenerator) -> void:
+	var top := BLOCK_MAX.y
+	var left := BLOCK_MIN.x
+	# Each row: where it starts, the way it runs, how long it is, the way its antennae grow, how long the longest is,
+	# and how many antennae it has.
+	_add_row(tool, rng, Vector3(0.45, top, -0.85), Vector3.BACK, 1.6, Vector3.UP, 1.05, 22)
+	_add_row(tool, rng, Vector3(0.75, top, -0.35), Vector3.BACK, 0.7, Vector3.UP, 0.6, 10)
+	_add_row(tool, rng, Vector3(-0.15, top, 0.55), Vector3.RIGHT, 0.55, Vector3.UP, 0.5, 6)
+	_add_row(tool, rng, Vector3(left, 0.6, -0.5), Vector3.BACK, 1.4, Vector3.LEFT, 0.85, 18)
+	_add_row(tool, rng, Vector3(left, 0.2, 0.55), Vector3.UP, 0.5, Vector3.LEFT, 0.45, 5)
 
 
-## The small block, with a raised square frame on its front. In the frame is a dark backing with a diamond window.
-static func _add_small_block(tool: SurfaceTool, glass: SurfaceTool) -> void:
-	_span(tool, SMALL_MIN, SMALL_MAX)
-	var middle := Vector3((SMALL_MIN.x + SMALL_MAX.x) / 2.0, (SMALL_MIN.y + SMALL_MAX.y) / 2.0, SMALL_MIN.z)
-	var frame := 0.26
-	var bar := 0.05
-	var out := 0.06
-	for side in [-1.0, 1.0]:
-		_box(tool, middle + Vector3(0.0, side * frame, -out / 2.0), Vector3(frame + bar, bar, out / 2.0))
-		_box(tool, middle + Vector3(side * frame, 0.0, -out / 2.0), Vector3(bar, frame - bar, out / 2.0))
-	_box(tool, middle + Vector3(0.0, 0.0, -0.005), Vector3(frame - bar, frame - bar, 0.005), Basis.IDENTITY, DEEP_SHADE)
-	var diamond := Basis(Vector3.BACK, PI / 4.0)
-	_box(glass, middle + Vector3(0.0, 0.0, -0.015), Vector3(0.13, 0.13, 0.005), diamond)
+## One row of a cluster, like a rooftop of masts. Masts stand straight out of the hull along the row, with lengths
+## that differ a lot, and some carry a thin whip that reaches past the rest. Short arms stick out of some masts, across
+## the row, and carry tall narrow panels that hang along the mast. A few masts stand in pairs, as a ladder. Level
+## beams join masts along the row, and short beams cross them. One or two big flat sheets, ribbed like solar panels,
+## lie in the plane of the row, lower than the longest masts. Every part lines up with the axes.
+static func _add_row(
+		tool: SurfaceTool, rng: RandomNumberGenerator, start: Vector3, along: Vector3, length: float, out: Vector3,
+		reach: float, count: int) -> void:
+	var across := _across(along, out)
+	# The low rail that the masts stand on.
+	var rail := 0.04
+	_box(tool, start + along * length / 2.0 + out * rail / 2.0, _half_of(along * length / 2.0 + out * rail / 2.0 + across * 0.06))
+	var base := start + out * rail
+	var feet: Array[Vector3] = []
+	var heights: Array[float] = []
+	for i in count:
+		var foot := base + along * (length * (i + 0.5) / count + rng.randf_range(-0.35, 0.35) * length / count)
+		foot += across * _snap(rng.randf_range(-0.06, 0.06))
+		foot = start + along * _snap((foot - start).dot(along)) + across * (foot - start).dot(across) + out * rail
+		# Many short masts, some middling, and a few long ones.
+		var height := reach * (0.12 + 0.68 * pow(rng.randf(), 1.6))
+		if rng.randf() < 0.18:
+			height = reach * rng.randf_range(0.75, 0.85)
+		# On the top, masts near the middle stand taller, on average, than masts near the front and back edges, and
+		# nothing near the edges, whips too, reaches as far as the tallest in the middle.
+		var cap := reach
+		if out == Vector3.UP:
+			var middle := 1.0 - pow(clampf(absf(foot.z) / BLOCK_MAX.z, 0.0, 1.0), 2.0)
+			cap = reach * lerpf(0.45, 1.0, middle)
+			height = minf(height * lerpf(0.45, 1.25, middle), cap)
+		height = _snap(height)
+		feet.append(foot)
+		heights.append(height)
+		var thick := lerpf(0.014, 0.034, height / reach)
+		_rod(tool, foot, foot + out * height, thick, 0.95)
+		# A thin whip on top of some masts, past every panel.
+		if rng.randf() < 0.35:
+			_rod(tool, foot + out * height, foot + out * minf(height + reach * rng.randf_range(0.1, 0.3), cap), thick * 0.4, 0.95)
+		# Arms across the row, each with a tall narrow panel that hangs along the mast.
+		if height > reach * 0.3 and rng.randf() < 0.55:
+			for arm in rng.randi_range(1, 2):
+				var at := foot + out * height * rng.randf_range(0.55, 0.95)
+				var side := across * (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(0.07, 0.13)
+				_rod(tool, at, at + side, 0.012, 0.85)
+				var tall := minf(reach * rng.randf_range(0.12, 0.22), height * 0.5)
+				var panel := at + side + out * rng.randf_range(-0.3, 0.1) * tall
+				_box(tool, panel, _half_of(out * tall / 2.0 + along * 0.025 + across * 0.016), Basis.IDENTITY, rng.randf_range(0.75, 0.95))
+	# Ladders: a second rail beside some masts, with rungs between.
+	for i in count:
+		if heights[i] < reach * 0.35 or rng.randf() > 0.25:
+			continue
+		var gap := along * 0.07
+		var top := heights[i] * rng.randf_range(0.5, 0.85)
+		_rod(tool, feet[i] + gap, feet[i] + gap + out * top, 0.01, 0.85)
+		var rung := 0.05
+		while rung < top:
+			_rod(tool, feet[i] + out * rung, feet[i] + gap + out * rung, 0.006, 0.8)
+			rung += 0.045
+	# Beams across the row, at the top of some masts and partway up others, so beams cross at right angles.
+	for i in count:
+		if heights[i] < reach * 0.25 or rng.randf() > 0.5:
+			continue
+		for k in rng.randi_range(1, 2):
+			var at := feet[i] + out * _snap(heights[i] * rng.randf_range(0.4, 1.0))
+			var half := across * _snap(rng.randf_range(0.06, 0.14))
+			_rod(tool, at - half, at + half, 0.01, 0.85)
+	# Level beams along the row, between masts that reach them.
+	for i in maxi(count / 3, 1):
+		var first := rng.randi_range(0, count - 3)
+		var last := mini(first + rng.randi_range(2, 5), count - 1)
+		var level := _snap(minf(heights[first], heights[last]) * rng.randf_range(0.3, 0.9))
+		var side := across * (feet[first] - base).dot(across)
+		_rod(tool, base + side + along * (feet[first] - base).dot(along) + out * level, base + side + along * (feet[last] - base).dot(along) + out * level, 0.012, 0.85)
+	# Big flat sheets, ribbed, lower than the longest masts.
+	for i in 1 + count / 9:
+		var first := rng.randi_range(0, count - 3)
+		var last := mini(first + rng.randi_range(3, 6), count - 1)
+		var wide := (feet[last] - feet[first]).length() / 2.0 + rng.randf_range(0.05, 0.12)
+		var tall := reach * rng.randf_range(0.25, 0.4)
+		var middle := (feet[first] + feet[last]) / 2.0 + out * _snap(reach * rng.randf_range(0.25, 0.4)) + across * _snap(rng.randf_range(-0.15, 0.15))
+		var sheet := Basis(along, out, across)
+		_box(tool, middle, Vector3(wide, tall / 2.0, 0.006), Basis(sheet.x, sheet.y, sheet.z), rng.randf_range(0.3, 0.45))
+		# Ribs across the sheet, as on a solar panel.
+		var ribs := int(wide / 0.07)
+		for r in ribs + 1:
+			var x := -wide + 2.0 * wide * r / maxf(ribs, 1)
+			var foot := middle + sheet.x * x - sheet.y * tall / 2.0 + sheet.z * 0.008
+			_rod(tool, foot, foot + sheet.y * tall, 0.006, 0.8)
+		_rod(tool, middle - sheet.x * wide + sheet.z * 0.008, middle + sheet.x * wide + sheet.z * 0.008, 0.008, 0.8)
 
 
-## The engines: square nozzles out of the back face. Each is open at the back, dark inside, and glows at its bottom.
-static func _add_engines(tool: SurfaceTool, glass: SurfaceTool) -> void:
-	var z := BLOCK_MAX.z + ENGINE_OUT / 2.0
-	var inner := ENGINE_HALF - ENGINE_WALL
-	for place: Vector2 in ENGINE_PLACES:
-		var middle := Vector3(place.x, place.y, z)
-		var inside := func(centre: Vector3, _normal: Vector3) -> float:
-			return DEEP_SHADE if absf(centre.x - place.x) < inner + 0.001 and absf(centre.y - place.y) < inner + 0.001 else 1.0
-		for side in [-1.0, 1.0]:
-			var walls := Vector3(ENGINE_HALF, ENGINE_WALL / 2.0, ENGINE_OUT / 2.0)
-			_box(tool, middle + Vector3(0.0, side * (inner + ENGINE_WALL / 2.0), 0.0), walls, Basis.IDENTITY, 1.0, inside)
-			walls = Vector3(ENGINE_WALL / 2.0, inner, ENGINE_OUT / 2.0)
-			_box(tool, middle + Vector3(side * (inner + ENGINE_WALL / 2.0), 0.0, 0.0), walls, Basis.IDENTITY, 1.0, inside)
-		var floor_at := Vector3(place.x, place.y, BLOCK_MAX.z + 0.005)
-		_box(tool, floor_at, Vector3(inner, inner, 0.005), Basis.IDENTITY, DEEP_SHADE)
-		_box(glass, floor_at + Vector3(0.0, 0.0, 0.01), Vector3(inner - 0.03, inner - 0.03, 0.002))
+## A length snapped to the grid that every part lines up on.
+static func _snap(length: float) -> float:
+	return snappedf(length, GRID)
 
 
-## The lattice on the top right: a low base, upright rods in rough rows that lean a little, bars across the rows at
-## a few heights, some loose bars, and small panels.
-static func _add_lattice(tool: SurfaceTool, rng: RandomNumberGenerator) -> void:
-	var top := BLOCK_MAX.y + 0.06
-	_span(tool, Vector3(0.2, BLOCK_MAX.y, -0.9), Vector3(1.0, top, -0.15))
-	var rows: Array = []
-	for row in 3:
-		var z := -0.8 + row * 0.27 + rng.randf_range(-0.04, 0.04)
-		var feet: Array[Vector3] = []
-		var heads: Array[Vector3] = []
-		for i in 4:
-			var foot := Vector3(0.32 + i * 0.2 + rng.randf_range(-0.05, 0.05), top, z + rng.randf_range(-0.04, 0.04))
-			var lean := Vector3(rng.randf_range(-0.07, 0.07), 0.0, rng.randf_range(-0.07, 0.07))
-			var head := foot + lean + Vector3.UP * rng.randf_range(0.45, 1.0)
-			feet.append(foot)
-			heads.append(head)
-			_rod(tool, foot, head, rng.randf_range(0.022, 0.04), 0.9)
-		rows.append([feet, heads])
-		for level in 3:
-			var height := 0.25 + level * 0.22
-			for i in 3:
-				if rng.randf() < 0.3:
-					continue
-				var at_a := feet[i].lerp(heads[i], (height + rng.randf_range(-0.05, 0.05)) / (heads[i].y - top))
-				var at_b := feet[i + 1].lerp(heads[i + 1], (height + rng.randf_range(-0.05, 0.05)) / (heads[i + 1].y - top))
-				if at_a.y < heads[i].y and at_b.y < heads[i + 1].y:
-					_rod(tool, at_a, at_b, rng.randf_range(0.018, 0.03), 0.8)
-	for i in 5:
-		var a: Array = rows[rng.randi_range(0, 2)]
-		var b: Array = rows[rng.randi_range(0, 2)]
-		var ia := rng.randi_range(0, 3)
-		var ib := rng.randi_range(0, 3)
-		var at_a: Vector3 = a[0][ia].lerp(a[1][ia], rng.randf_range(0.3, 0.9))
-		var at_b: Vector3 = b[0][ib].lerp(b[1][ib], rng.randf_range(0.3, 0.9))
-		_rod(tool, at_a, at_b, rng.randf_range(0.018, 0.03), 0.8)
-	for i in 5:
-		var row: Array = rows[rng.randi_range(0, 2)]
-		var rod := rng.randi_range(0, 3)
-		var at: Vector3 = row[0][rod].lerp(row[1][rod], rng.randf_range(0.3, 0.8))
-		var turn := Basis(Vector3.UP, rng.randf_range(-0.4, 0.4))
-		var half := Vector3(rng.randf_range(0.07, 0.13), rng.randf_range(0.05, 0.1), 0.008)
-		_box(tool, at, half, turn, rng.randf_range(0.55, 0.85))
+## The engines: half spheres on the engine bay's floor, from the largest that fit down to small ones in the gaps,
+## so that they nearly fill it. Each tries many places, and takes the first that is in the bay and clear of the others.
+static func _add_domes(glass: SurfaceTool, rng: RandomNumberGenerator) -> void:
+	var placed: Array[Vector3] = []
+	var floor_z := BLOCK_MAX.z - BAY_DEPTH
+	for i in 300:
+		var radius := lerpf(DOME_LARGEST, DOME_SMALLEST, pow(float(i) / 299.0, 0.5)) * rng.randf_range(0.8, 1.0)
+		for attempt in 40:
+			var at := Vector2(rng.randf_range(BAY_A_MIN.x, BAY_B_MAX.x), rng.randf_range(BAY_B_MIN.y, BAY_A_MAX.y))
+			if not _in_bay(at, radius + DOME_GAP):
+				continue
+			var clear := true
+			for other in placed:
+				if at.distance_to(Vector2(other.x, other.y)) < radius + other.z + DOME_GAP:
+					clear = false
+					break
+			if clear:
+				placed.append(Vector3(at.x, at.y, radius))
+				_dome(glass, Vector3(at.x, at.y, floor_z), radius)
+				break
 
 
-## The spray of antennae from the top left back corner: thin rods that lean out back, up and to the left, nearly
-## side by side. Some carry a dark solar panel.
-static func _add_antennae(tool: SurfaceTool, rng: RandomNumberGenerator) -> void:
-	var corner := Vector3(BLOCK_MIN.x, BLOCK_MAX.y, BLOCK_MAX.z)
-	_box(tool, corner + Vector3(0.15, 0.06, -0.3), Vector3(0.15, 0.06, 0.3))
-	var way := Vector3(-0.55, 0.5, 0.67).normalized()
-	for i in 11:
-		var start := corner + Vector3(rng.randf_range(0.02, 0.25), 0.12, -0.55 + i * 0.05 + rng.randf_range(-0.02, 0.02))
-		var lean := way.rotated(Vector3.UP, rng.randf_range(-0.1, 0.1)).rotated(Vector3.RIGHT, rng.randf_range(-0.08, 0.08))
-		var end := start + lean * rng.randf_range(0.6, 1.25)
-		_rod(tool, start, end, rng.randf_range(0.02, 0.035), 0.95)
-		if i % 3 == 1:
-			var at := start.lerp(end, rng.randf_range(0.4, 0.8))
-			var across := lean.cross(Vector3.UP).normalized()
-			var flat := Basis(across, lean, across.cross(lean)).orthonormalized()
-			var half := Vector3(rng.randf_range(0.14, 0.22), rng.randf_range(0.08, 0.13), 0.006)
-			_box(tool, at, half, flat, 0.35)
+## True when a circle on the bay's floor is all in the bay: in one of its two boxes, or across where they overlap.
+static func _in_bay(at: Vector2, radius: float) -> bool:
+	for k in 16:
+		var p := at + Vector2.from_angle(TAU * k / 16.0) * radius
+		var in_a := p.x > BAY_A_MIN.x and p.x < BAY_A_MAX.x and p.y > BAY_A_MIN.y and p.y < BAY_A_MAX.y
+		var in_b := p.x > BAY_B_MIN.x and p.x < BAY_B_MAX.x and p.y > BAY_B_MIN.y and p.y < BAY_B_MAX.y
+		if not (in_a or in_b):
+			return false
+	return true
 
 
-## Machine panels: low boxes of many sizes and shades on the right side and on the bottom.
-static func _add_machine_panels(tool: SurfaceTool, rng: RandomNumberGenerator) -> void:
-	for i in 9:
-		var half := Vector3(rng.randf_range(0.015, 0.05), rng.randf_range(0.06, 0.2), rng.randf_range(0.06, 0.22))
-		var centre := Vector3(BLOCK_MAX.x + half.x, rng.randf_range(-0.6, 0.6), rng.randf_range(-0.75, 0.75))
-		_box(tool, centre, half, Basis.IDENTITY, rng.randf_range(0.6, 0.95))
-	for i in 7:
-		var half := Vector3(rng.randf_range(0.06, 0.22), rng.randf_range(0.015, 0.05), rng.randf_range(0.06, 0.2))
-		var centre := Vector3(rng.randf_range(-0.5, 0.9), BLOCK_MIN.y - half.y, rng.randf_range(-0.2, 0.8))
-		_box(tool, centre, half, Basis.IDENTITY, rng.randf_range(0.6, 0.95))
+## A half sphere that sits on a floor that faces back, and bulges out back.
+static func _dome(tool: SurfaceTool, base: Vector3, radius: float) -> void:
+	# Small half spheres need fewer faces to look round.
+	var rings := 4 if radius > 0.12 else 3
+	var sides := 12 if radius > 0.12 else 8
+	for r in rings:
+		var a0 := PI / 2.0 * r / rings
+		var a1 := PI / 2.0 * (r + 1) / rings
+		for k in sides:
+			var t0 := TAU * k / sides
+			var t1 := TAU * (k + 1) / sides
+			var p00 := _on_dome(a0, t0)
+			var p01 := _on_dome(a0, t1)
+			var p10 := _on_dome(a1, t0)
+			var p11 := _on_dome(a1, t1)
+			var middle := (p00 + p01 + p10 + p11).normalized()
+			_triangle(tool, base + p00 * radius, base + p01 * radius, base + p11 * radius, middle)
+			if r < rings - 1:
+				_triangle(tool, base + p00 * radius, base + p11 * radius, base + p10 * radius, middle)
+
+
+## A point on a half sphere of radius 1 that bulges toward +z: up from the rim by an angle, and round by another.
+static func _on_dome(up: float, around: float) -> Vector3:
+	return Vector3(cos(up) * cos(around), cos(up) * sin(around), sin(up))
+
+
+## The way across a row: square to the way it runs and the way its antennae grow.
+static func _across(along: Vector3, out: Vector3) -> Vector3:
+	return along.cross(out).normalized()
+
+
+## The half sizes of a box that lines up with the axes, from a sum of its half extents along each axis.
+static func _half_of(extent: Vector3) -> Vector3:
+	return extent.abs()
 
 
 ## A thin square rod from one point to another.
