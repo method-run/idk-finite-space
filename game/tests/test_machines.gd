@@ -1442,6 +1442,15 @@ func _test_a_joiner_takes_health_and_deaths_from_the_host() -> void:
 
 	joiner._claim(joiner.player_number, joiner.step_now, 0, joiner.step_now)
 	_check(claimed == [0], "the joiner says when its player hits a ship, so that its screen shows the hit at once")
+
+	# The host's game counts the kills and the drones. A joiner's game counts none, and shows the host's.
+	host.game.seat_of(host.game.players[0]).kills = 3
+	host.game.seat_of(host.game.players[0]).drones = 5
+	host.game.seat_of(host.game.players[1]).kills = -1
+	_run(machines, _now + 400.0)
+	var first := joiner.game.seat_of(joiner.game.players[0])
+	var second := joiner.game.seat_of(joiner.game.players[1])
+	_check(first.kills == 3 and first.drones == 5 and second.kills == -1, "the joiner shows the kills and drones of the host's game (%d, %d, %d)" % [first.kills, first.drones, second.kills])
 	_leave(machines)
 
 

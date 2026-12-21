@@ -590,6 +590,11 @@ The game warns every player about a slow connection, and keeps out a connection 
 - In a test at 100 ms of lag, 4 machines with a player each, where the first joiner joins before the others, end with all 4 players on every machine. Each machine draws every other ship near the host's game.
 - Over Steam, joiners will link directly, so their commands will not wait for the host.
 
+### Scores, as built
+
+- Only the host's game decides hits, so only it counts kills and drones. A joiner's game counted none, and its HUD showed 0.
+- Each ship in a picture now carries its player's kills and drones. Every machine shows the host's count.
+
 ### The prototype
 
 The prototype is the first 16 tasks. It proves the first rule before the rest is built.
