@@ -72,12 +72,13 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 8
+const VERSION := 9
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
-## - HELLO: the version, then the joiner's time.
-## - WELCOME: the level, the joiner's player number, how many players there are, and the thrust delay, then the
-##   joiner's time from its hello, and the host's time.
+## - HELLO: the version, the joiner's time, then how many players it brings.
+## - WELCOME: the level, the joiner's first player number, how many players it brings, how many players there are,
+##   and the thrust delay, then the joiner's time from its hello, and the host's time. A machine's players have the
+##   numbers that follow its first.
 ## - WHAT_TIME: the joiner's time, then the longest time there and back that it measured, as a 32-bit float.
 ## - TIME: the joiner's time from its question, then the host's time.
 ## - COMMANDS: a player number, the newest step number as 4 bytes, how many commands follow, and then the commands,
@@ -95,8 +96,8 @@ const VERSION := 8
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
 enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8, RIBBONS = 9 }
-const HELLO_SIZE := 10
-const WELCOME_SIZE := 21
+const HELLO_SIZE := 11
+const WELCOME_SIZE := 22
 const WHAT_TIME_SIZE := 13
 const TIME_SIZE := 17
 const HIT_SIZE := 11
@@ -122,13 +123,18 @@ const STRANDS_PER_MESSAGE := 4
 ## This machine's game. Null on a joiner until the host welcomes it.
 var game: Game
 var connection: Connection
-## The number of this machine's player in the game, from 0: the host's player is 0, and the game calls them player 1.
-## -1 until the host welcomes a joiner.
+## The number of this machine's first player in the game, from 0: the host's first player is 0, and the game calls them
+## player 1. -1 until the host welcomes a joiner.
 var player_number := -1
+## The numbers of this machine's players, in order: player_number and the numbers that follow it. A machine with
+## more than one player shows split screen. Empty until the host welcomes a joiner.
+var players := PackedInt32Array()
 ## How many steps each ship's thrust and afterburner wait. The host decides, and tells each joiner in its welcome.
 var thrust_delay := THRUST_DELAY
-## The ship of this machine's player. Null until the game starts.
+## The ship of this machine's first player. Null until the game starts.
 var ship: Ship
+## The ship of each of this machine's players, in the order of players.
+var ships: Array[Ship] = []
 ## The time when the game started on this machine, in milliseconds, by this machine's own clock.
 var started_msec := -1.0
 ## How many times this machine asked the host to join.
@@ -165,18 +171,26 @@ var hits_counted := 0
 var hits_refused := 0
 ## On the host: the host's game counts a hit, by the bolt that the shooter fired at the step fired.
 signal hit_counted(shooter: int, fired: int, target: int)
-## This machine's player hits a player's ship, on this machine's screen. The host checks the hit later.
-signal hit_claimed(target: int)
+## One of this machine's players, shooter, hits a player's ship, on this machine's screen. The host checks the hit
+## later.
+signal hit_claimed(shooter: int, target: int)
 ## On the host: the farthest that a bolt of a counted hit passed outside the ship, in metres. 0 when every counted
 ## bolt passed through the ship.
 var widest_hit := 0.0
 
 var _parent: Node
-var _pilot: Pilot
+## The pilot of each of this machine's players, in the order of players. Each reads its own player's controls.
+var _pilots: Array[Pilot] = []
+## The pilot of this machine's first player. A test sets it.
+var _pilot: Pilot:
+	get:
+		return _pilots[0]
+	set(value):
+		_pilots[0] = value
 var _asked_msec := -INF
 var _asked_time_msec := -INF
-## On the host: the player number of each machine that joined, by its machine number.
-var _player_of_machine := {}
+## On the host: the player numbers of each machine that joined, by its machine number.
+var _players_of_machine := {}
 ## On the host: the longest time there and back that each joiner measured, by its machine number.
 var _trip_of_machine := {}
 ## The step of now when the host's game last changed how far behind now it runs.
@@ -238,21 +252,25 @@ var _drone_marks := PackedFloat32Array()
 var _drone_steps := PackedInt32Array()
 
 
-func _init(parent: Node, link: Connection, pilot: Pilot) -> void:
+## pilot is a Pilot, or an Array of them: one for each of this machine's players.
+func _init(parent: Node, link: Connection, pilot: Variant) -> void:
 	_parent = parent
 	connection = link
-	_pilot = pilot
+	if pilot is Pilot:
+		_pilots.append(pilot)
+	else:
+		_pilots.assign(pilot)
 
 
 ## Starts the host's machine and its game, in the level that Levels.current gives. Its player number is 0.
 ## made, when given, gets the machine's game before the game sets up its level and adds its ships. So it can hear
 ## every ship that the game makes.
-static func host(parent: Node, link: Connection, pilot: Pilot, now_msec: float, delay := THRUST_DELAY,
+static func host(parent: Node, link: Connection, pilot: Variant, now_msec: float, delay := THRUST_DELAY,
 		made := Callable()) -> Machine:
 	var machine := Machine.new(parent, link, pilot)
 	machine._made = made
 	machine.thrust_delay = clampi(delay, 0, MOST_THRUST_DELAY)
-	machine._start(Levels.current, 1, 0, now_msec)
+	machine._start(Levels.current, machine._pilots.size(), 0, machine._pilots.size(), now_msec)
 	machine.game.add_drones()
 	machine.behind = HOST_EXTRA_STEPS
 	return machine
@@ -260,15 +278,26 @@ static func host(parent: Node, link: Connection, pilot: Pilot, now_msec: float, 
 
 ## Starts a joiner's machine. It asks the host to join at its first tick(). made, when given, gets the machine's game
 ## when the host welcomes it, as for host().
-static func join(parent: Node, link: Connection, pilot: Pilot, made := Callable()) -> Machine:
+static func join(parent: Node, link: Connection, pilot: Variant, made := Callable()) -> Machine:
 	var machine := Machine.new(parent, link, pilot)
 	machine._made = made
 	return machine
 
 
-## The pilot that reads this machine's player's controls.
+## The pilot that reads the controls of this machine's first player.
 func player_pilot() -> Pilot:
-	return _pilot
+	return _pilots[0]
+
+
+## The pilot that reads the controls of one of this machine's players, by ship. Null for another machine's player.
+func pilot_of(of_ship: Ship) -> Pilot:
+	var index := ships.find(of_ship)
+	return _pilots[index] if index >= 0 else null
+
+
+## Gives one of this machine's players a new pilot, as a test does.
+func set_pilot(index: int, pilot: Pilot) -> void:
+	_pilots[index] = pilot
 
 
 func is_host() -> bool:
@@ -325,6 +354,7 @@ func leave() -> void:
 		game.free()
 		game = null
 		ship = null
+		ships.clear()
 	if now_bolts != null:
 		now_bolts.free()
 		now_bolts = null
@@ -334,6 +364,7 @@ func _ask_to_join(now_msec: float) -> void:
 	var hello := PackedByteArray([Kind.HELLO, VERSION])
 	hello.resize(HELLO_SIZE)
 	hello.encode_double(2, now_msec)
+	hello[10] = _pilots.size()
 	connection.send(Connection.HOST, hello)
 	_asked_msec = now_msec
 	asks += 1
@@ -374,38 +405,42 @@ func _read_messages(now_msec: float) -> void:
 				_on_ribbons(message.from, bytes)
 
 
-## Reads this machine's player's command of the step now, and keeps it. The pilot reads the player's ship in this
-## machine's game, which runs behind now on the host.
+## Reads the command of the step now of each of this machine's players, and keeps it. Each pilot reads its player's
+## ship in this machine's game, which runs behind now on the host.
 func _read_pilot() -> void:
-	# The controls swap left and right by the ship's mirror at now, as the player sees it. The host's game, a few steps
-	# behind now, may not have passed the wormhole yet.
-	var was_mirrored := ship.mirrored
-	if player_number < now.states.size():
-		ship.mirrored = now.states[player_number].mirrored
-	_own.take(_pilot.read(ship))
-	ship.mirrored = was_mirrored
-	_own.round_for_message()
-	commands[player_number].put(step_now, _own)
+	for index in players.size():
+		var player := players[index]
+		var own_ship := ships[index]
+		# The controls swap left and right by the ship's mirror at now, as the player sees it. The host's game, a few
+		# steps behind now, may not have passed the wormhole yet.
+		var was_mirrored := own_ship.mirrored
+		if player < now.states.size():
+			own_ship.mirrored = now.states[player].mirrored
+		_own.take(_pilots[index].read(own_ship))
+		own_ship.mirrored = was_mirrored
+		_own.round_for_message()
+		commands[player].put(step_now, _own)
 
 
-## Sends this machine's player's command of the step now, with the commands of the steps before it again. A joiner
-## sends to the host. The host sends to every joiner.
+## Sends the command of the step now of each of this machine's players, with the commands of the steps before it
+## again: one message for each player. A joiner sends to the host. The host sends to every joiner.
 func _send_commands() -> void:
-	var known := commands[player_number]
-	var count := 0
-	while count < REPEATS and known.at(step_now - count) != null:
-		count += 1
-	var message := PackedByteArray([Kind.COMMANDS, player_number])
-	message.resize(COMMANDS_HEAD + count * ShipCommand.PACKED_SIZE)
-	message.encode_u32(2, step_now)
-	message[6] = count
-	for i in count:
-		known.at(step_now - i).pack_into(message, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE)
-	if not is_host():
-		connection.send(Connection.HOST, message)
-		return
-	for machine in _player_of_machine:
-		connection.send(machine, message)
+	for player in players:
+		var known := commands[player]
+		var count := 0
+		while count < REPEATS and known.at(step_now - count) != null:
+			count += 1
+		var message := PackedByteArray([Kind.COMMANDS, player])
+		message.resize(COMMANDS_HEAD + count * ShipCommand.PACKED_SIZE)
+		message.encode_u32(2, step_now)
+		message[6] = count
+		for i in count:
+			known.at(step_now - i).pack_into(message, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE)
+		if not is_host():
+			connection.send(Connection.HOST, message)
+			continue
+		for machine in _players_of_machine:
+			connection.send(machine, message)
 
 
 ## A machine sends its player's commands. This machine keeps them. The host also passes them on to every other joiner
@@ -419,9 +454,9 @@ func _on_commands(from: int, bytes: PackedByteArray) -> void:
 	var count := int(bytes[6])
 	if count < 1 or count > REPEATS or bytes.size() != COMMANDS_HEAD + count * ShipCommand.PACKED_SIZE:
 		return
-	if player == player_number or player >= commands.size() or newest < count - 1 or newest > step_now + AHEAD_STEPS:
+	if player in players or player >= commands.size() or newest < count - 1 or newest > step_now + AHEAD_STEPS:
 		return
-	if (is_host() and _player_of_machine.get(from, -1) != player) or (not is_host() and from != Connection.HOST):
+	if (is_host() and not player in _players_of_machine.get(from, PackedInt32Array())) or (not is_host() and from != Connection.HOST):
 		return
 	for i in count:
 		if not _unpacked.unpack_from(bytes, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE):
@@ -432,7 +467,7 @@ func _on_commands(from: int, bytes: PackedByteArray) -> void:
 	if newest - count < step_now:
 		_now_dirty = true
 	if is_host():
-		for machine in _player_of_machine:
+		for machine in _players_of_machine:
 			if machine != from:
 				connection.send(machine, bytes)
 
@@ -466,7 +501,7 @@ func _send_picture() -> void:
 		_state.pack_into(message, at)
 		message.encode_float(at + ShipState.PACKED_SIZE, each.health)
 		message.encode_float(at + ShipState.PACKED_SIZE + 4, each.respawn_in())
-	for machine in _player_of_machine:
+	for machine in _players_of_machine:
 		connection.send(machine, message)
 
 
@@ -474,7 +509,7 @@ func _send_picture() -> void:
 ## does not when it only moves.
 func _send_drones() -> void:
 	var drones := game.drones()
-	if drones.is_empty() or _player_of_machine.is_empty():
+	if drones.is_empty() or _players_of_machine.is_empty():
 		return
 	var marks := PackedFloat32Array()
 	for drone in drones:
@@ -493,7 +528,7 @@ func _send_drones() -> void:
 		message[7] = drones.size()
 		for i in count:
 			drones[first + i].pack_into(message, DRONES_HEAD + i * Drone.PACKED_SIZE)
-		for machine in _player_of_machine:
+		for machine in _players_of_machine:
 			connection.send(machine, message)
 
 
@@ -533,7 +568,7 @@ func _on_drones(from: int, bytes: PackedByteArray) -> void:
 ## On the host: sends each ribbon that a ship lays now, or that stopped a moment ago, with its newest points, each
 ## time that ribbons lay a point.
 func _send_ribbons() -> void:
-	if _player_of_machine.is_empty() or game.step_number % _RIBBON_EVERY_STEPS != 0:
+	if _players_of_machine.is_empty() or game.step_number % _RIBBON_EVERY_STEPS != 0:
 		return
 	var sending := game.ribbons.strands_to_send()
 	for first in range(0, sending.size(), STRANDS_PER_MESSAGE):
@@ -568,7 +603,7 @@ func _send_ribbons() -> void:
 		if count == 0:
 			continue
 		message[5] = count
-		for machine in _player_of_machine:
+		for machine in _players_of_machine:
 			connection.send(machine, message)
 
 
@@ -657,19 +692,20 @@ func _move_bolts() -> void:
 		for hit: Array in now_bolts.step_against(delta, _places, _radii, game.players, game.structures,
 				[game.ribbons, game.hue_walls]):
 			var bolt: Bolts.Bolt = hit[0]
-			if bolt.shooter == ship:
-				_claim(bolt.fired_at, hit[1], _bolts_step)
+			var shooter := ships.find(bolt.shooter)
+			if shooter >= 0:
+				_claim(players[shooter], bolt.fired_at, hit[1], _bolts_step)
 
 
-## Tells the host that this machine's player's bolt, fired at step fired, hit player target's ship at step number. The
-## host's machine keeps the claim for its own game.
-func _claim(fired: int, target: int, number: int) -> void:
+## Tells the host that the bolt of shooter, one of this machine's players, fired at step fired, hit player target's
+## ship at step number. The host's machine keeps the claim for its own game.
+func _claim(shooter: int, fired: int, target: int, number: int) -> void:
 	hits_claimed += 1
-	hit_claimed.emit(target)
+	hit_claimed.emit(shooter, target)
 	if is_host():
-		_claims.append(PackedInt32Array([player_number, fired, target, number]))
+		_claims.append(PackedInt32Array([shooter, fired, target, number]))
 		return
-	var message := PackedByteArray([Kind.HIT, player_number])
+	var message := PackedByteArray([Kind.HIT, shooter])
 	message.resize(HIT_SIZE)
 	message.encode_u32(2, fired)
 	message[6] = target
@@ -694,7 +730,7 @@ func _on_hit(from: int, bytes: PackedByteArray) -> void:
 	var fired := int(bytes.decode_u32(2))
 	var target := int(bytes[6])
 	var number := int(bytes.decode_u32(7))
-	if _player_of_machine.get(from, -1) != shooter or target >= game.players.size():
+	if not shooter in _players_of_machine.get(from, PackedInt32Array()) or target >= game.players.size():
 		return
 	if fired > number or number > step_now + AHEAD_STEPS or number < game.step_number - ShipHistory.STEPS:
 		return
@@ -841,31 +877,37 @@ func _take_health() -> void:
 				game.body_destroyed.emit(null, ship)
 
 
-## On the host: a joiner asks to join. The host adds a player for it, and welcomes it. A joiner that asks again, after a
-## lost welcome, gets the same welcome. When the game is full, the host does not answer.
+## On the host: a joiner asks to join, with its players. The host adds a player for each, and welcomes it. A joiner
+## that asks again, after a lost welcome, gets the same welcome. When its players do not fit in the game, the host does
+## not answer.
 func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	if not is_host() or bytes.size() != HELLO_SIZE or bytes[1] != VERSION or from == Connection.HOST:
 		return
 	var asked_at := bytes.decode_double(2)
-	if not is_finite(asked_at):
+	var count := int(bytes[10])
+	if not is_finite(asked_at) or count < 1:
 		return
-	if not _player_of_machine.has(from):
-		if game.players.size() >= Screens.MOST_PLAYERS:
+	if not _players_of_machine.has(from):
+		if game.players.size() + count > Screens.MOST_PLAYERS:
 			return
-		_player_of_machine[from] = game.players.size()
-		commands.append(KnownCommands.new())
-		game.add_player(_seat(game.players.size()), ReplayPilot.new(commands.back(), self))
-	var welcome := PackedByteArray([Kind.WELCOME, Levels.current, _player_of_machine[from], game.players.size(),
+		var numbers := PackedInt32Array()
+		for i in count:
+			numbers.append(game.players.size())
+			commands.append(KnownCommands.new())
+			game.add_player(_seat(game.players.size()), ReplayPilot.new(commands.back(), self))
+		_players_of_machine[from] = numbers
+	var numbers: PackedInt32Array = _players_of_machine[from]
+	var welcome := PackedByteArray([Kind.WELCOME, Levels.current, numbers[0], numbers.size(), game.players.size(),
 			thrust_delay])
 	welcome.resize(WELCOME_SIZE)
-	welcome.encode_double(5, asked_at)
-	welcome.encode_double(13, host_time(now_msec))
+	welcome.encode_double(6, asked_at)
+	welcome.encode_double(14, host_time(now_msec))
 	connection.send(from, welcome)
 
 
 ## On the host: a joiner asks the time. The host answers only a machine that has joined.
 func _on_what_time(from: int, bytes: PackedByteArray, now_msec: float) -> void:
-	if not is_host() or bytes.size() != WHAT_TIME_SIZE or not _player_of_machine.has(from):
+	if not is_host() or bytes.size() != WHAT_TIME_SIZE or not _players_of_machine.has(from):
 		return
 	var asked_at := bytes.decode_double(1)
 	var longest := bytes.decode_float(9)
@@ -906,23 +948,25 @@ func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 		return
 	var level := int(bytes[1])
 	var number := int(bytes[2])
-	var count := int(bytes[3])
-	var delay := int(bytes[4])
-	var asked_at := bytes.decode_double(5)
-	var host_now := bytes.decode_double(13)
-	if level >= Levels.ALL.size() or count > Screens.MOST_PLAYERS or number >= count or delay > MOST_THRUST_DELAY:
+	var own := int(bytes[3])
+	var count := int(bytes[4])
+	var delay := int(bytes[5])
+	var asked_at := bytes.decode_double(6)
+	var host_now := bytes.decode_double(14)
+	if level >= Levels.ALL.size() or count > Screens.MOST_PLAYERS or own != _pilots.size() or number + own > count \
+			or delay > MOST_THRUST_DELAY:
 		return
 	if not _is_answer(asked_at, host_now, now_msec):
 		return
 	clock.add_answer(asked_at, host_now, now_msec)
 	thrust_delay = delay
-	_start(level, count, number, now_msec)
+	_start(level, count, number, own, now_msec)
 	step_now = floori(clock.host_time(now_msec) / STEP_MSEC)
 	game.start_at(step_now, STEP_MSEC / 1000.0)
 
 
-## Starts this machine's game in a level, with count players. This machine's player is player number.
-func _start(level: int, count: int, number: int, now_msec: float) -> void:
+## Starts this machine's game in a level, with count players. This machine's players are own players from number.
+func _start(level: int, count: int, number: int, own: int, now_msec: float) -> void:
 	Levels.current = level
 	game = Game.new()
 	game.online = true
@@ -932,14 +976,17 @@ func _start(level: int, count: int, number: int, now_msec: float) -> void:
 		_made.call(game)
 	_parent.add_child(game)
 	game.set_up_level()
-	# The player's pilot reads its controls in the game's tree, but no ship of the game flies with it.
-	game.add_child(_pilot)
+	# Each player's pilot reads its controls in the game's tree, but no ship of the game flies with it.
+	for pilot in _pilots:
+		game.add_child(pilot)
 	for each in count:
 		commands.append(KnownCommands.new())
 		var added := game.add_player(_seat(each), ReplayPilot.new(commands[each], self))
-		if each == number:
-			ship = added
+		if each >= number and each < number + own:
+			players.append(each)
+			ships.append(added)
 	player_number = number
+	ship = ships[0]
 	started_msec = now_msec
 	step_now = 0
 

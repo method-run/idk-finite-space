@@ -93,7 +93,13 @@ func _start_online() -> void:
 	# The machine makes its own game.
 	game.free()
 	game = null
-	var pilot := PlayerPilot.new(Seat.all[0])
+	# A machine with more than one player shows split screen. Each player after the first takes a controller when they
+	# press it. See _player_of_event().
+	while Seat.all.size() < Online.players(words):
+		Seat.join(-1)
+	var pilot: Array[Pilot] = []
+	for seat in Seat.all.slice(0, Online.players(words)):
+		pilot.append(PlayerPilot.new(seat))
 	if Online.hosting(words):
 		machine = Machine.host(self, link, pilot, _now_msec(), Online.thrust_delay(words), _hear)
 	else:
@@ -103,9 +109,12 @@ func _start_online() -> void:
 	machine.hit_claimed.connect(_on_hit_claimed)
 
 
-func _on_hit_claimed(target: int) -> void:
-	if not views.is_empty() and target < game.players.size():
-		views[0].hud.note_hit(game.players[target])
+func _on_hit_claimed(shooter: int, target: int) -> void:
+	if target >= game.players.size() or shooter >= game.players.size():
+		return
+	for view in views:
+		if view.ship == game.players[shooter]:
+			view.hud.note_hit(game.players[target])
 
 
 static func _now_msec() -> float:
@@ -168,8 +177,8 @@ func _put_ships_back() -> void:
 ## The pilot that reads the controls of a view's player. Online, the player's ship flies with the commands that
 ## the machine knows, so the pilot is the machine's.
 func _view_pilot(view: PlayerView) -> PlayerPilot:
-	if machine != null and view.ship == machine.ship:
-		return machine.player_pilot() as PlayerPilot
+	if machine != null:
+		return machine.pilot_of(view.ship) as PlayerPilot
 	return view.ship.pilot as PlayerPilot
 
 
@@ -237,7 +246,8 @@ func _set_up() -> void:
 
 	Seat.ensure_first()
 	if machine != null:
-		_add_view(0, machine.ship)
+		for i in machine.ships.size():
+			_add_view(i, machine.ships[i])
 	else:
 		for seat in Seat.all:
 			add_player(seat)
@@ -346,11 +356,14 @@ func _player_of_event(event: InputEvent) -> int:
 		return found
 	var pressed: bool = event is InputEventJoypadButton and event.pressed
 	var pushed: bool = event is InputEventJoypadMotion and absf(event.axis_value) > STICK_TO_TAKE
-	var first := _view_pilot(views[0]) if not views.is_empty() else null
-	if first != null and first.device < 0 and (pressed or pushed):
-		first.device = event.device
-		return 0
-	# Online, a machine has one player for now.
+	# A controller that no player has goes to the first player, when they have none. Online, a machine's players are
+	# set from the start, so it goes to the first of them who has none.
+	for i in views.size() if machine != null else mini(views.size(), 1):
+		var pilot := _view_pilot(views[i])
+		if pilot != null and pilot.device < 0 and (pressed or pushed):
+			pilot.device = event.device
+			return i
+	# Online, no player joins during play yet.
 	if pressed and event.button_index == JOY_BUTTON_A and game.players.size() < Screens.MOST_PLAYERS and machine == null:
 		var seat := Seat.join(event.device)
 		if seat != null:

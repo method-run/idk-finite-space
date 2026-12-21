@@ -172,6 +172,7 @@ func _process(_delta: float) -> bool:
 	_test_the_controls_flip_as_the_ship_passes_the_wormhole_at_now()
 	_test_a_ribbon_does_not_run_on_across_a_jump()
 	_test_a_joiner_draws_its_ship_held_back_by_a_hue_wall()
+	_test_a_machine_with_two_players()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -374,10 +375,12 @@ func _test_a_machine_ignores_bad_messages() -> void:
 		PackedByteArray([Machine.Kind.HELLO, Machine.VERSION]),
 		_sized([Machine.Kind.HELLO, Machine.VERSION + 1], Machine.HELLO_SIZE),
 		_sized([Machine.Kind.HELLO, Machine.VERSION, 0, 0, 0, 0, 0, 0, 0xf0, 0x7f], Machine.HELLO_SIZE),
-		_sized([Machine.Kind.WELCOME, 0, 1, 2], Machine.WELCOME_SIZE),
-		_sized([Machine.Kind.WELCOME, 200, 1, 2], Machine.WELCOME_SIZE),
-		_sized([Machine.Kind.WELCOME, 0, 3, 2], Machine.WELCOME_SIZE),
-		_sized([Machine.Kind.WELCOME, 0, 1, 9], Machine.WELCOME_SIZE),
+		# A hello that brings no player.
+		_sized([Machine.Kind.HELLO, Machine.VERSION], Machine.HELLO_SIZE),
+		_sized([Machine.Kind.WELCOME, 0, 1, 1, 2], Machine.WELCOME_SIZE),
+		_sized([Machine.Kind.WELCOME, 200, 1, 1, 2], Machine.WELCOME_SIZE),
+		_sized([Machine.Kind.WELCOME, 0, 3, 1, 2], Machine.WELCOME_SIZE),
+		_sized([Machine.Kind.WELCOME, 0, 1, 1, 9], Machine.WELCOME_SIZE),
 		_sized([Machine.Kind.WHAT_TIME], Machine.WHAT_TIME_SIZE),
 		_sized([Machine.Kind.TIME], Machine.TIME_SIZE),
 		PackedByteArray([99, 1, 2, 3]),
@@ -396,16 +399,20 @@ func _test_a_machine_ignores_bad_messages() -> void:
 	_check(not joiner.is_playing(), "a joiner does not start for a welcome from a machine that is not the host")
 	# A welcome from the host itself, but with a player number out of range, a time from the future, or a thrust delay
 	# that is too long, does not start the joiner either.
-	network._deliver(Connection.HOST, 1, _sized([Machine.Kind.WELCOME, 0, 5, 2], Machine.WELCOME_SIZE))
-	var future := _sized([Machine.Kind.WELCOME, 0, 1, 2], Machine.WELCOME_SIZE)
-	future.encode_double(5, 500.0)
+	network._deliver(Connection.HOST, 1, _sized([Machine.Kind.WELCOME, 0, 5, 1, 2], Machine.WELCOME_SIZE))
+	var future := _sized([Machine.Kind.WELCOME, 0, 1, 1, 2], Machine.WELCOME_SIZE)
+	future.encode_double(6, 500.0)
 	network._deliver(Connection.HOST, 1, future)
-	var old := _sized([Machine.Kind.WELCOME, 0, 1, 2], Machine.WELCOME_SIZE)
-	old.encode_double(5, 100.0 - Machine.OLDEST_ANSWER_MSEC - 1.0)
+	var old := _sized([Machine.Kind.WELCOME, 0, 1, 1, 2], Machine.WELCOME_SIZE)
+	old.encode_double(6, 100.0 - Machine.OLDEST_ANSWER_MSEC - 1.0)
 	network._deliver(Connection.HOST, 1, old)
-	var slow := _sized([Machine.Kind.WELCOME, 0, 1, 2, Machine.MOST_THRUST_DELAY + 1], Machine.WELCOME_SIZE)
-	slow.encode_double(5, 90.0)
+	var slow := _sized([Machine.Kind.WELCOME, 0, 1, 1, 2, Machine.MOST_THRUST_DELAY + 1], Machine.WELCOME_SIZE)
+	slow.encode_double(6, 90.0)
 	network._deliver(Connection.HOST, 1, slow)
+	# A welcome for 2 players, to a joiner that brings 1.
+	var two := _sized([Machine.Kind.WELCOME, 0, 1, 2, 3], Machine.WELCOME_SIZE)
+	two.encode_double(6, 90.0)
+	network._deliver(Connection.HOST, 1, two)
 	joiner._read_messages(100.0)
 	_check(not joiner.is_playing(), "a joiner does not start for a welcome that does not make sense")
 	_check(not joiner.clock.is_set(), "a welcome that does not make sense does not set the joiner's clock")
@@ -1413,7 +1420,7 @@ func _test_a_joiner_takes_health_and_deaths_from_the_host() -> void:
 		if body == on_joiner:
 			deaths[0] += 1)
 	var claimed := []
-	joiner.hit_claimed.connect(func(target: int) -> void: claimed.append(target))
+	joiner.hit_claimed.connect(func(_shooter: int, target: int) -> void: claimed.append(target))
 
 	on_host.take_damage(0.3 * on_host.toughness)
 	_run(machines, _now + 400.0)
@@ -1432,7 +1439,7 @@ func _test_a_joiner_takes_health_and_deaths_from_the_host() -> void:
 	_check(on_host.alive and on_joiner.alive and on_joiner.visible and is_equal_approx(on_joiner.health, 1.0), "the ship comes back on the joiner when it comes back in the host's game, with all its health")
 	_check(deaths[0] == 1, "the ship died once")
 
-	joiner._claim(joiner.step_now, 0, joiner.step_now)
+	joiner._claim(joiner.player_number, joiner.step_now, 0, joiner.step_now)
 	_check(claimed == [0], "the joiner says when its player hits a ship, so that its screen shows the hit at once")
 	_leave(machines)
 
@@ -1746,3 +1753,92 @@ func _test_a_joiner_draws_its_ship_held_back_by_a_hue_wall() -> void:
 	_check(joiner.now.largest_correction[1] < 0.5, "the host's picture corrects the joiner's ship only a little at the wall (%.2f m)" % joiner.now.largest_correction[1])
 	_leave(machines)
 	Levels.current = _level_named("Mine")
+
+
+## A host with 2 players and a joiner with 2 players fly in one game of 4, at 100 ms of lag. Each machine's players
+## get the numbers that follow its first. Each machine sends each of its players' commands, so it draws its own ships
+## where the host's game puts them, and the other machine's ships near there. A third machine whose player does not fit
+## is not welcomed. A joiner can claim a hit for each of its own players, and for no other.
+func _test_a_machine_with_two_players() -> void:
+	_now = 0.0
+	_offsets.assign([0.0, 0.0, 0.0])
+	_drifts.assign([0.0, 0.0, 0.0])
+	var clock := func() -> float: return _now
+	var network := LocalNetwork.new()
+	var host := Machine.host(root, network.join(), [CalmWanderPilot.new(0.0), CalmWanderPilot.new(10.0)] as Array[Pilot], 0.0)
+	var link := Lag.new(network.join(), 100.0, 10.0, 0.0)
+	link.clock = clock
+	link.random.seed = 1
+	var joiner := Machine.join(root, link, [CalmWanderPilot.new(20.0), CalmWanderPilot.new(30.0)] as Array[Pilot])
+	var late_link := Lag.new(network.join(), 100.0, 10.0, 0.0)
+	late_link.clock = clock
+	var late := Machine.join(root, late_link, Pilot.new())
+	var machines: Array[Machine] = [host, joiner]
+	_run(machines, 1500.0)
+	_check(host.players == PackedInt32Array([0, 1]) and joiner.players == PackedInt32Array([2, 3]), "the host's players are 1 and 2, and the joiner's are 3 and 4 (%s, %s)" % [host.players, joiner.players])
+	_check(host.game.players.size() == 4 and joiner.game.players.size() == 4, "each game has 4 players")
+	_check(joiner.ships == ([joiner.game.players[2], joiner.game.players[3]] as Array[Ship]), "the joiner's ships are its own players' ships")
+	machines.append(late)
+	_run(machines, 2500.0)
+	_check(not late.is_playing() and host.game.players.size() == 4, "the host does not welcome a fifth player")
+	_check(host._players_of_machine.size() == 1, "the host gives the third machine no player")
+	machines.erase(late)
+	for machine in machines:
+		machine.now.clear_corrections()
+	var own_worst := 0.0
+	var other_worst := 0.0
+	var compared := 0
+	var truth := {}
+	var drawn: Array[Dictionary] = [{}, {}]
+	while _now < 5000.0:
+		_now += 1.0
+		for number in machines.size():
+			machines[number].tick(_now)
+		for number in machines.size():
+			var places := PackedVector3Array()
+			for state in machines[number].now.states:
+				places.append(state.position)
+			drawn[number][machines[number].now.step] = places
+		var places := PackedVector3Array()
+		for ship in host.game.players:
+			places.append(ship.position)
+		truth[host.game.step_number] = places
+	for number in machines.size():
+		for at: int in drawn[number]:
+			if not truth.has(at):
+				continue
+			for player in 4:
+				var error := Space.offset(truth[at][player], drawn[number][at][player]).length()
+				compared += 1
+				if player in machines[number].players:
+					own_worst = maxf(own_worst, error)
+				else:
+					other_worst = maxf(other_worst, error)
+	_check(compared > 1000, "the test compares many ships (%d)" % compared)
+	_check(own_worst < 0.01, "each machine draws both of its own ships within 1 cm of the host's game (%.4f m)" % own_worst)
+	_check(other_worst < OTHER_SHIP_ERROR[100.0], "each machine draws the other machine's ships near the host's game (%.3f m)" % other_worst)
+	var own_correction := 0.0
+	for number in machines.size():
+		for player in machines[number].players:
+			own_correction = maxf(own_correction, machines[number].now.largest_correction[player])
+	_check(own_correction < 0.01, "no machine corrects its own ships (%.4f m)" % own_correction)
+	# Claims: the joiner's second player may claim a hit. A claim for the host's player from the joiner is not heard.
+	var fired := joiner.step_now
+	joiner._claim(3, joiner.step_now, 0, joiner.step_now)
+	joiner._claim(2, joiner.step_now, 1, joiner.step_now)
+	joiner._send_hits_again()
+	var forged := PackedByteArray([Machine.Kind.HIT, 0])
+	forged.resize(Machine.HIT_SIZE)
+	forged.encode_u32(2, joiner.step_now)
+	forged[6] = 2
+	forged.encode_u32(7, joiner.step_now)
+	link.send(Connection.HOST, forged)
+	_run(machines, _now + 400.0)
+	# The host notes each claim that it hears, by the step of the shot and the shooter.
+	var shooters := []
+	for key: int in host._heard_hits:
+		if key / Screens.MOST_PLAYERS == fired:
+			shooters.append(key % Screens.MOST_PLAYERS)
+	shooters.sort()
+	_check(shooters == [2, 3], "the host hears a claim for each of the joiner's players, and none for another machine's player (%s)" % [shooters])
+	_leave([host, joiner, late])

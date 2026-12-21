@@ -7,6 +7,8 @@ extends RefCounted
 ## - bind=ADDRESS: on the host, listen only on the network of this address, such as 127.0.0.1 for tests on one
 ##   computer.
 ## - delay=N: on the host, the thrust delay in steps, from 0 to Machine.MOST_THRUST_DELAY.
+## - players=N: this machine has N players, from 1 to 4, with split screen. Player 1 plays on the keyboard and mouse,
+##   or the first controller that they press. Each other player takes the next controller that is pressed.
 ## - lag=, shake=, and lost=: add lag to this machine's messages. See Lag.
 ## With host or join, the game skips the start screen and starts the world at once.
 
@@ -43,6 +45,14 @@ static func bind_address(words := OS.get_cmdline_user_args()) -> String:
 		if word.begins_with("bind=") and word.length() > 5:
 			return word.trim_prefix("bind=")
 	return "*"
+
+
+## How many players this machine has.
+static func players(words := OS.get_cmdline_user_args()) -> int:
+	for word in words:
+		if word.begins_with("players=") and word.trim_prefix("players=").is_valid_int():
+			return clampi(word.trim_prefix("players=").to_int(), 1, Screens.MOST_PLAYERS)
+	return 1
 
 
 static func thrust_delay(words := OS.get_cmdline_user_args()) -> int:
