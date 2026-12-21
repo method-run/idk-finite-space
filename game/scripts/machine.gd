@@ -72,7 +72,7 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 7
+const VERSION := 8
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, then the joiner's time.
@@ -85,12 +85,16 @@ const VERSION := 7
 ##   changes.
 ## - DRONES: the step, the first drone's number, how many drones follow, and how many drones the game has. Then each
 ##   drone's state. See Drone.pack_into().
+## - RIBBONS: the step, and how many strands follow. Then each strand: the player who laid it, its serial as 2 bytes,
+##   when it started and stopped (-1 while it is laid), how many blades it has and each blade's angle, its reach,
+##   and how many points follow. Then each point: its number as 4 bytes, the point, the side, the up, when it was
+##   laid, and its hue. See Ribbons.take_strand().
 ## - PICTURE: the step number as 4 bytes, how many ships follow, and then each player's ship in order: its state, its
 ##   health, and the seconds until it comes back. See ShipState.pack_into().
 ## - HIT: the shooter's player number, the step at which it fired the bolt as 4 bytes, the player number of the ship
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
-enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8 }
+enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8, RIBBONS = 9 }
 const HELLO_SIZE := 10
 const WELCOME_SIZE := 21
 const WHAT_TIME_SIZE := 13
@@ -109,6 +113,11 @@ const DRONES_PER_MESSAGE := 16
 ## The host sends every drone's state each DRONE_EVERY steps, and at once when a drone is hit, dings, dies, comes
 ## back, or retires. A drone moves the same way on every machine until a ship bumps it, so it needs few messages.
 const DRONE_EVERY := 6
+## The size of a RIBBONS message before its strands, and the size of each point in it.
+const RIBBONS_HEAD := 6
+const RIBBON_POINT_SIZE := 48
+## The most strands in one RIBBONS message: one for each player, so that it fits in one packet.
+const STRANDS_PER_MESSAGE := 4
 
 ## This machine's game. Null on a joiner until the host welcomes it.
 var game: Game
@@ -298,6 +307,7 @@ func tick(now_msec: float) -> void:
 			_check_claims()
 			_send_picture()
 			_send_drones()
+			_send_ribbons()
 	_update_now(now_msec)
 
 
@@ -360,6 +370,8 @@ func _read_messages(now_msec: float) -> void:
 				_on_hit(message.from, bytes)
 			Kind.DRONES:
 				_on_drones(message.from, bytes)
+			Kind.RIBBONS:
+				_on_ribbons(message.from, bytes)
 
 
 ## Reads this machine's player's command of the step now, and keeps it. The pilot reads the player's ship in this
@@ -512,6 +524,107 @@ func _on_drones(from: int, bytes: PackedByteArray) -> void:
 			drone.burst.emit(drone)
 
 
+## On the host: sends each ribbon that a ship lays now, or that stopped a moment ago, with its newest points, each
+## time that ribbons lay a point.
+func _send_ribbons() -> void:
+	if _player_of_machine.is_empty() or game.step_number % _RIBBON_EVERY_STEPS != 0:
+		return
+	var sending := game.ribbons.strands_to_send()
+	for first in range(0, sending.size(), STRANDS_PER_MESSAGE):
+		var message := PackedByteArray([Kind.RIBBONS])
+		message.resize(RIBBONS_HEAD)
+		message.encode_u32(1, game.step_number)
+		var count := 0
+		for strand: Ribbons.Strand in sending.slice(first, first + STRANDS_PER_MESSAGE):
+			var player := game.players.find(strand.ship)
+			if player < 0:
+				continue
+			count += 1
+			var head := PackedByteArray([player, 0, 0])
+			head.encode_u16(1, strand.serial)
+			message.append_array(head)
+			message.append_array(_floats([strand.started, strand.stopped if strand.stopped != INF else -1.0]))
+			message.append(strand.blades.size())
+			message.append_array(_floats(strand.blades))
+			message.append_array(_floats([strand.reach]))
+			var newest := mini(strand.points.size(), Ribbons.POINTS_PER_MESSAGE)
+			message.append(newest)
+			for i in range(strand.points.size() - newest, strand.points.size()):
+				var point := PackedByteArray()
+				point.resize(4)
+				point.encode_u32(0, strand.last_index - (strand.points.size() - 1 - i))
+				message.append_array(point)
+				var p := strand.points[i]
+				var side := strand.sides[i]
+				var up := strand.ups[i]
+				message.append_array(_floats([p.x, p.y, p.z, side.x, side.y, side.z, up.x, up.y, up.z, strand.laid[i],
+						strand.hues[i]]))
+		if count == 0:
+			continue
+		message[5] = count
+		for machine in _player_of_machine:
+			connection.send(machine, message)
+
+
+## How often ribbons lay a point, in steps.
+const _RIBBON_EVERY_STEPS := 3
+
+
+static func _floats(values: Array) -> PackedByteArray:
+	var bytes := PackedByteArray()
+	bytes.resize(values.size() * 4)
+	for i in values.size():
+		bytes.encode_float(i * 4, values[i])
+	return bytes
+
+
+## On a joiner: the host sends some ribbons, with their newest points. The joiner adds the points that it does not
+## have. It ignores a message that is broken, or that does not come from the host. A broken strand stops the rest of
+## the message.
+func _on_ribbons(from: int, bytes: PackedByteArray) -> void:
+	if not is_playing() or is_host() or from != Connection.HOST or bytes.size() < RIBBONS_HEAD:
+		return
+	var count := int(bytes[5])
+	var at := RIBBONS_HEAD
+	for strand in count:
+		if at + 12 > bytes.size():
+			return
+		var player := int(bytes[at])
+		var serial := int(bytes.decode_u16(at + 1))
+		var started := bytes.decode_float(at + 3)
+		var stopped := bytes.decode_float(at + 7)
+		var blade_count := int(bytes[at + 11])
+		at += 12
+		if blade_count > 8 or at + blade_count * 4 + 5 > bytes.size():
+			return
+		var blades: Array[float] = []
+		for i in blade_count:
+			blades.append(bytes.decode_float(at + i * 4))
+		at += blade_count * 4
+		var reach := bytes.decode_float(at)
+		var point_count := int(bytes[at + 4])
+		at += 5
+		if point_count > Ribbons.POINTS_PER_MESSAGE or at + point_count * RIBBON_POINT_SIZE > bytes.size():
+			return
+		var points := []
+		for i in point_count:
+			var values := []
+			for j in 11:
+				values.append(bytes.decode_float(at + 4 + j * 4))
+			points.append([int(bytes.decode_u32(at)), Vector3(values[0], values[1], values[2]),
+					Vector3(values[3], values[4], values[5]), Vector3(values[6], values[7], values[8]), values[9], values[10]])
+			at += RIBBON_POINT_SIZE
+		var numbers := [started, stopped, reach]
+		numbers.append_array(blades)
+		for each: Array in points:
+			numbers.append_array([each[1].x, each[1].y, each[1].z, each[2].x, each[2].y, each[2].z, each[3].x, each[3].y,
+					each[3].z, each[4], each[5]])
+		if player >= game.players.size() or numbers.any(func(number: float) -> bool: return not is_finite(number)):
+			return
+		game.ribbons.take_strand(game.players[player], serial, started, stopped if stopped >= 0.0 else INF, blades,
+				reach, points)
+
+
 ## Moves every ship at now on to the step now. When a picture or a command has arrived, it steps each ship again from
 ## the newest picture: from the host's own game, or from the host's picture on a joiner. A joiner that has no picture
 ## yet steps from its own game. Then it blends the corrections for the time since the last tick.
@@ -535,7 +648,8 @@ func _move_bolts() -> void:
 		_radii[i] = now.states[i].radius if now.states[i].alive else 0.0
 	while _bolts_step < step_now:
 		_bolts_step += 1
-		for hit: Array in now_bolts.step_against(delta, _places, _radii, game.players, game.structures):
+		for hit: Array in now_bolts.step_against(delta, _places, _radii, game.players, game.structures,
+				[game.ribbons, game.hue_walls]):
 			var bolt: Bolts.Bolt = hit[0]
 			if bolt.shooter == ship:
 				_claim(bolt.fired_at, hit[1], _bolts_step)

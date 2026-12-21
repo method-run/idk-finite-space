@@ -296,8 +296,10 @@ func strike(bolt: Bolt, body: Body, distance: float) -> void:
 ## Moves every bolt one step, as step() does, but against balls at places, not against bodies: the ships at now.
 ## A bolt can not hit the ball of its own shooter, owners[i], until it has flown SAFE_DISTANCE. A ball whose radius is
 ## 0 is not there. A bolt that hits a ball ends there. Returns each hit: the bolt and the number of the ball.
+## barriers, as for step(), take their share of each bolt, so that a bolt at now loses to a ribbon or a hue wall
+## what the host's game takes from it.
 func step_against(delta: float, places: PackedVector3Array, radii: PackedFloat32Array, owners: Array[Ship],
-		structures: Structures = null) -> Array:
+		structures: Structures = null, barriers: Array = []) -> Array:
 	var hits := []
 	var flying: Array[Bolt] = []
 	var none: Array[Body] = []
@@ -318,6 +320,14 @@ func step_against(delta: float, places: PackedVector3Array, radii: PackedFloat32
 			if distance < nearest:
 				nearest = distance
 				ball = i
+		for barrier: Object in barriers:
+			var ribbon: Dictionary = barrier.first_hit(bolt.position, bolt.direction, nearest, bolt.passed)
+			while not ribbon.is_empty() and bolt.power >= SPENT:
+				bolt.power *= 1.0 - Energy.block(ribbon["hue"], bolt.hue) * ribbon["brightness"]
+				bolt.passed.append(ribbon["strand"])
+				ribbon = barrier.first_hit(bolt.position, bolt.direction, nearest, bolt.passed)
+		if bolt.power < SPENT:
+			continue
 		if ball >= 0:
 			hits.append([bolt, ball])
 			continue
