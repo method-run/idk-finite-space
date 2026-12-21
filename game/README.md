@@ -42,6 +42,7 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle o
 | `controls.gd` | The keys and controller buttons that are the same for every player, such as the menu, and the button names of each kind of controller. |
 | `controls_page.gd` | A player's controls page, with the Controller tab and, for a keyboard player, the Keyboard tab. |
 | `pad_diagram.gd` | The picture of a player's controller layout: an idealised controller, with a label and lines for each group of actions. |
+| `pad_routes.gd` | Lays out the lines of the controller picture as circuit-board traces, on a grid, with a search that keeps them off buttons and each other. |
 | `key_editor.gd` | The Keyboard tab: the list of actions and their keys, and what the mouse and wheel drive. |
 | `key_layout.gd` | One player's keyboard and mouse layout: keys and mouse buttons for each action, the pairs that the mouse and wheel drive, swaps, and saving. |
 | `pad_editor.gd` | The page where a player sees and changes their controller layout, in the menu and on the start screen. |
