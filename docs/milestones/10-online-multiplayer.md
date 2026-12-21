@@ -381,7 +381,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A machine knows every command of its own player, so it draws its own ship exactly where the host's game puts it, and never corrects it.
 - The guess matters. With an empty command in place of each guess, the other ships are 3 to 4 times as far off on average: 0.034, 0.12, and 0.28 m.
 - These pilots change their commands far more than a player does. The shooting test measures real flying.
-- Stepping 4 ships 12 steps forward takes about 0.6 ms on an Apple M1: 12 µs a step. The machine does it each frame that brings a picture, so nearly every frame. The task that measures the Steam Deck checks the 1 ms limit.
+- Stepping 4 ships 12 steps forward takes about 0.6 ms on an Apple M1: 12 µs a step. The machine does it each frame that brings a picture, so nearly every frame. On a Steam Deck it takes 0.92 ms. See "The Steam Deck, measured".
 - The machine keeps the ships at now, but nothing draws them yet. The task that flies two machines on a LAN draws them in a window.
 
 ### The thrust delay, as built
@@ -492,7 +492,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 
   - A fault check: a machine that draws the other ship from its own game, behind now, draws it 10 to 17 m off. The test fails at every lag.
   - The circling pilots change their commands smoothly, so the thrust delay matters less here than for a dodging ship.
-- Still open from the table: the time to draw 4 ships at now on a Steam Deck. It takes about 0.6 ms on an Apple M1. The world does not draw a machine's view yet, so the circling test saves no picture. The LAN task adds both.
+- The time to draw 4 ships at now on a Steam Deck is now measured: 0.92 ms. See "The Steam Deck, measured". The world does not draw a machine's view yet, so the circling test saves no picture. The LAN task adds both.
 
 ### Health and deaths, as built
 
@@ -556,6 +556,22 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The game's ships and the saved states use the same code to push and bog down, so they can not drift apart. A test checks that both end in the same place, at a hue wall and at a ribbon.
 - The step at now uses each machine's own copy of the ribbons. On a joiner, the newest points come a little late, so a ship can still meet a brand-new ribbon late. A ship's own newest ribbon does not hold it back, so this matters only for other ships' ribbons.
 
+### The Steam Deck, measured
+
+- game/tools/deck_timing.gd times the online work, without drawing. It runs from the editor's Godot with `-s`. An exported game ignores `-s`, so for the Deck it ran as the start scene of a separate build, in its own folder, which was then deleted.
+- 4 players on 4 machines in the Noodleverse, with 10 drones, firing, and 100 ms of lag:
+
+| Work | Steam Deck | Apple M1, editor's Godot |
+|---|---|---|
+| 4 ships at now, 12 steps each | 0.92 ms median, 1.30 ms in the slowest 1% | 0.62 ms |
+| The host machine's whole tick | 2.66 ms median, 4.03 ms in the slowest 1% | 2.86 ms |
+| A joiner machine's whole tick | 1.42 ms median, 2.21 ms in the slowest 1% | 1.48 ms |
+
+- 4 ships at now meet the 1 ms limit at the median, and pass it in the slowest 1% of frames.
+- A host's whole online work is about a sixth of a 60 fps frame. The rest is for the picture.
+- The Mac numbers come from the editor's Godot, which is slower than an exported game. So the Deck is not truly faster than the M1.
+- Still to measure: the Deck's frame rate as a host with the picture on screen, and the traffic. That is the task "Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships".
+
 ### The prototype
 
 The prototype is the first 16 tasks. It proves the first rule before the rest is built.
@@ -604,7 +620,7 @@ The circling test also saves a picture of each machine's view, with Godot's own 
 - A longer line, as in some tests, still checks every copy in reach.
 - A test aims 20000 lines in each size of space, many of them across an edge. Both ways find the same hits.
 - The host's machine flies each bolt twice: once in the host's game, and once at now for its own screen.
-- The Steam Deck is not measured yet. The estimate is half the speed of the M1.
+- The Steam Deck is measured: 0.92 ms, just under the limit. See "The Steam Deck, measured".
 
 ### Libraries
 
@@ -643,7 +659,7 @@ The circling test also saves a picture of each machine's view, with Godot's own 
 - **Other ships can twitch when their pilot changes thrust.** olmod's players see this in Overload. Here the move is at most 0.33 m at 100 ms, and 0.1 m with the thrust delay.
 - **Three and four machines add their lags.** Two joiners at 100 ms each hit a dodging target at 90 % of the offline rate.
 - **Wi-Fi delays and drops messages in bursts.** The 2 extra steps cover one lost message. A longer gap moves a ship on other screens, and corrects the player's own ship.
-- **The Steam Deck is not measured.** The work is small on an M1, but the host's machine flies each bolt twice.
+- **The Steam Deck is measured, but only without drawing.** A host's online work takes about 2.7 ms of a 16.7 ms frame. Its frame rate with 4 views on screen is still to measure.
 - **A changed game can cheat.** A joiner can claim hits up to 1 m outside the hit ball, and a host can do anything. This is fair enough among friends.
 - **Different CPUs can compute slightly different numbers.** The host's pictures correct each machine at each step, so the differences stay tiny. The 1 m of the hit check covers them.
 - **Damage shows after the sparks.** A hit that the host refuses shows sparks and no damage. The shooting test limits how often this happens.
