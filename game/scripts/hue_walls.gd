@@ -42,6 +42,9 @@ var walls: Array[Wall] = []
 var drawing := MeshInstance3D.new()
 var _touched := {}
 var _time := 0.0
+## Online, on a joiner: the walls still hold back and bog down ships, but they hurt none. The host's game decides
+## the damage, and the joiner shows it from the host's pictures. See Machine.
+var follows_host := false
 
 
 func _init() -> void:
@@ -90,7 +93,7 @@ func _strike(ship: Ship, wall: Wall, to_wall: Vector3, delta: float) -> void:
 		return
 	if held > 0.0 and into > 0.0:
 		ship.velocity += away * into * (1.0 - exp(-Ribbons.BOG * held * delta))
-	if first_touch and ship.take_damage(Ribbons.CRASH_DAMAGE * (1.0 - held)):
+	if first_touch and not follows_host and ship.take_damage(Ribbons.CRASH_DAMAGE * (1.0 - held)):
 		body_destroyed.emit(null, ship)
 
 

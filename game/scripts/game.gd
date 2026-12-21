@@ -84,12 +84,14 @@ var step_number := 0
 ## ship flies with the same command on every machine. See ShipCommand.round_for_message().
 var online := false
 ## Online, on a joiner: the host's game decides each drone's hits, bursts, and comebacks, and how many drones there
-## are, and lays every ribbon. This game only moves its drones and fades its ribbons, and takes the rest from the
-## host. See Machine.
+## are, and lays every ribbon. This game deals no damage of its own: not from bolts, shards, ribbons, hue walls,
+## crashes, or the disk. It takes each ship's health from the host's pictures. If it dealt its own, a ship that it
+## destroyed would come back at once at a new place, when the next picture said it was alive. See Machine.
 var follows_host := false:
 	set(value):
 		follows_host = value
 		ribbons.follows_host = value
+		hue_walls.follows_host = value
 
 var bolts := Bolts.new()
 var ribbons := Ribbons.new()
@@ -615,13 +617,15 @@ static func _orbit_spin(distance: float) -> Vector3:
 ## A ship that hits a structure hard takes damage. Only the speed straight into the surface counts, so a ship that
 ## slides along a structure at a shallow angle takes little. Nobody gets the kill. Some levels have no crash damage.
 func _crash(body: Body, speed: float) -> void:
+	if follows_host:
+		return
 	if Levels.crash_damage() and body is Ship and body.alive and speed > CRASH_SAFE_SPEED:
 		if body.take_damage((speed - CRASH_SAFE_SPEED) * CRASH_DAMAGE):
 			_on_body_destroyed(null, body)
 
 
 func _burn_in_disk(body: Body, delta: float) -> void:
-	if not (body is Ship and body.alive and Space.hole_strength > 0.0):
+	if follows_host or not (body is Ship and body.alive and Space.hole_strength > 0.0):
 		return
 	var heat := BlackHole.disk_heat(body.position, body.radius)
 	if heat > 0.0 and body.take_damage(BlackHole.DISK_BURN * heat * delta):
