@@ -443,7 +443,7 @@ func _show_views(delta: float) -> void:
 		view.update(0.0 if game.paused else delta)
 		view.hud.show_status(view.ship, game.seat_of(view.ship), _pause_text(open_menus) + _where_text(view))
 		view.hud.show_hit_bars(delta, view.camera(), view.ship.position, view.curve)
-		view.hud.show_aim(view.camera(), view.ship, view.curve, not view.is_outside() and not view.circling, view.tracking)
+		view.hud.show_aim(view.camera(), view.ship, view.curve, not view.is_outside() and not view.circling, view.tracking, game.aim_reach(view.ship))
 		if view.circling:
 			view.hud.reticle.visible = false
 		var pilot := _view_pilot(view)
