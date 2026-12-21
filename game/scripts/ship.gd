@@ -371,6 +371,9 @@ func _respawn() -> void:
 ## The shape of the ribbon that the afterburner lays: blades out from its spine, as angles in degrees around the
 ## ship's long axis, from its right toward its up. Each ship's shape stands for it. See Ribbons.
 var ribbon_blades: Array[float] = Ribbons.FLAT.duplicate()
+## Where each blade starts, for a ship of size 1: how far to the right, and how far up, from the ribbon's spine.
+## Empty when every blade starts at the spine.
+var ribbon_origins: Array[Vector2] = []
 ## How long each blade is at the ship, for a ship of size 1. It fans out to twice that.
 var ribbon_reach := Ribbons.WINGSPAN / 2.0
 ## The glow of the model's glass parts, in the ship's colour. See _build_parts().
@@ -383,6 +386,7 @@ func _build_shape(shape_material: Material) -> void:
 	var entry: Dictionary = ShipKinds.ALL.get(kind, ShipKinds.ALL[ShipKinds.DEFAULT])
 	ribbon_blades.assign(entry["ribbon_blades"])
 	ribbon_reach = entry["ribbon_reach"]
+	ribbon_origins.assign(entry.get("ribbon_origins", []))
 	match kind:
 		ShipKinds.TRI_HUMP:
 			_build_parts(ShipModel.parts(size), shape_material)

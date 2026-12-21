@@ -25,6 +25,7 @@ func _init() -> void:
 	_test_ribbons_push_drones_aside()
 	_test_a_ship_circling_crosses_the_other_ships_ribbon()
 	_test_a_tri_ribbon_has_a_blade_along_each_hump()
+	_test_a_cubes_ribbon_is_two_bands()
 	Space.size = Vector3.ZERO
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
@@ -351,6 +352,31 @@ func _test_a_ship_circling_crosses_the_other_ships_ribbon() -> void:
 	b.free()
 	ribbons.free()
 	Space.size = Vector3.ZERO
+
+
+## The cubes ship's ribbon is two upright bands, one along each side of its big block. A line from the side meets
+## the near band, and one above the bands meets neither. A line from above, down the middle, goes between them.
+func _test_a_cubes_ribbon_is_two_bands() -> void:
+	var ribbons := Ribbons.new()
+	var ship := _burner()
+	ship.ribbon_blades.assign(CubesModel.RIBBON_BLADES)
+	ship.ribbon_origins.assign(CubesModel.RIBBON_ORIGINS)
+	ship.ribbon_reach = CubesModel.RIBBON_REACH
+	_steps(ribbons, [ship], 90 + SPOOL)
+	var strand: Ribbons.Strand = ribbons.strands[0]
+	var k := strand.points.size() / 2
+	var centre := strand.points[k]
+	var tall := ribbons.half_width(strand, k)
+	var side := strand.sides[k]
+	var up := strand.ups[k]
+	var drop := 2.0 * tall + 4.0
+	var from_right := centre + side * (CubesModel.BLOCK_MAX.x + 3.0)
+	var hit := ribbons.first_hit(from_right + up * tall * 0.5, -side, 10.0)
+	_check(not hit.is_empty() and absf(hit["distance"] - 3.0) < 0.3, "a line from the right meets the right band first, along the big block's side")
+	_check(ribbons.first_hit(from_right + up * tall * 1.2, -side, 10.0).is_empty(), "a line from the right, above the bands, meets neither")
+	_check(ribbons.first_hit(centre + up * (tall + 2.0), -up, drop).is_empty(), "a line from above, down the middle, goes between the bands")
+	ship.free()
+	ribbons.free()
 
 
 ## The tri-hump ship's ribbon has three blades, one up and two down to the sides, each from the spine out. A line
