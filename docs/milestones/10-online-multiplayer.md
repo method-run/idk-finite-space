@@ -37,7 +37,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Send the rest of the game: ribbons, drones, bursts, hue walls, the black hole, and the wormhole
 - [x] Predict your own ship against ribbons and hue walls
 - [x] Let a machine that plays online have more than one player, with split screen, and send each player's commands
-- [ ] Fly 3 and 4 machines, with the host passing commands between joiners
+- [x] Fly 3 and 4 machines, with the host passing commands between joiners
 - [ ] Make the menu, the settings, the scores, and the pause work across machines
 - [ ] Add Host and Join to the start screen, with the start screen rework of milestone 11
 - [ ] Show a slow connection: a flag on the player's panel on the start screen, and an icon in the corner of their screen
@@ -579,7 +579,16 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Each machine reads each of its players' controls, and sends one COMMANDS message for each player, as before. The host checks that each message comes from that player's machine.
 - A hit claim carries the shooter's player number. The host checks that the shooter belongs to the machine that claims.
 - In a test at 100 ms of lag, a host with 2 players and a joiner with 2 players draw their own ships within 1 cm of the host's game, and never correct them.
-- Still for task 19: a joiner knows only the players who were in the game when it joined.
+- Task 19 lets a joiner learn of the players who join after it.
+
+### 3 and 4 machines, as built
+
+- The host already passed each joiner's commands on to the other joiners. What was missing: a joiner knew only the players who were in the game when it joined.
+- Now a joiner adds each player that the host's picture has and it does not, in order. Their commands count from then on, and the world draws their ship.
+- A command from one joiner reaches another through the host, so it travels about twice the lag. The host's game runs only 2 steps behind the slowest joiner, so that command can come after the host's picture of its step. Then the joiner never stepped the shot, and never showed the bolt: 1 bolt in 117 at 150 ms of lag.
+- So each ship in a picture now says whether it fired at that step. A joiner that has not started that bolt starts it from the picture. A bolt starts once for each player and step, so it never starts twice.
+- In a test at 100 ms of lag, 4 machines with a player each, where the first joiner joins before the others, end with all 4 players on every machine. Each machine draws every other ship near the host's game.
+- Over Steam, joiners will link directly, so their commands will not wait for the host.
 
 ### The prototype
 

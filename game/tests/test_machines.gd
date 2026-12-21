@@ -173,6 +173,7 @@ func _process(_delta: float) -> bool:
 	_test_a_ribbon_does_not_run_on_across_a_jump()
 	_test_a_joiner_draws_its_ship_held_back_by_a_hue_wall()
 	_test_a_machine_with_two_players()
+	_test_four_machines_know_every_player()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -1842,3 +1843,54 @@ func _test_a_machine_with_two_players() -> void:
 	shooters.sort()
 	_check(shooters == [2, 3], "the host hears a claim for each of the joiner's players, and none for another machine's player (%s)" % [shooters])
 	_leave([host, joiner, late])
+
+
+## 4 machines with a player each, at 100 ms of lag. The first joiner joins before the others, so its welcome has only
+## 2 players. Each joiner learns of the players who joined after it from the host's pictures. Then each machine has
+## every player, gets their commands through the host, and draws every ship near the host's game.
+func _test_four_machines_know_every_player() -> void:
+	var machines := _start_play(4, 100.0, 10.0, 0.0)
+	for number in machines.size():
+		machines[number]._pilot = CalmWanderPilot.new(number * 10.0)
+	var host: Machine = machines[0]
+	# The second and third joiners wait, so that the first starts with fewer players.
+	var first: Array[Machine] = [machines[0], machines[1]]
+	_run(first, 800.0)
+	var welcomed_with := machines[1].game.players.size() if machines[1].is_playing() else 0
+	_run(machines, 3000.0)
+	_check(welcomed_with == 2, "the first joiner starts with 2 players, so the test covers players who join later (%d)" % welcomed_with)
+	var everyone := true
+	for machine in machines:
+		everyone = everyone and machine.is_playing() and machine.game.players.size() == 4
+	_check(everyone, "every machine has all 4 players")
+	for machine in machines:
+		machine.now.clear_corrections()
+	var worst := 0.0
+	var compared := 0
+	var truth := {}
+	var drawn: Array[Dictionary] = [{}, {}, {}, {}]
+	while _now < 6000.0:
+		_now += 1.0
+		for number in machines.size():
+			machines[number].tick(_local(number))
+		for number in machines.size():
+			var places := PackedVector3Array()
+			for state in machines[number].now.states:
+				places.append(state.position)
+			drawn[number][machines[number].now.step] = places
+		var places := PackedVector3Array()
+		for ship in host.game.players:
+			places.append(ship.position)
+		truth[host.game.step_number] = places
+	for number in machines.size():
+		for at: int in drawn[number]:
+			if not truth.has(at) or drawn[number][at].size() < 4:
+				continue
+			for player in 4:
+				if player == number:
+					continue
+				worst = maxf(worst, Space.offset(truth[at][player], drawn[number][at][player]).length())
+				compared += 1
+	_check(compared > 2000, "the test compares many ships (%d)" % compared)
+	_check(worst < OTHER_SHIP_ERROR[100.0], "each machine draws every other ship near the host's game, the players who joined after it too (%.3f m)" % worst)
+	_leave(machines)
