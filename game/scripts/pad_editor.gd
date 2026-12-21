@@ -236,5 +236,7 @@ func _help_text() -> String:
 			lines.append("Press either button of the new pair for %s.   Back cancels." % name)
 	else:
 		var what := "A changes %s.   " % name if name != "" else "A chooses.   "
+		if at == "invert_y" or at == "invert_x":
+			what = "A turns inverted look %s %s.   " % ["up / down" if at == "invert_y" else "left / right", "off" if (seat.pad.invert_y if at == "invert_y" else seat.pad.invert_x) else "on"]
 		lines.append("%sUp, down, or Select: next.   < > changes the starter layout." % what)
 	return "\n".join(lines)

@@ -360,7 +360,7 @@ func _test_changing_buttons_on_the_page() -> void:
 	var editor := PadEditor.new()
 	editor.open(seat)
 	_check(editor.at == "strafe_x", "the page starts on the top left label")
-	_check(PadDiagram.places().slice(3, 6) == ["look_y", "invert_y", "invert_x"], "the switches that turn look round come under the look labels")
+	_check(PadDiagram.places().slice(2, 6) == ["look_x", "invert_x", "look_y", "invert_y"], "each switch that turns look round comes under its look label")
 	_check(PadDiagram.places()[-1] == PadDiagram.RESTORE and PadDiagram.places().find("fire") > PadDiagram.places().find("afterburner"), "the left column comes first, then the right, then Restore defaults")
 	editor.handle(_press(JOY_BUTTON_BACK))
 	_check(editor.at == "strafe_y", "Select goes to the next label, as down does")
