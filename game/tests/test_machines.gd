@@ -132,6 +132,7 @@ func _process(_delta: float) -> bool:
 	_test_every_machine_moves_each_drone_the_same_way()
 	_test_a_joiner_takes_drone_deaths_and_dings_from_the_host()
 	_test_the_host_retires_the_same_drones_on_every_machine()
+	_test_shards_hurt_ships_in_the_host_game()
 	Setup.drones = 0
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
@@ -1516,4 +1517,30 @@ func _test_the_host_retires_the_same_drones_on_every_machine() -> void:
 		joiner_retired.append(drone.retired)
 	_check(host.game.players.size() == 3 and true in host_retired and false in host_retired, "with 3 players, the host has retired some drones, not all")
 	_check(joiner_retired == host_retired, "the joiner retires the same drones as the host (%s, %s)" % [str(joiner_retired), str(host_retired)])
+	_leave(machines)
+
+
+## A drone's shards hurt ships. No shooter's machine claims their hits, so the host's game decides them, and every
+## machine shows the damage. A joiner's own game deals none.
+func _test_shards_hurt_ships_in_the_host_game() -> void:
+	var machines := _play(2, 100.0, 10.0, 0.0, 1000.0)
+	var host: Machine = machines[0]
+	var joiner: Machine = machines[1]
+	var target := host.game.players[1]
+	var on_joiner := joiner.game.players[1]
+	var drone: Drone
+	for each in host.game.drones():
+		if _moves(each):
+			drone = each
+			break
+	_check(joiner.game._bodies_for_shards().is_empty(), "a joiner's shards hit nothing: the host's game decides")
+	_check(target in host.game._bodies_for_shards(), "the host's shards can hit ships")
+	# The drone moves to 6 m from the joiner's ship, on every machine: nearly touching it. It dings, and bursts, and
+	# its shards can not miss the ship.
+	drone.home = Space.wrap(target.position + Vector3(6.0, 0.0, 0.0) - drone._sway(drone._age))
+	_run(machines, _now + 1500.0)
+	_check(not drone.alive, "the drone dings and bursts beside the ship")
+	_check(target.health < 1.0, "the shards of a drone that bursts beside a ship hurt it in the host's game (%.2f)" % target.health)
+	_check(is_equal_approx(on_joiner.health, target.health), "the joiner shows the damage from the host's game (%.2f, %.2f)" % [on_joiner.health, target.health])
+	_check(not joiner.game.drones()[host.game.drones().find(drone)].alive, "the drone burst on the joiner too")
 	_leave(machines)

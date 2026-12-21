@@ -322,7 +322,7 @@ func step(delta: float) -> void:
 		_fire(ship, delta)
 	# Online, the game never looks for a hit of a ship's bolt on a ship: the shooter's machine claims each hit, and
 	# the host's game checks it. See Machine.
-	bolts.step(delta, _bodies_for_bolts(), [ribbons, hue_walls], structures)
+	bolts.step(delta, _bodies_for_bolts(), [ribbons, hue_walls], structures, _bodies_for_shards())
 	var in_flight := bolts.in_flight()
 	for ship in ships:
 		ship.bolts_in_flight = in_flight.get(ship, 0)
@@ -341,6 +341,15 @@ static func shot_reach(ship: Ship, targets: Array[Body], walls: Structures) -> f
 	if walls != null:
 		reach = minf(reach, walls.first_hit(ship.position, ship.forward(), reach))
 	return Space.first_hit(ship.position, ship.forward(), reach, targets, ship).distance
+
+
+## The bodies that a drone's shards can hit: all of them, on the host too, because no shooter's machine claims a
+## shard's hit. On a joiner, none: the host's game decides.
+func _bodies_for_shards() -> Array[Body]:
+	if follows_host:
+		var none: Array[Body] = []
+		return none
+	return bodies
 
 
 ## The bodies that bolts can hit. Online, not the ships: see Machine. On a joiner, none: the host's game decides every
@@ -647,7 +656,8 @@ func _on_body_destroyed(shooter: Ship, body: Body) -> void:
 ## A drone bursts: it throws shards of its colour.
 func _on_drone_burst(drone: Drone) -> void:
 	drone_burst.emit(drone)
-	bolts.spray(drone.position, drone.hue, drone.pieces(), Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE)
+	bolts.spray(drone.position, drone.hue, drone.pieces(), Drone.SHARD_SPEED, Drone.SHARD_REACH, Drone.SHARD_DAMAGE,
+			_random if online else null)
 
 
 ## Hue walls across the noodle, for testing how ships and bolts meet energy of a colour. Each covers the middle
