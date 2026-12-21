@@ -194,6 +194,7 @@ func _hear(heard: Game) -> void:
 	game.fired.connect(func(ship: Ship) -> void: Sounds.play_at("laser", ship.position, ship.velocity, views, ship))
 	game.body_hit.connect(_on_body_hit)
 	game.body_destroyed.connect(_on_body_destroyed)
+	game.match_over.connect(_on_match_over)
 	game.drone_burst.connect(func(drone: Drone) -> void:
 		Sounds.play_at("drone_explosion", drone.position, drone.motion, views, drone))
 	game.passing_wormhole.connect(func(ship: Ship) -> void: _fall_images[ship].start(ship))
@@ -485,7 +486,7 @@ func _show_views(delta: float) -> void:
 	for view in views:
 		_circle_while_paused(view, delta)
 		view.update(0.0 if game.paused else delta)
-		view.hud.show_status(view.ship, game.seat_of(view.ship), _pause_text(open_menus) + _where_text(view))
+		view.hud.show_status(view.ship, game.seat_of(view.ship), _pause_text(open_menus) + _where_text(view), game.match_state.status(view.ship))
 		view.hud.show_hit_bars(delta, view.camera(), view.ship.position, view.curve)
 		view.hud.show_aim(view.camera(), view.ship, view.curve, not view.is_outside() and not view.circling, view.tracking, game.aim_reach(view.ship))
 		if view.circling:
@@ -595,6 +596,39 @@ func _on_body_destroyed(_shooter: Ship, body: Body) -> void:
 		Sounds.play_at("ship_explosion", body.position, body.motion, views, body)
 
 
+## How long the winner shows before the game goes back to the start screen, in seconds.
+const WINNER_TIME := 5.0
+
+
+## The match is over. Every screen shows who won, and then the game goes back to the start screen.
+func _on_match_over(winner: Ship) -> void:
+	var text := "Nobody wins"
+	if winner in game.players:
+		text = "Player %d wins" % (game.players.find(winner) + 1)
+	elif winner != null:
+		text = "A bot wins"
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 72)
+	label.add_theme_color_override("font_color", winner.colour if winner != null else Color.WHITE)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 12)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	layer.add_child(label)
+	add_child(layer)
+	# The timer is the world's child, so that it goes when the world goes, as when player 1 ends the match first.
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.wait_time = WINNER_TIME
+	timer.timeout.connect(end_match)
+	add_child(timer)
+	timer.start()
+
+
 ## Shows the health of what a player hit, on that player's screen.
 func _on_body_hit(shooter: Ship, body: Body) -> void:
 	# Online, a machine has a view only for its own player.
@@ -626,6 +660,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"drones": "%s (for everyone)" % Setup.drones_text(),
 		"difficulty": "Bots: %s (for everyone)" % Setup.DIFFICULTIES[Setup.difficulty],
 		"bots_fight": "Bots attack: %s (for everyone)" % ("everyone, other bots too" if Setup.bots_fight else "players"),
+		"win": "%s (for everyone; starts the count again)" % Setup.win_text(),
 		"next_level": "Next level (for everyone)",
 		"quit": "End the match (back to the start screen)" if view.viewer == 0 else "Drop out",
 	}
@@ -646,7 +681,7 @@ func _help_text(seat: Seat) -> String:
 
 ## Online, these menu items wait for the task that makes the menu and the settings work across machines: each would
 ## change only this machine's game.
-const _NOT_ONLINE := ["colour", "handicap", "bots", "difficulty", "bots_fight", "drones", "next_level"]
+const _NOT_ONLINE := ["colour", "handicap", "bots", "difficulty", "bots_fight", "drones", "win", "next_level"]
 
 
 func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
@@ -697,6 +732,12 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 			_show_all_menu_items()
 		"drones":
 			game.step_drones(direction if direction != 0 else 1)
+			_show_all_menu_items()
+		"win":
+			Setup.step_win(direction if direction != 0 else 1)
+			game.match_state = Match.new()
+			for ship in game.ships:
+				ship.may_come_back()
 			_show_all_menu_items()
 		"next_level":
 			_next_level.call_deferred()  # after the button press is fully handled, as for "quit"

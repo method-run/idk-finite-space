@@ -78,7 +78,8 @@ func set_corner(corner: Control.LayoutPreset) -> void:
 
 
 ## Shows the player's health, kills, and status, and how to open their menu.
-func show_status(player: Ship, seat: Seat, where: String) -> void:
+## rule_text is the player's count toward the win, such as "Lives 2 of 3". See Match.status().
+func show_status(player: Ship, seat: Seat, where: String, rule_text := "") -> void:
 	var colour := player.colour
 	_health_fill.color = colour
 	_health_fill.size = Vector2(HEALTH_SIZE.x * clampf(player.health, 0.0, 1.0) if player.alive else 0.0, HEALTH_SIZE.y)
@@ -86,9 +87,11 @@ func show_status(player: Ship, seat: Seat, where: String) -> void:
 	reticle.visible = player.alive
 	_counts.add_theme_color_override("font_color", colour)
 	_counts.text = "Kills %d    Drones %d" % [seat.kills, seat.drones]
+	if rule_text != "":
+		_counts.text += "    " + rule_text
 	var lines: Array[String] = []
 	if not player.alive:
-		lines.append("Destroyed. Back in %d" % ceili(player.respawn_in()))
+		lines.append("Out of lives" if player.respawn_in() == INF else "Destroyed. Back in %d" % ceili(player.respawn_in()))
 	lines.append(where)
 	if seat.with_keyboard:
 		lines.append("Esc or Start: menu and controls")

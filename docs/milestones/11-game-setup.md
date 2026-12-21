@@ -25,6 +25,7 @@ Players can set up a game before it starts, and change it while they play. This 
 - [x] Change single buttons and pairs on the diagram, with Restore defaults
 - [x] Add a Keyboard tab: change keys, mouse movement, and the mouse wheel for each action
 - [ ] Let two players share one keyboard, or one keyboard and one mouse
+- [x] Win a game: first to a number of kills, or a number of lives with the last ship standing
 - [ ] Rework the start screen, so that every player joins, leaves, and sets up the same way
 - [ ] Play it, and tune it
 
@@ -60,6 +61,18 @@ Players can set up a game before it starts, and change it while they play. This 
 - While the game stops, nothing moves, and the engines go quiet.
 - Each player's screen shows how many menus are open, and how many it takes to pause.
 - While the game stops, a player whose menu is closed sees their own ship from outside. Their sticks turn the camera around it. When the game goes on, their own view comes back.
+
+### Winning
+
+- A setting for everyone says how a game is won. It applies to every ship, players and bots alike:
+  - **No limit:** the game goes on until player 1 ends it. This is the default.
+  - **First to N kills:** the first ship to destroy N ships wins. Destroying yourself takes a kill away. Kills of drones do not count.
+  - **N lives:** a ship that loses its last life does not come back. The last ship that still flies wins. One life is pure last standing. A ship that is alone ends the game when it loses its last life, and nobody wins.
+- Each player's corner shows their count toward the win, such as "First to 10: 3" or "Lives 2 of 3". A ship with no lives left shows "Out of lives".
+- When a ship wins, every screen shows who won for 5 seconds. Then the game goes back to the start screen, with the players still joined.
+- For now, the Win item of the player's menu sets the rule: no limit; first to 5, 10, or 20 kills; or 1, 3, or 5 lives. A change starts the count again. The new start screen will set it under the game mode.
+- On the command line, `win=kills:10` or `win=lives:3` sets it, after `--`.
+- Online play keeps no count yet. The host's game would have to send it.
 
 ### Ship stats and handicaps
 
