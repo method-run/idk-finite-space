@@ -36,7 +36,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [ ] Fly two machines on a LAN with added lag, and choose the thrust delay by feel
 - [x] Send the rest of the game: ribbons, drones, bursts, hue walls, the black hole, and the wormhole
 - [x] Predict your own ship against ribbons and hue walls
-- [ ] Let a machine that plays online have more than one player, with split screen, and send each player's commands
+- [x] Let a machine that plays online have more than one player, with split screen, and send each player's commands
 - [ ] Fly 3 and 4 machines, with the host passing commands between joiners
 - [ ] Make the menu, the settings, the scores, and the pause work across machines
 - [ ] Add Host and Join to the start screen, with the start screen rework of milestone 11
@@ -210,7 +210,7 @@ This is why the error is centimetres, not metres:
 - **Lag:** the design is built for a lag of up to 150 ms, and it holds to about 200 ms.
 - Above 200 ms, a pilot who reverses thrust can move their ship more than 1 m on another screen. Then the host refuses some hits on that ship.
 - The host's game runs at most 8 steps behind now. A joiner with more than 200 ms of lag has their own ship corrected often.
-- **Players:** up to 4 players in all, on any number of machines, bots included. A machine with more than one player shows split screen, as on one machine alone, and sends each of its players' commands. The prototype has one player on each machine.
+- **Players:** up to 4 players in all, on any number of machines, bots included. A machine with more than one player shows split screen, as on one machine alone, and sends each of its players' commands. `players=N` sets this for now. See "More than one player on a machine, as built".
 - **Two machines** are the first aim, and the most exact.
 - **Three and four machines:** over Steam, joiners link to each other directly, so their lags do not add. Over ENet, two joiners see each other by way of the host, so their lags add: two joiners at 75 ms each see each other as two machines at 150 ms do. A direct link over ENet needs an open port on every joiner's router, which most players can not set up.
 - So the player with the best connection hosts.
@@ -572,6 +572,15 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The Mac numbers come from the editor's Godot, which is slower than an exported game. So the Deck is not truly faster than the M1.
 - Still to measure: the Deck's frame rate as a host with the picture on screen, and the traffic. That is the task "Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships".
 
+### More than one player on a machine, as built
+
+- `players=N` on the command line gives a machine N players, with split screen. Player 1 plays on the keyboard and mouse, or takes the first controller that is pressed. Each other player takes the next controller that is pressed. Later, the start screen sets the players.
+- A joiner's hello says how many players it brings. The host gives them the player numbers that follow, and welcomes the machine with its first number and its count. When they do not fit in 4 players, the host does not answer.
+- Each machine reads each of its players' controls, and sends one COMMANDS message for each player, as before. The host checks that each message comes from that player's machine.
+- A hit claim carries the shooter's player number. The host checks that the shooter belongs to the machine that claims.
+- In a test at 100 ms of lag, a host with 2 players and a joiner with 2 players draw their own ships within 1 cm of the host's game, and never correct them.
+- Still for task 19: a joiner knows only the players who were in the game when it joined.
+
 ### The prototype
 
 The prototype is the first 16 tasks. It proves the first rule before the rest is built.
@@ -689,7 +698,7 @@ The circling test also saves a picture of each machine's view, with Godot's own 
 
 **Only thrust waits.** Fighting games delay every input by a few frames, to shrink the guess. Here only thrust moves the hit ball. So only thrust waits, and aim stays sharp.
 
-**Players, not machines.** The game counts up to 4 players across all the machines, so couch play and online play mix. The messages carry a player number, not a machine number, so a machine with two players sends two players' commands. The prototype still starts with one player on each machine, because the first rule is hard enough with one view.
+**Players, not machines.** The game counts up to 4 players across all the machines, so couch play and online play mix. The messages carry a player number, not a machine number, so a machine with two players sends two players' commands. The prototype started with one player on each machine, because the first rule was hard enough with one view. Task 18 added more.
 
 **One player hosts, not a server.** A server costs money each month, and more as players come. The game is free, so it can not pay for that. A host costs nothing. In this plan the host's player gets no head start. There is no host build without a window: players host from the game itself.
 

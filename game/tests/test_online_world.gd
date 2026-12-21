@@ -9,6 +9,7 @@ const WAIT_MSEC := 4000
 var _failures := 0
 var _host: World
 var _joiner: World
+var _split: World
 var _started := 0
 var _phase := 0
 var _frames := 0
@@ -85,7 +86,23 @@ func _process(_delta: float) -> bool:
 			if _frames >= 3:
 				_phase = 3
 		3:
-			_finish()
+			# A host whose machine has 2 players, with split screen.
+			var port := _free_port()
+			_split = _world(["host", "bind=127.0.0.1", "port=%d" % port, "players=2"])
+			_phase = 4
+			_frames = 0
+		4:
+			if _split._online_ready and _frames >= 3:
+				_check_split_screen()
+				_split.queue_free()
+				_phase = 5
+				_frames = 0
+			elif _frames > 600:
+				_check(false, "a host with 2 players starts")
+				_phase = 5
+		5:
+			if _frames >= 3:
+				_finish()
 	return false
 
 
@@ -110,7 +127,7 @@ func _check_playing() -> void:
 	# The host's game deals the joiner's hit on the host's ship. The host has a view only for its own player.
 	_host.game.body_hit.emit(_host.game.players[1], _host.game.players[0])
 	_check(_host.views[0].hud._hits.is_empty(), "the host's world does not show the joiner's hit on the host's screen")
-	joiner.hit_claimed.emit(0)
+	joiner.hit_claimed.emit(joiner.player_number, 0)
 	_check(_joiner.views[0].hud._hits.has(_joiner.game.players[0]), "the joiner's screen shows its own hit at once")
 	_bots_before = Setup.bots
 	_joiner._on_menu_chosen("bots", 1, _joiner.views[0])
@@ -141,7 +158,26 @@ func _check_playing() -> void:
 	_check(_joiner.game.players[1].transform == true_place, "before the game steps, each ship goes back to its place in the game")
 
 
+## A machine with 2 players shows a view for each, and each view reads its own player's controls. The first controller
+## that is pressed goes to player 1, who has none, and the next to player 2.
+func _check_split_screen() -> void:
+	var machine := _split.machine
+	_check(machine.players == PackedInt32Array([0, 1]) and _split.game.players.size() == 2, "players=2 gives the host's machine players 1 and 2")
+	_check(_split.views.size() == 2 and _split.views[0].ship == machine.ships[0] and _split.views[1].ship == machine.ships[1], "the world shows a view for each of the machine's players")
+	var first := _split._view_pilot(_split.views[0])
+	var second := _split._view_pilot(_split.views[1])
+	_check(first != null and second != null and first != second and second == machine.pilot_of(machine.ships[1]), "each view reads its own player's controls")
+	for device in [4, 5]:
+		var press := InputEventJoypadButton.new()
+		press.device = device
+		press.button_index = JOY_BUTTON_A
+		press.pressed = true
+		_split._player_of_event(press)
+	_check(first != null and second != null and first.device == 4 and second.device == 5, "the first controller pressed goes to player 1, and the next to player 2")
+
+
 func _test_the_words() -> void:
+	_check(Online.players(PackedStringArray(["players=2"])) == 2 and Online.players(PackedStringArray()) == 1 and Online.players(PackedStringArray(["players=9"])) == Screens.MOST_PLAYERS, "players=N sets how many players this machine has, up to 4")
 	_check(not Online.wanted(PackedStringArray(["bots=2"])), "no online game without host or join")
 	_check(Online.wanted(PackedStringArray(["host"])) and Online.hosting(PackedStringArray(["host"])), "host asks to host")
 	var join := PackedStringArray(["join=192.168.1.20", "port=5000", "delay=9"])
