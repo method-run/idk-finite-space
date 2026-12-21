@@ -41,6 +41,7 @@ These ideas come after the looping sandbox. They have no order and no design yet
 
 - [>] Real art
 - [>] Ship designs
+- [>] Ship surfaces: colours, textures, and bump maps in the ships' shaders, so that flat faces such as the Cubes ship's show fine detail without more triangles
 - [>] Character designs, and dialog
 
 ## Music
