@@ -233,6 +233,9 @@ func _test_the_bend_matches_the_shader() -> void:
 	var halfway := Space.bend(centre + Vector3(0.0, 750.0, 0.0), centre, 1.0)
 	var radius := 1500.0 / TAU
 	_check(halfway.is_equal_approx(centre + Vector3(-2.0 * radius, 0.0, 0.0)), "halfway round the hoop is across it, toward -x")
+	var past_half := Vector3(0.0, 0.0, -60.0)
+	_check(Space.bend(centre + past_half, centre, 0.0).z > centre.z, "the nearest copy of a point past half a loop is behind")
+	_check(Space.bend_way(past_half, centre, 0.0).is_equal_approx(centre + past_half), "a shot's aim mark past half a loop stays ahead, in the next copy")
 	Space.size = Vector3.ZERO
 
 
