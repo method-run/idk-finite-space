@@ -15,6 +15,28 @@ const BORDER := 2.0
 const MARGIN := 16.0
 
 
+## How many pixels on the screen one pixel of the layout takes. The layout is 1280 by 720 or more, and the game
+## stretches it to fill the window, so a bigger window shows bigger text and menus. See project.godot.
+static func pixel_scale(node: Node) -> float:
+	var window := node.get_window()
+	var laid_out := window.get_visible_rect().size
+	if laid_out.x <= 0.0 or window.size.x <= 0:
+		return 1.0
+	return float(window.size.x) / laid_out.x
+
+
+## Puts a 3D picture in a rect of the layout, drawn at the screen's full resolution so that it stays sharp. What is
+## drawn in 2D inside it, such as a player's HUD and menu, keeps the layout's size, so it scales as the rest does.
+static func place_sharp(container: SubViewportContainer, viewport: SubViewport, rect: Rect2) -> void:
+	var factor := pixel_scale(container)
+	container.custom_minimum_size = Vector2.ZERO
+	container.position = rect.position
+	container.scale = Vector2.ONE / factor
+	container.size = rect.size * factor
+	viewport.size_2d_override = Vector2i(rect.size.round())
+	viewport.size_2d_override_stretch = true
+
+
 ## The part of the whole screen for each player, in player order.
 ## With 3 or 4 players: top left, top right, bottom left, bottom right.
 static func rects(count: int, side_by_side: bool, whole: Vector2) -> Array[Rect2]:
