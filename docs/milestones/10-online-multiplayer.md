@@ -34,7 +34,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Build the shooting test: one bot leads its shots, one bot dodges, with and without lag
 - [ ] Pass the shooting test at 100 ms and at 150 ms of lag
 - [ ] Fly two machines on a LAN with added lag, and choose the thrust delay by feel
-- [ ] Send the rest of the game: ribbons, drones, bursts, hue walls, the black hole, and the wormhole
+- [x] Send the rest of the game: ribbons, drones, bursts, hue walls, the black hole, and the wormhole
 - [ ] Predict your own ship against ribbons and hue walls
 - [ ] Let a machine that plays online have more than one player, with split screen, and send each player's commands
 - [ ] Fly 3 and 4 machines, with the host passing commands between joiners
