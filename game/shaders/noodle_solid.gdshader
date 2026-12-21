@@ -42,7 +42,9 @@ void fragment() {
 	if (visibility < 0.01) {
 		discard;
 	}
-	ALBEDO = noodle_shift_over(albedo, shift, SHIFT_TINT) * beaming;
+	// A mesh's vertex colour shades its body colour: the cubes ship darkens its slot and engines with it. A mesh with
+	// no vertex colours is white, so it keeps its body colour.
+	ALBEDO = noodle_shift_over(albedo * COLOR.rgb, shift, SHIFT_TINT) * beaming;
 	EMISSION = emission * emission_energy;
 	ALPHA = visibility * (1.0 - fall_fade);
 	// A lingering image of a ship that fell in reddens as it fades.

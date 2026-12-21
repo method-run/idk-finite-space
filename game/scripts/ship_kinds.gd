@@ -8,8 +8,9 @@ class_name ShipKinds
 
 const WEDGE := "wedge"
 const TRI_HUMP := "tri_hump"
+const CUBES := "cubes"
 ## The kinds, in the order that the start screen goes through them.
-const ORDER: Array[String] = [WEDGE, TRI_HUMP]
+const ORDER: Array[String] = [WEDGE, TRI_HUMP, CUBES]
 ## The kind that a new player has, and every bot.
 const DEFAULT := WEDGE
 
@@ -24,6 +25,12 @@ const ALL := {
 		# One blade along each hump.
 		"ribbon_blades": ShipModel.HUMP_ANGLES,
 		"ribbon_reach": ShipModel.HUMP_REACH,
+	},
+	CUBES: {
+		"name": "Cubes",
+		# One blade out to each long edge of the big block.
+		"ribbon_blades": CubesModel.RIBBON_BLADES,
+		"ribbon_reach": CubesModel.RIBBON_REACH,
 	},
 }
 

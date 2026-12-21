@@ -39,8 +39,13 @@ extends SceneTree
 ## pair ringed.
 ## 34, on the start screen, shows player 1's Keyboard tab, choosing a new key for fire.
 ## 35 shows the first player in the tracking view, from just behind their ship. The seventh argument: 0 sits still,
-## 1 fires, and 2 burns the afterburner.
+## 1 fires, and 2 burns the afterburner. The eighth argument, when given, is the ship's kind: its place in
+## ShipKinds.ORDER.
 ## 36 draws the minimap over the whole screen, on black.
+## 37 holds a second ship still 5 m in front of the first player, so the first player sees its model up close. The
+## seventh argument turns it, in degrees: 0 shows its nose, 180 its tail. The eighth argument is its kind's place in
+## ShipKinds.ORDER, the last kind if it is not given. Use 2 players. On the start screen (0 players), 37 shows the
+## ship row on the last kind.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
@@ -99,6 +104,10 @@ func _init() -> void:
 		_intro = load("res://intro.tscn").instantiate()
 		root.add_child(_intro)
 		return
+	if _view_option == 35 and args.size() > 7:
+		# The first player flies the kind that the eighth argument gives.
+		Seat.ensure_first()
+		Seat.all[0].ship_kind = ShipKinds.ORDER[int(args[7])]
 	_world = load("res://world.tscn").instantiate()
 	root.add_child(_world)
 
@@ -129,10 +138,19 @@ func _process(_delta: float) -> bool:
 			editor._picking = true
 			editor._first = "rt"
 			_intro._show()
+		if _view_option == 37 and Seat.all[0].ship_kind != ShipKinds.ORDER[-1]:
+			Seat.all[0].ship_kind = ShipKinds.ORDER[-1]
+			_intro._show()
 	else:
 		# The world is ready only once the tree runs, so the players join on the first frame.
 		while _world.game.players.size() < _players:
-			_world.add_player(Seat.join(-1), Pilot.new())
+			var seat := Seat.join(-1)
+			var args := OS.get_cmdline_user_args()
+			if _view_option == 37 and _world.game.players.size() == 1:
+				seat.ship_kind = ShipKinds.ORDER[int(args[7]) if args.size() > 7 else -1]
+			_world.add_player(seat, Pilot.new())
+		if _view_option == 37 and _world.game.players.size() > 1:
+			_show_model()
 		if _view_option == 35 and not _world.views[0].tracking:
 			# The first player in the tracking view. The seventh argument: 0 sits still, 1 fires, 2 burns the afterburner.
 			_world.views[0].use_tracking(true)
@@ -307,6 +325,24 @@ func _process(_delta: float) -> bool:
 	root.get_texture().get_image().save_png(_file)
 	print("saved %s, %d frames in the last second" % [_file, _last_second.size()])
 	return true
+
+
+## Option 37: the second player's ship sits still in front of the first player, in sunlight. The seventh argument
+## turns it, and it tips a little toward the first player, so that its top shows too.
+func _show_model() -> void:
+	var first: Ship = _world.game.players[0]
+	var model: Ship = _world.game.players[1]
+	# The first player looks the way the sunlight goes, a little from the side, so the sun lights the faces it sees.
+	var sunlight := -Basis.from_euler(Vector3(-0.9, 0.6, 0.0)).z
+	first.basis = Basis.looking_at(sunlight.rotated(Vector3.UP, 0.4), Vector3.UP)
+	first.velocity = Vector3.ZERO
+	model.velocity = Vector3.ZERO
+	model.fall = Vector3.ZERO
+	model.position = first.position + first.forward() * 5.0
+	# The shield's shell hides the model.
+	model._shield_material.set_shader_parameter("strength", 0.0)
+	var turn := Basis(Vector3.UP, deg_to_rad(180.0 + _burst_frame))
+	model.basis = first.basis * Basis(Vector3.RIGHT, deg_to_rad(20.0)) * turn
 
 
 ## The demo for 4 players. See option 16 at the top.

@@ -373,7 +373,7 @@ func _respawn() -> void:
 var ribbon_blades: Array[float] = Ribbons.FLAT.duplicate()
 ## How long each blade is at the ship, for a ship of size 1. It fans out to twice that.
 var ribbon_reach := Ribbons.WINGSPAN / 2.0
-## The glow of the tri-hump model's cockpits, in the ship's colour.
+## The glow of the model's glass parts, in the ship's colour. See _build_parts().
 var _glass_material: ShaderMaterial
 ## The kind of ship: its model and its ribbon. See ShipKinds. Set it before the ship joins the scene.
 var kind := ShipKinds.DEFAULT
@@ -385,7 +385,9 @@ func _build_shape(shape_material: Material) -> void:
 	ribbon_reach = entry["ribbon_reach"]
 	match kind:
 		ShipKinds.TRI_HUMP:
-			_build_tri_model(shape_material)
+			_build_parts(ShipModel.parts(size), shape_material)
+		ShipKinds.CUBES:
+			_build_parts(CubesModel.parts(size), shape_material)
 		_:
 			_build_wedge(shape_material)
 	_build_glows()
@@ -396,14 +398,17 @@ func _flame_back() -> float:
 	match kind:
 		ShipKinds.TRI_HUMP:
 			return ShipModel.middle_engine_centre().z + ShipModel.MIDDLE_ENGINE_RADIUS
+		ShipKinds.CUBES:
+			return CubesModel.ENGINE_BACK
 	return 1.3
 
 
-## The tri-hump model. Its cockpits glow softly in the ship's colour.
-func _build_tri_model(shape_material: Material) -> void:
+## A model from its parts: [mesh, transform, is_glass]. The glass parts glow softly in the ship's colour: the
+## tri-hump ship's cockpits, and the cubes ship's window and engines.
+func _build_parts(parts: Array, shape_material: Material) -> void:
 	_glass_material = Looks.glow(shot_colour, 0.5)
 	var glass := _glass_material
-	for part: Array in ShipModel.parts(size):
+	for part: Array in parts:
 		var shape := MeshInstance3D.new()
 		shape.mesh = part[0]
 		shape.transform = part[1]
