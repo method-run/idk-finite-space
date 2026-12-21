@@ -205,11 +205,13 @@ func forward() -> Vector3:
 
 ## Steps the ship one step, as Game.step() does: structures that moved into it push it out, then it moves, loops around
 ## the edges of space, slides along structures, stays in the ball, passes through the black hole's wormhole, and passes
-## through the wormholes of a level inside rock, when interior gives them. ship gives the numbers: its top speed, its
-## turn rate, and so on. It does not change. A dead ship does not move.
+## through the wormholes of a level inside rock, when interior gives them. Then ribbons and hue walls hold it back, as
+## they hold back the game's ships after every ship has moved, but they do not hurt it. ship gives the numbers: its
+## top speed, its turn rate, and so on. It does not change. A dead ship does not move.
 ## The bolts in flight keep the share of the power that they borrow, as when the ship fires as many bolts as expire.
 ## So the shield's charge follows the power, as Ship.update_shield() does. The picture from the host corrects it.
-func step(command: ShipCommand, ship: Ship, delta: float, structures: Structures, interior: Interior = null) -> void:
+func step(command: ShipCommand, ship: Ship, delta: float, structures: Structures, interior: Interior = null,
+		ribbons: Ribbons = null, hue_walls: HueWalls = null) -> void:
 	if not alive:
 		return
 	if structures != null:
@@ -227,6 +229,18 @@ func step(command: ShipCommand, ship: Ship, delta: float, structures: Structures
 		interior.pass_through(self)
 	radius = Ship.radius_at(ship.full_radius(), position)
 	shield = clampf(power - laser_share, 0.0, 1.0)
+	if ribbons != null:
+		ribbons.hold_back(self, ship, delta)
+	if hue_walls != null:
+		hue_walls.hold_back(self, delta)
+
+
+## True when the shield covers the ship from a direction, as Ship.shield_blocks() says.
+func shield_blocks(from_direction: Vector3) -> bool:
+	if shield < 0.01 or shield_back - shield_front < 0.01:
+		return false
+	var from_nose := minf(from_direction.normalized().angle_to(forward()), PI)
+	return from_nose >= shield_front and from_nose <= shield_back
 
 
 ## The laser after one step, as Game._fire() does: the reload runs down, and the ship fires when its pilot asks, the

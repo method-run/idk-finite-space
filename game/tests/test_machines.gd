@@ -171,6 +171,7 @@ func _process(_delta: float) -> bool:
 	_test_a_bolt_at_now_loses_to_a_ribbon()
 	_test_the_controls_flip_as_the_ship_passes_the_wormhole_at_now()
 	_test_a_ribbon_does_not_run_on_across_a_jump()
+	_test_a_joiner_draws_its_ship_held_back_by_a_hue_wall()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -1719,3 +1720,29 @@ func _test_a_ribbon_does_not_run_on_across_a_jump() -> void:
 	_check(after_jump < near + 5.0, "a ribbon does not run on to its ship after a jump of 200 m (%.0f m across)" % after_jump)
 	ship.free()
 	ribbons.free()
+
+
+## In the Noodleverse, the joiner's ship coasts into a hue wall of its colour. The joiner draws its ship at now held back
+## by the wall, as the host's game will hold it back, so the picture from the host corrects it only a little.
+func _test_a_joiner_draws_its_ship_held_back_by_a_hue_wall() -> void:
+	Levels.current = _level_named("Noodleverse")
+	var machines := _start_play(2, 100.0, 10.0, 0.0)
+	var host: Machine = machines[0]
+	var joiner: Machine = machines[1]
+	_run(machines, 600.0)
+	joiner._pilot = Pilot.new()
+	var wall: HueWalls.Wall = host.game.hue_walls.walls[0]
+	var ship := host.game.players[1]
+	ship.position = Vector3(0.0, wall.y - 15.0, 0.0)
+	ship.velocity = Vector3.UP * 25.0
+	ship.basis = Basis.looking_at(Vector3.UP, Vector3.BACK)
+	ship.set_hue(wall.hue)
+	ship.update_shield()
+	_run(machines, _now + 300.0)
+	joiner.now.clear_corrections()
+	_run(machines, _now + 1500.0)
+	_check(ship.position.y < wall.y, "the wall holds back the joiner's ship in the host's game, so the test covers it")
+	_check(joiner.now.states[1].position.y < wall.y, "the joiner draws its ship held back by the wall")
+	_check(joiner.now.largest_correction[1] < 0.5, "the host's picture corrects the joiner's ship only a little at the wall (%.2f m)" % joiner.now.largest_correction[1])
+	_leave(machines)
+	Levels.current = _level_named("Mine")

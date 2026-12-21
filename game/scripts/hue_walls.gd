@@ -72,27 +72,46 @@ func step(delta: float, ships: Array[Ship]) -> void:
 		if not ship.alive:
 			continue
 		for wall in walls:
-			var to_wall := Space.offset(ship.position, Vector3(ship.position.x, wall.y, ship.position.z)).y
-			if absf(to_wall) >= ship.radius or not wall.covers(ship.position.x, ship.position.z):
-				continue
-			_strike(ship, wall, Vector3(0.0, to_wall, 0.0), delta)
+			var to_wall := _to_wall(wall, ship.position, ship.radius)
+			if to_wall != Vector3.INF:
+				_strike(ship, wall, to_wall, delta)
+
+
+## Online: holds back a ship's saved state where it touches a wall, as the game holds back the ship, but hurts it
+## not. See ShipState.step().
+func hold_back(state: ShipState, delta: float) -> void:
+	for wall in walls:
+		var to_wall := _to_wall(wall, state.position, state.radius)
+		if to_wall != Vector3.INF:
+			var away := _away(to_wall)
+			Ribbons.push_back(state, state.radius, to_wall, away, _held(state, wall, to_wall, away), delta)
+
+
+## The way from a ball to a wall, when the ball touches it. Vector3.INF when it does not.
+func _to_wall(wall: Wall, centre: Vector3, radius: float) -> Vector3:
+	var to_wall := Space.offset(centre, Vector3(centre.x, wall.y, centre.z)).y
+	if absf(to_wall) >= radius or not wall.covers(centre.x, centre.z):
+		return Vector3.INF
+	return Vector3(0.0, to_wall, 0.0)
+
+
+static func _away(to_wall: Vector3) -> Vector3:
+	return Vector3.DOWN if to_wall.y > 0.0 else Vector3.UP
+
+
+static func _held(ship: Object, wall: Wall, to_wall: Vector3, away: Vector3) -> float:
+	return Ribbons.hold(ship, to_wall if to_wall.length() > 0.001 else -away, wall.hue, 1.0)
 
 
 func _strike(ship: Ship, wall: Wall, to_wall: Vector3, delta: float) -> void:
-	var away := Vector3.DOWN if to_wall.y > 0.0 else Vector3.UP
+	var away := _away(to_wall)
 	ship.note_threat(wall.hue)
-	var held := Ribbons.hold(ship, to_wall if to_wall.length() > 0.001 else -away, wall.hue, 1.0)
-	var into := ship.velocity.dot(-away)
+	var held := _held(ship, wall, to_wall, away)
 	var key := "%d:%d" % [ship.get_instance_id(), walls.find(wall)]
 	var first_touch: bool = _time - _touched.get(key, -INF) > Ribbons.CRASH_AGAIN_AFTER
 	_touched[key] = _time
-	if held >= Ribbons.WALL:
-		ship.position = Space.wrap(ship.position + away * (ship.radius - to_wall.length()))
-		if into > 0.0:
-			ship.velocity += away * into
+	if Ribbons.push_back(ship, ship.radius, to_wall, away, held, delta):
 		return
-	if held > 0.0 and into > 0.0:
-		ship.velocity += away * into * (1.0 - exp(-Ribbons.BOG * held * delta))
 	if first_touch and not follows_host and ship.take_damage(Ribbons.CRASH_DAMAGE * (1.0 - held)):
 		body_destroyed.emit(null, ship)
 
