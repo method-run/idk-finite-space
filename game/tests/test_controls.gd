@@ -22,6 +22,7 @@ func _init() -> void:
 	_test_controller_kinds()
 	_test_help_uses_the_names_of_the_controller()
 	_test_the_diagram_labels_fit()
+	_test_the_diagram_lines_run_like_traces()
 	_test_the_diagram_names_buttons_in_short()
 	_test_a_pair_is_put_in_order()
 	_test_partners_of_a_button()
@@ -229,6 +230,44 @@ func _test_the_diagram_labels_fit() -> void:
 			for input: String in PadLayout.INPUTS:
 				_check(whole.has_point(diagram.point_of(input)), "%s: %s is inside the picture" % [where, input])
 			diagram.free()
+
+
+## In the picture of each layout, each line runs as a trace on a circuit board: from each button of its label, level,
+## upright, or at 45 degrees, turning by 45 degrees at a time, and clear of the other buttons.
+func _test_the_diagram_lines_run_like_traces() -> void:
+	for name: String in PadLayout.PRESET_ORDER:
+		var diagram := PadDiagram.new()
+		diagram.size = Vector2(1252, 600)
+		diagram.pad = PadLayout.new(name)
+		var routes := diagram.routes_now()
+		var u := diagram.unit()
+		for label: Dictionary in diagram.labels():
+			var group: String = label["group"]
+			var lines: Array = routes.get(group, [])
+			var starts: Array = lines.map(func(line: PackedVector2Array) -> Vector2: return line[0])
+			for input: String in label["inputs"]:
+				_check(starts.any(func(at: Vector2) -> bool: return at.distance_to(diagram.point_of(input)) < 1.0), "%s: a line goes to %s for %s" % [name, input, group])
+			var straight := true
+			var gentle := true
+			var clear := true
+			for line: PackedVector2Array in lines:
+				for i in line.size() - 1:
+					var step := line[i + 1] - line[i]
+					if step.length() < 1.0:
+						continue
+					if absf(step.x) > 1.0 and absf(step.y) > 1.0 and absf(absf(step.x) - absf(step.y)) > 1.0:
+						straight = false
+					if i > 0 and (line[i] - line[i - 1]).length() >= 1.0 and absf(step.angle_to(line[i] - line[i - 1])) > deg_to_rad(46.0):
+						gentle = false
+					for k in 10:
+						var at := line[i].lerp(line[i + 1], k / 10.0)
+						for input: String in PadLayout.INPUTS:
+							if PadDiagram.is_drawn(input) and not input in label["inputs"] and at.distance_to(diagram.point_of(input)) < 0.2 * u:
+								clear = false
+			_check(straight, "%s: the lines of %s run level, upright, or at 45 degrees" % [name, group])
+			_check(gentle, "%s: the lines of %s turn by 45 degrees at a time" % [name, group])
+			_check(clear, "%s: the lines of %s keep clear of other buttons" % [name, group])
+		diagram.free()
 
 
 func _test_the_diagram_names_buttons_in_short() -> void:
