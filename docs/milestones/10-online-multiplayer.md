@@ -514,7 +514,13 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The host's game runs behind now. So the host draws each drone where it will be at now.
 - A burst drone has infinite damage. The host sends its health as 0, because a message with a number that is not finite is thrown away. Before that fix, one burst drone stopped every drone's messages.
 - A ship that bumps a drone moves on the host before your own machine sees it, so your own ship jumps a little. The task to predict your own ship against ribbons and hue walls adds drones.
-- Shards of a burst do not hurt ships online yet. That is the next part.
+
+### Bursts and shards, as built
+
+- A drone's shards hurt ships. No shooter's machine claims a shard's hit, so the host's game decides it, on ships too. Every machine then shows the damage from the host's pictures.
+- A joiner's drone bursts when the host's message says so, and throws its own shards for the picture. They hit nothing.
+- Online, the host's game throws its shards with its own random numbers, so a test gives the same shards each time. In a game on one machine, shards still use Godot's random numbers.
+- A joiner's own copy of a ship can be a metre from the host's, after a drone bumps it. So whether a joiner's shard would hit can not be tested. The test checks the rule instead: a joiner's shards have nothing to hit.
 
 ### The prototype
 

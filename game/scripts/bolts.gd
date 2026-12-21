@@ -78,6 +78,8 @@ var drawing := MultiMeshInstance3D.new()
 
 ## Draws the shards.
 var shard_drawing := MultiMeshInstance3D.new()
+## Random numbers from Godot's own seed, for shards when no other random numbers are given.
+var _godot_random := RandomNumberGenerator.new()
 
 var _multimesh := MultiMesh.new()
 var _shards := MultiMesh.new()
@@ -174,8 +176,12 @@ func sparks(from: Vector3, forward: Vector3, velocity: Vector3, hue: float) -> v
 
 ## Throws the shards of a burst: pieces is a list of triangles, each [a, b, c] from the middle of the burst, as
 ## Drone.pieces() gives them. Each flies out from the middle, spinning, at speed, to reach, doing damage at full
-## strength.
-func spray(from: Vector3, hue: float, pieces: Array, speed: float, reach: float, damage: float) -> void:
+## strength. random, when given, picks each shard's spread and spin, in place of Godot's own random numbers. Online,
+## the host's game gives its own, so that a test gives the same shards each time.
+func spray(from: Vector3, hue: float, pieces: Array, speed: float, reach: float, damage: float,
+		random: RandomNumberGenerator = null) -> void:
+	if random == null:
+		random = _godot_random
 	for corners: Array in pieces:
 		if bolts.size() >= MOST_BOLTS:
 			return
@@ -187,12 +193,14 @@ func spray(from: Vector3, hue: float, pieces: Array, speed: float, reach: float,
 		bolt.shard = true
 		bolt.position = Space.wrap(from + middle)
 		var out := middle.normalized() if middle.length() > 0.001 else Vector3.UP
-		bolt.direction = (out + 0.15 * Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))).normalized()
+		bolt.direction = (out + 0.15 * Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0),
+				random.randf_range(-1.0, 1.0))).normalized()
 		bolt.piece = Basis(a - c, out * 0.1, b - c)
 		bolt.piece_corner = c - middle
-		bolt.spin_axis = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
-		bolt.spin_speed = randf_range(4.0, 12.0)
-		bolt.speed = speed * randf_range(0.8, 1.2)
+		bolt.spin_axis = Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0),
+				random.randf_range(-1.0, 1.0)).normalized()
+		bolt.spin_speed = random.randf_range(4.0, 12.0)
+		bolt.speed = speed * random.randf_range(0.8, 1.2)
 		bolt.range = reach
 		bolt.damage = damage
 		bolt.hue = hue
@@ -209,10 +217,16 @@ func forget(ship: Ship) -> void:
 ## barriers are things that block a share of a bolt by colour, as ribbons and hue walls: each has
 ## first_hit(origin, direction, max_range, passed).
 ## structures, if given, stop bolts, with a few sparks.
-func step(delta: float, bodies: Array[Body], barriers: Array = [], structures: Structures = null) -> void:
+## shard_bodies, if given, are the bodies that a drone's shards can hit, in place of bodies. Online, a shard has no
+## shooter's machine to claim its hits, so the host's game decides them, on ships too.
+func step(delta: float, bodies: Array[Body], barriers: Array = [], structures: Structures = null,
+		shard_bodies: Variant = null) -> void:
 	var flying: Array[Bolt] = []
 	for bolt in bolts:
-		if _step_bolt(bolt, delta, bodies, barriers, structures):
+		var targets: Array[Body] = bodies
+		if shard_bodies != null and bolt.shard and not bolt.sparks:
+			targets = shard_bodies
+		if _step_bolt(bolt, delta, targets, barriers, structures):
 			flying.append(bolt)
 	bolts = flying
 	_draw()
