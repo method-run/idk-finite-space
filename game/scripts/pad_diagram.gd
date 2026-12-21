@@ -80,10 +80,12 @@ const TRIGGER_CORNERS: Array[Vector3] = [Vector3(1.8, -3.22, 0.1), Vector3(3.3, 
 const MIDDLES := {
 	"dpad": Vector2(-2.45, -0.66), "face": Vector2(2.45, -0.66), "left_stick": Vector2(-1.4, 1.9), "right_stick": Vector2(1.4, 1.9),
 }
-## The picture's top and bottom, in units, and the room under the controller for the menu buttons.
+## The picture's top and bottom, in units, and the gaps under the controller: over and under the menu buttons.
 const TOP := -3.5
 const BOTTOM := 3.2
-const MENU_ROOM := 2.4
+const MENU_ROOM := 0.8
+## The room over the controller, in units, for lines that run over the bumpers and triggers.
+const TOP_ROOM := 0.3
 const DPAD_RADIUS := 0.95
 const FACE_RADIUS := 0.95
 const STICK_RADIUS := 0.95
@@ -236,7 +238,24 @@ func _block_x() -> Vector2:
 
 ## How big the controller is drawn: pixels for one unit of PadLayout.INPUTS.
 func unit() -> float:
-	return minf((size.x - 2.0 * (label_width() + GAP)) / 11.2, size.y / (BOTTOM - TOP + MENU_ROOM))
+	var across := (size.x - 2.0 * (label_width() + GAP)) / 11.2
+	# The names under the controller do not shrink as much as it does, so their room is in pixels. The names are no
+	# bigger than for a unit worked out without them.
+	var rough := size.y / (BOTTOM - TOP + TOP_ROOM + MENU_ROOM + 1.6)
+	var down := (size.y - _below_pixels(_name_size(rough))) / (BOTTOM - TOP + TOP_ROOM + MENU_ROOM)
+	return maxf(minf(across, down), 1.0)
+
+
+## How tall the names and icons under the controller are, in pixels, for a name size: the menu buttons' header, their
+## names and icons, and Restore defaults. The gaps between them are in MENU_ROOM.
+static func _below_pixels(big: int) -> float:
+	var small := maxi(big - 3, 7)
+	return _header_height(big) + 2.0 + small + 4.0 + small + 5.0 + _header_height(big) + 2.0
+
+
+## The name size for a unit, before it shrinks to fit the labels.
+static func _name_size(unit_px: float) -> int:
+	return clampi(roundi(unit_px * 0.42), 10, 18)
 
 
 ## Where an input is drawn, and where its line ends.
@@ -443,13 +462,15 @@ static func _bullet(centre: Vector2, half: Vector2, way: float) -> PackedVector2
 
 
 func _to_screen(at: Vector2) -> Vector2:
-	var middle := (TOP + BOTTOM + MENU_ROOM) / 2.0
-	return Vector2(size.x / 2.0, size.y / 2.0 - middle * unit()) + at * unit()
+	var u := unit()
+	var tall := (BOTTOM - TOP + TOP_ROOM + MENU_ROOM) * u + _below_pixels(font_sizes().x)
+	var top := (size.y - tall) / 2.0 + TOP_ROOM * u
+	return Vector2(size.x / 2.0, top - TOP * u) + at * u
 
 
 ## The font sizes of a label's name line and its buttons line. They shrink so that the longest column fits.
 func font_sizes() -> Vector2i:
-	var big := clampi(roundi(unit() * 0.42), 10, 18)
+	var big := _name_size(unit())
 	while big > 8 and _column_height(big) > size.y:
 		big -= 1
 	return Vector2i(big, maxi(big - 3, 7))
