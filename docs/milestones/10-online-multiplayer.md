@@ -533,6 +533,14 @@ The game warns every player about a slow connection, and keeps out a connection 
 - In a test at 100 ms of lag, with 1 message in 100 lost, every point of each ribbon on the joiner is where the host's game laid it, with its time and colour.
 - When your own ship meets a ribbon, the host decides first, so your ship can jump a little. The last part of this work predicts your own ship against ribbons.
 
+### Hue walls, crashes and the disk, as built
+
+- The hue walls come from the level, so every machine has the same walls. Nothing about them travels.
+- A joiner's game deals no damage of its own: not from hue walls, crashes into structures, or the black hole's disk. Only the host's game deals it, and every machine shows it from the pictures.
+- This fixes a real bug, not only a flicker. When a joiner's game destroyed a ship by itself, the next picture still said that the ship was alive, so the joiner brought it back at once at a new place.
+- A joiner's hue walls still hold back and bog down ships, so a ship there moves as it does in the host's game.
+- Bolts at now lose to hue walls what the host's bolts lose. See "Ribbons, as built".
+
 ### The prototype
 
 The prototype is the first 16 tasks. It proves the first rule before the rest is built.

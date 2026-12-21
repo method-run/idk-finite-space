@@ -48,6 +48,7 @@ func _process(_delta: float) -> bool:
 			_check_saved_ship(case, _new_game("Black hole", case == "Real inertia"))
 		Setup.real_inertia = false
 		_test_a_history_drops_skipped_steps()
+		_test_a_joiner_game_deals_no_damage_of_its_own()
 		for i in 3:
 			_mines.append(_new_game("Mine"))
 		_waited_since = Time.get_ticks_msec()
@@ -250,3 +251,46 @@ func _level_named(name: String) -> int:
 		if Levels.ALL[i]["name"] == name:
 			return i
 	return -1
+
+
+## Online, a joiner's game deals no damage of its own: the host's game decides it. A ship of the opposite colour that
+## goes through a hue wall, crashes into a structure, or flies through the disk is hurt only in a game that does not
+## follow a host. A hue wall still holds back a ship of its colour in a joiner's game.
+func _test_a_joiner_game_deals_no_damage_of_its_own() -> void:
+	for follows in [false, true]:
+		var game := _new_game("Noodleverse")
+		game.follows_host = follows
+		var wall: HueWalls.Wall = game.hue_walls.walls[0]
+		var through := game.add_player(Seat.new(), Pilot.new())
+		var held := game.add_player(Seat.new(), Pilot.new())
+		through.set_hue(fposmod(wall.hue + 0.5, 1.0))
+		held.set_hue(wall.hue)
+		for ship: Ship in [through, held]:
+			ship.basis = Basis.looking_at(Vector3.UP, Vector3.BACK)
+			ship.update_shield()
+		through.position = Vector3(0.0, wall.y - 3.0, 0.0)
+		held.position = Vector3(10.0, wall.y - 3.0, 0.0)
+		for i in 30:
+			for ship: Ship in [through, held]:
+				ship.velocity = Vector3.UP * 20.0
+			game.step(STEP)
+		var what := "a joiner's game" if follows else "a game on its own"
+		_check(held.position.y < wall.y, "a hue wall of its colour holds back a ship in %s" % what)
+		var walled := through.health
+		var crashed := game.add_player(Seat.new(), Pilot.new())
+		game._crash(crashed, 200.0)
+		var burnt := game.add_player(Seat.new(), Pilot.new())
+		Space.hole_strength = BlackHole.PULL
+		burnt.position = Vector3(BlackHole.RADIUS * (BlackHole.DISK_INNER + BlackHole.DISK_OUTER) / 2.0, 0.0, 0.0)
+		game._burn_in_disk(burnt, 0.5)
+		Space.hole_strength = 0.0
+		if follows:
+			_check(walled == 1.0, "a hue wall hurts no ship in a joiner's game (health %.2f)" % walled)
+			_check(crashed.health == 1.0 and crashed.alive, "a crash hurts no ship in a joiner's game")
+			_check(burnt.health == 1.0, "the disk hurts no ship in a joiner's game")
+		else:
+			_check(walled < 1.0, "a hue wall hurts a ship of the opposite colour in a game on its own")
+			_check(crashed.health < 1.0, "a hard crash hurts a ship in a game on its own")
+			_check(burnt.health < 1.0, "the disk hurts a ship in a game on its own")
+		game.free()
+	Levels.current = 0
