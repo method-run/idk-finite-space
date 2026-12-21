@@ -66,6 +66,11 @@ var _mouth_viewport: SubViewport
 var _mouth_camera: Camera3D
 
 
+## Puts the view in a rect of the screen's layout. See Screens.place_sharp().
+func place(rect: Rect2) -> void:
+	Screens.place_sharp(self, _viewport, rect)
+
+
 func _init(for_viewer: int, for_ship: Ship) -> void:
 	viewer = for_viewer
 	ship = for_ship

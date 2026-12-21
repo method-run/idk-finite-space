@@ -341,8 +341,7 @@ func _arrange_screens() -> void:
 	var whole := get_viewport().get_visible_rect().size
 	var rects := Screens.rects(views.size(), side_by_side, whole)
 	for i in views.size():
-		views[i].position = rects[i].position
-		views[i].size = rects[i].size
+		views[i].place(rects[i])
 		views[i].hud.set_corner(Screens.health_corner(views.size(), side_by_side, i))
 	for view in views:
 		view.hear_in_3d(views.size() == 1)
@@ -350,7 +349,7 @@ func _arrange_screens() -> void:
 	_minimap_panel.position = place.position
 	_minimap_panel.size = place.size
 	if _minimap != null:
-		_minimap.size = place.size
+		_minimap.place(place)
 
 
 ## The layer that holds every player's view, and the layer above it for the minimap.

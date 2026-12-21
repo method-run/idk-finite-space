@@ -32,6 +32,11 @@ var _cave_middle := Vector3.ZERO
 var _has_cave := false
 
 
+## Puts the map in a rect of the screen's layout. See Screens.place_sharp().
+func place(rect: Rect2) -> void:
+	Screens.place_sharp(self, _viewport, Rect2(Vector2.ZERO, rect.size))
+
+
 func _init(noodle_size: Vector3) -> void:
 	_noodle_size = noodle_size
 	if noodle_size.y > 0.0:
