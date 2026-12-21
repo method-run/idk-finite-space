@@ -546,7 +546,9 @@ func _test_shields_while_circling() -> void:
 ## own model and ribbon.
 func _test_players_choose_their_ship() -> void:
 	_check(Seat.new().ship_kind == ShipKinds.WEDGE, "a new player flies the wedge")
-	_check(ShipKinds.step(ShipKinds.WEDGE, 1) == ShipKinds.TRI_HUMP and ShipKinds.step(ShipKinds.TRI_HUMP, 1) == ShipKinds.WEDGE, "the start screen goes round the kinds")
+	_check(ShipKinds.ORDER == [ShipKinds.WEDGE, ShipKinds.TRI_HUMP, ShipKinds.CUBES], "the start screen shows the wedge, the tri-hump ship, then the cubes ship")
+	_check(ShipKinds.step(ShipKinds.WEDGE, 1) == ShipKinds.TRI_HUMP and ShipKinds.step(ShipKinds.CUBES, 1) == ShipKinds.WEDGE, "the start screen goes round the kinds")
+	_check(ShipKinds.step(ShipKinds.WEDGE, -1) == ShipKinds.CUBES, "the start screen goes back from the wedge to the cubes ship")
 	for kind: String in ShipKinds.ORDER:
 		_check(ShipKinds.name_of(kind) != "", "%s has a name" % kind)
 	var wedge := Ship.new()
@@ -558,5 +560,13 @@ func _test_players_choose_their_ship() -> void:
 	var blades: Array[float] = []
 	blades.assign(ShipModel.HUMP_ANGLES)
 	_check(tri.body_parts.size() == 8 and tri.ribbon_blades == blades, "the tri-hump ship has its hull, four engines, three cockpits, and a blade along each hump")
+	var cubes := Ship.new()
+	cubes.kind = ShipKinds.CUBES
+	root.add_child(cubes)
+	blades.assign(CubesModel.RIBBON_BLADES)
+	_check(cubes.body_parts.size() == 2 and cubes.ribbon_blades == blades, "the cubes ship has one mesh for its body and one for its glow, and a blade to each long edge")
+	var ball_box := AABB(-Vector3.ONE * cubes.radius, Vector3.ONE * 2.0 * cubes.radius)
+	_check(CubesModel.BLOCK_MAX.length() < cubes.radius and ball_box.encloses(cubes.body_parts[0].mesh.get_aabb()), "the cubes ship's big block fits in its ball, and its antennae fit in the box around the ball")
 	wedge.free()
 	tri.free()
+	cubes.free()

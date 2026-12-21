@@ -3,8 +3,9 @@ extends Node3D
 ## The ribbons of light that ships leave behind them while their afterburner burns, as light cycles leave walls.
 ## A ribbon has a shape across it, which its ship gives: blades that run out from its spine, each at an angle around
 ## the ship's long axis (see Ship.ribbon_blades). The first ship's ribbon is flat, in the plane of its wings: two
-## blades, out to the left and to the right. The tri-hump ship's has three blades, one along each hump. Each blade
-## leaves the ship as long as the ship's ribbon reach, and fans out to twice that.
+## blades, out to the left and to the right. The tri-hump ship's has three blades, one along each hump. The cubes
+## ship's has four, as an X, one to each long edge of its big block. Each blade leaves the ship as long as the
+## ship's ribbon reach, and fans out to twice that.
 ## When the afterburner stops, the ribbon fades away from its tip toward the ship, as fast as it was laid down.
 ## Each part of a ribbon has the colour of the ship's energy when it was laid. Colours follow Energy's rule:
 ## - A ship's hull goes through a ribbon, and takes damage. Its own too.

@@ -41,7 +41,8 @@ The shield, the laser, and the afterburner share the ship's power.
 - Each kind of ship has its own ribbon shape: blades that run out from the ribbon's spine, each at an angle around the ship's long axis. Each blade leaves the ship at the ship's ribbon reach, and fans out to twice that. A strip stands across each blade's outer edge, so that a blade seen edge on still shows as a band.
   - The first ship's ribbon is flat, in the plane of its wings: two blades, out to the left and right, each half the wingspan long.
   - The tri-hump ship's ribbon has three blades, one along each hump: up, and down to each side. Each is as long as a hump reaches.
-- The blades all crash ships and block bolts in the same way. A three-blade ribbon is a wall from more sides, but has gaps between its blades.
+  - The cubes ship's ribbon has four blades, as an X: one out to each long edge of its big block.
+- The blades all crash ships and block bolts in the same way. A ribbon with three or four blades is a wall from more sides, but has gaps between its blades.
 - The ribbon is at most as long as the power allows. When the afterburner stops, or the power runs out, the ribbon fades away from its tip toward the ship, as fast as it was laid down. It fades out gradually toward its tip.
 - Moving forward and tapping the afterburner leaves a dashed wall that wears away from its far end. A ship that burns while it rolls leaves a helix of light. A ship that charges with all its afterburner arrives with no shield and a short laser.
 
