@@ -115,6 +115,18 @@ func _check_playing() -> void:
 	_bots_before = Setup.bots
 	_joiner._on_menu_chosen("bots", 1, _joiner.views[0])
 	_check(Setup.bots == _bots_before, "online, a menu item that would change only this machine's game does nothing")
+	var drones := _host.game.drones()
+	var drawn_ahead := false
+	var moved := false
+	for i in drones.size():
+		if drones[i].alive and not drones[i].retired:
+			drawn_ahead = drones[i].transform.origin.is_equal_approx(drones[i].ahead(host.behind * Machine.STEP_MSEC / 1000.0).origin)
+			moved = drones[i].transform.origin.distance_to(_host._true_drone_places[i].origin) > 0.001
+			break
+	_check(drawn_ahead and moved, "the host draws each drone ahead of its place in the game, at now")
+	_check(_joiner.game.drones().size() == drones.size() and drones.size() > 0, "the joiner's world has the host's drones")
+	_host._put_ships_back()
+	_check(_host._true_drone_places.is_empty(), "before the game steps, each drone goes back to its place in the game")
 	var true_place := _joiner._true_places[1] if _joiner._true_places.size() > 1 else Transform3D()
 	_joiner._put_ships_back()
 	_check(_joiner.game.players[1].transform == true_place, "before the game steps, each ship goes back to its place in the game")

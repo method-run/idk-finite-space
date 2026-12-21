@@ -333,6 +333,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A test runs a host and two joiners for 8 s at 0, 50, 100, and 150 ms of lag, with 10 ms of shake and 1 lost message in 100. The joiners' own clocks start at other times, and run 0.1 % fast or slow. Every machine shows the same step, give or take one, and each joiner's clock is within 7 ms of the host's: under half a step.
 - That error comes from the lag tool's shake, which also makes some messages quicker. On the internet a delay only adds, so the clock does better there.
 - The worst error depends on the lag tool's random draws. Each message through the tool takes the next draws, so a change that sends more messages moves the worst error between about 5 and 8.4 ms. Half a step is 8.3 ms. If a later change makes this check fail by a little, the cause is probably the draws, not the clock.
+- The drones' messages moved the worst error at 50 ms of lag from 6.5 to 8.3 ms. So the machines test has drones only in its drone tests.
 
 ### Sending commands
 
@@ -502,6 +503,18 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The shooter's screen shows its hit, with the target's health bar, as soon as the shooter's machine finds the hit. The bar then follows the host's game. So the bar can drop a moment after the hit shows.
 - The host has a view only for its own player. So the host's world finds the view of a hit by its ship, not by its player number.
 - Kills and scores do not travel yet. They are part of the task for the menu, the settings, and the scores.
+
+### Drones, as built
+
+- Online games have the level's drones, but no bots yet. Each player who joins retires some drones, as in a game on one machine.
+- A drone has no pilot. Its home, drift, age, turn, and tumble fix where it goes, so every machine moves it the same way.
+- The host sends every drone's state each 6 steps, and at once when a drone is hit, dings, dies, comes back, or retires. A message carries up to 16 drones, so that it fits in one packet. 10 drones cost about 7 KB a second to each joiner.
+- A joiner takes each drone's state, and moves it on to its own step. In a test at 100 ms of lag, every drone is at the same place on the joiner as in the host's game, at the same step, to 1 cm.
+- On a joiner, only the host's game decides a drone's hits, dings, bursts, and comebacks. The joiner's bolts hit no drone. A drone ticks near your ship on every machine, for its sound.
+- The host's game runs behind now. So the host draws each drone where it will be at now.
+- A burst drone has infinite damage. The host sends its health as 0, because a message with a number that is not finite is thrown away. Before that fix, one burst drone stopped every drone's messages.
+- A ship that bumps a drone moves on the host before your own machine sees it, so your own ship jumps a little. The task to predict your own ship against ribbons and hue walls adds drones.
+- Shards of a burst do not hurt ships online yet. That is the next part.
 
 ### The prototype
 

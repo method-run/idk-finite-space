@@ -52,6 +52,8 @@ var online_words := OS.get_cmdline_user_args()
 var _online_ready := false
 ## Online: the place of each player's ship in the machine's game, while the views draw it at now.
 var _true_places: Array[Transform3D] = []
+## Online, on the host: the place of each drone in the game, while the views draw it at now.
+var _true_drone_places: Array[Transform3D] = []
 ## Online: what the screen says while this machine joins, or why it can not.
 var _online_note := Label.new()
 
@@ -134,12 +136,24 @@ func _draw_ships_at_now() -> void:
 		_true_places.append(ship.transform)
 		if i < machine.now.states.size():
 			ship.transform = machine.now.drawn(i)
+	# The host's game runs behind now. A joiner's game runs at now, so its drones are at now already.
+	_true_drone_places.clear()
+	if machine.is_host():
+		for drone in game.drones():
+			_true_drone_places.append(drone.transform)
+			if drone.alive:
+				drone.transform = drone.ahead(machine.behind * Machine.STEP_MSEC / 1000.0)
 
 
 func _put_ships_back() -> void:
 	for i in mini(_true_places.size(), game.players.size() if game != null else 0):
 		game.players[i].transform = _true_places[i]
 	_true_places.clear()
+	if game != null:
+		var drones := game.drones()
+		for i in mini(_true_drone_places.size(), drones.size()):
+			drones[i].transform = _true_drone_places[i]
+	_true_drone_places.clear()
 
 
 ## The pilot that reads the controls of a view's player. Online, the player's ship flies with the commands that
