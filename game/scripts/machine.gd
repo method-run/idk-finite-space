@@ -72,7 +72,7 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 10
+const VERSION := 11
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, the joiner's time, then how many players it brings.
@@ -91,7 +91,8 @@ const VERSION := 10
 ##   and how many points follow. Then each point: its number as 4 bytes, the point, the side, the up, when it was
 ##   laid, and its hue. See Ribbons.take_strand().
 ## - PICTURE: the step number as 4 bytes, how many ships follow, and then each player's ship in order: its state, its
-##   health, the seconds until it comes back, and 1 when it fired at this step. See ShipState.pack_into().
+##   health, the seconds until it comes back, 1 when it fired at this step, and its player's kills and drones as 2
+##   bytes each. See ShipState.pack_into().
 ## - HIT: the shooter's player number, the step at which it fired the bolt as 4 bytes, the player number of the ship
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
@@ -105,7 +106,7 @@ const HIT_SIZE := 11
 const COMMANDS_HEAD := 7
 ## The size of a PICTURE message before its ships, and the size of each ship in it.
 const PICTURE_HEAD := 6
-const PICTURE_SHIP_SIZE := ShipState.PACKED_SIZE + 9
+const PICTURE_SHIP_SIZE := ShipState.PACKED_SIZE + 13
 ## The size of a DRONES message before its drones: the kind, the step, the first drone's number, how many drones the
 ## message has, and how many drones the game has.
 const DRONES_HEAD := 8
@@ -508,6 +509,10 @@ func _send_picture() -> void:
 		message.encode_float(at + ShipState.PACKED_SIZE, each.health)
 		message.encode_float(at + ShipState.PACKED_SIZE + 4, each.respawn_in())
 		message[at + ShipState.PACKED_SIZE + 8] = 1 if fired.has(each) else 0
+		# The host's game counts the kills, so every machine shows the host's count.
+		var seat := game.seat_of(each)
+		message.encode_s16(at + ShipState.PACKED_SIZE + 9, clampi(seat.kills, -32768, 32767))
+		message.encode_u16(at + ShipState.PACKED_SIZE + 11, clampi(seat.drones, 0, 65535))
 	for machine in _players_of_machine:
 		connection.send(machine, message)
 
@@ -875,6 +880,9 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 		picture[i].unpack_from(bytes, at)
 		picture_health[i] = bytes.decode_float(at + ShipState.PACKED_SIZE)
 		picture_respawn_in[i] = bytes.decode_float(at + ShipState.PACKED_SIZE + 4)
+		var seat := game.seat_of(game.players[i])
+		seat.kills = bytes.decode_s16(at + ShipState.PACKED_SIZE + 9)
+		seat.drones = bytes.decode_u16(at + ShipState.PACKED_SIZE + 11)
 		# A shot of another machine's player: the bolt starts from the picture, unless this machine started it already.
 		if bytes[at + ShipState.PACKED_SIZE + 8] == 1 and not i in players:
 			now.shot_players.append(i)
