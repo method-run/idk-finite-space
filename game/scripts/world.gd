@@ -179,6 +179,8 @@ func _process(delta: float) -> void:
 	for view in views:
 		open.append(view.menu.is_open)
 	machine.set_menus(open)
+	for view in views:
+		view.hud.show_slow(machine.is_slow(game.players.find(view.ship)))
 	var was_paused := _was_paused
 	game.paused = machine.is_paused()
 	_was_paused = game.paused
