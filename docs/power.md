@@ -9,6 +9,7 @@ code:
   - game/scripts/energy.gd
   - game/scripts/bolts.gd
   - game/scripts/ribbons.gd
+  - game/scripts/cube_tail.gd
   - game/scripts/drone.gd
   - game/scripts/hue_walls.gd
 aliases: [Power, shields, and colour, "Power, shields, and colour"]
@@ -41,7 +42,7 @@ The shield, the laser, and the afterburner share the ship's power.
 - Each kind of ship has its own ribbon shape: blades that run out from the ribbon's spine, each at an angle around the ship's long axis. Each blade leaves the ship at the ship's ribbon reach, and fans out to twice that. A strip stands across each blade's outer edge, so that a blade seen edge on still shows as a band.
   - The first ship's ribbon is flat, in the plane of its wings: two blades, out to the left and right, each half the wingspan long.
   - The tri-hump ship's ribbon has three blades, one along each hump: up, and down to each side. Each is as long as a hump reaches.
-  - The cubes ship's ribbon is two upright bands, one along each side of its big block. A blade can start away from the spine: each band is two blades, up and down, from the middle of its side. Each band is as tall as the side at the ship, and fans out to twice that. Between the bands is a gap as wide as the big block.
+  - The cubes ship lays no ribbon. It leaves a cube tail in its place: see below.
 - The blades all crash ships and block bolts in the same way. A ribbon with three or four blades is a wall from more sides, but has gaps between its blades.
 - The ribbon is at most as long as the power allows. When the afterburner stops, or the power runs out, the ribbon fades away from its tip toward the ship, as fast as it was laid down. It fades out gradually toward its tip.
 - Moving forward and tapping the afterburner leaves a dashed wall that wears away from its far end. A ship that burns while it rolls leaves a helix of light. A ship that charges with all its afterburner arrives with no shield and a short laser.
@@ -60,6 +61,16 @@ The shield, the laser, and the afterburner share the ship's power.
 - A ribbon blocks the share of a bolt that its colour blocks. The rest of the bolt goes on. Ribbons also deflect drones.
 - Each part of a ribbon keeps the colour that it was laid with, so sweeping the colour while burning lays a rainbow.
 - A faded ribbon does all of this less.
+
+## The cubes ship's cube tail
+
+- The cubes ship does not lay a ribbon. While it burns, it leaves a cube tail: a trail of small cubes of light.
+- The cubes fill a box around the ship's way. The box has the shape of the ship's big block, but it is bigger: 5.7 m wide and 4.4 m tall. So it is as wide across its diagonal as the first ship's ribbon when it has fanned out. Each cube lines up with the ship as it was when the cube was laid. So a ship that turns or rolls leaves cubes at many angles.
+- The cubes do not touch each other. The biggest is half the size of the ship, and the smallest is a sixth. Most are small.
+- There are about 0.4 cubes for each metre that the ship flies: few for so much space. So the tail has gaps. A ship that crosses a tail gets through it about one time in seven. A bolt gets through about nineteen times in twenty.
+- Each cube keeps the colour that it was laid with. Bands of light flow along the tail, as on a ribbon. The tail fades from its tip, as a ribbon does.
+- The cubes follow the ribbon's rules. A hull goes through them, and takes damage once. They hold a shield back by the share that their colour blocks, so the shield keeps the hull off cubes of its colour. A cube that meets a ship's side, where the shield is not, hurts the hull. A bolt that meets a cube loses that share, once for each tail. They push drones aside. Faded cubes do all of this less.
+- Online, a joiner makes the same cubes from the points of the tail that the host sends. The host sends nothing more.
 
 ## Drones
 
@@ -91,5 +102,11 @@ The shield, the laser, and the afterburner share the ship's power.
 **The shield can be made smaller.** If the shield is too strong in play, we make it smaller.
 
 **The forward and the rear shield start at the same size,** before the laser or the afterburner drains them.
+
+**A cube tail lets ships through sometimes, and bolts most of the time.** A ship is 4 m across, so it needs a big gap: about 4 m of the tail with no cube in its way. With 0.4 cubes a metre, about one crossing in seven finds one, mostly near the edges of the tail. A bolt is a line, so it needs only a small gap where it crosses, and nearly every bolt finds one. So a tail is a risk to fly through, and almost no cover from bolts.
+
+**A cube tail is as wide as a ribbon, in the block's shape.** Its box is as wide across its diagonal as the first ship's ribbon when it has fanned out. So the two are about as hard to fly around. The box keeps the big block's shape, a little wider than tall, so the tail reads as the block's trail. A flat box would be a thin wall that ships fly over or under, and the first ship's ribbon is that already.
+
+**The cubes do not tumble.** Each cube keeps the turn of the block that laid it. So the crashes are exact and cheap to find, and the tail shows how the ship turned. The flowing bands of light give the tail its motion.
 
 </details>

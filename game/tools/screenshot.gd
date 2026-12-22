@@ -46,6 +46,14 @@ extends SceneTree
 ## seventh argument turns it, in degrees: 0 shows its nose, 180 its tail. The eighth argument is its kind's place in
 ## ShipKinds.ORDER, the last kind if it is not given. Use 2 players. On the start screen (0 players), 37 shows the
 ## ship row on the last kind.
+## 38 shows cube tails: cubes ships fly along the noodle and burn the afterburner, and each player watches the first
+## of them. The seventh argument is where the first player watches from: 0 from the side, 20 m off, in the flat view;
+## 1 from behind and above the ship, in the flat view; 2 from the side, 60 m off, in the curved view; 3 from behind,
+## 40 m back, in the curved view; 4 from behind and above, as 1, and 5 from the side, as 0, both in the tracking view,
+## curved. Each next player watches from the next place. The eighth argument is how long the
+## ships burn before the screenshot, in seconds: 2.5 if it is not given. Their power does not run out. The ninth
+## argument is how many ships burn, 1 if it is not given. They fly side by side, each in another colour. The tenth is
+## their kind, as its place in ShipKinds.ORDER, to compare a cube tail with a ribbon: the cubes ship if it is not given.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
@@ -64,6 +72,9 @@ var _burst_frame := 8
 var _world: World
 var _intro: Intro
 var _last_second: Array[int] = []
+## Option 38: the cubes ships that burn, and the game's time when they started.
+var _burners: Array[Ship] = []
+var _burn_started := 0.0
 
 
 ## Flies forward at full speed.
@@ -151,6 +162,8 @@ func _process(_delta: float) -> bool:
 			_world.add_player(seat, Pilot.new())
 		if _view_option == 37 and _world.game.players.size() > 1:
 			_show_model()
+		if _view_option == 38:
+			_watch_cube_tails()
 		if _view_option == 35 and not _world.views[0].tracking:
 			# The first player in the tracking view. The seventh argument: 0 sits still, 1 fires, 2 burns the afterburner.
 			_world.views[0].use_tracking(true)
@@ -343,6 +356,59 @@ func _show_model() -> void:
 	model._shield_material.set_shader_parameter("strength", 0.0)
 	var turn := Basis(Vector3.UP, deg_to_rad(180.0 + _burst_frame))
 	model.basis = first.basis * Basis(Vector3.RIGHT, deg_to_rad(20.0)) * turn
+
+
+## Option 38: cubes ships burn along the noodle, and the players watch the first one's cube tail. The screenshot waits
+## until the ships have burned for the time that the eighth argument gives.
+func _watch_cube_tails() -> void:
+	var args := OS.get_cmdline_user_args()
+	if _burners.is_empty():
+		var count := int(args[8]) if args.size() > 8 else 1
+		var kind := ShipKinds.ORDER[int(args[9])] if args.size() > 9 else ShipKinds.CUBES
+		# Rows of 3 ships, spread evenly over the noodle's width and depth.
+		var width := Space.size.x if Space.size.x > 0.0 else 80.0
+		var rows := maxi(ceili(count / 3.0), 3)
+		for i in count:
+			var pilot := ForwardPilot.new()
+			pilot.boost = true
+			var hue := float(i) / count
+			var at := Vector3(-(i % 3) * width / 3.0, -300.0, -floori(i / 3.0) * width / rows)
+			var burner := _world.game._add_ship(at, Energy.colour(hue), hue, pilot, 1.0, kind)
+			burner.basis = Basis.looking_at(Vector3.UP, Vector3.BACK)
+			_burners.append(burner)
+		_burn_started = _world.game.ribbons.time
+		for i in _world.views.size():
+			var view: PlayerView = _world.views[i]
+			var place := (_burst_frame + i) % 6
+			view.curve_target = 1.0 if place >= 2 else 0.0
+			view.curve = view.curve_target
+			if place >= 4 and not view.tracking:
+				view.use_tracking(true)
+	var burn_time := float(args[7]) if args.size() > 7 else 2.5
+	if _world.game.ribbons.time - _burn_started < burn_time:
+		_frames = maxi(_frames, 2)
+	for burner in _burners:
+		burner.power = 1.0
+	var first := _burners[0]
+	var along := first.forward()
+	var side := first.basis.x
+	var up := first.basis.y
+	for i in _world.game.players.size():
+		var watcher: Ship = _world.game.players[i]
+		var place := (_burst_frame + i) % 6
+		var looked_at := first.position
+		match place:
+			0, 2, 5:
+				# Square to the tail, a little behind the ship, so that the tail runs across the picture.
+				looked_at = first.position - along * (40.0 if place == 2 else 14.0)
+				watcher.position = looked_at + side * (60.0 if place == 2 else 20.0)
+			1, 4:
+				watcher.position = first.position - along * 25.0 + up * 5.0
+			3:
+				watcher.position = first.position - along * 40.0 + up * 6.0
+		watcher.basis = Basis.looking_at(looked_at - watcher.position, up)
+		watcher.velocity = Vector3.ZERO
+		watcher.fall = Vector3.ZERO
 
 
 ## The demo for 4 players. See option 16 at the top.
