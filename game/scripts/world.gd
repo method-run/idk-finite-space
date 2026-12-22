@@ -86,9 +86,7 @@ func _exit_tree() -> void:
 		machine.connection.close()
 		# The lobby's link ends with its match. The start screen links again to play again online.
 		if _from_lobby:
-			lobby_link.state = LobbyLink.State.ENDED
-			if LobbyLink.current == lobby_link:
-				LobbyLink.current = null
+			lobby_link.end_match()
 
 
 func _ready() -> void:
