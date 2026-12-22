@@ -84,6 +84,7 @@ func _process(_delta: float) -> bool:
 		1:
 			if _frames >= 3:
 				_check(_links.all(func(link: LobbyLink) -> bool: return link.state == LobbyLink.State.ENDED), "when the match ends, each world ends its lobby link")
+				_check(_links.all(func(link: LobbyLink) -> bool: return link.lobby.players.size() == 1 and link.lobby.players[0].on_this_machine and link.lobby.online == "" and not link.lobby.shared_by_host), "then each lobby has only its own machine's player, and is not online")
 				_finish()
 	return false
 

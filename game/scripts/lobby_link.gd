@@ -198,18 +198,32 @@ func _on_closed(from: int) -> void:
 		_end("The host left.")
 
 
+## The online match ends. The machine closed the connection. The lobby is this machine's own again, for the start
+## screen.
+func end_match() -> void:
+	state = State.ENDED
+	_back_to_this_machine()
+	if current == self:
+		current = null
+	state_changed.emit()
+
+
 func _end(why: String) -> void:
 	error_text = why
 	connection.close()
 	state = State.ENDED
 	if not is_host:
-		lobby.online = ""
-		lobby.shared_by_host = false
-		# The players of other machines go. This machine's players stay, as on one machine.
-		for player in lobby.players.duplicate():
-			if not player.on_this_machine:
-				lobby.remove_player(player.id)
+		_back_to_this_machine()
 	state_changed.emit()
+
+
+## The players of other machines go. This machine's players stay, as on one machine.
+func _back_to_this_machine() -> void:
+	lobby.online = ""
+	lobby.shared_by_host = false
+	for player in lobby.players.duplicate():
+		if not player.on_this_machine:
+			lobby.remove_player(player.id)
 
 
 # --- The host ---
