@@ -138,6 +138,18 @@ static func choice(item: CanvasItem, at: Vector2, value: String, size: int, colo
 	return after + reach - at.x
 
 
+## Where a cursor steps a choice that is drawn at a point with a width: [the left arrow's rect, the right arrow's
+## rect], each height tall. Each takes its arrow, half the gap to the value, and a whole gap outside, so that a cursor
+## finds it easily. See MenuCursor.
+static func arrow_rects(at: Vector2, width: float, size: int, height: float) -> Array[Rect2]:
+	var reach := ARROW * size
+	var gap := ARROW_GAP * size
+	var zone := reach + gap * 1.5
+	var top := at.y - height / 2.0
+	var out: Array[Rect2] = [Rect2(at.x - gap, top, zone, height), Rect2(at.x + width - reach - gap / 2.0, top, zone, height)]
+	return out
+
+
 ## A small filled triangle that points left (way -1) or right (way 1), as wide as reach.
 static func arrow(item: CanvasItem, centre: Vector2, way: float, reach: float, colour: Color) -> void:
 	var half := reach / 2.0

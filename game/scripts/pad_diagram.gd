@@ -643,13 +643,31 @@ func _draw_toggle(toggle: String, rect: Rect2) -> void:
 func _draw_restore() -> void:
 	var font := get_theme_default_font()
 	var big := font_sizes().x
-	var name := "Restore defaults"
-	var width := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 12.0
-	var top := minf(_menu_bottom() + 0.45 * unit(), size.y - _header_height(big) - 2.0)
-	var rect := Rect2(size.x / 2.0 - width / 2.0, top, width, _header_height(big))
+	var rect := restore_rect()
 	var colour := _label_colour(RESTORE)
 	_outline(_rounded_rect(rect, 3.0), colour)
-	draw_string(font, rect.position + Vector2(6.0, (rect.size.y + big * 0.7) / 2.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, colour)
+	draw_string(font, rect.position + Vector2(6.0, (rect.size.y + big * 0.7) / 2.0), "Restore defaults", HORIZONTAL_ALIGNMENT_LEFT, -1, big, colour)
+
+
+## Where Restore defaults goes.
+func restore_rect() -> Rect2:
+	var big := font_sizes().x
+	var width := get_theme_default_font().get_string_size("Restore defaults", HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 12.0
+	var top := minf(_menu_bottom() + 0.45 * unit(), size.y - _header_height(big) - 2.0)
+	return Rect2(size.x / 2.0 - width / 2.0, top, width, _header_height(big))
+
+
+## What a cursor can point at in the picture, for MenuCursor: each label, each switch, and Restore defaults, in the
+## canvas's coordinates.
+func targets() -> Array:
+	var out: Array = []
+	if pad == null or size.x < 10.0 or size.y < 10.0:
+		return out
+	var to_canvas := get_global_transform()
+	for entry: Dictionary in labels() + toggles():
+		out.append(MenuCursor.target(entry["group"], to_canvas * (entry["rect"] as Rect2)))
+	out.append(MenuCursor.target(RESTORE, to_canvas * restore_rect()))
+	return out
 
 
 ## The top of the menu buttons' header: a little way under the controller.

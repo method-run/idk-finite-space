@@ -841,7 +841,7 @@ func _help_text(seat: Seat) -> String:
 		lines.append(seat.pad.help(seat.controller_kind()))
 	if seat.with_keyboard:
 		lines.append(seat.keys.help() if seat.keys != null else "")
-	lines.append("In this menu: D-pad or arrows to move and change, A or Enter to choose, B or Esc to close.")
+	lines.append("In this menu: D-pad or arrows to move and change, left stick or mouse to point, A or Enter to choose, B or Esc to close.")
 	return "\n".join(lines)
 
 

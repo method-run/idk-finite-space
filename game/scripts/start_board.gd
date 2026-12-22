@@ -4,7 +4,10 @@ extends Control
 ## the level that leads the vote, the side cards, and Quit, Credits, and Start at the bottom. See Intro.
 ##
 ## Every player shares these places. What a player can use here is in the rainbow. What a player is on is gold, and
-## every player on a place has a mote of light in their colour that circles it. See FocusMotes.
+## every player on a place has a mote of light in their colour that circles it. See FocusMotes. A player's cursor
+## takes the place of their mote while it is over the place: see pointing.
+##
+## Each place is also a target for the players' cursors: see targets().
 
 ## The words for each rule, before its count, and the word after its count.
 const RULE_WORDS := {"none": "No limit", "kills": "First to", "lives": "Lives"}
@@ -26,6 +29,12 @@ const SIDE_ROUND := 10.0
 ## The size of the level's name at the top right. Like every size on the start screen, it never depends on the words:
 ## see level_lines().
 const LEVEL_SIZE := 22
+## The sizes of the words of the game mode, the game length, and the Hazards' level.
+const MODE_SIZE := 20
+const LENGTH_SIZE := 18
+const HAZARDS_SIZE := 18
+## How tall the target of a choice at the top is, for a cursor.
+const CHOICE_HEIGHT := 30.0
 
 var lobby: Lobby
 ## Where each part goes: see StartLayout.of().
@@ -36,6 +45,9 @@ var focus := {}
 var notes := {}
 ## What the Join locally card says.
 var join_hint := ""
+## The place that each player's cursor is over, by player id. The cursor shows the player there, in their colour, so
+## it takes the place of their mote. See motes_on().
+var pointing := {}
 var _time := 0.0
 ## The orbit of each player's mote, by player id. Each is picked at random: see FocusMotes.random_orbit().
 var _orbits := {}
@@ -64,12 +76,16 @@ func players_on(place: String) -> Array[LobbyPlayer]:
 	return out
 
 
-## The players who have a mote on a place: every player on it, when it is shared. A player's own card has none.
+## The players who have a mote on a place: every player on it, when it is shared, but a player whose cursor is over
+## it. A player's own card has none.
 func motes_on(place: String) -> Array[LobbyPlayer]:
+	var out: Array[LobbyPlayer] = []
 	if not StartFocus.is_shared(place):
-		var none: Array[LobbyPlayer] = []
-		return none
-	return players_on(place)
+		return out
+	for player in players_on(place):
+		if pointing.get(player.id, "") != place:
+			out.append(player)
+	return out
 
 
 ## The orbit of a player's mote. A player keeps their orbit while the start screen is open.
@@ -83,8 +99,8 @@ func _draw() -> void:
 	if lobby == null or layout.is_empty():
 		return
 	StartDraw.text(self, Vector2(layout["title"].position.x, layout["title"].get_center().y), "Finite Space", 36, Color.WHITE)
-	_draw_mode(layout["mode"])
-	_draw_length(layout["length"])
+	_draw_mode()
+	_draw_length()
 	_draw_level(layout["level"])
 	_draw_join_here(layout["join_here"])
 	_draw_host(layout["host"])
@@ -120,43 +136,71 @@ func _with_motes(place: String, rect: Rect2, draw_label: Callable) -> void:
 ## arrows only when the players here can change it.
 func _choice(place: String, at: Vector2, value: String, size: int, otherwise := StartDraw.RAINBOW) -> float:
 	var arrows := _can_change()
-	var width := StartDraw.choice_width(self, value, size) if arrows else StartDraw.text_width(self, value, size)
+	var width := _choice_width(value, size)
 	var rect := Rect2(at.x, at.y - size * 0.7, width, size * 1.4)
 	_with_motes(place, rect, func() -> void: StartDraw.choice(self, at, value, size, _colour_of(place, otherwise), arrows))
 	return width
 
 
-func _draw_mode(rect: Rect2) -> void:
-	var size := 20
-	var name: String = Lobby.MODE_NAMES[lobby.mode]
-	var soon := "Team match, Story mode: coming soon"
-	if notes.has("mode"):
-		soon = notes["mode"]
-	var small := 14
-	var width := StartDraw.choice_width(self, name, size) + 18.0 + StartDraw.text_width(self, soon, small)
-	var x := rect.get_center().x - width / 2.0
-	var y := rect.get_center().y
-	x += _choice("mode", Vector2(x, y), name, size) + 18.0
-	StartDraw.text(self, Vector2(x, y), soon, small, StartDraw.VALUE if notes.has("mode") else StartDraw.DIM)
+## How wide the choice of a setting for everyone is: with its arrows, when the players here can change it.
+func _choice_width(value: String, size: int) -> float:
+	return StartDraw.choice_width(self, value, size) if _can_change() else StartDraw.text_width(self, value, size)
 
 
-func _draw_length(rect: Rect2) -> void:
-	var size := 18
+func _draw_mode() -> void:
+	var at := _mode_at()
+	var x := at.x + _choice("mode", at, _mode_name(), MODE_SIZE) + 18.0
+	StartDraw.text(self, Vector2(x, at.y), _mode_note(), 14, StartDraw.VALUE if notes.has("mode") else StartDraw.DIM)
+
+
+func _mode_name() -> String:
+	return Lobby.MODE_NAMES[lobby.mode]
+
+
+## The words after the game mode: the modes that are coming soon, or for a moment after a press, its note.
+func _mode_note() -> String:
+	return notes.get("mode", "Team match, Story mode: coming soon")
+
+
+## Where the game mode's choice starts: its left end and middle. The choice and the words after it are in the middle
+## of the top.
+func _mode_at() -> Vector2:
+	var rect: Rect2 = layout["mode"]
+	var width := StartDraw.choice_width(self, _mode_name(), MODE_SIZE) + 18.0 + StartDraw.text_width(self, _mode_note(), 14)
+	return Vector2(rect.get_center().x - width / 2.0, rect.get_center().y)
+
+
+func _draw_length() -> void:
+	var at := _length_at()
+	StartDraw.text(self, at["lead"], "Game length:", LENGTH_SIZE, StartDraw.RAINBOW)
+	_choice("rule", at["rule"], RULE_WORDS[lobby.rule], LENGTH_SIZE)
+	if lobby.rule != "none":
+		_choice("count", at["count"], str(lobby.rule_count), LENGTH_SIZE)
+		StartDraw.text(self, at["after"], COUNT_WORDS[lobby.rule], LENGTH_SIZE, StartDraw.RAINBOW)
+
+
+## Where each part of the game length starts, its left end and middle: "lead", the words before the rule; "rule", the
+## rule's choice; and for a rule with a count, "count", its choice, and "after", the words after it. Together they are
+## in the middle of the top.
+func _length_at() -> Dictionary:
+	var rect: Rect2 = layout["length"]
 	var lead := "Game length:"
 	var rule_words: String = RULE_WORDS[lobby.rule]
 	var count := str(lobby.rule_count)
-	var after: String = COUNT_WORDS.get(lobby.rule, "")
-	var width := StartDraw.text_width(self, lead, size) + 12.0 + StartDraw.choice_width(self, rule_words, size)
+	var width := StartDraw.text_width(self, lead, LENGTH_SIZE) + 12.0 + StartDraw.choice_width(self, rule_words, LENGTH_SIZE)
 	if lobby.rule != "none":
-		width += 10.0 + StartDraw.choice_width(self, count, size) + 10.0 + StartDraw.text_width(self, after, size)
+		width += 10.0 + StartDraw.choice_width(self, count, LENGTH_SIZE) + 10.0 + StartDraw.text_width(self, COUNT_WORDS[lobby.rule], LENGTH_SIZE)
 	var x := rect.get_center().x - width / 2.0
 	var y := rect.get_center().y
-	StartDraw.text(self, Vector2(x, y), lead, size, StartDraw.RAINBOW)
-	x += StartDraw.text_width(self, lead, size) + 12.0
-	x += _choice("rule", Vector2(x, y), rule_words, size) + 10.0
+	var out := {"lead": Vector2(x, y)}
+	x += StartDraw.text_width(self, lead, LENGTH_SIZE) + 12.0
+	out["rule"] = Vector2(x, y)
 	if lobby.rule != "none":
-		x += _choice("count", Vector2(x, y), count, size) + 10.0
-		StartDraw.text(self, Vector2(x, y), after, size, StartDraw.RAINBOW)
+		x += _choice_width(rule_words, LENGTH_SIZE) + 10.0
+		out["count"] = Vector2(x, y)
+		x += _choice_width(count, LENGTH_SIZE) + 10.0
+		out["after"] = Vector2(x, y)
+	return out
 
 
 ## The level that leads the vote, at the top right. Levels that tie show together, and Start picks one at random.
@@ -194,6 +238,11 @@ func _side_card(place: String, rect: Rect2, title: String, faint := false) -> Re
 	var at := rect.position + Vector2(14.0, 20.0)
 	var title_rect := Rect2(at.x, at.y - 10.0, StartDraw.text_width(self, title, 15), 20.0)
 	_with_motes(place, title_rect, func() -> void: StartDraw.text(self, at, title, 15, colour))
+	return _room_of(rect)
+
+
+## The room under a side card's title.
+static func _room_of(rect: Rect2) -> Rect2:
 	return Rect2(rect.position.x + 14.0, rect.position.y + 36.0, rect.size.x - 28.0, rect.size.y - 46.0)
 
 
@@ -260,18 +309,43 @@ func _draw_join(rect: Rect2) -> void:
 func _draw_bots(rect: Rect2) -> void:
 	var room := _side_card("", rect, "BOTS")
 	StartDraw.right(self, Vector2(rect.end.x - 14.0, rect.position.y + 20.0), str(lobby.bots.size()), 15, StartDraw.RAINBOW)
-	var bar := Rect2(rect.position.x, rect.end.y - BAR_HEIGHT, rect.size.x, BAR_HEIGHT)
-	var line := minf((bar.position.y - 8.0 - room.position.y) / Setup.MOST_BOTS, 32.0)
 	if lobby.bots.is_empty():
-		StartDraw.text(self, Vector2(room.position.x, room.position.y + line / 2.0), "No bots", 15, StartDraw.NOTE)
+		StartDraw.text(self, Vector2(room.position.x, room.position.y + _bot_line() / 2.0), "No bots", 15, StartDraw.NOTE)
+	var rows := _bot_rows()
+	for i in rows.size():
+		var at: Vector2 = rows[i]["at"]
+		var place := "bot_%d" % i
+		StartDraw.text(self, Vector2(room.position.x, at.y), "Bot %d" % (i + 1), 15, _colour_of(place, StartDraw.RAINBOW))
+		_choice(place, at, rows[i]["value"], 15)
+	_draw_split_bar(_bots_bar())
+
+
+## The + and − bar along the bottom of the Bots card.
+func _bots_bar() -> Rect2:
+	var rect: Rect2 = layout["bots"]
+	return Rect2(rect.position.x, rect.end.y - BAR_HEIGHT, rect.size.x, BAR_HEIGHT)
+
+
+## How tall each bot's row is on the Bots card.
+func _bot_line() -> float:
+	var room := _room_of(layout["bots"])
+	return minf((_bots_bar().position.y - 8.0 - room.position.y) / Setup.MOST_BOTS, 32.0)
+
+
+## Each bot's row on the Bots card: {rect, at, value}, with at where the choice of its difficulty starts, its left end
+## and middle. The choice ends at the right of the card.
+func _bot_rows() -> Array:
+	var room := _room_of(layout["bots"])
+	var line := _bot_line()
+	var out: Array = []
 	for i in lobby.bots.size():
 		var y := room.position.y + i * line + line / 2.0
-		var place := "bot_%d" % i
-		StartDraw.text(self, Vector2(room.position.x, y), "Bot %d" % (i + 1), 15, _colour_of(place, StartDraw.RAINBOW))
 		var difficulty: String = Setup.DIFFICULTIES[lobby.bots[i]]
-		var width := StartDraw.choice_width(self, difficulty, 15) if _can_change() else StartDraw.text_width(self, difficulty, 15)
-		_choice(place, Vector2(room.end.x - width, y), difficulty, 15)
-	_draw_split_bar(bar)
+		out.append({
+			"rect": Rect2(room.position.x, y - line / 2.0, room.size.x, line),
+			"at": Vector2(room.end.x - _choice_width(difficulty, 15), y), "value": difficulty,
+		})
+	return out
 
 
 ## + and − as one button split in two. It fills the bottom of the Bots card: a straight line splits it from the card
@@ -292,12 +366,10 @@ func _draw_split_bar(bar: Rect2) -> void:
 
 func _draw_hazards(rect: Rect2) -> void:
 	var room := _side_card("", rect, "HAZARDS")
-	var name: String = Lobby.HAZARDS[lobby.hazards]
-	var y := room.position.y + 16.0
-	var width := StartDraw.choice_width(self, name, 18) if _can_change() else StartDraw.text_width(self, name, 18)
-	_choice("hazards", Vector2(room.get_center().x - width / 2.0, y), name, 18)
+	var parts := _hazards_at()
+	_choice("hazards", parts["at"], parts["value"], HAZARDS_SIZE)
 	# The slider: a track with a notch for each level, and a knob at the level.
-	var track_y := y + 38.0
+	var track_y: float = parts["track"]
 	var left := room.position.x + 8.0
 	var right := room.end.x - 8.0
 	var colour := _colour_of("hazards", StartDraw.RAINBOW)
@@ -312,6 +384,69 @@ func _draw_hazards(rect: Rect2) -> void:
 	StartDraw.centred(self, Vector2(room.get_center().x, track_y + 30.0), HAZARD_NOTES[lobby.hazards], 14, StartDraw.NOTE)
 	if room.size.y > 130.0:
 		_wrapped(Vector2(room.position.x, track_y + 50.0), room.size.x, "Drones now. Asteroids later.", 13, StartDraw.DIM, 2)
+
+
+## Where the Hazards' level shows: "at", where its choice starts, its left end and middle; "value", the level's name;
+## "width", the choice's width; and "track", how high the slider under it is.
+func _hazards_at() -> Dictionary:
+	var room := _room_of(layout["hazards"])
+	var name: String = Lobby.HAZARDS[lobby.hazards]
+	var y := room.position.y + 16.0
+	var width := _choice_width(name, HAZARDS_SIZE)
+	return {"at": Vector2(room.get_center().x - width / 2.0, y), "value": name, "width": width, "track": y + 38.0}
+
+
+## What a cursor can point at here, for MenuCursor: each place, and the arrows of each value that the players here can
+## change, in the canvas's coordinates. Intro gives each player only the places that they can use: see
+## StartFocus.places().
+##
+## A side card is one place, so the whole card is its target. So is the Hazards card, with the arrows of its level. A
+## bot's whole row is its place. + and − are a target each.
+func targets() -> Array:
+	var out: Array = []
+	if lobby == null or layout.is_empty():
+		return out
+	var height := CHOICE_HEIGHT
+	_add_choice(out, "mode", _mode_at(), _mode_name(), MODE_SIZE, height)
+	var length := _length_at()
+	_add_choice(out, "rule", length["rule"], RULE_WORDS[lobby.rule], LENGTH_SIZE, height)
+	if lobby.rule != "none":
+		_add_choice(out, "count", length["count"], str(lobby.rule_count), LENGTH_SIZE, height)
+	for place: String in StartFocus.SIDE:
+		out.append(MenuCursor.target(place, layout[place]))
+	var rows := _bot_rows()
+	for i in rows.size():
+		var row: Rect2 = rows[i]["rect"]
+		if _can_change():
+			var arrows := StartDraw.arrow_rects(rows[i]["at"], _choice_width(rows[i]["value"], 15), 15, row.size.y)
+			out.append(MenuCursor.target("bot_%d" % i, arrows[0], -1))
+			out.append(MenuCursor.target("bot_%d" % i, arrows[1], 1))
+		out.append(MenuCursor.target("bot_%d" % i, row))
+	var halves := StartDraw.halves(_bots_bar())
+	out.append(MenuCursor.target("bots_add", halves[0][0]))
+	out.append(MenuCursor.target("bots_remove", halves[1][0]))
+	var hazards := _hazards_at()
+	if _can_change():
+		var arrows := StartDraw.arrow_rects(hazards["at"], hazards["width"], HAZARDS_SIZE, height)
+		out.append(MenuCursor.target("hazards", arrows[0], -1))
+		out.append(MenuCursor.target("hazards", arrows[1], 1))
+	out.append(MenuCursor.target("hazards", layout["hazards"]))
+	for place: String in StartFocus.BOTTOM:
+		out.append(MenuCursor.target(place, layout[place]))
+	var to_canvas := get_global_transform()
+	for each: Dictionary in out:
+		each["rect"] = to_canvas * (each["rect"] as Rect2)
+	return out
+
+
+## Adds the targets of a choice at the top: its arrows, when the players here can change it, and the whole choice.
+func _add_choice(out: Array, place: String, at: Vector2, value: String, size: int, height: float) -> void:
+	var width := _choice_width(value, size)
+	if _can_change():
+		var arrows := StartDraw.arrow_rects(at, width, size, height)
+		out.append(MenuCursor.target(place, arrows[0], -1))
+		out.append(MenuCursor.target(place, arrows[1], 1))
+	out.append(MenuCursor.target(place, Rect2(at.x, at.y - height / 2.0, width, height)))
 
 
 func _draw_buttons() -> void:

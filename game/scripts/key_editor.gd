@@ -9,6 +9,9 @@ extends VBoxContainer
 ## are fixed, so they cannot be chosen. A key that another action had goes to that action in a swap: see
 ## KeyLayout.rebind(). Left and right, or Enter, change what a way of the mouse or wheel drives.
 ##
+## The player's cursor points at the rows, and at the < and > of each way of the mouse and wheel: see targets() and
+## MenuCursor.
+##
 ## Every change is saved at once for the player's number.
 
 ## The layout changed: the owner shows it.
@@ -17,6 +20,8 @@ signal changed
 const SELECTED := Color(1.0, 1.0, 1.0)
 const NOT_SELECTED := Color(0.65, 0.68, 0.75)
 const CHANGED := Color(1.0, 0.82, 0.3)
+## How far a cursor's target for < or > reaches past the letter, in pixels.
+const ARROW_PAD := 6.0
 
 var seat: Seat
 ## What the player is on: an action, one of KeyLayout.AXES, or "restore".
@@ -87,7 +92,6 @@ func handle(event: InputEvent) -> bool:
 		return false
 	if _picking:
 		return _handle_picking(event)
-	var keys := seat.keys
 	if event.is_action_pressed("menu_down"):
 		_move(1)
 	elif event.is_action_pressed("menu_up"):
@@ -95,20 +99,66 @@ func handle(event: InputEvent) -> bool:
 	elif (event.is_action_pressed("menu_left") or event.is_action_pressed("menu_right")) and at in KeyLayout.AXES:
 		_step_axis(-1 if event.is_action_pressed("menu_left") else 1)
 	elif event.is_action_pressed("menu_accept"):
-		if at == "restore":
-			keys.restore()
-			_swapped.clear()
-			_saved()
-		elif at in KeyLayout.AXES:
-			_step_axis(1)
-		else:
-			_picking = true
-			_note = ""
+		_choose(1)
 	else:
 		return false
 	Sounds.play("click")
 	show_layout()
 	return true
+
+
+## Enter on a row: Restore defaults restores the keys, a way of the mouse or wheel steps what it drives that way (-1 or
+## 1), and an action starts a change.
+func _choose(way: int) -> void:
+	if at == "restore":
+		seat.keys.restore()
+		_swapped.clear()
+		_saved()
+	elif at in KeyLayout.AXES:
+		_step_axis(way)
+	else:
+		_picking = true
+		_note = ""
+
+
+## What a cursor can point at on this tab, for MenuCursor, in the canvas's coordinates: the words of each row that
+## shows, and the < and > of each way of the mouse and wheel. The list draws only words, so the cursor finds a row only
+## near its words.
+func targets() -> Array:
+	var out: Array = []
+	if seat == null or seat.keys == null:
+		return out
+	var room := _scroll.get_global_rect()
+	for place: String in _rows:
+		var row: Label = _rows[place]
+		var rect := MenuCursor.text_rect(row, 0, row.text.length(), 12.0).intersection(room)
+		if not rect.has_area():
+			continue
+		if place in KeyLayout.AXES:
+			var arrows := [[row.text.find("<"), -1], [row.text.rfind(">"), 1]]
+			for arrow: Array in arrows:
+				var zone := MenuCursor.text_rect(row, arrow[0], 1, ARROW_PAD).intersection(room)
+				if zone.has_area():
+					out.append(MenuCursor.target(place, zone, arrow[1]))
+		out.append(MenuCursor.target(place, rect))
+	return out
+
+
+## A press of A, or a click, with the cursor on a row: see targets(). It does what Enter does there. The < and > of a
+## way of the mouse or wheel step what it drives that way.
+func press(target: Dictionary) -> void:
+	if seat == null or seat.keys == null:
+		return
+	at = target["place"]
+	var way: int = target["way"]
+	_choose(way if way != 0 else 1)
+	Sounds.play("click")
+	show_layout()
+
+
+## The list, which a cursor scrolls at its top and bottom edges.
+func scroller() -> ScrollContainer:
+	return _scroll
 
 
 func _move(direction: int) -> void:

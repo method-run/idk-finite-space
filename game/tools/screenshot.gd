@@ -48,6 +48,14 @@ extends SceneTree
 ## 45 is like 40, with the players on shared places: player 1 on Hazards, players 2 and 3 on Bot 1, and player 4 on
 ## Start. So each has a mote, and two motes circle Bot 1.
 ## 46 is like 40, with player 1 on a controller only, and player 2 on the keyboard, on their Controller row.
+## 47, on the start screen, shows the players' cursors. The seventh argument is how many players there are, from 1 to
+## 4, and 2 when it is not given. Player 1's cursor is on the right arrow of their Ship row, and player 2's on + on the
+## Bots card. Player 3 is on + too, in cycling mode, so their mote circles it, and their cursor is dim over player 1's
+## card. Player 4's cursor is on Start.
+## 48, on the start screen, has the last player in Customize, with their cursor on the Fire label. The seventh argument
+## is how many players there are, as for 47.
+## 49 opens every player's menu, with each player's cursor on an item: player 1's on the < of Bots, player 2's on
+## Resume, player 3's on the > of Colour, and player 4's on Handicap.
 ## 35 shows the first player in the tracking view, from just behind their ship. The seventh argument: 0 sits still,
 ## 1 fires, and 2 burns the afterburner. The eighth argument, when given, is the ship's kind: its place in
 ## ShipKinds.ORDER.
@@ -162,6 +170,9 @@ func _process(_delta: float) -> bool:
 		if not _intro_ready and _intro.lobby != null:
 			_intro_ready = true
 			_set_up_intro()
+		elif _intro_ready and _elapsed == 8 and _view_option in [47, 48]:
+			# The cards and the controls page are laid out by now, so the cursors find their places.
+			_point_cursors()
 	else:
 		# The world is ready only once the tree runs, so the players join on the first frame.
 		while _world.game.players.size() < _players:
@@ -169,7 +180,9 @@ func _process(_delta: float) -> bool:
 			var args := OS.get_cmdline_user_args()
 			if _view_option == 37 and _world.game.players.size() == 1:
 				seat.ship_kind = _kind(args[7]) if args.size() > 7 else ShipKinds.ORDER[-1]
-			_world.add_player(seat, Pilot.new())
+			# For option 49, each player has a pilot of their own, so that their menu shows their seat and colour. Their
+			# open menus stop their ships.
+			_world.add_player(seat, PlayerPilot.new(seat) if _view_option == 49 else Pilot.new())
 		if _view_option == 37 and _world.game.players.size() > 1:
 			_show_model()
 		if _view_option == 38:
@@ -207,6 +220,8 @@ func _process(_delta: float) -> bool:
 				_world._open_menu(view)
 				view.menu.show_layout()
 				view.menu._editor._show_tab(false)
+		if _view_option == 49:
+			_point_menu_cursors()
 		if _view_option == 10:
 			# The bot sits close beside the first player, to the right, and the aura's blobs are printed.
 			var first: Ship = _world.game.players[0]
@@ -350,7 +365,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-## The start screen options: 3, 32, 33, 34, 37, and 40 to 46.
+## The start screen options: 3, 32, 33, 34, 37, and 40 to 48.
 func _set_up_intro() -> void:
 	var args := OS.get_cmdline_user_args()
 	var lobby := _intro.lobby
@@ -425,7 +440,56 @@ func _set_up_intro() -> void:
 			_intro._focus[lobby.players[i].id] = places[i]
 	if _view_option == 46:
 		_intro._focus[lobby.players[1].id] = "device"
+	if _view_option == 47 or _view_option == 48:
+		_join_players(count)
+		for i in lobby.players.size():
+			lobby.set_choice(lobby.players[i].id, "ship_kind", ShipKinds.ORDER[i % ShipKinds.ORDER.size()])
+	if _view_option == 48:
+		_intro.open_customize(lobby.players[-1].id)
 	_intro.refresh()
+
+
+## Options 47 and 48: each player's cursor points at a place. See _set_up_intro() and MenuCursor.
+func _point_cursors() -> void:
+	var players := _intro.lobby.players
+	if _view_option == 48:
+		_point_cursor(players[-1].id, "fire", 0)
+		return
+	_point_cursor(players[0].id, "ship", 1)
+	if players.size() > 1:
+		_point_cursor(players[1].id, "bots_add", 0)
+	if players.size() > 2:
+		# Player 3 cycled to +, so their mote circles it. Their cursor is over player 1's card, where it finds nothing.
+		_intro._focus[players[2].id] = "bots_add"
+		_intro.cursor_of(players[2].id).point_at(_intro.card_of(players[0].id).get_global_rect().get_center())
+	if players.size() > 3:
+		_point_cursor(players[3].id, "start", 0)
+	_intro.refresh()
+
+
+## Puts a player's cursor on one of their targets on the start screen.
+func _point_cursor(id: int, place: String, way: int) -> void:
+	for each: Dictionary in _intro.targets_of(id):
+		if each["place"] == place and each["way"] == way:
+			_intro.cursor_of(id).point_at((each["rect"] as Rect2).get_center())
+			return
+
+
+## Option 49: every player's menu is open, with each player's cursor on an item. A cursor goes to its item first, so
+## that a setting shows its < and >, and then to its arrow.
+func _point_menu_cursors() -> void:
+	var places := [["bots", -1], ["resume", 0], ["colour", 1], ["handicap", 0]]
+	for i in _world.views.size():
+		var view: PlayerView = _world.views[i]
+		if not view.menu.is_open:
+			_world._open_menu(view)
+			continue
+		var place: String = places[i][0]
+		var way: int = places[i][1] if view.menu.place() == place else 0
+		for each: Dictionary in view.menu.targets():
+			if each["place"] == place and each["way"] == way:
+				view.menu.cursor().point_at((each["rect"] as Rect2).get_center())
+				break
 
 
 ## Players join the start screen, each on a controller that is not there, up to count.
