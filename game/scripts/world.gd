@@ -47,7 +47,7 @@ var _fall_images := {}
 ## Online: this machine, with its own game, its connection, and its player. Null in a game on one machine.
 var machine: Machine
 ## The words that ask for an online game: the command line, unless a test gives others. See Online.
-var online_words := OS.get_cmdline_user_args()
+var online_words := Online.command_line()
 ## Online: true once the host has welcomed this machine, and the world is set up.
 var _online_ready := false
 ## Online: the place of each player's ship in the machine's game, while the views draw it at now.
@@ -102,8 +102,7 @@ func _start_online() -> void:
 	var words := online_words
 	var link := Online.link(words)
 	if link == null:
-		_online_note.text = "Can not listen on port %d. Is another game hosting?" % Online.port(words) \
-				if Online.hosting(words) else "Can not join \"%s\"." % Online.address(words)
+		_online_note.text = Online.failure_text(words)
 		return
 	# The machine makes its own game.
 	game.free()
@@ -153,6 +152,20 @@ func _update_host_note() -> void:
 		return
 	_host_note.visible = true
 	var lines: Array[String] = []
+	var steam := machine.connection as SteamConnection
+	if steam != null:
+		# Over Steam, friends join through Steam. No address or port matters.
+		match steam.state:
+			SteamConnection.State.STARTING:
+				lines.append("Making a Steam lobby ...")
+			SteamConnection.State.LINKED:
+				lines.append("Hosting on Steam. Friends join from the Steam friends list: Join game.")
+				lines.append("Or they run the game with join=steam:%d" % steam.lobby)
+			_:
+				lines.append("Steam could not make a lobby.")
+		lines.append("Build %s. Every player needs the same build." % machine.build)
+		_host_note.text = "\n".join(lines)
+		return
 	var port := Online.port(online_words)
 	var addresses := Online.local_addresses()
 	var on_port := "" if port == EnetConnection.PORT else " port=%d" % port

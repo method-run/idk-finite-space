@@ -9,3 +9,6 @@ PROGRESS.md
 .claude/worktrees/
 game/scripts/build_id.gd
 game/scripts/build_id.gd.uid
+
+# GodotSteam: scripts/godotsteam.sh downloads it.
+game/addons/godotsteam/

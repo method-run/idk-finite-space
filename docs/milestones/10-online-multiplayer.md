@@ -664,7 +664,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 
 ### The Steam connection, as built
 
-- A Steam connection is ready, behind the same connection as ENet. The game does not use it yet: it needs GodotSteam in the project, and Steam on the machine.
+- A Steam connection is ready, behind the same connection as ENet. The command line can use it: see "GodotSteam in the game, as built".
 - The host makes a Steam lobby for its friends. A joiner joins it from the friends list, an invite, or the lobby's number.
 - The host gives each machine its number, and keeps the list in the lobby's data. Steam gives that data to every member, so every machine knows every number. A machine's number is not known until the list has it.
 - Every machine links to every other machine directly, through Steam's relays. No player sees another's address, and no port needs to be open.
@@ -674,7 +674,21 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Messages are not sent again, as over ENet. Steam starts a broken link again by itself.
 - A test checks it against a fake Steam that keeps each machine's callbacks until it asks for them, as Steam does. A host and two joiners play over it. The fake has GodotSteam's names, read from its documents, but no test has run it against the real GodotSteam yet.
 - Joiners can link directly, but the game still sends a joiner's commands through the host. The task "Over Steam, link joiners to each other directly" stays open for that.
-- Next, with the user: add GodotSteam to the project, try it with Steam's test app (480) until the game has its own app ID, and add Host and Join over Steam to the start screen.
+
+### GodotSteam in the game, as built
+
+- GodotSteam 4.24, built for Godot 4.4 and later, loads in Godot 4.8. Its files are not in git, because they are large: `scripts/godotsteam.sh` downloads one exact version, checks it, and puts in only the libraries for macOS, Linux, and Windows. The desktop export runs it first.
+- The script leaves out GodotSteam's editor updater, which asks the internet for new versions and could change the version that the game uses.
+- Without those files, as in the tests, the game runs as before, with no Steam.
+- The game starts Steam only when a player hosts or joins over Steam. So offline play and play over ENet never need Steam.
+- Until the game has its own app ID, it uses Steam's test app, 480. Steam shows the players as playing Spacewar.
+- The command line:
+  - `host steam` makes a Steam lobby for the host's friends. The host's screen shows the lobby's number until a friend joins.
+  - A friend should be able to join from the Steam friends list with Join game: Steam then starts the game with the lobby's number, and the game joins it. No one has tried it yet.
+  - `join=steam:LOBBY` joins a lobby by its number.
+- The desktop builds have GodotSteam's library, Steam's own library, and GodotSteam's licence. The iPad build leaves GodotSteam out: it has no Steam.
+- On macOS, Godot gives its signed app the right to load these libraries.
+- Not yet: a game over Steam between two computers with Steam. That needs two Steam accounts, one on each computer. Then Host and Join over Steam on the start screen.
 
 ### Builds, as built
 
