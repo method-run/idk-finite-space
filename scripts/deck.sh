@@ -21,6 +21,9 @@ out="$root/build/linux"
 rm -rf "$out"
 mkdir -p "$out"
 echo "== Building for Linux"
+# The game knows its build, so that online play can check that every machine runs the host's build.
+sh "$here/build-id.sh"
+trap 'rm -f "$root/game/scripts/build_id.gd" "$root/game/scripts/build_id.gd.uid"' EXIT
 sh "$here/godot.sh" --headless --path "$root/game" --import >/dev/null 2>&1 || true
 sh "$here/godot.sh" --headless --path "$root/game" --export-release Linux "$out/finite-space.x86_64" 2>&1 \
 	| grep -E "ERROR" || true

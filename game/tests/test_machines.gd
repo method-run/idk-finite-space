@@ -178,6 +178,7 @@ func _process(_delta: float) -> bool:
 	_test_machines_leave_and_are_dropped()
 	_test_a_joiner_hears_that_the_host_left()
 	_test_every_machine_knows_who_is_slow()
+	_test_the_host_refuses_another_build()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -2092,4 +2093,35 @@ func _test_every_machine_knows_who_is_slow() -> void:
 	_run_on(machines, _now + 3000.0)
 	var number := slow.player_number
 	_check(not host.is_slow(number) and not slow.is_slow(number) and not quick.is_slow(number), "when the lag falls, the player is no longer slow")
+	_leave(machines)
+
+
+## A joiner of another build hears the host's build, and stops. The host adds no player for it. A hello of an older
+## message version gets the same answer. A joiner of the same build joins.
+func _test_the_host_refuses_another_build() -> void:
+	_check(Build.id().begins_with(str(ProjectSettings.get_setting("application/config/version"))) and Build.id().length() > 6, "the game knows its build (%s)" % Build.id())
+	_now = 0.0
+	var network := LocalNetwork.new()
+	var host := Machine.host(root, network.join(), CalmWanderPilot.new(0.0), 0.0)
+	var other := Machine.join(root, _lagged(network, 50.0, 7), Pilot.new())
+	other.build = "0.0.1 other"
+	var machines: Array[Machine] = [host, other]
+	_run_on(machines, 1000.0)
+	_check(other.ended == Machine.Ended.WRONG_BUILD and other.host_build == host.build and not other.is_playing(), "a joiner of another build stops, and knows the host's build (%s)" % other.host_build)
+	_check(host.game.players.size() == 1, "the host adds no player for a joiner of another build")
+	var old := Machine.join(root, network.join(), Pilot.new())
+	var hello := PackedByteArray([Machine.Kind.HELLO, Machine.VERSION - 1])
+	hello.resize(Machine.HELLO_SIZE)
+	hello.encode_double(2, _now)
+	hello[10] = 1
+	hello.append_array(host.build.to_utf8_buffer())
+	old.connection.send(Connection.HOST, hello)
+	machines.append(old)
+	_run_on([host] as Array[Machine], _now + 50.0)
+	var answers := old.connection.receive().filter(func(message: Connection.Message) -> bool: return message.bytes[0] == Machine.Kind.WRONG_BUILD)
+	_check(answers.size() == 1 and host.game.players.size() == 1, "the host refuses a hello of an older message version, with the same build")
+	var same := Machine.join(root, _lagged(network, 50.0, 8), Pilot.new())
+	machines.append(same)
+	_run_on([host, same] as Array[Machine], _now + 1000.0)
+	_check(same.is_playing() and same.ended == Machine.Ended.NONE, "a joiner of the same build joins")
 	_leave(machines)

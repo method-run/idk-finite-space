@@ -72,10 +72,12 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 15
+const VERSION := 16
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
-## - HELLO: the version, the joiner's time, then how many players it brings.
+## - HELLO: the version, the joiner's time, then how many players it brings, then its build as UTF-8. See Build.
+## - WRONG_BUILD: the host's build as UTF-8. The host refuses a joiner of another build. Its kind and layout never
+##   change, so that a joiner of any build can read it.
 ## - WELCOME: the level, how many players the joiner brings, 4 bytes for their numbers (255 for none), how many
 ##   players there are, and the thrust delay, then the joiner's time from its hello, and the host's time, then the
 ##   pause as in PAUSE. A player's number is free again when their machine leaves, and the next machine takes it.
@@ -105,7 +107,7 @@ const VERSION := 15
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
 enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8, RIBBONS = 9,
-		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13 }
+		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13, WRONG_BUILD = 200 }
 const HELLO_SIZE := 11
 const WELCOME_SIZE := 49
 const WHAT_TIME_SIZE := 13
@@ -128,7 +130,7 @@ const SLOW_MARK_MSEC := 150.0
 const JOIN_CHECK_MSEC := 2000.0
 const SLOW_MSEC := 10000.0
 ## Why this machine's online game ended. NONE while it plays.
-enum Ended { NONE, LOST, TOO_SLOW, REFUSED, HOST_LEFT, LEFT }
+enum Ended { NONE, LOST, TOO_SLOW, REFUSED, HOST_LEFT, LEFT, WRONG_BUILD }
 ## A flag of a ship in a picture: it fired at this step, or its player left the game.
 const FIRED := 1
 const LEFT := 2
@@ -237,6 +239,10 @@ var _menus_sent_msec := -INF
 ## On the host: whether each player's menu is open, by player number.
 var _menus := {}
 
+## This machine's build. Every machine must run the host's build. See Build.
+var build := Build.id()
+## On a joiner that the host refused for its build: the host's build.
+var host_build := ""
 ## Why this machine's online game ended: see Ended. A machine that ended stops: it reads and sends nothing more.
 var ended := Ended.NONE
 ## On the host: when it last heard from each machine, by its own clock, and when it welcomed it, by machine number.
@@ -588,6 +594,7 @@ func _ask_to_join(now_msec: float) -> void:
 	hello.resize(HELLO_SIZE)
 	hello.encode_double(2, now_msec)
 	hello[10] = _pilots.size()
+	hello.append_array(build.to_utf8_buffer())
 	connection.send(Connection.HOST, hello)
 	_asked_msec = now_msec
 	asks += 1
@@ -638,6 +645,8 @@ func _read_messages(now_msec: float) -> void:
 				_on_pause(message.from, bytes)
 			Kind.LEAVE:
 				_on_leave(message.from)
+			Kind.WRONG_BUILD:
+				_on_wrong_build(message.from, bytes)
 			Kind.DROPPED:
 				_on_dropped(message.from, bytes)
 
@@ -1157,7 +1166,15 @@ func _take_health() -> void:
 ## that asks again, after a lost welcome, gets the same welcome. When its players do not fit in the game, the host does
 ## not answer.
 func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
-	if not is_host() or bytes.size() != HELLO_SIZE or bytes[1] != VERSION or from == Connection.HOST:
+	if not is_host() or from == Connection.HOST or bytes.size() < 2:
+		return
+	# A joiner of another build hears why the host does not let it in. The build alone decides, so the version of the
+	# messages must match too.
+	if bytes[1] != VERSION or bytes.size() < HELLO_SIZE \
+			or bytes.slice(HELLO_SIZE).get_string_from_utf8() != build:
+		var refusal := PackedByteArray([Kind.WRONG_BUILD])
+		refusal.append_array(build.to_utf8_buffer())
+		connection.send(from, refusal)
 		return
 	var asked_at := bytes.decode_double(2)
 	var count := int(bytes[10])
@@ -1257,6 +1274,14 @@ func _on_leave(from: int) -> void:
 		_drop(from, Ended.LOST)
 	elif from == Connection.HOST:
 		ended = Ended.HOST_LEFT
+
+
+## On a joiner: the host runs another build, and does not let it in.
+func _on_wrong_build(from: int, bytes: PackedByteArray) -> void:
+	if is_host() or is_playing() or from != Connection.HOST:
+		return
+	host_build = bytes.slice(1, 1 + Build.MOST_BYTES).get_string_from_utf8()
+	ended = Ended.WRONG_BUILD
 
 
 ## On a joiner: the host dropped it, and says why.

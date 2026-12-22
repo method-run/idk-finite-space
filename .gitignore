@@ -7,3 +7,5 @@ build/
 .deck-address
 PROGRESS.md
 .claude/worktrees/
+game/scripts/build_id.gd
+game/scripts/build_id.gd.uid
