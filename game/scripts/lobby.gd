@@ -578,9 +578,17 @@ func apply_dict(data: Dictionary, this_machine: int) -> void:
 	var result: Array[LobbyPlayer] = []
 	var seats := {}
 	var controls := {}
+	# The loop gives players new ids as it goes, so it finds them by what they had before it.
+	var by_seat := {}
+	var by_id := {}
+	for player in players:
+		by_id[player.id] = player
+		if _seats.has(player.id):
+			by_seat[Seat.all.find(_seats[player.id])] = player
+	var old_seats := _seats.duplicate()
 	for incoming in sent.players:
 		incoming.on_this_machine = incoming.machine_number == this_machine
-		var player := _local_in_seat(incoming.seat) if incoming.on_this_machine else find(incoming.id)
+		var player: LobbyPlayer = by_seat.get(incoming.seat) if incoming.on_this_machine else by_id.get(incoming.id)
 		if player == null or player in result or (not incoming.on_this_machine and player.on_this_machine):
 			if incoming.on_this_machine:
 				# The host has a player for a seat that this machine does not have. It can not play here.
@@ -591,7 +599,7 @@ func apply_dict(data: Dictionary, this_machine: int) -> void:
 			if not (incoming.on_this_machine and key in OWN_HARDWARE):
 				player.set(key, incoming.get(key))
 		if player.on_this_machine:
-			seats[player.id] = _seats[old_id]
+			seats[player.id] = old_seats[old_id]
 		else:
 			player.seat = -1
 			if _controls.has(old_id):
@@ -613,16 +621,6 @@ func apply_dict(data: Dictionary, this_machine: int) -> void:
 	hazards = sent.hazards
 	_next_id = maxi(_next_id, sent._next_id)
 	changed.emit()
-
-
-## The player on this machine in this place of Seat.all, or null.
-func _local_in_seat(seat: int) -> LobbyPlayer:
-	if seat < 0 or seat >= Seat.all.size():
-		return null
-	for id: int in _seats:
-		if _seats[id] == Seat.all[seat]:
-			return find(id)
-	return null
 
 
 ## Online, on the host: takes out every player of a machine that left. Returns how many players left.
