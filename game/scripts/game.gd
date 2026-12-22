@@ -350,11 +350,12 @@ func aim_reach(ship: Ship) -> float:
 	return shot_reach(ship, bodies, structures)
 
 
+## Each view asks it every frame, so it tests only the copies of each body near the line. See Space.first_hit_near_line().
 static func shot_reach(ship: Ship, targets: Array[Body], walls: Structures) -> float:
 	var reach := ship.shot_range
 	if walls != null:
 		reach = minf(reach, walls.first_hit(ship.position, ship.forward(), reach))
-	return Space.first_hit(ship.position, ship.forward(), reach, targets, ship).distance
+	return Space.first_hit_near_line(ship.position, ship.forward(), reach, targets, ship).distance
 
 
 ## The bodies that a drone's shards can hit: all of them, on the host too, because no shooter's machine claims a

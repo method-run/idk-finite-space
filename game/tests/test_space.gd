@@ -22,6 +22,7 @@ func _init() -> void:
 	_test_a_point_stays_in_the_ball()
 	_test_the_disk_burns()
 	_test_a_bolt_hits_the_same_with_only_the_nearest_copy()
+	_test_the_aim_hits_the_same_with_only_the_copies_near_its_line()
 	Space.size = Vector3.ZERO
 	Space.ball_radius = 0.0
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -224,6 +225,59 @@ func _test_a_bolt_hits_the_same_with_only_the_nearest_copy() -> void:
 		_check(hits > 5000, "in space of size %s, the lines hit often enough to test (%d hits)" % [space_size, hits])
 		if space_size != Vector3.ZERO:
 			_check(across > 500, "in space of size %s, many hits cross an edge (%d)" % [space_size, across])
+		for body in bodies:
+			body.free()
+
+
+## The aim's line tests only the copies of each body near the line. It must hit the same body, at exactly the same
+## distance, as first_hit(), which tests every copy in reach. The lines are as long as a shot and longer, and many
+## aim at a far copy of a body, across one or more edges. Some bodies are dead, and the line ignores one of them.
+func _test_the_aim_hits_the_same_with_only_the_copies_near_its_line() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 23
+	for space_size in [Vector3(40.0, 1000.0, 40.0), NOODLE, Vector3(160.0, 2400.0, 160.0), Vector3.ZERO]:
+		Space.size = space_size
+		var bodies: Array[Body] = []
+		for i in 10:
+			var at := Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0)) * 120.0
+			for axis in 3:
+				if Space.loops(axis) and random.randf() < 0.5:
+					at[axis] = signf(at[axis]) * (space_size[axis] / 2.0 - random.randf_range(0.0, 6.0))
+			var drone := _drone_at(Space.wrap(at))
+			drone.radius = random.randf_range(0.5, 5.0)
+			drone.alive = i != 3
+			bodies.append(drone)
+		var ignored := bodies[5]
+		var longest := 300.0 if space_size.x != 40.0 else 120.0
+		var differ := 0
+		var hits := 0
+		var far := 0
+		for n in 1500:
+			var length := Space.SHOT_RANGE if n % 4 == 0 else random.randf_range(0.5, longest)
+			var direction := Vector3(random.randfn(), random.randfn(), random.randfn()).normalized()
+			# Aim at a copy of a body, up to the line's length away, often across an edge, a little to one side.
+			var target: Body = bodies[random.randi_range(0, bodies.size() - 1)]
+			var steps := Space.copy_steps(length)
+			var aimed_at := target.position + steps[random.randi_range(0, steps.size() - 1)]
+			var side := direction.cross(Vector3(random.randfn(), random.randfn(), random.randfn())).normalized()
+			var origin := aimed_at - direction * random.randf_range(0.0, length + target.radius) \
+				+ side * random.randf_range(0.0, target.radius * 1.2)
+			if n % 5 == 0:
+				origin = Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0)) * 100.0
+			origin = Space.wrap(origin)
+			var hit := Space.first_hit_near_line(origin, direction, length, bodies, ignored)
+			var every := Space.first_hit(origin, direction, length, bodies, ignored)
+			if hit.body != every.body or hit.distance != every.distance:
+				differ += 1
+			if hit.body != null:
+				hits += 1
+				# A hit that the nearest copy does not give is on a far copy.
+				if Space._ball_distance(Space.offset(origin, hit.body.position), direction, hit.body.radius) != hit.distance:
+					far += 1
+		_check(differ == 0, "in space of size %s, the aim hits the same with only the copies near its line (%d of 1500 differ)" % [space_size, differ])
+		_check(hits > 500, "in space of size %s, the aim's lines hit often enough to test (%d hits)" % [space_size, hits])
+		if space_size != Vector3.ZERO:
+			_check(far > 100, "in space of size %s, many of the aim's hits are on a far copy (%d)" % [space_size, far])
 		for body in bodies:
 			body.free()
 

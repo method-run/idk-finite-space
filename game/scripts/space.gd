@@ -159,6 +159,66 @@ static func first_hit(origin: Vector3, direction: Vector3, max_range: float, bod
 	return hit
 
 
+## How far past the box around a line first_hit_near_line() still looks for copies, in metres. Rounding then never
+## leaves out a copy that first_hit() would hit.
+const NEAR_LINE_MARGIN := 1.0
+
+
+## The first body that a long line hits, as the aim's line: the same hit as first_hit(), bit for bit, but faster.
+## For a long line, first_hit() tests every copy of each body within reach of the line's start: 147 copies of each
+## body for a shot in the noodle. A copy can be hit only when its centre is within its radius of the line, so this
+## tests only the copies in the box around the line, often none and seldom more than 9. It tests them in the same
+## order as first_hit(), with the same sums, so it finds the same body at the same distance.
+static func first_hit_near_line(origin: Vector3, direction: Vector3, max_range: float, bodies: Array[Body], ignore: Body) -> Hit:
+	var hit := Hit.new()
+	hit.distance = max_range
+	var shortest := shortest_loop()
+	# The axes that loop, the long axis first: along it, most bodies are out of the box, so the test of the box ends
+	# there.
+	var axes: Array[int] = []
+	for axis in [1, 0, 2]:
+		if loops(axis):
+			axes.append(axis)
+	# first_hit() tests no copy further out than these, so neither does this.
+	var most := Vector3i.ZERO
+	for axis in axes:
+		most[axis] = ceili(max_range / size[axis])
+	var first := Vector3i.ZERO
+	var last := Vector3i.ZERO
+	for body in bodies:
+		if body == ignore or not body.alive:
+			continue
+		var nearest := offset(origin, body.position)
+		if _only_nearest(max_range, body.radius, shortest):
+			var distance := _ball_distance(nearest, direction, body.radius)
+			if distance < hit.distance:
+				hit.body = body
+				hit.distance = distance
+			continue
+		# A copy that the line hits has its centre within radius of the line, and less than max_range + radius along
+		# it. So on each axis, its centre is in the box around that part of the line, grown by radius.
+		var reach := max_range + body.radius
+		var grow := body.radius + NEAR_LINE_MARGIN
+		var missed := false
+		for axis in axes:
+			var end := direction[axis] * reach
+			first[axis] = maxi(ceili((minf(end, 0.0) - grow - nearest[axis]) / size[axis]), -most[axis])
+			last[axis] = mini(floori((maxf(end, 0.0) + grow - nearest[axis]) / size[axis]), most[axis])
+			if first[axis] > last[axis]:
+				missed = true
+				break
+		if missed:
+			continue
+		for x in range(first.x, last.x + 1):
+			for y in range(first.y, last.y + 1):
+				for z in range(first.z, last.z + 1):
+					var distance := _ball_distance(nearest + Vector3(x * size.x, y * size.y, z * size.z), direction, body.radius)
+					if distance < hit.distance:
+						hit.body = body
+						hit.distance = distance
+	return hit
+
+
 ## The size of the shortest axis that loops. INF when no axis loops.
 static func shortest_loop() -> float:
 	var shortest := INF
