@@ -243,9 +243,10 @@ func set_bot_count(count: int) -> void:
 		_remove_bot()
 
 
-## Sets how hard the bots are. The bots start again with their new ships.
+## Sets how hard every bot is. The bots start again with their new ships.
 func set_difficulty(difficulty: int) -> void:
 	Setup.difficulty = difficulty
+	Setup.bot_difficulties.clear()
 	for i in bots.size():
 		_remove_bot()
 	for i in Setup.bots:
@@ -435,14 +436,15 @@ func _add_drone() -> void:
 	_drones.append(drone)
 
 
-## Adds a bot. The first starts at a fixed place, and the others at random places, away from other ships.
+## Adds a bot, with its own difficulty: see Setup.difficulty_of(). The first starts at a fixed place, and the others
+## at random places, away from other ships.
 ## For tests of the black hole, "divers" makes bots dive into the hole again and again. See DiverPilot.
 func _add_bot() -> void:
 	var diving := Levels.has_black_hole() and "divers" in OS.get_cmdline_user_args()
 	var pilot := DiverPilot.new() if diving else BotPilot.new()
 	pilot.targets = ships if Setup.bots_fight else players
 	pilot.interior = interior
-	var skill := Setup.skill()
+	var skill := Setup.skill_of(bots.size())
 	pilot.skill = skill
 	var stats := ShipStats.for_bot(skill)
 	if diving:

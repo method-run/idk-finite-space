@@ -34,8 +34,7 @@ The columns of labels and the controller stay in the same place when you change 
 
 The icons have no letters for the face buttons, since each kind of controller letters them differently. A triangle points the button's way. A face button is a triangle in a circle, and a D-pad direction a triangle in a rounded square. A trigger and a bumper have their shapes in the picture of the controller, so the left and right ones mirror each other. A stick direction is a circle with L or R and a triangle at its edge, and a stick click a circle with L or R in two rings. Back and Start are bullets that point left and right.
 
-- When a controller joins on the start screen, its player sees their layout first. B says they are ready. After that, A on their card opens it again, and B on their card leaves.
-- Player 1 opens theirs from the "Your controller layout" row of the start screen.
+- On the start screen, A on Customize, under Layout on your card, opens it in your card. Back and Confirm are under it. Back puts your controls back as they were when you opened it, and Confirm keeps them. B goes to Back first, and Start confirms.
 - In a game, A on "Controller layout" in your menu opens it. B goes back to the menu.
 
 On the page:

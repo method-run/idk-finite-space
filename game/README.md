@@ -35,6 +35,12 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle o
 | File in `scripts/` | What it holds |
 |---|---|
 | `world.gd` | The test range. Each step, every pilot gives a command, every body moves, and every beam fires. |
+| `intro.gd` | The start screen: a card for each player, each player's own focus, joining, Ready, and Start. |
+| `lobby.gd`, `lobby_player.gd` | What the start screen keeps: the players, their choices, and the settings for everyone, as plain data for online play. |
+| `start_layout.gd`, `start_focus.gd` | Where each part of the start screen goes, for 1 to 4 players, and the order of each player's places on it. |
+| `start_card.gd`, `start_board.gd` | A player's card on the start screen, and everything around the cards: the top, the side cards, and Quit, Credits, and Start. |
+| `start_draw.gd`, `focus_motes.gd` | How the start screen draws its outlines, words, and choices, and the motes of light of players who are on the same place. |
+| `ship_preview.gd`, `credits_page.gd` | The turning picture of a player's ship on their card, and the Credits & licences page. |
 | `ship.gd` | How a ship moves and turns. |
 | `ship_kinds.gd` | The kinds of ship a player can fly, each with its name, model, and ribbon shape. To add a ship, add a kind here. |
 | `ship_model.gd` | The tri-hump ship's shape: three humps on a round core, a hollow cut out of the back that leaves a horn on each hump, cockpits, and engines in the hollow. Its hull is in `models/tri_hump_hull.res`, made by `tools/ship_model_bake.gd`. |

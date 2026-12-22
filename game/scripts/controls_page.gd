@@ -44,6 +44,25 @@ func _on_keys() -> bool:
 	return _keys.visible
 
 
+## The places that up and down go through on the tab that shows, in order. The last is Restore defaults.
+func places() -> Array[String]:
+	return KeyEditor.places() if _on_keys() else _pad.places()
+
+
+## The place that the player is on, on the tab that shows.
+func place() -> String:
+	return _keys.at if _on_keys() else _pad.at
+
+
+## Puts the player on a place of the tab that shows.
+func go_to(where: String) -> void:
+	if _on_keys():
+		_keys.at = where
+	else:
+		_pad.at = where
+	show_layout()
+
+
 func _show_tab(keys: bool) -> void:
 	_keys.visible = keys
 	_pad.visible = not keys

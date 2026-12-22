@@ -17,6 +17,9 @@ static var drones := -1
 ## How hard the bots are, from 0 to the last of DIFFICULTIES. See skill().
 static var difficulty := 0
 const DIFFICULTIES: Array[String] = ["Easiest", "Easy", "Medium", "Hard", "Hardest"]
+## Each bot's own difficulty, by bot number, from the start screen. A bot past the end of the list takes difficulty.
+## The menu's difficulty is for every bot, so it empties the list. See difficulty_of().
+static var bot_difficulties: Array[int] = []
 ## When this is true, bots attack the nearest ship, other bots too. Otherwise they attack only players.
 static var bots_fight := false
 ## When this is true, ships in the black hole level keep their speed when they coast, and the hole's pull adds to it.
@@ -77,6 +80,13 @@ const WIN_CHOICES := [[&"none", 0], [&"kills", 5], [&"kills", 10], [&"kills", 20
 ## Steps the win setting through WIN_CHOICES.
 static func step_win(direction: int) -> void:
 	var at := WIN_CHOICES.find([win_rule, win_count if win_rule != &"none" else 0])
+	if at < 0:
+		# The start screen has more counts than the menu. Step from the nearest choice of the same rule.
+		at = WIN_CHOICES.find_custom(func(choice: Array) -> bool: return choice[0] == win_rule and choice[1] >= win_count)
+		if at < 0:
+			at = WIN_CHOICES.find_custom(func(choice: Array) -> bool: return choice[0] == win_rule)
+		if direction > 0 and WIN_CHOICES[at][1] > win_count:
+			at -= 1
 	var next: Array = WIN_CHOICES[posmod(at + direction, WIN_CHOICES.size())]
 	win_rule = next[0]
 	win_count = maxi(next[1], 1)
@@ -100,3 +110,13 @@ static func drones_text() -> String:
 ## Steps the drones setting: from the level's own, to 0, 1, 2, and on up to MOST_DRONES.
 static func step_drones(direction: int) -> void:
 	drones = clampi(drones + direction, -1, MOST_DRONES)
+
+
+## The difficulty of one bot, by its number: its own from the start screen, or else the difficulty for every bot.
+static func difficulty_of(bot: int) -> int:
+	return bot_difficulties[bot] if bot >= 0 and bot < bot_difficulties.size() else difficulty
+
+
+## How skilled one bot is, from 0 to 1. See skill().
+static func skill_of(bot: int) -> float:
+	return difficulty_of(bot) / float(DIFFICULTIES.size() - 1)
