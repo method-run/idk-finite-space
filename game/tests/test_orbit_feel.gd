@@ -10,6 +10,8 @@ var _started := 0
 ## The last frame's time, and the longest frame while the level opens, in milliseconds.
 var _last_frame := 0
 var _longest_frame := 0
+## How many frames ran before both big rocks were ready.
+var _frames_before_rocks := 0
 
 
 func _init() -> void:
@@ -28,11 +30,16 @@ func _process(_delta: float) -> bool:
 	_longest_frame = maxi(_longest_frame, now - _last_frame)
 	_last_frame = now
 	if _world.game.structures.movers.size() < 2 and now - _started < 20000:
+		_frames_before_rocks += 1
 		return false
 	_world.set_physics_process(false)
 	_check(_world.game.structures.movers.size() == 2, "two big rocks orbit the hole")
-	# Making both rocks on this thread took about 1.3 s on a Mac, in one frame.
-	_check(_longest_frame < 400, "no frame waits for the big rocks (the longest took %d ms)" % _longest_frame)
+	# Making both rocks on this thread took about 1.3 s on a Mac, in one frame, and the rocks came at the next frame.
+	# Other threads make them now, so many frames run while they are made. Frame times alone are not a fair check:
+	# other programs on the machine, such as a second test run, can slow any frame. So the check counts frames, and
+	# allows a long frame only up to a limit that a rock made on this thread would still pass.
+	_check(_frames_before_rocks >= 10, "frames go on while the big rocks are made (%d frames ran first)" % _frames_before_rocks)
+	_check(_longest_frame < 1000, "no frame waits long for the big rocks (the longest took %d ms)" % _longest_frame)
 	_test_a_dropped_player_leaves_no_fall_image()
 	_test_holding_still_falls_in()
 	_test_a_rock_carries_a_ship()
