@@ -8,6 +8,10 @@ extends Node
 ##
 ## drawing holds the pictures of the structures, in the curved view's materials. The world draws it in every view.
 ##
+## A structure can sit across a looping edge of a noodle. Its solid then also has a copy on the far side of each edge
+## that it comes near, so that a ball near that edge meets it there too. A ray that reaches an edge goes on from the
+## far side. The pictures need no copies: the world already draws each view's neighbour noodles.
+##
 ## Some structures move, such as the station that orbits the black hole. Each has its own picture in movers, so that
 ## the views can follow it. Before the bodies move, push_out() moves bodies out of the way of the structures.
 
@@ -32,6 +36,11 @@ var _mover_velocities: Array[Vector3] = []
 var _mover_reaches: Array[float] = []
 ## True when a structure that does not move is made of faces. See add_faces().
 var _has_faces := false
+## A solid this near a looping edge also has a copy on the far side. It must cover the largest body's radius and the
+## longest move in one step, so that a ball query near the edge meets the copy.
+const EDGE_REACH := 12.0
+## A ray goes on across at most this many edges. A shot's range crosses a thin noodle's edges a few times.
+const MOST_EDGES := 16
 
 
 func _init() -> void:
@@ -83,6 +92,7 @@ func add_faces(mesh: Mesh, material: Material) -> void:
 	_has_faces = true
 	var bounds := mesh.get_aabb()
 	var middle := bounds.get_center()
+	_add_copies(shape, Transform3D.IDENTITY, middle, bounds.size.length() / 2.0)
 	balls.append(Vector4(middle.x, middle.y, middle.z, bounds.size.length() / 2.0))
 	count += 1
 
@@ -121,6 +131,7 @@ func add_solid(hull: PackedVector3Array, place: Transform3D) -> void:
 	var reach := 0.0
 	for point in hull:
 		reach = maxf(reach, point.length())
+	_add_copies(shape, place, place.origin, reach)
 	balls.append(Vector4(place.origin.x, place.origin.y, place.origin.z, reach))
 	count += 1
 
@@ -188,15 +199,12 @@ func push_out(body: Object) -> void:
 				ship.velocity -= normal * closing
 
 
-## How far along a line the first structure is, up to max_range. INF when the line meets none.
+## How far along a line the first structure is, up to max_range. INF when the line meets none. A line that reaches a
+## looping edge goes on from the far side.
 func first_hit(origin: Vector3, direction: Vector3, max_range: float) -> float:
 	if count == 0:
 		return INF
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * max_range)
-	var hit := _state().intersect_ray(query)
-	if hit.is_empty():
-		return INF
-	return origin.distance_to(hit["position"])
+	return _ray(origin, direction, max_range)
 
 
 ## Moves a body that went from before to its position now, so that it does not go into a structure. It stops at
@@ -260,9 +268,59 @@ func is_open_between(a: Vector3, b: Vector3, radius: float) -> bool:
 	var side := along.cross(Vector3.UP if absf(along.normalized().y) < 0.9 else Vector3.RIGHT).normalized() * radius
 	var other := along.cross(side).normalized() * radius
 	for offset in [Vector3.ZERO, side, -side, other, -other]:
-		if not _state().intersect_ray(PhysicsRayQueryParameters3D.create(a + offset, b + offset)).is_empty():
+		if _ray(a + offset, along.normalized(), along.length()) < INF:
 			return false
 	return true
+
+
+## Adds copies of a solid's shape on the far side of each looping edge that the solid comes within EDGE_REACH of,
+## and of each corner where two or three such edges meet. middle and reach give a ball around the solid.
+func _add_copies(shape: RID, place: Transform3D, middle: Vector3, reach: float) -> void:
+	var shifts: Array[Vector3] = [Vector3.ZERO]
+	for axis in 3:
+		if not Space.loops(axis) or absf(middle[axis]) + reach + EDGE_REACH < Space.size[axis] / 2.0:
+			continue
+		var shift := Vector3.ZERO
+		shift[axis] = -signf(middle[axis]) * Space.size[axis] if middle[axis] != 0.0 else Space.size[axis]
+		for i in shifts.size():
+			shifts.append(shifts[i] + shift)
+	for shift in shifts.slice(1):
+		var body := PhysicsServer3D.body_create()
+		PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+		PhysicsServer3D.body_add_shape(body, shape)
+		PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, place.translated(shift))
+		PhysicsServer3D.body_set_space(body, _space)
+		_bodies.append(body)
+
+
+## How far along a ray the first structure is, up to length, or INF. The ray starts from origin in the noodle. When
+## it reaches a looping edge, it goes on from the far side, so that it meets a structure there, or its copy.
+func _ray(origin: Vector3, direction: Vector3, length: float) -> float:
+	var from := Space.wrap(origin)
+	var travelled := 0.0
+	for i in MOST_EDGES:
+		var piece := minf(length - travelled, _to_edge(from, direction))
+		var hit := _state().intersect_ray(PhysicsRayQueryParameters3D.create(from, from + direction * piece))
+		if not hit.is_empty():
+			return travelled + from.distance_to(hit["position"])
+		travelled += piece
+		if travelled >= length:
+			return INF
+		# A small step past the edge, so that the next piece starts on the far side.
+		from = Space.wrap(from + direction * (piece + 0.001))
+		travelled += 0.001
+	return INF
+
+
+## How far a ray from a point in the noodle goes before it reaches a looping edge. INF when no axis loops.
+static func _to_edge(from: Vector3, direction: Vector3) -> float:
+	var nearest := INF
+	for axis in 3:
+		if not Space.loops(axis) or absf(direction[axis]) < 0.000001:
+			continue
+		var edge := signf(direction[axis]) * Space.size[axis] / 2.0
+		nearest = minf(nearest, (edge - from[axis]) / direction[axis])
+	return maxf(nearest, 0.0)
 
 
 ## The share of the move, from 0 to 1, that a ball of this radius can make from start before it meets a structure.

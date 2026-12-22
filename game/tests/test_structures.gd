@@ -43,11 +43,44 @@ func _process(_delta: float) -> bool:
 	_test_a_moving_structure_pushes_a_ship()
 	_test_a_ship_can_fly_through_the_big_rocks()
 	_test_the_noodleverse_has_two_rocks_between_its_walls()
+	_test_a_rock_across_a_looping_edge_is_solid_on_both_sides()
 	_check(not _structures.is_clear(Vector3(0.0, 0.0, 11.0), 2.0) and _structures.is_clear(Vector3(0.0, 0.0, 14.0), 2.0),
 			"a place touching the rock is not clear, and one beside it is")
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 	return false
+
+
+## A rock that sits across a looping edge is solid on both sides of it: on the far side a ship stops at it, a place
+## is not clear, and a shot meets it. A shot that crosses the edge meets a rock on the far side. The test uses its
+## own structures, so that the rock at the centre does not get in the way.
+func _test_a_rock_across_a_looping_edge_is_solid_on_both_sides() -> void:
+	var edges := Structures.new()
+	root.add_child(edges)
+	var cube := PackedVector3Array()
+	for corner in 8:
+		cube.append(Vector3(1 if corner & 1 else -1, 1 if corner & 2 else -1, 1 if corner & 4 else -1) * 5.0)
+	# The cross-section is 80 m wide, so its edges are at x = ±40. This rock reaches from x = 34 to 44: past the edge,
+	# to x = -36 on the far side.
+	edges.add_solid(cube, Transform3D(Basis.IDENTITY, Vector3(39.0, 0.0, 0.0)))
+	_check(not edges.is_clear(Vector3(-37.0, 0.0, 0.0), 2.0), "a place on the far side of the edge, inside the rock's far part, is not clear")
+	_check(edges.is_clear(Vector3(-30.0, 0.0, 0.0), 2.0), "a place beyond the rock's far part is clear")
+	var near := edges.first_hit(Vector3(-20.0, 0.0, 0.0), Vector3.LEFT, 50.0)
+	_check(absf(near - 16.0) < 0.1, "a shot toward the edge meets the rock's far part, 16 m on (got %.2f)" % near)
+	var across := edges.first_hit(Vector3(-20.0, 1.0, 20.0), Vector3.LEFT, 100.0)
+	_check(across == INF, "a shot that passes by the rock goes on, across the edge")
+	var ship := _ship_at(Vector3(-28.0, 0.0, 0.0))
+	ship.velocity = Vector3(-45.0, 0.0, 0.0)
+	var before := ship.position
+	ship.position = Space.wrap(ship.position + Vector3(-12.0, 0.0, 0.0))
+	edges.hold_out(ship, before)
+	_check(absf(ship.position.x - (-36.0 + ship.radius)) < 0.6, "a ship that flies at the edge stops at the rock's far part (at x = %.2f)" % ship.position.x)
+	ship.free()
+	# A rock near the opposite edge, but not across it: a shot that crosses the edge meets it from the far side.
+	edges.add_solid(cube, Transform3D(Basis.IDENTITY, Vector3(-28.0, 0.0, 20.0)))
+	var wrapped := edges.first_hit(Vector3(30.0, 0.0, 20.0), Vector3.RIGHT, 50.0)
+	_check(absf(wrapped - 17.0) < 0.1, "a shot that crosses the edge meets a rock on the far side, 17 m on (got %.2f)" % wrapped)
+	edges.free()
 
 
 func _check(ok: bool, what: String) -> void:
@@ -186,6 +219,9 @@ func _test_a_hard_crash_hurts() -> void:
 
 
 func _test_a_moving_structure_pushes_a_ship() -> void:
+	# Rocks that move orbit the black hole, in a level that does not loop.
+	var noodle := Space.size
+	Space.size = Vector3.ZERO
 	var structures := Structures.new()
 	root.add_child(structures)
 	var number := structures.add_mover(BigRock.make(5), Looks.solid(Color.GRAY))
@@ -199,6 +235,7 @@ func _test_a_moving_structure_pushes_a_ship() -> void:
 	_check(ship.velocity.z >= 6.0, "the ship takes the rock's speed away from it (%.1f m/s)" % ship.velocity.z)
 	ship.free()
 	structures.free()
+	Space.size = noodle
 
 
 func _test_a_ship_can_fly_through_the_big_rocks() -> void:
