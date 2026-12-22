@@ -1938,6 +1938,8 @@ func _test_the_game_pauses_on_every_machine() -> void:
 		steps.append(machine.step_now)
 		all_paused = all_paused and machine.is_paused()
 	_check(all_paused, "two menus of three pause the game on every machine")
+	var counts := machines.map(func(machine: Machine) -> Array: return [machine.menus_open(), machine.players_playing()])
+	_check(counts.all(func(each: Array) -> bool: return each == [2, 3]), "every machine counts 2 menus open of 3 players (%s)" % [counts])
 	_check(steps[0] == steps[1] and steps[1] == steps[2], "every machine stops at the same step (%s)" % [steps])
 	var places := []
 	for machine in machines:
@@ -2006,6 +2008,13 @@ func _test_machines_leave_and_are_dropped() -> void:
 	_check(host.game.players[1].gone and host._free_players == PackedInt32Array([1]), "a joiner that quits leaves the host's game at once, and its number is free")
 	_check(second.game.players[1].gone and not second.game.players[1].visible, "the other joiner sees that its player left")
 	_check(host.game.players.size() == 3, "the host keeps the place of a player who left")
+	_check(host.players_playing() == 2 and second.players_playing() == 2, "a player who left does not count as playing")
+	# One menu of the 2 players who play is half, so it pauses the game.
+	second.set_menus([true] as Array[bool])
+	_run_on(machines, _now + 800.0)
+	_check(host.is_paused() and second.is_paused(), "one menu of the 2 players who play pauses the game")
+	second.set_menus([false] as Array[bool])
+	_run_on(machines, _now + 600.0)
 
 	var third := Machine.join(root, _lagged(network, 100.0, 3), CalmWanderPilot.new(30.0))
 	machines.append(third)

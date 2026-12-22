@@ -511,7 +511,14 @@ func _pressed(event: InputEvent, action: String, view: PlayerView) -> bool:
 
 ## How many players have their menu open.
 func menus_open() -> int:
+	if machine != null:
+		return machine.menus_open()
 	return views.filter(func(view: PlayerView) -> bool: return view.menu.is_open).size()
+
+
+## How many players play. Online, on every machine, without the players who left.
+func _players_playing() -> int:
+	return machine.players_playing() if machine != null else game.players.size()
 
 
 ## The game stops while half or more of the players have their menu open, or while player 1 has it open.
@@ -576,9 +583,9 @@ func _pause_text(open_menus: int) -> String:
 	if open_menus == 0:
 		return ""
 	if game.paused:
-		return "Paused: %d of %d players have the menu open\n" % [open_menus, game.players.size()]
-	var needed := ceili(game.players.size() / 2.0)
-	return "Menus open: %d of %d. At %d, or with player 1's, the game pauses\n" % [open_menus, game.players.size(), needed]
+		return "Paused: %d of %d players have the menu open\n" % [open_menus, _players_playing()]
+	var needed := ceili(_players_playing() / 2.0)
+	return "Menus open: %d of %d. At %d, or with player 1's, the game pauses\n" % [open_menus, _players_playing(), needed]
 
 
 ## The flat hole's look: black, with a faint warm rim, so that it shows against the dark.
@@ -733,13 +740,16 @@ func _help_text(seat: Seat) -> String:
 	return "\n".join(lines)
 
 
-## Online, these menu items wait for the task that makes the menu and the settings work across machines: each would
-## change only this machine's game.
+## Online, these menu items do nothing: each would change only this machine's game. Bots online come later. A match,
+## a new level, and each player's colour and handicap need the host to send them.
 const _NOT_ONLINE := ["colour", "handicap", "bots", "difficulty", "bots_fight", "drones", "win", "next_level"]
+## Online, the host may use these anyway: the host's game decides them, and the joiners follow it. The settings are the
+## host's alone.
+const _HOST_ONLINE := ["drones"]
 
 
 func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
-	if machine != null and item in _NOT_ONLINE:
+	if machine != null and item in _NOT_ONLINE and not (item in _HOST_ONLINE and machine.is_host()):
 		return
 	var number := views.find(view)
 	var pilot := _view_pilot(view)

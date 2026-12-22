@@ -604,7 +604,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - To go on, the host picks a time a little ahead. From that time, every machine counts on from the paused step, less the paused time. So no machine skips steps, and all go on together.
 - The host sends the pause again every quarter second, and in its welcome, so that a machine that joins after a pause counts the same steps.
 - The game's own pause flag stays off while the machine steps the game, so the host's game can always reach its step. The world turns the flag on only to show the pause.
-- Not yet: a joiner's "Menus open" text counts only its own players' menus.
+- The host counts the open menus and the players who play, and sends both with the pause. So every machine shows the same "Menus open: 2 of 3". A player who left counts for nothing, so one menu of the 2 players who stay pauses the game.
 
 ### Leaving and dropping, as built
 
@@ -623,6 +623,17 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The host's pictures flag each slow player, so every machine knows who is slow. The host's own players are never slow.
 - A slow player sees "▲ Slow connection" in their screen's corner, under their health and status, while it lasts. The longest of the last 8 times decides, so the mark goes about 2 s after the lag falls.
 - Not yet: the flag on the player's panel on the start screen. It comes with Host and Join.
+
+### The menu and the settings online, as built
+
+- Each player's own items work as on one machine: Resume, the controls, the layout, the inverted sticks, split screen, and Quit.
+- The settings are the host's alone, as decided. The host's Drones item works online: the host's game makes and retires the drones, and every joiner's game follows it.
+- Online, these items do nothing yet, on every machine:
+  - Bots, their difficulty, and whether they fight: bots online come later.
+  - Win: online play keeps no match yet, because the host's game would have to send it.
+  - Next level: every machine would need to start the new level together.
+  - Colour and handicap: each is the player's own, but the host's game must know them. Host and Join on the start screen can carry them.
+- So the task "Make the menu, the settings, the scores, and the pause work across machines" stays open for the match, the next level, colour, and handicap.
 
 ### The prototype
 

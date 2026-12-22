@@ -163,6 +163,13 @@ func _check_playing() -> void:
 	var true_place := _joiner._true_places[1] if _joiner._true_places.size() > 1 else Transform3D()
 	_joiner._put_ships_back()
 	_check(_joiner.game.players[1].transform == true_place, "before the game steps, each ship goes back to its place in the game")
+	# The settings are the host's. One Godot holds both worlds, so they share Setup.
+	var drones_before := Setup.drones
+	_joiner._on_menu_chosen("drones", 1, _joiner.views[0])
+	_check(Setup.drones == drones_before, "online, a joiner's menu does not change the drones")
+	_host._on_menu_chosen("drones", 1, _host.views[0])
+	_check(Setup.drones == drones_before + 1, "online, the host's menu changes the drones")
+	_host._on_menu_chosen("drones", -1, _host.views[0])
 
 
 ## A machine with 2 players shows a view for each, and each view reads its own player's controls. The first controller
