@@ -628,13 +628,21 @@ The game warns every player about a slow connection, and keeps out a connection 
 ### The menu and the settings online, as built
 
 - Each player's own items work as on one machine: Resume, the controls, the layout, the inverted sticks, split screen, and Quit.
-- The settings are the host's alone, as decided. The host's Drones item works online: the host's game makes and retires the drones, and every joiner's game follows it.
+- The settings are the host's alone, as decided. The host's Drones and Win items work online: the host's game makes and retires the drones, and keeps the match, and every joiner's game follows it.
 - Online, these items do nothing yet, on every machine:
   - Bots, their difficulty, and whether they fight: bots online come later.
-  - Win: online play keeps no match yet, because the host's game would have to send it.
   - Next level: every machine would need to start the new level together.
   - Colour and handicap: each player keeps the colour and handicap that they chose on the start screen. A change during play would need a new ship on every machine, so the menu does not change them online.
-- So the task "Make the menu, the settings, the scores, and the pause work across machines" stays open for the match and the next level.
+- So the task "Make the menu, the settings, the scores, and the pause work across machines" stays open for the next level.
+
+### The match online, as built
+
+- The host's game keeps the match: the rule, each player's kills and lost lives, and the winner. A joiner's game deals no damage, so it can not count them.
+- The host sends the match at each change, and again each second. So every machine shows the same "First to 10: 3" or "Lives 2 of 3".
+- When the host's match is over, every machine shows the winner, once, for 5 s. Then each game ends, as at the end of an online match. A joiner hears that the host left just after, and the winner stays on its screen.
+- Under the lives rule, a player who leaves no longer flies. So when one ship flies, it wins.
+- A ship that never comes back, as with no lives left, would put an endless number in the host's pictures, and every joiner would refuse them. So a picture says "never" with 1 000 000 000 s.
+- A joiner's destroyed ship waits for the host's picture to come back. Before, its corner said "Out of lives" for each death. Now it shows the host's countdown.
 
 ### Builds, as built
 

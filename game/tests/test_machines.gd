@@ -180,6 +180,8 @@ func _process(_delta: float) -> bool:
 	_test_every_machine_knows_who_is_slow()
 	_test_the_host_refuses_another_build()
 	_test_every_machine_seats_each_player_as_they_chose()
+	_test_every_machine_shows_the_host_match()
+	_test_the_lives_rule_online()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -2177,3 +2179,61 @@ func _test_every_machine_seats_each_player_as_they_chose() -> void:
 	_check(other.game.players[number].alive and other.game.players[number].visible and not other.game.players[number].gone, "the new player's ship shows on another joiner")
 	_check(late.ship == late.game.players[number] and late.ships[0] == late.ship, "the new player's machine flies the new ship")
 	_leave(machines)
+
+
+## The host's game destroys a ship, as a bolt would, and counts it.
+func _destroy(host: Machine, shooter: int, target: int) -> void:
+	var ship := host.game.players[target]
+	if ship.take_damage(1000.0):
+		host.game._on_body_destroyed(host.game.players[shooter], ship)
+
+
+## A match of first to 1 kill. The host's game ends it, and every joiner's game ends it too, once, with the same winner.
+## A destroyed ship's countdown shows on a joiner, as the host counts it.
+func _test_every_machine_shows_the_host_match() -> void:
+	Setup.win_rule = &"kills"
+	Setup.win_count = 2
+	var machines := _play(3, 100.0, 10.0, 0.0, 1500.0)
+	var host: Machine = machines[0]
+	var watcher: Machine = machines[2]
+	var overs := [0]
+	watcher.game.match_over.connect(func(_winner: Ship) -> void: overs[0] += 1)
+	_destroy(host, 0, 1)
+	_run(machines, _now + 600.0)
+	var back_in := watcher.game.players[1].respawn_in()
+	_check(back_in > 0.0 and back_in < INF, "a joiner shows the host's countdown for a destroyed ship, not out of lives (%.2f)" % back_in)
+	_check(watcher.game.match_state.kills(watcher.game.players[0]) == 1 and watcher.game.match_state.status(watcher.game.players[0]) == "First to 2: 1", "every machine counts the host's kills toward the win")
+	_check(not watcher.game.match_state.over, "the match goes on until the count")
+	_destroy(host, 0, 2)
+	# Long enough for the host to send the match again.
+	_run(machines, _now + 1500.0)
+	_check(host.game.match_state.over and host.game.match_state.winner == host.game.players[0], "the host's game ends the match")
+	var ended := machines.all(func(machine: Machine) -> bool: return machine.game.match_state.over and machine.game.match_state.winner == machine.game.players[0])
+	_check(ended and overs[0] == 1, "every joiner's game ends the match once, with the host's winner (%d)" % overs[0])
+	_leave(machines)
+	Setup.win_rule = &"none"
+	Setup.win_count = 10
+
+
+## A match of 1 life each. A ship that is out stays out on every machine, and the pictures go on. When a player leaves,
+## the last ship that flies wins.
+func _test_the_lives_rule_online() -> void:
+	Setup.win_rule = &"lives"
+	Setup.win_count = 1
+	var machines := _play(3, 100.0, 10.0, 0.0, 1500.0)
+	var host: Machine = machines[0]
+	var out: Machine = machines[1]
+	_destroy(host, 0, 1)
+	var step := out.picture_step
+	_run(machines, _now + 800.0)
+	_check(out.picture_step > step + 30, "pictures go on when a ship is out (%d, %d)" % [step, out.picture_step])
+	_check(machines.all(func(machine: Machine) -> bool: return machine.game.players[1].respawn_in() == INF and machine.game.match_state.status(machine.game.players[1]) == "Out"), "every machine shows that the ship is out")
+	_check(not host.game.match_state.over, "two ships still fly")
+	machines[2].leave()
+	# The lag tool still sends the machine's last message.
+	_run_on([host, out] as Array[Machine], _now + 800.0, [machines[2].connection as Lag])
+	_check(host.game.match_state.over and host.game.match_state.winner == host.game.players[0], "when a player leaves, the last ship that flies wins")
+	_check(out.game.match_state.over and out.game.match_state.winner == out.game.players[0], "a joiner whose ship is out sees who won")
+	_leave(machines)
+	Setup.win_rule = &"none"
+	Setup.win_count = 10

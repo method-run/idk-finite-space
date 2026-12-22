@@ -40,10 +40,24 @@ func note_destroyed(shooter: Ship, body: Body, ships: Array[Ship]) -> bool:
 		&"lives":
 			if lives_left(ship) <= 0:
 				ship.stay_destroyed()
-			var flying := ships.filter(func(each: Ship) -> bool: return lives_left(each) > 0)
-			if flying.size() <= 1:
-				_end(flying[0] if flying.size() == 1 and ships.size() > 1 else null)
+			_end_when_one_flies(ships)
 	return over
+
+
+## Online: a player left the game. Under the lives rule, they no longer fly, so the last ship that flies may win.
+## Returns true when this ends the game.
+func note_left(ships: Array[Ship]) -> bool:
+	if over or rule != &"lives":
+		return false
+	_end_when_one_flies(ships)
+	return over
+
+
+## Under the lives rule: ends the game when one ship flies, or none. A ship whose player left does not fly.
+func _end_when_one_flies(ships: Array[Ship]) -> void:
+	var flying := ships.filter(func(each: Ship) -> bool: return lives_left(each) > 0 and not each.gone)
+	if flying.size() <= 1:
+		_end(flying[0] if flying.size() == 1 and ships.size() > 1 else null)
 
 
 ## How many kills a ship has in this match.
@@ -71,6 +85,17 @@ func status(ship: Ship) -> String:
 			var left := lives_left(ship)
 			return "Out" if left <= 0 else "Lives %d of %d" % [left, count]
 	return ""
+
+
+## Online, on a joiner: takes a ship's kills and lost lives from the host's match.
+func set_counts(ship: Ship, ship_kills: int, lost: int) -> void:
+	_kills[ship] = ship_kills
+	_deaths[ship] = lost
+
+
+## Online, on a joiner: the host's match is over, and won_by won it, or nobody when null.
+func end_with(won_by: Ship) -> void:
+	_end(won_by)
 
 
 func _end(won_by: Ship) -> void:
