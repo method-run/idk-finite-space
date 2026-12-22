@@ -252,6 +252,7 @@ func _hear(heard: Game) -> void:
 	game.mover_added.connect(func(picture: Node3D) -> void: _draw(picture))
 	game.interior_baked.connect(_on_interior_baked)
 	game.player_removed.connect(_on_player_removed)
+	game.player_replaced.connect(func(old: Ship, _ship: Ship) -> void: _forget_ship(old))
 	game.bot_removed.connect(_on_bot_removed)
 	game.fired.connect(func(ship: Ship) -> void: Sounds.play_at("laser", ship.position, ship.velocity, views, ship))
 	game.body_hit.connect(_on_body_hit)

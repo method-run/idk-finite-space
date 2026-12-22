@@ -179,6 +179,7 @@ func _process(_delta: float) -> bool:
 	_test_a_joiner_hears_that_the_host_left()
 	_test_every_machine_knows_who_is_slow()
 	_test_the_host_refuses_another_build()
+	_test_every_machine_seats_each_player_as_they_chose()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -2124,4 +2125,55 @@ func _test_the_host_refuses_another_build() -> void:
 	machines.append(same)
 	_run_on([host, same] as Array[Machine], _now + 1000.0)
 	_check(same.is_playing() and same.ended == Machine.Ended.NONE, "a joiner of the same build joins")
+	_leave(machines)
+
+
+## A pilot with a seat, as a player's pilot from the start screen has.
+class SeatedPilot extends CalmWanderPilot:
+	var seat: Seat
+
+	func _init(start: float, colour: int, kind: String, handicap: int) -> void:
+		super(start)
+		seat = Seat.new(-1, false, colour)
+		seat.ship_kind = kind
+		seat.handicap = handicap
+
+
+## Each player flies the ship, colour, and handicap that they chose, on every machine. Two players who chose one colour
+## get two: the host's player keeps it, and the joiner gets the next free one. A new player in the place of one who
+## left gets a new ship of their own kind on every machine.
+func _test_every_machine_seats_each_player_as_they_chose() -> void:
+	_now = 0.0
+	var network := LocalNetwork.new()
+	var host := Machine.host(root, network.join(), SeatedPilot.new(0.0, 2, ShipKinds.CUBES, 1), 0.0)
+	var first_link := _lagged(network, 50.0, 9)
+	var first := Machine.join(root, first_link, SeatedPilot.new(10.0, 2, ShipKinds.TRI_HUMP, 3))
+	var other := Machine.join(root, _lagged(network, 50.0, 10), CalmWanderPilot.new(20.0))
+	var machines: Array[Machine] = [host, first, other]
+	_run_on(machines, 1500.0)
+	var number := first.player_number
+	var seen := []
+	for machine in machines:
+		var players := machine.game.players
+		seen.append([players[0].kind, players[0].colour == Palette.COLOURS[2], players[number].kind,
+				players[number].colour == Palette.COLOURS[3], machine.game.seat_of(players[number]).handicap])
+	_check(seen.all(func(each: Array) -> bool: return each == [ShipKinds.CUBES, true, ShipKinds.TRI_HUMP, true, 3]), "every machine has each player's kind, colour, and handicap, and the joiner who chose the host's colour gets the next (%s)" % [seen])
+	var colours := {}
+	for ship in host.game.players:
+		colours[ship.colour] = true
+	_check(colours.size() == 3, "no two players share a colour")
+
+	first.leave()
+	machines.erase(first)
+	_run_on(machines, _now + 600.0, [first_link])
+	var old := other.game.players[number]
+	var late := Machine.join(root, _lagged(network, 50.0, 11), SeatedPilot.new(30.0, 0, ShipKinds.CUBES, 0))
+	machines.append(late)
+	_run_on(machines, _now + 1500.0)
+	_check(late.player_number == number, "the new player takes the free number")
+	var kinds := machines.map(func(machine: Machine) -> String: return machine.game.players[number].kind)
+	_check(kinds.all(func(kind: String) -> bool: return kind == ShipKinds.CUBES), "every machine gives the new player a ship of their own kind (%s)" % [kinds])
+	_check(not is_instance_valid(old) or old.is_queued_for_deletion() or not old.is_inside_tree(), "the left player's ship goes")
+	_check(other.game.players[number].alive and other.game.players[number].visible and not other.game.players[number].gone, "the new player's ship shows on another joiner")
+	_check(late.ship == late.game.players[number] and late.ships[0] == late.ship, "the new player's machine flies the new ship")
 	_leave(machines)
