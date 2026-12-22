@@ -182,6 +182,7 @@ func _process(_delta: float) -> bool:
 	_test_every_machine_seats_each_player_as_they_chose()
 	_test_every_machine_shows_the_host_match()
 	_test_the_lives_rule_online()
+	_test_a_player_changes_colour_and_handicap_in_the_menu()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -2139,6 +2140,45 @@ class SeatedPilot extends CalmWanderPilot:
 		seat = Seat.new(-1, false, colour)
 		seat.ship_kind = kind
 		seat.handicap = handicap
+
+
+## A player changes their colour and handicap in the menu, during the game. The host settles it, and every machine
+## shows it. A colour that another player has becomes the next free one, and the player's own seat follows. The
+## joiner's link loses its first ask and some messages after, so it asks again.
+func _test_a_player_changes_colour_and_handicap_in_the_menu() -> void:
+	_now = 0.0
+	var network := LocalNetwork.new()
+	var host := Machine.host(root, network.join(), SeatedPilot.new(0.0, 0, ShipKinds.DEFAULT, 0), 0.0)
+	var lossy := Lag.new(network.join(), 50.0, 10.0, 30.0)
+	lossy.clock = func() -> float: return _now
+	lossy.random.seed = 12
+	var first := Machine.join(root, lossy, SeatedPilot.new(10.0, 1, ShipKinds.DEFAULT, 0))
+	var second := Machine.join(root, _lagged(network, 50.0, 13), SeatedPilot.new(20.0, 3, ShipKinds.DEFAULT, 0))
+	var machines: Array[Machine] = [host, first, second]
+	_run_on(machines, 2500.0)
+	_check(machines.all(func(machine: Machine) -> bool: return machine.is_playing()), "the three machines play")
+	var number := first.player_number
+	var own: Seat = first._pilots[0].seat
+	# The first joiner's player asks for the second joiner's colour, and a handicap of 2.
+	own.colour = 3
+	own.handicap = 2
+	first.change_seat(0)
+	# The link loses every message for a moment, so the first ask is lost.
+	var lost_before := lossy.lost_in_100
+	lossy.lost_in_100 = 100.0
+	_run_on(machines, _now + 300.0)
+	lossy.lost_in_100 = lost_before
+	_run_on(machines, _now + 2000.0)
+	var seen := machines.map(func(machine: Machine) -> Array: return [machine._seats[number][0], machine._seats[number][2], machine.game.seat_of(machine.game.players[number]).colour])
+	_check(seen.all(func(each: Array) -> bool: return each == [4, 2, 4]), "every machine shows the next free colour and the new handicap (%s)" % [seen])
+	_check(own.colour == 4 and own.handicap == 2, "the player's own seat follows the colour that the host settled (%d)" % own.colour)
+	_check(first.next_free_colour(0, -1) == 2 and first.next_free_colour(0, 1) == 5, "the menu's next colour skips the colours of every player in the game")
+	# The host's own player changes colour. Every joiner shows it.
+	host._pilots[0].seat.colour = 5
+	host.change_seat(0)
+	_run_on(machines, _now + 1000.0)
+	_check(machines.all(func(machine: Machine) -> bool: return machine._seats[0][0] == 5), "every machine shows the host's player's new colour")
+	_leave(machines)
 
 
 ## Each player flies the ship, colour, and handicap that they chose, on every machine. Two players who chose one colour
