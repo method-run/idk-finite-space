@@ -57,6 +57,11 @@ var _true_mirrors: Array[bool] = []
 var _was_paused := false
 ## True once the screen shows who won the match.
 var _winner_shown := false
+## Online: the start screen's link to the other machines. When it started the match, the world plays it online. A
+## test sets it. Otherwise the world takes LobbyLink.current.
+var lobby_link: LobbyLink
+## Online: true when the start screen's lobby started this match, not the command line.
+var _from_lobby := false
 ## Online: true once the screen says why the game ended.
 var _end_shown := false
 ## Online, on the host: the place of each drone in the game, while the views draw it at now.
@@ -79,11 +84,18 @@ func _exit_tree() -> void:
 	if machine != null:
 		machine.leave()
 		machine.connection.close()
+		# The lobby's link ends with its match. The start screen links again to play again online.
+		if _from_lobby:
+			lobby_link.state = LobbyLink.State.ENDED
+			if LobbyLink.current == lobby_link:
+				LobbyLink.current = null
 
 
 func _ready() -> void:
 	Controls.register()
-	if Online.wanted(online_words):
+	if lobby_link == null:
+		lobby_link = LobbyLink.current
+	if Online.wanted(online_words) or _lobby_started():
 		_start_online()
 		return
 	add_child(game)
@@ -100,7 +112,11 @@ func _start_online() -> void:
 	_online_note.add_theme_font_size_override("font_size", 28)
 	add_child(_online_note)
 	var words := online_words
-	var link := Online.link(words)
+	# A match that the start screen's lobby started online takes the lobby's connection. See LobbyLink.
+	var from_lobby := _lobby_started()
+	_from_lobby = from_lobby
+	var hosting := lobby_link.is_host if from_lobby else Online.hosting(words)
+	var link: Connection = lobby_link.connection if from_lobby else Online.link(words)
 	if link == null:
 		_online_note.text = "Can not listen on port %d. Is another game hosting?" % Online.port(words) \
 				if Online.hosting(words) else "Can not join \"%s\"." % Online.address(words)
@@ -110,17 +126,20 @@ func _start_online() -> void:
 	game = null
 	# A machine with more than one player shows split screen. Each player after the first takes a controller when they
 	# press it. See _player_of_event().
-	while Seat.all.size() < Online.players(words):
+	# From the lobby, Seat.all has this machine's players, in order. See Lobby.start_match().
+	var count := Seat.all.size() if from_lobby else Online.players(words)
+	while Seat.all.size() < count:
 		Seat.join(-1)
 	var pilot: Array[Pilot] = []
-	for seat in Seat.all.slice(0, Online.players(words)):
+	for seat in Seat.all.slice(0, count):
 		pilot.append(PlayerPilot.new(seat))
-	if Online.hosting(words):
+	if hosting:
 		machine = Machine.host(self, link, pilot, _now_msec(), Online.thrust_delay(words), _hear)
 		_show_host_addresses(words)
 	else:
 		machine = Machine.join(self, link, pilot, _hear)
-		_online_note.text = "Joining %s on port %d, with build %s ..." % [Online.address(words), Online.port(words), machine.build]
+		_online_note.text = "Joining the host's game, with build %s ..." % machine.build if from_lobby \
+				else "Joining %s on port %d, with build %s ..." % [Online.address(words), Online.port(words), machine.build]
 	# The player sees their hit at once, on their own screen. The target's health follows from the host's game.
 	machine.hit_claimed.connect(_on_hit_claimed)
 
@@ -163,6 +182,11 @@ func _update_host_note() -> void:
 		lines.append(_port_opener.text())
 	lines.append("Build %s. Every player needs the same build." % machine.build)
 	_host_note.text = "\n".join(lines)
+
+
+## True when the start screen's lobby started this match online. See LobbyLink.
+func _lobby_started() -> bool:
+	return lobby_link != null and lobby_link.state == LobbyLink.State.STARTED
 
 
 ## What the screen says when the online game ends, by Machine.Ended.
@@ -225,6 +249,9 @@ func _process(delta: float) -> void:
 	# The machine steps its game while the game's own pause is off. It shows the pause to the views only.
 	if game != null:
 		game.paused = false
+	# The host's lobby link sends the start again for a moment, for a joiner that lost it.
+	if _from_lobby:
+		lobby_link.poll()
 	machine.tick(_now_msec())
 	_update_host_note()
 	if machine.ended != Machine.Ended.NONE:
@@ -414,7 +441,7 @@ func drop_out(number: int) -> void:
 ## Player 1 ends the match for everyone, and the game goes back to the start screen. The players stay joined.
 func end_match() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if machine != null:
+	if machine != null and not _from_lobby:
 		# The start screen would start the same online game again, from the command line. Online play ends the game.
 		get_tree().quit()
 		return
