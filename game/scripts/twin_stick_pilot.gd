@@ -1,0 +1,140 @@
+class_name TwinStickPilot
+extends PlayerPilot
+## A player's controls in a top-down level: two sticks, the same for every player. They do not change the player's 3D
+## layout. See TopDown.
+## - Left stick: move. The ship speeds up toward the stick's way, up to its top speed. When the stick is let go, the
+##   engines brake, and the ship stops in under a second.
+## - Right stick: aim. The ship turns to face the stick's way. Pushed far, the stick fires too. A smaller push only
+##   aims, so that the player can turn their shield without firing, as firing borrows the shield's power.
+## - The player's own fire, afterburner, and colour buttons work as in 3D. RT fires and LT burns the afterburner too,
+##   when the player's layout does not use them for fire, the afterburner, or colour.
+## - Keyboard and mouse: WASD moves, the ship faces the mouse pointer, the left mouse button fires, and Shift or Space
+##   burns the afterburner. The player's own keys for fire, afterburner, and colour work too.
+## The afterburner pushes the ship the way its nose points. So while it burns, the ship turns to the way that it moves,
+## and its ribbon or cube tail trails behind it.
+
+## A push of the right stick past this fires. A smaller push only aims.
+const FIRE_FROM := 0.75
+## The keys that move the ship, by their place on the keyboard: the same places on every keyboard.
+const MOVE_KEYS := {KEY_W: Vector3.FORWARD, KEY_S: Vector3.BACK, KEY_A: Vector3.LEFT, KEY_D: Vector3.RIGHT}
+## The keys that burn the afterburner.
+const BOOST_KEYS: Array[Key] = [KEY_SHIFT, KEY_SPACE]
+## The actions that may use a trigger. When none does, the trigger fires or burns. See _free_trigger().
+const TRIGGER_ACTIONS: Array[String] = ["fire", "afterburner", "hue_left", "hue_right"]
+
+## Where the mouse pointer is on the plane: a Callable that gives a Vector3, or null when the pointer is off the view.
+## TopDownView gives it.
+var mouse_point := Callable()
+## True while the mouse aims: from when it moves until the right stick aims.
+var _aim_with_mouse := false
+
+
+func _init(for_seat: Seat = null) -> void:
+	super(for_seat)
+
+
+## The mouse aims: it moves the pointer, and the ship faces the pointer. In a top-down level the game does not take the
+## pointer, as it does in 3D.
+func _unhandled_input(event: InputEvent) -> void:
+	if with_keyboard and not menu_open and event is InputEventMouseMotion:
+		_aim_with_mouse = true
+
+
+func read(ship: Ship) -> ShipCommand:
+	var command := ShipCommand.new()
+	if menu_open or ship == null:
+		return command
+	var keys: KeyLayout = seat.keys if with_keyboard else null
+	var move := (_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y) + _keys_way()).limit_length(1.0)
+	var aim := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	var stick_fires := aim.length() >= FIRE_FROM
+	if aim.length() > 0.0:
+		_aim_with_mouse = false
+	elif _aim_with_mouse and mouse_point.is_valid():
+		var pointer: Variant = mouse_point.call()
+		if pointer != null:
+			# The way on the screen, not across an edge: the ship points at the pointer as the player sees them.
+			aim = TopDown.flat((pointer as Vector3) - ship.position)
+	var mouse_fires := with_keyboard and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	command.fire = stick_fires or mouse_fires or _strength("fire", keys) > 0.0 or _free_trigger(JOY_AXIS_TRIGGER_RIGHT) > 0.0
+	command.boost = _strength("afterburner", keys) > 0.0 or _free_trigger(JOY_AXIS_TRIGGER_LEFT) > 0.0 or _boost_key()
+	command.hue = _strength("hue_right", keys) - _strength("hue_left", keys)
+	# The afterburner pushes the ship the way its nose points, so while it can burn, the ship faces the way that it
+	# moves. An afterburner out of power can not burn, so the right stick aims then.
+	var facing := aim
+	if command.boost and not ship.exhausted:
+		facing = move
+	command.turn.y = TopDown.turn_toward(ship, facing)
+	command.thrust = TopDown.thrust_along(ship, move) if move.length() > 0.0 else TopDown.brake(ship)
+	return command
+
+
+## The controls, for the player's menu.
+static func help(seat: Seat) -> String:
+	var lines: Array[String] = []
+	if seat.device >= 0:
+		lines.append("Controller: left stick moves. Right stick aims, and fires when pushed far. Fire: RT, %s. Afterburner: LT, %s. Colour: %s." % [
+				_pad_names(seat, "fire"), _pad_names(seat, "afterburner"), _pad_names(seat, "hue")])
+	if seat.with_keyboard and seat.keys != null:
+		lines.append("Keyboard: WASD moves. The mouse aims. Fire: left button, %s. Afterburner: Shift, Space, %s. Colour: %s / %s." % [
+				seat.keys.names_of("fire"), seat.keys.names_of("afterburner"), seat.keys.names_of("hue_left"),
+				seat.keys.names_of("hue_right")])
+	return "\n".join(lines)
+
+
+## The names of the inputs of a group in the player's controller layout, such as "RB, LB".
+static func _pad_names(seat: Seat, group: String) -> String:
+	var names: Array[String] = []
+	for binding: Array in seat.pad.groups.get(group, []):
+		names.append(" / ".join(binding.map(func(input: String) -> String: return Controls.input_name(input, seat.controller_kind()))))
+	return ", ".join(names) if not names.is_empty() else "none"
+
+
+## How strongly the player does an action, on their controller and their keyboard, from 0 to 1.
+func _strength(action: String, keys: KeyLayout) -> float:
+	return Controls.strength(action, pad, device, keys)
+
+
+## A stick's push as a way on the plane: right is +x and up is -z, as on the screen. Its length is how far past the dead
+## zone the stick is pushed, from 0 to 1.
+func _stick(x_axis: JoyAxis, y_axis: JoyAxis) -> Vector3:
+	if device < 0:
+		return Vector3.ZERO
+	var push := Vector2(Input.get_joy_axis(device, x_axis), Input.get_joy_axis(device, y_axis))
+	var amount := clampf(inverse_lerp(Controls.STICK_DEADZONE, 1.0, push.length()), 0.0, 1.0)
+	if amount <= 0.0:
+		return Vector3.ZERO
+	push = push.normalized() * amount
+	return Vector3(push.x, 0.0, push.y)
+
+
+## The way that WASD moves, for the keyboard player.
+func _keys_way() -> Vector3:
+	var way := Vector3.ZERO
+	if not with_keyboard:
+		return way
+	for key: Key in MOVE_KEYS:
+		if Input.is_physical_key_pressed(key):
+			way += MOVE_KEYS[key]
+	return way.normalized()
+
+
+func _boost_key() -> bool:
+	if not with_keyboard:
+		return false
+	for key in BOOST_KEYS:
+		if Input.is_physical_key_pressed(key):
+			return true
+	return false
+
+
+## How far a trigger is pulled, from 0 to 1, when the player's layout leaves it free in a top-down level: in the 3D
+## layouts, only forward and back may use it then, and a top-down level has neither. 0 when the layout uses it.
+func _free_trigger(axis: JoyAxis) -> float:
+	if device < 0:
+		return 0.0
+	for action in TRIGGER_ACTIONS:
+		for input in pad.events_of(action):
+			if input is InputEventJoypadMotion and input.axis == axis:
+				return 0.0
+	return Controls.axis_strength(Input.get_joy_axis(device, axis), 1.0)

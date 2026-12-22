@@ -35,6 +35,8 @@ var side_by_side: bool:
 		Seat.side_by_side = value
 
 var _minimap: Minimap
+## In a top-down level, the one view that every player shares. Null in the other levels. See TopDownView.
+var _top_down: TopDownView
 var _minimap_panel := ColorRect.new()
 ## Everything that every view draws copies of, with how it is drawn: [source, draw distance, copy reach].
 var _drawn: Array = []
@@ -109,6 +111,10 @@ func _start_online() -> void:
 	_online_note.position = Vector2(40.0, 40.0)
 	_online_note.add_theme_font_size_override("font_size", 28)
 	add_child(_online_note)
+	var refusal := online_refusal()
+	if refusal != "":
+		_online_note.text = refusal
+		return
 	var words := online_words
 	# A match that the start screen's lobby started online takes the lobby's connection. See LobbyLink.
 	var from_lobby := _lobby_started()
@@ -198,6 +204,13 @@ func _update_host_note() -> void:
 ## True when the start screen's lobby started this match online. See LobbyLink.
 func _lobby_started() -> bool:
 	return lobby_link != null and lobby_link.state == LobbyLink.State.STARTED
+
+
+## Why the level that Levels.current gives can not be played online, or "" when it can. A top-down level is local
+## only: its players share one screen. A command-line host starts in Levels.current, so the world checks it here, and
+## not only the start screen.
+static func online_refusal() -> String:
+	return "This level is local only" if Levels.is_top_down() else ""
 
 
 ## What the screen says when the online game ends, by Machine.Ended.
@@ -363,6 +376,9 @@ func _set_up() -> void:
 	RenderingServer.global_shader_parameter_set("noodle_light_speed", Space.LIGHT_SPEED)
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	_add_screens()
+	if Levels.is_top_down():
+		_top_down = TopDownView.new(game.ribbons.drawing)
+		_screens.add_child(_top_down)
 	if machine != null:
 		# Online, every machine draws the bolts at now, not the bolts of its own game. See Machine.
 		add_child(machine.now_bolts)
@@ -384,12 +400,14 @@ func _set_up() -> void:
 		# Only the nearest neighbour noodles, as for the dust: more copies of a big field cost too much.
 		_draw(game.structures.drawing, 0.0, 1)
 	_add_light()
-	_add_dust()
+	# A top-down level has its own floor, with specks far below the plane. See TopDownView.
+	if _top_down == null:
+		_add_dust()
 	if Levels.is_noodle():
 		_add_grid()
 	elif Space.ball_radius > 0.0:
 		_add_ball_wall()
-	elif game.interior == null:
+	elif game.interior == null and _top_down == null:
 		_add_markers()
 
 	# The benchmark can leave the hole's picture out, to compare. See Benchmark. Gravity stays.
@@ -431,7 +449,9 @@ func add_player(seat: Seat, pilot: Pilot = null) -> Ship:
 	if game.players.size() >= Screens.MOST_PLAYERS:
 		return null
 	if pilot == null:
-		pilot = PlayerPilot.new(seat)
+		pilot = TwinStickPilot.new(seat) if Levels.is_top_down() else PlayerPilot.new(seat)
+	if pilot is TwinStickPilot and _top_down != null:
+		pilot.mouse_point = _top_down.point_under_mouse
 	var ship := game.add_player(seat, pilot)
 	_add_view(game.players.size() - 1, ship)
 	_arrange_screens()
@@ -470,6 +490,9 @@ func _add_view(number: int, ship: Ship) -> PlayerView:
 	if game.interior != null:
 		view.see_mouths(game.interior.mouths)
 	_screens.add_child(view)
+	if _top_down != null:
+		view.share_screen()
+		return view
 	for drawn in _drawn:
 		view.draw(drawn[0], drawn[1], drawn[2])
 	return view
@@ -558,7 +581,10 @@ func _arrange_screens() -> void:
 		views[i].place(rects[i])
 		views[i].hud.set_corner(Screens.health_corner(views.size(), side_by_side, i))
 	for view in views:
-		view.hear_in_3d(views.size() == 1)
+		view.hear_in_3d(views.size() == 1 and _top_down == null)
+	if _top_down != null:
+		_top_down.place(Rect2(Vector2.ZERO, whole))
+		_top_down.hear_in_3d(views.size() == 1)
 	var place := Screens.minimap_rect(views.size(), side_by_side, whole, MINIMAP_SIZE)
 	_minimap_panel.position = place.position
 	_minimap_panel.size = place.size
@@ -585,6 +611,9 @@ func _add_screens() -> void:
 ## A copy further than draw_distance from the player is not drawn; 0 draws every copy.
 ## copy_reach is how many copies of the noodle to draw on each side; -1 draws the usual number.
 func _draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:
+	if _top_down != null:
+		_top_down.draw(source)
+		return
 	_drawn.append([source, draw_distance, copy_reach])
 	for view in views:
 		view.draw(source, draw_distance, copy_reach)
@@ -689,6 +718,9 @@ func _steer_views(delta: float) -> void:
 ## Each view moves its cameras and copies to its ship, and shows the HUD, the aim, and the menu. Then the map shows
 ## every ship. delta is the time since the views last showed the game.
 func _draw_views(delta: float) -> void:
+	if _top_down != null:
+		_draw_top_down()
+		return
 	var open_menus := menus_open()
 	for view in views:
 		view.update(0.0 if game.paused else delta)
@@ -704,13 +736,26 @@ func _draw_views(delta: float) -> void:
 		_minimap.show_ships(game.ships, game.players)
 
 
+## In a top-down level, the shared view shows the whole level, with each player's power ring around their ship. Each
+## player's part of the screen shows their HUD and menu over it.
+func _draw_top_down() -> void:
+	_top_down.update(game.players, game.aim_reach)
+	var open_menus := menus_open()
+	for view in views:
+		view.hud.show_status(view.ship, game.seat_of(view.ship), _pause_text(open_menus) + _where_text(view), game.match_state.status(view.ship))
+		view.hud.visible = not view.menu.is_open
+		if view.menu.is_open:
+			_show_menu_items(view)
+
+
 ## While the game is paused, a player whose menu is closed turns the camera around their ship with their sticks.
 ## When the game goes on, the camera goes back to their own view.
 const CIRCLE_SPEED := 2.0
 
 
 func _circle_while_paused(view: PlayerView, delta: float) -> void:
-	var circling := game.paused and not view.menu.is_open
+	# The shared view of a top-down level already shows every ship from above.
+	var circling := game.paused and not view.menu.is_open and _top_down == null
 	if circling and not view.circling:
 		view.circle_turn = Vector2.ZERO
 	view.circling = circling
@@ -875,9 +920,11 @@ func _show_menu_items(view: PlayerView) -> void:
 ## The controls of one player: their own controller's buttons, and the keyboard for the keyboard player.
 func _help_text(seat: Seat) -> String:
 	var lines: Array[String] = []
-	if seat.device >= 0:
+	if Levels.is_top_down():
+		lines.append(TwinStickPilot.help(seat))
+	elif seat.device >= 0:
 		lines.append(seat.pad.help(seat.controller_kind()))
-	if seat.with_keyboard:
+	if seat.with_keyboard and not Levels.is_top_down():
 		lines.append(seat.keys.help() if seat.keys != null else "")
 	lines.append("In this menu: D-pad or arrows to move and change, left stick or mouse to point, A or Enter to choose, B or Esc to close.")
 	return "\n".join(lines)
@@ -1042,6 +1089,8 @@ func _forget_ship(ship: Ship) -> void:
 		_minimap.forget(ship)
 	for view in views:
 		view.images.forget(ship)
+	if _top_down != null:
+		_top_down.forget(ship)
 	if _fall_images.has(ship):
 		var image: Node3D = _fall_images[ship]
 		_drawn = _drawn.filter(func(drawn: Array) -> bool: return drawn[0] != image)
@@ -1070,6 +1119,8 @@ func _use_outside_view(view: PlayerView, outside: bool) -> void:
 
 
 func _where_text(view: PlayerView) -> String:
+	if Levels.is_top_down():
+		return Levels.level()["name"]
 	var kind := "outside" if view.is_outside() else ("tracking" if view.tracking else "cockpit")
 	if Levels.is_noodle():
 		kind += ", curved" if view.curve_target > 0.5 else ", flat"

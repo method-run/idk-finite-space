@@ -21,6 +21,8 @@ static var hole_strength := 0.0
 static var hole_radius := 0.0
 ## The pull stops growing this close to the centre, so that it stays finite.
 const CLOSEST_PULL := 1.0
+## True in a top-down level: space is one flat plane, at height 0, and wrap() puts every point on it. See TopDown.
+static var planar := false
 
 ## How far a shot goes in a noodle, in metres. It is the same in every noodle, because it is part of how the game plays.
 const SHOT_RANGE := 200.0
@@ -54,10 +56,13 @@ static func offset(from: Vector3, to: Vector3) -> Vector3:
 
 
 ## Moves a point that is past an edge to the opposite side. Each looping axis runs from -size/2 to size/2.
+## In a top-down level, it also puts the point on the plane.
 static func wrap(point: Vector3) -> Vector3:
 	for axis in 3:
 		if loops(axis):
 			point[axis] -= size[axis] * floorf((point[axis] + size[axis] / 2.0) / size[axis])
+	if planar:
+		point.y = 0.0
 	return point
 
 
@@ -109,8 +114,9 @@ static func fade(short_lengths: float) -> float:
 
 ## How strong a shot is after it travels a distance. In open space a shot does not get weaker.
 ## A ship one copy of the noodle away is about as strong a target as it is visible.
+## In a top-down level, every player sees the whole level at once, so a shot does not get weaker there either.
 static func shot_strength(distance: float) -> float:
-	if short_size() <= 0.0:
+	if short_size() <= 0.0 or planar:
 		return 1.0
 	return fade(distance / SHOT_FADE_LENGTH)
 

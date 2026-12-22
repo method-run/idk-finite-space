@@ -159,6 +159,20 @@ The controls page in your menu, and on the start screen, has a Keyboard and mous
 - Restore defaults goes back to the default keys.
 - The game saves your keys for your player number. Every change is saved at once.
 
+## Top-down levels
+
+In a top-down level, such as the Arena, every player flies with two sticks. The layouts above do not change, and they come back in the 3D levels.
+
+| Action | Controller | Keyboard and mouse |
+|---|---|---|
+| Move | Left stick | W, A, S, D |
+| Aim | Right stick | Mouse |
+| Fire | Right stick, pushed far; RT; and your fire buttons | Left click, and your fire keys |
+| Afterburner | LT, and your afterburner buttons | Shift, Space, and your afterburner keys |
+| Colour of your energy | Your colour buttons | Your colour keys |
+
+RT and LT fire and burn only when your layout does not use them for fire, the afterburner, or colour. When you let go of the left stick, the ship brakes. See [Top-down arena](./milestones/12-top-down.md "top-down").
+
 <details>
 <summary>How it works</summary>
 

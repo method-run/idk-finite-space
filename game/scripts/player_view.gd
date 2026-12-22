@@ -99,6 +99,14 @@ func _init(for_viewer: int, for_ship: Ship) -> void:
 	_outside_camera.compositor = _compositor
 
 
+## In a top-down level, every player shares one view: see TopDownView. Each player's own view then draws no 3D picture,
+## only the player's HUD and menu, in their part of the screen, over the shared view.
+func share_screen() -> void:
+	_viewport.disable_3d = true
+	_viewport.transparent_bg = true
+	hud.share_screen()
+
+
 ## Starts to draw copies of source in this view. The view does not draw the nearest copy of its own ship
 ## in the cockpit, because the camera is inside it. See World._draw() for draw_distance and copy_reach.
 func draw(source: Node3D, draw_distance := 0.0, copy_reach := -1) -> void:

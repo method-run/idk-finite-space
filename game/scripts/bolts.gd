@@ -195,6 +195,11 @@ func spray(from: Vector3, hue: float, pieces: Array, speed: float, reach: float,
 		var out := middle.normalized() if middle.length() > 0.001 else Vector3.UP
 		bolt.direction = (out + 0.15 * Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0),
 				random.randf_range(-1.0, 1.0))).normalized()
+		if Space.planar:
+			# In a top-down level, the shards spray along the plane, each at full speed.
+			var along := TopDown.flat(bolt.direction)
+			var turn := random.randf() * TAU
+			bolt.direction = along.normalized() if along.length() > 0.2 else Vector3(cos(turn), 0.0, sin(turn))
 		bolt.piece = Basis(a - c, out * 0.1, b - c)
 		bolt.piece_corner = c - middle
 		bolt.spin_axis = Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0),

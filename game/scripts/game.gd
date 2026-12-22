@@ -124,6 +124,7 @@ func set_up_level() -> void:
 	# The benchmark and the play tests can leave out the hole's picture, but its pull stays. See World.
 	Space.hole_strength = BlackHole.PULL if Levels.has_black_hole() else 0.0
 	Space.hole_radius = BlackHole.RADIUS
+	Space.planar = Levels.is_top_down()
 	_random.seed = 1
 	add_child(bolts)
 	add_child(ribbons)
@@ -215,6 +216,8 @@ func _add_player_ship(number: int, seat: Seat, pilot: Pilot) -> Ship:
 		facing = spawn.basis
 	elif Levels.is_noodle():
 		start += NOODLE_START
+	elif Levels.is_top_down():
+		start = TopDown.start_of(number)
 	elif Levels.has_black_hole():
 		var angle := number * TAU / Screens.MOST_PLAYERS
 		# Above or below the disk's plane, in turn, so that each player sees the disk as an oval, not edge on.
@@ -222,7 +225,7 @@ func _add_player_ship(number: int, seat: Seat, pilot: Pilot) -> Ship:
 		start = Vector3(sin(angle) * cos(up), sin(up), cos(angle) * cos(up)) * BLACK_HOLE_START_DISTANCE
 	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot, 1.0, seat.ship_kind)
 	ShipStats.for_player().with_handicap(seat.handicap).apply(ship)
-	if Levels.has_black_hole():
+	if Levels.has_black_hole() or Levels.is_top_down():
 		ship.basis = Basis.looking_at(-start, Vector3.UP)
 	elif interior != null:
 		ship.basis = facing
@@ -341,6 +344,8 @@ func step(delta: float) -> void:
 		var before := body.position
 		body.step(delta)
 		body.position = Space.wrap(body.position)
+		if Space.planar and body is Ship:
+			TopDown.hold_on_plane(body)
 		_crash(body, structures.hold_out(body, before))
 		hold_in_ball(body)
 		_pass_through_hole(body)
@@ -449,6 +454,8 @@ func _random_point(open_reach: float, clear: float) -> Vector3:
 	for axis in 3:
 		var half := Space.size[axis] / 2.0 if Space.loops(axis) else open_reach
 		point[axis] = _random.randf_range(-half, half)
+	if Space.planar:
+		point.y = 0.0
 	return point
 
 
@@ -467,7 +474,7 @@ func _add_drone() -> void:
 ## For tests of the black hole, "divers" makes bots dive into the hole again and again. See DiverPilot.
 func _add_bot() -> void:
 	var diving := Levels.has_black_hole() and "divers" in OS.get_cmdline_user_args()
-	var pilot := DiverPilot.new() if diving else BotPilot.new()
+	var pilot := DiverPilot.new() if diving else (PlanarBotPilot.new() if Levels.is_top_down() else BotPilot.new())
 	pilot.targets = ships if Setup.bots_fight else players
 	pilot.interior = interior
 	var skill := Setup.skill_of(bots.size())
@@ -481,7 +488,7 @@ func _add_bot() -> void:
 	var start := Vector3(0.0, NOODLE_START.y + 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
 	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, stats.size, ShipKinds.BOT)
 	stats.apply(bot)
-	if not bots.is_empty() or interior != null:
+	if not bots.is_empty() or interior != null or Levels.is_top_down():
 		bot.position = respawn_place(bot)
 	bots.append(bot)
 
@@ -730,6 +737,8 @@ func _add_ship(at: Vector3, colour: Color, hue: float, pilot: Pilot, size := 1.0
 		ship.shot_range = Space.SHOT_RANGE
 		# Face along the noodle, with the middle of the hoop above.
 		ship.basis = Basis.looking_at(Vector3.UP, Vector3.LEFT)
+	elif Levels.is_top_down():
+		ship.shot_range = TopDown.SHOT_RANGE
 	ship.add_child(pilot)
 	ship.respawn_place = respawn_place.bind(ship)
 	ship_made.emit(ship)
@@ -745,7 +754,7 @@ func _add_body(body: Body) -> void:
 
 
 func _random_drone_position() -> Vector3:
-	if Levels.is_noodle() or interior != null:
+	if Levels.is_noodle() or interior != null or Levels.is_top_down():
 		return random_point(0.0)
 	return _random_direction() * _random.randf_range(30.0, 120.0)
 
