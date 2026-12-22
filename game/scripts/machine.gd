@@ -72,7 +72,7 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 20
+const VERSION := 21
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, the joiner's time, then how many players it brings, then the seat that each asks for, then
@@ -110,8 +110,8 @@ const VERSION := 20
 ##   laid, and its hue. See Ribbons.take_strand().
 ## - PICTURE: the step number as 4 bytes, how many ships follow, and then each player's ship in order: its state, its
 ##   health, the seconds until it comes back, its flags (1: it fired at this step, 2: its player left the game, 4: its
-##   player's connection is slow), its seat, and
-##   its player's kills and drones as 2 bytes each. See ShipState.pack_into().
+##   player's connection is slow), its player's kills and drones as 2 bytes each, its seat, and the machine of its
+##   player (255 when it has none). See ShipState.pack_into().
 ## - HIT: the shooter's player number, the step at which it fired the bolt as 4 bytes, the player number of the ship
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
@@ -148,7 +148,9 @@ const SLOW := 4
 const COMMANDS_HEAD := 7
 ## The size of a PICTURE message before its ships, and the size of each ship in it.
 const PICTURE_HEAD := 6
-const PICTURE_SHIP_SIZE := ShipState.PACKED_SIZE + 13 + SEAT_SIZE
+const PICTURE_SHIP_SIZE := ShipState.PACKED_SIZE + 13 + SEAT_SIZE + 1
+## In a picture: a ship whose player has no machine, as one who left.
+const NO_MACHINE := 255
 ## The size of a DRONES message before its drones: the kind, the step, the first drone's number, how many drones the
 ## message has, and how many drones the game has.
 const DRONES_HEAD := 8
@@ -204,6 +206,8 @@ var picture_respawn_in := PackedFloat32Array()
 var picture_left: Array[bool] = []
 ## On a joiner: whether each player in the newest picture has a slow connection.
 var picture_slow: Array[bool] = []
+## On a joiner: the machine of each player in the host's newest picture, or NO_MACHINE.
+var picture_machine := PackedInt32Array()
 ## Every player's ship at now, as this machine draws it.
 var now := NowShips.new()
 ## Every bolt at now, as this machine draws it. Each bolt knows the step at which its ship fired it.
@@ -763,14 +767,15 @@ func _send_commands() -> void:
 		for i in count:
 			known.at(step_now - i).pack_into(message, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE)
 		if not is_host():
-			connection.send(Connection.HOST, message)
+			# Every machine gets it at once when every machine links to every other. Otherwise the host passes it on.
+			connection.send(Connection.EVERYONE if connection.links_every_machine() else Connection.HOST, message)
 			continue
 		for machine in _players_of_machine:
 			connection.send(machine, message)
 
 
-## A machine sends its player's commands. This machine keeps them. The host also passes them on to every other joiner
-## at once. A machine ignores a message that is broken, that does not come from that player's machine, or that has
+## A machine sends its player's commands. This machine keeps them. Unless every machine links to every other, the host
+## also passes them on to every other joiner at once. A machine ignores a message that is broken, that does not come from that player's machine, or that has
 ## steps far after its own now. A joiner ignores a player who joined after it until the host's picture has their ship.
 func _on_commands(from: int, bytes: PackedByteArray, now_msec := 0.0) -> void:
 	if is_host() and _moving.has(from) and not _players_of_machine.has(from):
@@ -786,7 +791,12 @@ func _on_commands(from: int, bytes: PackedByteArray, now_msec := 0.0) -> void:
 		return
 	if player in players or player >= commands.size() or newest < count - 1 or newest > step_now + AHEAD_STEPS:
 		return
-	if (is_host() and not player in _players_of_machine.get(from, PackedInt32Array())) or (not is_host() and from != Connection.HOST):
+	if is_host() and not player in _players_of_machine.get(from, PackedInt32Array()):
+		return
+	# A joiner takes a player's commands from the host, or straight from that player's machine when every machine
+	# links to every other.
+	if not is_host() and from != Connection.HOST \
+			and not (connection.links_every_machine() and player < picture_machine.size() and picture_machine[player] == from):
 		return
 	for i in count:
 		if not _unpacked.unpack_from(bytes, COMMANDS_HEAD + i * ShipCommand.PACKED_SIZE):
@@ -796,7 +806,8 @@ func _on_commands(from: int, bytes: PackedByteArray, now_msec := 0.0) -> void:
 		commands[player].put(newest - i, _unpacked)
 	if newest - count < step_now:
 		_now_dirty = true
-	if is_host():
+	# The host passes a joiner's commands on to the other joiners, unless each joiner sent them to every machine.
+	if is_host() and not connection.links_every_machine():
 		for machine in _players_of_machine:
 			if machine != from:
 				connection.send(machine, bytes)
@@ -849,8 +860,19 @@ func _send_picture() -> void:
 		message.encode_u16(at + ShipState.PACKED_SIZE + 11, clampi(seat.drones, 0, 65535))
 		for k in SEAT_SIZE:
 			message[at + ShipState.PACKED_SIZE + 13 + k] = _seats[i][k]
+		message[at + PICTURE_SHIP_SIZE - 1] = NO_MACHINE if each.gone else _machine_of_player(i)
 	for machine in _players_of_machine:
 		connection.send(machine, message)
+
+
+## On the host: the machine of player number.
+func _machine_of_player(number: int) -> int:
+	if number in players:
+		return Connection.HOST
+	for machine: int in _players_of_machine:
+		if number in _players_of_machine[machine]:
+			return machine
+	return NO_MACHINE
 
 
 ## On the host: sends every drone's state, each DRONE_EVERY steps, or at once when a drone changed in a way that it
@@ -1200,7 +1222,7 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
 		if not _state.unpack_from(bytes, at) or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE)) \
 				or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE + 4)) or bytes[at + ShipState.PACKED_SIZE + 8] > FIRED | LEFT | SLOW \
-				or not _is_seat(bytes.slice(at + ShipState.PACKED_SIZE + 13, at + PICTURE_SHIP_SIZE)):
+				or not _is_seat(bytes.slice(at + ShipState.PACKED_SIZE + 13, at + ShipState.PACKED_SIZE + 13 + SEAT_SIZE)):
 			return
 	# A player who joined after this machine: the host's picture has their ship, so this machine adds them, in order.
 	# A player whose seat changed, as a new player in the place of one who left, gets it. A player who left keeps
@@ -1209,7 +1231,7 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
 		if i < game.players.size() and bytes[at + ShipState.PACKED_SIZE + 8] & LEFT:
 			continue
-		_set_seat(i, bytes.slice(at + ShipState.PACKED_SIZE + 13, at + PICTURE_SHIP_SIZE))
+		_set_seat(i, bytes.slice(at + ShipState.PACKED_SIZE + 13, at + ShipState.PACKED_SIZE + 13 + SEAT_SIZE))
 	var known := count
 	while picture.size() < known:
 		picture.append(ShipState.new())
@@ -1217,6 +1239,7 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 	picture_respawn_in.resize(known)
 	picture_left.resize(known)
 	picture_slow.resize(known)
+	picture_machine.resize(known)
 	for i in known:
 		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
 		picture[i].unpack_from(bytes, at)
@@ -1226,6 +1249,7 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 			picture_respawn_in[i] = INF
 		picture_left[i] = bytes[at + ShipState.PACKED_SIZE + 8] & LEFT != 0
 		picture_slow[i] = bytes[at + ShipState.PACKED_SIZE + 8] & SLOW != 0
+		picture_machine[i] = bytes[at + PICTURE_SHIP_SIZE - 1]
 		var seat := game.seat_of(game.players[i])
 		seat.kills = bytes.decode_s16(at + ShipState.PACKED_SIZE + 9)
 		seat.drones = bytes.decode_u16(at + ShipState.PACKED_SIZE + 11)

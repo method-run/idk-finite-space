@@ -143,6 +143,7 @@ func _process(_delta: float) -> bool:
 	_test_a_command_fits_in_a_message()
 	_test_a_machine_keeps_commands_in_any_order()
 	_test_every_machine_gets_every_command()
+	_test_joiners_that_link_directly_get_commands_sooner()
 	_test_commands_come_only_from_their_player()
 	_test_a_ship_state_fits_in_a_picture()
 	_test_the_host_game_flies_each_ship_as_its_player_does()
@@ -536,6 +537,56 @@ func _test_every_machine_gets_every_command() -> void:
 			_check(most_late_host < behind, "at %d ms of lag, the host has every command %d steps behind now (waits for %d)"
 					% [lag, behind, most_late_host])
 		_leave(machines)
+
+
+## When every machine links to every other, as over Steam, a joiner sends its commands to every machine, and the host
+## does not pass them on. So the other joiner gets them sooner: the host's own lag no longer adds. Every command still
+## arrives. Each machine has 100 ms of lag, the host too.
+func _test_joiners_that_link_directly_get_commands_sooner() -> void:
+	var late: Array[float] = []
+	var right: Array[bool] = []
+	for direct in [false, true]:
+		_now = 0.0
+		var network := LocalNetwork.new()
+		network.direct = direct
+		var host := Machine.host(root, _lagged(network, 100.0, 21), CalmWanderPilot.new(0.0), 0.0)
+		var first := Machine.join(root, _lagged(network, 100.0, 22), CalmWanderPilot.new(10.0))
+		var second := Machine.join(root, _lagged(network, 100.0, 23), CalmWanderPilot.new(20.0))
+		var machines: Array[Machine] = [host, first, second]
+		_run_on(machines, 2000.0)
+		var total := 0
+		var count := 0
+		var wrong := 0
+		while _now < 5000.0:
+			_now += 1.0
+			for machine in machines:
+				machine.tick(_now)
+			if fmod(_now, STEP) >= 1.0:
+				continue
+			var player := first.player_number
+			total += second.step_now - second.commands[player].newest
+			count += 1
+			var number := second.step_now - 20
+			var sent := first.commands[player].at(number)
+			var known := second.commands[player].at(number)
+			if sent == null or known == null or not sent.equals(known):
+				wrong += 1
+		late.append(float(total) / count)
+		right.append(count > 100 and wrong == 0)
+		if direct:
+			# The first joiner sends commands in the host's player's name, straight to the second joiner.
+			var fake := ShipCommand.new()
+			fake.thrust = Vector3.BACK
+			var step := second.step_now + 1
+			second._on_commands(first.connection.machine(), _commands(0, step, [fake] as Array[ShipCommand]))
+			var known := second.commands[0].at(step)
+			_check(known == null or not known.equals(fake), "a joiner refuses commands for a player from another player's machine")
+			second._on_commands(first.connection.machine(), _commands(first.player_number, step, [fake] as Array[ShipCommand]))
+			known = second.commands[first.player_number].at(step)
+			_check(known != null and known.equals(fake), "a joiner takes a player's commands straight from that player's machine")
+		_leave(machines)
+	_check(right[0] and right[1], "a joiner gets every command of another joiner, through the host and straight (%s)" % [right])
+	_check(late[1] < late[0] - 2.0, "a joiner gets another joiner's commands sooner straight from it than through the host (%.1f steps late, not %.1f)" % [late[1], late[0]])
 
 
 ## A machine keeps a player's commands only from that player's machine, through the host. It ignores its own player's

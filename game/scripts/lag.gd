@@ -67,6 +67,10 @@ func machine() -> int:
 	return _inner.machine()
 
 
+func links_every_machine() -> bool:
+	return _inner.links_every_machine()
+
+
 func send(to: int, bytes: PackedByteArray) -> void:
 	if _lose():
 		return

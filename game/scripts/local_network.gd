@@ -4,6 +4,8 @@ extends RefCounted
 ## make the messages late, shaken, or lost.
 
 var _inboxes: Array[Array] = []
+## True to act as Steam: each machine links to every other. The messages travel the same way either way.
+var direct := false
 
 
 ## Adds a machine, and returns its connection. The first machine is the host.
@@ -42,3 +44,6 @@ class LocalConnection extends Connection:
 
 	func receive() -> Array[Connection.Message]:
 		return _network._take(_machine)
+
+	func links_every_machine() -> bool:
+		return _network.direct
