@@ -144,6 +144,9 @@ var mirrored := false
 var _shown_fall := 0.0
 ## The hull and the wings, for the image that lingers after a fall. See FallImage.
 var body_parts: Array[MeshInstance3D] = []
+## The parts of the far model, which the copies far from the camera show in place of body_parts. Empty for a kind
+## with no far model. See ShipKinds.far_parts() and Images.
+var far_parts: Array[MeshInstance3D] = []
 ## The ship's radius before it shrinks in a fall.
 var _full_radius := 2.0
 ## The ship steps through this state, so that a saved state steps the same way. See ShipState.
@@ -429,6 +432,11 @@ func _build_shape(shape_material: Material) -> void:
 			_build_parts(ShipKinds.tetra_parts(size), shape_material)
 		_:
 			_build_wedge(shape_material)
+	var far := ShipKinds.far_parts(kind, size)
+	if not far.is_empty():
+		for shape in body_parts:
+			shape.set_meta(Images.MODEL_META, Images.FULL)
+		_build_parts(far, shape_material, true)
 	_build_glows()
 
 
@@ -443,17 +451,22 @@ func _flame_back() -> float:
 
 
 ## A model from its parts: [mesh, transform, is_glass]. The glass parts glow softly in the ship's colour: the
-## tri-hump ship's cockpits, and the cubes ship's window and engines.
-func _build_parts(parts: Array, shape_material: Material) -> void:
-	_glass_material = Looks.glow(shot_colour, 0.5)
-	var glass := _glass_material
+## tri-hump ship's cockpits, and the cubes ship's window and engines. The parts of the far model go in far_parts, and
+## the others in body_parts.
+func _build_parts(parts: Array, shape_material: Material, far := false) -> void:
+	if _glass_material == null:
+		_glass_material = Looks.glow(shot_colour, 0.5)
 	for part: Array in parts:
 		var shape := MeshInstance3D.new()
 		shape.mesh = part[0]
 		shape.transform = part[1]
-		shape.material_override = glass if part[2] else shape_material
+		shape.material_override = _glass_material if part[2] else shape_material
 		add_child(shape)
-		body_parts.append(shape)
+		if far:
+			shape.set_meta(Images.MODEL_META, Images.FAR)
+			far_parts.append(shape)
+		else:
+			body_parts.append(shape)
 
 
 ## The first ship: a wedge with a flat wing. See ShipKinds.wedge_parts().

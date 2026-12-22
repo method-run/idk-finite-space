@@ -43,7 +43,8 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle o
 | `ship_preview.gd`, `credits_page.gd` | The turning picture of a player's ship on their card, and the Credits & licences page. |
 | `ship.gd` | How a ship moves and turns. |
 | `ship_kinds.gd` | The kinds of ship a player can fly, each with its name, model, and ribbon shape. To add a ship, add a kind here. |
-| `ship_model.gd` | The tri-hump ship's shape: three humps on a round core, a hollow cut out of the back that leaves a horn on each hump, cockpits, and engines in the hollow. Its hull is in `models/tri_hump_hull.res`, made by `tools/ship_model_bake.gd`. |
+| `ship_model.gd` | The tri-hump ship's shape: three humps on a round core, a hollow cut out of the back that leaves a horn on each hump, cockpits, and engines in the hollow. Its hull is in `models/tri_hump_hull.res`, made by `tools/ship_model_bake.gd`. The same tool makes the hull of its far model, `models/tri_hump_far_hull.res`. |
+| `cubes_model.gd` | The cubes ship's shape: a big block with a slot and a step, a small block with a hole, clusters of masts, and an engine bay. Its far model has the same blocks, a few slabs for each row of masts, and a flat glow for the engines. |
 | `pilot.gd`, `player_pilot.gd`, `bot_pilot.gd` | A pilot tells one ship what to do. A player is a pilot, and a bot is a pilot. |
 | `controls.gd` | The keys and controller buttons that are the same for every player, such as the menu, and the button names of each kind of controller. |
 | `controls_page.gd` | A player's controls page, with the Controller tab and, for a keyboard player, the Keyboard tab. |
@@ -58,7 +59,7 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle o
 | `space.gd` | The shape of space: the edges of looping axes, distances, and beam hits. |
 | `levels.gd` | The levels, and the size of each looping axis. |
 | `match.gd` | How a game is won: first to a number of kills, or lives with the last ship standing. |
-| `images.gd` | Draws copies of each thing in the neighbour copies of the noodle. |
+| `images.gd` | Draws copies of each thing in the neighbour copies of the noodle. A copy of a ship far from the camera shows the ship's far model, which costs less to draw. |
 | `looks.gd` | The materials. Every visible thing uses one, so that it bends with the noodle. |
 | `../shaders/` | The bend: it draws the long axis of a noodle as a hoop. |
 | `bolts.gd` | The shots in flight: each bolt flies, crosses edges, gets weaker, and hits. |

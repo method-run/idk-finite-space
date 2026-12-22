@@ -2,13 +2,15 @@ extends SceneTree
 ## Times the frames of 4 views with many ships, and each part of the work in them. It runs windowed, with vsync off,
 ## so that the times are of the work itself and not held at the screen's rate. Run from the repository root:
 ##   sh scripts/godot.sh --path game -s tools/frame_timing.gd -- [kind] [burn] [frames] [ships]
-## - kind: the ships' kind, as its place in ShipKinds.ORDER: 0 if not given, the Wedge.
+## - kind: the ships' kind, by its name in ShipKinds, such as wedge or cubes, or by its place in ShipKinds.ORDER: the
+##   first kind in ShipKinds.ORDER if not given.
 ## - burn: 1 if the ships burn the afterburner, 0 if not: 1 if not given. Their power runs out and comes back, as in play.
 ## - frames: how many frames to time: 900 if not given.
 ## - ships: how many ships fly: 12 if not given.
 ## The ships fly side by side along the noodle. The 4 players watch the first ship: from its side, 20 m off, in the
 ## flat view; from behind and above, in the flat view; from its side, 60 m off, in the curved view; and from behind, in
-## the curved view. The timing starts after the ships have flown for WARM_UP seconds.
+## the curved view. The players fly the wedge, which costs little to draw, so that the kind of the ships alone changes
+## the cost. The timing starts after the ships have flown for WARM_UP seconds.
 ##
 ## The tool runs the world's work itself, as World runs it, with a timer on each part. It works with the world as it
 ## was before the views and the ribbons' drawing moved to once a frame, too, so that one tool times both: it then times
@@ -68,13 +70,17 @@ class ForwardPilot:
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
-	_kind = ShipKinds.ORDER[int(args[0])] if args.size() > 0 else ShipKinds.ORDER[0]
+	if args.size() > 0:
+		_kind = ShipKinds.ORDER[int(args[0])] if args[0].is_valid_int() else args[0]
 	_burn = args.size() <= 1 or args[1] != "0"
 	_frames = int(args[2]) if args.size() > 2 else 900
 	_count = int(args[3]) if args.size() > 3 else 12
 	root.size = Vector2i(1280, 720)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Levels.current = 0
+	# The world makes the first player's seat. It flies the wedge, as the other players do.
+	Seat.ensure_first()
+	Seat.all[0].ship_kind = ShipKinds.WEDGE
 	_world = load("res://world.tscn").instantiate()
 	root.add_child(_world)
 
@@ -106,7 +112,9 @@ func _process(_delta: float) -> bool:
 ## Adds the players and the ships, and starts to time the world's work.
 func _start() -> void:
 	while _world.game.players.size() < 4:
-		_world.add_player(Seat.join(-1), Pilot.new())
+		var seat := Seat.join(-1)
+		seat.ship_kind = ShipKinds.WEDGE
+		_world.add_player(seat, Pilot.new())
 	_once_a_frame = _world.has_method(&"_show_steps")
 	# The tool runs the world's work itself, with timers.
 	_world.set_physics_process(false)

@@ -269,7 +269,6 @@ func update(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("noodle_curve_%d" % viewer, curve)
 	RenderingServer.global_shader_parameter_set("noodle_outside_%d" % viewer, 1.0 if is_outside() else 0.0)
 	RenderingServer.global_shader_parameter_set("noodle_velocity_%d" % viewer, ship.velocity)
-	images.update(ship.position)
 	# The view shakes a little while the afterburner spools up.
 	var shake := Basis.from_euler(Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * RUMBLE_SHAKE * ship.rumble)
 	if delta <= 0.0:
@@ -296,6 +295,21 @@ func update(delta: float) -> void:
 	_place_mouth_camera()
 	if _outside_camera.current:
 		_place_outside_camera()
+	_show_copies()
+
+
+## Puts the copies around this view's ship. Each copy shows the full model near the cameras, and the far model past
+## the switch distance for this view's size and field of view. The cameras are in place first, so that each copy
+## measures from where they are now.
+func _show_copies() -> void:
+	images.eyes = [camera().global_position]
+	if _mouth_viewport != null and _mouth_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+		images.eyes.append(_mouth_camera.global_position)
+	if _wormhole_viewport != null and _wormhole_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+		images.eyes.append(_wormhole_camera.global_position)
+	images.curve = curve
+	images.far_from = Images.far_from_for(_viewport.size.y, camera().fov)
+	images.update(ship.position)
 
 
 ## Puts the wormhole's camera where this player would come out if they flew straight from the camera into the hole,

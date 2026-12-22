@@ -11,10 +11,11 @@ var _material := Looks.solid(Color.WHITE)
 var _age := LINGER
 
 
-## Copies the ship's hull and wings, in its colour. The world draws it in every view.
+## Copies the ship's hull and wings, in its colour, and its far model. The world draws it in every view, and its copies
+## far from the camera show the far model, as the ship's do.
 func _init(ship: Ship) -> void:
 	_material.set_shader_parameter("albedo", ship.colour)
-	for part in ship.body_parts:
+	for part in ship.body_parts + ship.far_parts:
 		var copy := part.duplicate() as MeshInstance3D
 		copy.material_override = _material
 		add_child(copy)

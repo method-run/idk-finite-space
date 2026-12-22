@@ -20,6 +20,10 @@ class_name CubesModel
 ## All boxes go into one mesh, and all glowing parts into a second mesh, so the ship costs two draws. Vertex colours
 ## shade the body colour: white keeps it, and darker greys darken it. All sizes are for a ship of size 1, in metres.
 ## Forward is -z, as for every ship.
+##
+## A ship far away shows the far model: see far_parts(). It has the same blocks, cuts and shades, with no faces
+## inside. Each row of a cluster is a few slabs, a coarse outline of its masts. The engine bay is a flat glowing
+## face. So it costs about as much to draw as the wedge.
 
 ## The big block, from its lowest corner to its highest.
 const BLOCK_MIN := Vector3(-1.1, -0.85, -1.0)
@@ -54,6 +58,8 @@ const RIBBON_ORIGINS: Array[Vector2] = [Vector2(BLOCK_MAX.x, 0.0), Vector2(BLOCK
 const RIBBON_REACH := BLOCK_MAX.y
 ## The grid that the masts, beams and panels line up on, in metres.
 const GRID := 0.02
+## How high the rail is that each row of masts stands on.
+const RAIL := 0.04
 ## The seed that places the antennae, beams and panels.
 const SEED := 20261221
 ## The square hole in the small block's front: its half width, and how deep it goes.
@@ -65,6 +71,10 @@ const CUT_BACK_SHADE := 0.5
 
 static var _hull: ArrayMesh = null
 static var _glass: ArrayMesh = null
+static var _far_hull: ArrayMesh = null
+static var _far_glass: ArrayMesh = null
+## Each row of the clusters, as _add_row() builds it, for the far model: [start, along, out, length, feet, heights].
+static var _rows: Array = []
 
 
 ## The parts of a ship of a size: [mesh, transform, is_glass], as ShipModel.parts() gives them.
@@ -75,6 +85,14 @@ static func parts(size: float) -> Array:
 	return [[_hull, scaled, false], [_glass, scaled, true]]
 
 
+## The parts of the far model of a ship of a size, as parts() gives them.
+static func far_parts(size: float) -> Array:
+	if _far_hull == null:
+		_build_far()
+	var scaled := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), Vector3.ZERO)
+	return [[_far_hull, scaled, false], [_far_glass, scaled, true]]
+
+
 static func _build() -> void:
 	var hull := SurfaceTool.new()
 	hull.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -82,6 +100,7 @@ static func _build() -> void:
 	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
+	_rows.clear()
 	_add_block(hull)
 	_add_small_block(hull)
 	_add_domes(glass, rng)
@@ -202,7 +221,7 @@ static func _add_row(
 		reach: float, count: int) -> void:
 	var across := _across(along, out)
 	# The low rail that the masts stand on.
-	var rail := 0.04
+	var rail := RAIL
 	_box(tool, start + along * length / 2.0 + out * rail / 2.0, _half_of(along * length / 2.0 + out * rail / 2.0 + across * 0.06))
 	var base := start + out * rail
 	var feet: Array[Vector3] = []
@@ -239,6 +258,7 @@ static func _add_row(
 				var tall := minf(reach * rng.randf_range(0.12, 0.22), height * 0.5)
 				var panel := at + side + out * rng.randf_range(-0.3, 0.1) * tall
 				_box(tool, panel, _half_of(out * tall / 2.0 + along * 0.025 + across * 0.016), Basis.IDENTITY, rng.randf_range(0.75, 0.95))
+	_rows.append([start, along, out, length, feet, heights])
 	# Ladders: a second rail beside some masts, with rungs between.
 	for i in count:
 		if heights[i] < reach * 0.35 or rng.randf() > 0.25:
@@ -286,6 +306,245 @@ static func _add_row(
 ## A length snapped to the grid that every part lines up on.
 static func _snap(length: float) -> float:
 	return snappedf(length, GRID)
+
+
+## The far model's slabs: each stands for this much of a row of masts, in metres.
+const FAR_SLAB := 0.5
+## A slab is as tall as this share of the masts that it stands for. The tallest masts are too thin to show far away.
+const FAR_TALL := 0.5
+## Half a slab's thickness across its row: about as wide as the feet of the masts are spread.
+const FAR_HALF_ACROSS := 0.06
+## The shade of a slab. Far away, a row of masts is part masts and part the dark between them, so a slab is darker
+## than a mast.
+const FAR_SHADE := 0.7
+## How far behind the bay's floor the far model's glow is, in metres: clear of the floor, so that the two do not
+## flicker.
+const FAR_GLOW_LIFT := 0.02
+
+
+## The far model: the blocks with their cuts and the slabs, as one surface, and the bay's glow. The slabs come from
+## the rows of the full model, so the full model is built first.
+static func _build_far() -> void:
+	if _hull == null:
+		_build()
+	var bay: Array = [[BAY_A_MIN, BAY_A_MAX], [BAY_B_MIN, BAY_B_MAX]]
+	var solids: Array = [
+		[BLOCK_MIN, BLOCK_MAX, 1.0, [[SLOT_MIN, SLOT_MAX], [STEP_MIN, STEP_MAX], _hole()] + bay],
+		[SMALL_MIN, SMALL_MAX, 1.0, [_hole()]],
+	]
+	for row: Array in _rows:
+		solids.append_array(_far_slabs(row))
+	var hull := SurfaceTool.new()
+	hull.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_surface(hull, solids)
+	var glass := SurfaceTool.new()
+	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_bay_glow(glass)
+	hull.index()
+	glass.index()
+	_far_hull = hull.commit()
+	_far_glass = glass.commit()
+
+
+## The slabs of the far model for one row of masts, as solids for _add_surface(). Each slab stands on the hull, under
+## a stretch of the row, and is as tall as most of the masts there.
+static func _far_slabs(row: Array) -> Array:
+	var start: Vector3 = row[0]
+	var along: Vector3 = row[1]
+	var out: Vector3 = row[2]
+	var length: float = row[3]
+	var feet: Array[Vector3] = row[4]
+	var heights: Array[float] = row[5]
+	var across := _across(along, out)
+	var count := maxi(roundi(length / FAR_SLAB), 1)
+	var slabs: Array = []
+	for i in count:
+		var from := length * i / count
+		var to := length * (i + 1) / count
+		var tall: Array[float] = []
+		for k in feet.size():
+			var at := (feet[k] - start).dot(along)
+			if at >= from and (at < to or i == count - 1):
+				tall.append(heights[k])
+		if tall.is_empty():
+			continue
+		tall.sort()
+		var height := RAIL + tall[mini(int(tall.size() * FAR_TALL), tall.size() - 1)]
+		var a := start + along * from - across * FAR_HALF_ACROSS
+		var b := start + along * to + out * height + across * FAR_HALF_ACROSS
+		slabs.append([a.min(b), a.max(b), FAR_SHADE, []])
+	return slabs
+
+
+## The surface of solids: each is [lowest corner, highest corner, shade, cuts], a box less the boxes cut out of it.
+## A grid splits space at every face of the boxes, and each cell of the grid is solid or empty. Each side of a solid
+## cell that meets an empty one is part of the surface. A side that looks into a cut has the cut's shade, as in
+## _add_cut(), and other sides the shade of their solid. Sides in one plane that face the same way, with the same
+## shade, join into as few rectangles as they can. So, unlike _add_cut(), it leaves out the faces where boxes touch.
+static func _add_surface(tool: SurfaceTool, solids: Array) -> void:
+	var grid := Grid.new(solids)
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var v := (axis + 2) % 3
+		for sign_of: int in [-1, 1]:
+			var normal := Vector3.ZERO
+			normal[axis] = sign_of
+			for plane in grid.cells[axis] + 1:
+				# The shade of each side in this plane that faces this way, or 0 where there is none.
+				var shades := PackedFloat32Array()
+				shades.resize(grid.cells[u] * grid.cells[v])
+				for b in grid.cells[v]:
+					for a in grid.cells[u]:
+						var inside := Vector3i.ZERO
+						inside[axis] = plane - 1 if sign_of > 0 else plane
+						inside[u] = a
+						inside[v] = b
+						var beside := inside
+						beside[axis] += sign_of
+						var solid := grid.owner_at(inside)
+						if solid < 0 or grid.owner_at(beside) >= 0:
+							continue
+						var shade: float = solids[solid][2]
+						if grid.cut_at(beside):
+							shade = CUT_BACK_SHADE if normal.z < -0.5 else CUT_SHADE
+						shades[a + grid.cells[u] * b] = shade
+				for found: Array in _rectangles(shades, grid.cells[u], grid.cells[v]):
+					var rectangle: Rect2i = found[0]
+					var shade: float = found[1]
+					var corners: Array[Vector3] = []
+					for corner: Vector2i in [rectangle.position, Vector2i(rectangle.end.x, rectangle.position.y), rectangle.end,
+							Vector2i(rectangle.position.x, rectangle.end.y)]:
+						var point := Vector3.ZERO
+						point[axis] = grid.lines[axis][plane]
+						point[u] = grid.lines[u][corner.x]
+						point[v] = grid.lines[v][corner.y]
+						corners.append(point)
+					tool.set_color(Color(shade, shade, shade))
+					_triangle(tool, corners[0], corners[1], corners[2], normal)
+					_triangle(tool, corners[0], corners[2], corners[3], normal)
+
+
+## The sides of one plane, joined into rectangles: [rectangle of sides, shade] for each. shades holds a shade for each
+## side, a row at a time, or 0 where there is none. A rectangle grows along a row as far as the same shade goes, then
+## row by row while the next row has that shade all along it.
+static func _rectangles(shades: PackedFloat32Array, width: int, height: int) -> Array:
+	var found: Array = []
+	for b in height:
+		for a in width:
+			var shade := shades[a + width * b]
+			if shade <= 0.0:
+				continue
+			var a_end := a + 1
+			while a_end < width and shades[a_end + width * b] == shade:
+				a_end += 1
+			var b_end := b + 1
+			var grows := true
+			while grows and b_end < height:
+				for x in range(a, a_end):
+					if shades[x + width * b_end] != shade:
+						grows = false
+						break
+				if grows:
+					b_end += 1
+			for y in range(b, b_end):
+				for x in range(a, a_end):
+					shades[x + width * y] = 0.0
+			found.append([Rect2i(a, b, a_end - a, b_end - b), shade])
+	return found
+
+
+## The grid that _add_surface() splits space into, at every face of its solids and their cuts.
+class Grid:
+	## Where space splits on each axis, from the lowest place to the highest.
+	var lines: Array = [[], [], []]
+	## How many cells there are along each axis.
+	var cells := Vector3i.ZERO
+	## For each cell, the solid that it is part of, or -1 when it is empty.
+	var _owners := PackedInt32Array()
+	## For each cell, 1 when it is in a cut.
+	var _cuts := PackedByteArray()
+
+	func _init(solids: Array) -> void:
+		for solid: Array in solids:
+			_split_at(solid[0], solid[1])
+			for cut: Array in solid[3]:
+				_split_at((cut[0] as Vector3).max(solid[0]), (cut[1] as Vector3).min(solid[1]))
+		for axis in 3:
+			var sorted: Array = lines[axis]
+			sorted.sort()
+			var kept: Array[float] = []
+			# Places closer than a tenth of a millimetre are one place.
+			for place: float in sorted:
+				if kept.is_empty() or place - kept[-1] > 0.0001:
+					kept.append(place)
+			lines[axis] = kept
+			cells[axis] = kept.size() - 1
+		_owners.resize(cells.x * cells.y * cells.z)
+		_owners.fill(-1)
+		_cuts.resize(_owners.size())
+		for s in solids.size():
+			var solid: Array = solids[s]
+			var cut_ranges: Array[AABB] = []
+			for cut: Array in solid[3]:
+				var range_of := _range_of((cut[0] as Vector3).max(solid[0]), (cut[1] as Vector3).min(solid[1]))
+				cut_ranges.append(range_of)
+				for at in _cells_in(range_of):
+					_cuts[_index(at)] = 1
+			for at in _cells_in(_range_of(solid[0], solid[1])):
+				var middle := Vector3(at) + Vector3.ONE * 0.5
+				if _owners[_index(at)] < 0 and not cut_ranges.any(func(cut: AABB) -> bool: return cut.has_point(middle)):
+					_owners[_index(at)] = s
+
+	## The solid that a cell is part of, or -1 for an empty cell or a place outside the grid.
+	func owner_at(at: Vector3i) -> int:
+		return _owners[_index(at)] if _has(at) else -1
+
+	## True when a cell is in a cut.
+	func cut_at(at: Vector3i) -> bool:
+		return _has(at) and _cuts[_index(at)] == 1
+
+	func _has(at: Vector3i) -> bool:
+		return at.x >= 0 and at.y >= 0 and at.z >= 0 and at.x < cells.x and at.y < cells.y and at.z < cells.z
+
+	func _index(at: Vector3i) -> int:
+		return at.x + cells.x * (at.y + cells.y * at.z)
+
+	func _split_at(low: Vector3, high: Vector3) -> void:
+		for axis in 3:
+			lines[axis].append(low[axis])
+			lines[axis].append(high[axis])
+
+	## The cells that a box fills, as a box of cell numbers.
+	func _range_of(low: Vector3, high: Vector3) -> AABB:
+		var first := Vector3.ZERO
+		var last := Vector3.ZERO
+		for axis in 3:
+			first[axis] = lines[axis].bsearch(low[axis] - 0.00005)
+			last[axis] = lines[axis].bsearch(high[axis] - 0.00005)
+		return AABB(first, last - first)
+
+	func _cells_in(range_of: AABB) -> Array[Vector3i]:
+		var found: Array[Vector3i] = []
+		for k in range(int(range_of.position.z), int(range_of.end.z)):
+			for j in range(int(range_of.position.y), int(range_of.end.y)):
+				for i in range(int(range_of.position.x), int(range_of.end.x)):
+					found.append(Vector3i(i, j, k))
+		return found
+
+
+## The far model's engines: a flat glow just behind the bay's floor, over the whole bay. The bay's two boxes overlap,
+## and the glow adds up where it overlaps itself, so the glow is the first box and the parts of the second outside it.
+static func _add_bay_glow(glass: SurfaceTool) -> void:
+	var z := BLOCK_MAX.z - BAY_DEPTH + FAR_GLOW_LIFT
+	for piece: Array in [[BAY_A_MIN, BAY_A_MAX]] + _minus(BAY_B_MIN, BAY_B_MAX, BAY_A_MIN, BAY_A_MAX):
+		var low: Vector3 = piece[0]
+		var high: Vector3 = piece[1]
+		var a := Vector3(low.x, low.y, z)
+		var b := Vector3(high.x, low.y, z)
+		var c := Vector3(high.x, high.y, z)
+		var d := Vector3(low.x, high.y, z)
+		_triangle(glass, a, b, c, Vector3.BACK)
+		_triangle(glass, a, c, d, Vector3.BACK)
 
 
 ## The engines: half spheres on the engine bay's floor, from the largest that fit down to small ones in the gaps,

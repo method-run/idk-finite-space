@@ -11,9 +11,13 @@ class_name ShipModel
 ## The hollow is cut with Godot's CSG, which works only in a running scene. So tools/ship_model_bake.gd cuts it once
 ## and saves the hull in HULL_FILE, and the game loads that. Run the tool again after a change to the hull's shape.
 ##
+## A ship far away shows the far model: see far_parts(). It has the same shape, with far fewer faces, and only two
+## meshes. The tool cuts its hull too, and saves it in FAR_HULL_FILE.
+##
 ## All sizes are for a ship of size 1, in metres. Forward is -z, as for every ship.
 
 const HULL_FILE := "res://models/tri_hump_hull.res"
+const FAR_HULL_FILE := "res://models/tri_hump_far_hull.res"
 ## The nose's point and the tail's point, along z.
 const NOSE_Z := -1.9
 const TAIL_Z := 1.6
@@ -46,8 +50,22 @@ const HUMP_ANGLES := [90.0, 210.0, 330.0]
 
 const LENGTH_STEPS := 64
 const ROUND_STEPS := 120
+## The far model's hull: fewer rings along the hull, and fewer points round each ring. ROUND_STEPS and
+## FAR_ROUND_STEPS are both multiples of 12, so a point sits on the top of each hump.
+const FAR_LENGTH_STEPS := 10
+const FAR_ROUND_STEPS := 24
+## The ball that cuts the far model's hollow: how many faces round it, and from top to bottom. Its rim shapes the
+## horns, so it keeps more faces than the other balls.
+const FAR_HOLLOW_SEGMENTS := 12
+const FAR_HOLLOW_RINGS := 6
+## The far model's engines and cockpits: how many faces round each ball, and from top to bottom. Where the far model
+## shows, a cockpit is about 5 pixels wide.
+const FAR_BALL_SEGMENTS := 8
+const FAR_BALL_RINGS := 4
 
 static var _hull: Mesh = null
+static var _far_body: ArrayMesh = null
+static var _far_glass: ArrayMesh = null
 
 
 ## The parts of a ship of a size: [mesh, transform, is_glass]. Glass parts are the cockpits.
@@ -71,11 +89,47 @@ static func parts(size: float) -> Array:
 	return out
 
 
+## The parts of the far model of a ship of a size, as parts() gives them: the hull with the engines, and the cockpits.
+static func far_parts(size: float) -> Array:
+	if _far_body == null:
+		_build_far()
+	var scaled := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), Vector3.ZERO)
+	return [[_far_body, scaled, false], [_far_glass, scaled, true]]
+
+
 ## The hull with its hollow, from HULL_FILE, or without the hollow when the file is not there yet.
 static func hull() -> Mesh:
 	if _hull == null:
 		_hull = load(HULL_FILE) if ResourceLoader.exists(HULL_FILE) else solid_hull()
 	return _hull
+
+
+## The far model: the far hull from FAR_HULL_FILE, with the engines in one mesh, and the cockpits in another. So it
+## costs two draws, not eight.
+static func _build_far() -> void:
+	var body := SurfaceTool.new()
+	body.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hull_mesh: Mesh = load(FAR_HULL_FILE) if ResourceLoader.exists(FAR_HULL_FILE) else solid_hull(FAR_LENGTH_STEPS, FAR_ROUND_STEPS)
+	body.append_from(hull_mesh, 0, Transform3D.IDENTITY)
+	body.append_from(far_ball(MIDDLE_ENGINE_RADIUS), 0, Transform3D(Basis.IDENTITY, middle_engine_centre()))
+	var glass := SurfaceTool.new()
+	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for degrees: float in HUMP_ANGLES:
+		var way := hump_way(degrees)
+		body.append_from(far_ball(ENGINE_RADIUS), 0, Transform3D(Basis.IDENTITY, engine_centre(way)))
+		glass.append_from(far_ball(1.0), 0, cockpit_transform(way, 1.0))
+	_far_body = body.commit()
+	_far_glass = glass.commit()
+
+
+## A ball of the far model, with few faces.
+static func far_ball(radius: float) -> SphereMesh:
+	var ball := SphereMesh.new()
+	ball.radius = radius
+	ball.height = 2.0 * radius
+	ball.radial_segments = FAR_BALL_SEGMENTS
+	ball.rings = FAR_BALL_RINGS
+	return ball
 
 
 ## The way of a hump from the axis: a unit vector across z.
@@ -127,24 +181,25 @@ static func cockpit_transform(way: Vector3, size: float) -> Transform3D:
 	return Transform3D(basis.scaled(Vector3.ONE * size), centre * size)
 
 
-## The hull before the hollow is cut: a closed loft of the petal shape along z, from the nose's point to the tail's.
-## CSG needs a closed shape, so neighbour triangles share their corners.
-static func solid_hull() -> ArrayMesh:
+## The hull before the hollow is cut: a closed loft of the petal shape along z, from the nose's point to the tail's,
+## with length_steps rings and round_steps points round each. CSG needs a closed shape, so neighbour triangles share
+## their corners.
+static func solid_hull(length_steps := LENGTH_STEPS, round_steps := ROUND_STEPS) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings: Array = []
-	for i in range(1, LENGTH_STEPS):
-		var t := float(i) / LENGTH_STEPS
+	for i in range(1, length_steps):
+		var t := float(i) / length_steps
 		var ring: Array[Vector3] = []
-		for j in ROUND_STEPS:
-			var angle := TAU * j / ROUND_STEPS
+		for j in round_steps:
+			var angle := TAU * j / round_steps
 			var r := reach(t) * petal(angle)
 			ring.append(Vector3(cos(angle) * r, sin(angle) * r, z_at(t)))
 		rings.append(ring)
 	var nose := Vector3(0.0, 0.0, NOSE_Z)
 	var tail := Vector3(0.0, 0.0, TAIL_Z)
-	for j in ROUND_STEPS:
-		var k := (j + 1) % ROUND_STEPS
+	for j in round_steps:
+		var k := (j + 1) % round_steps
 		_triangle(tool, nose, rings[0][j], rings[0][k], Vector3.FORWARD)
 		_triangle(tool, tail, rings[-1][j], rings[-1][k], Vector3.BACK)
 		for i in rings.size() - 1:

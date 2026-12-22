@@ -74,6 +74,18 @@ static func parts(kind: String, size := 1.0) -> Array:
 	return wedge_parts(size)
 
 
+## The parts of a kind's far model, as parts() gives them. The copies of a ship that are far from the camera show
+## the far model in place of the model, as it costs less to draw. Empty when the kind has no far model: the wedge and
+## the tetra cost little as they are. See Images.
+static func far_parts(kind: String, size := 1.0) -> Array:
+	match kind:
+		TRI_HUMP:
+			return ShipModel.far_parts(size)
+		CUBES:
+			return CubesModel.far_parts(size)
+	return []
+
+
 ## The length of each edge of the bots' four-sided shape, at size 1.
 const TETRA_EDGE := 2.6
 
