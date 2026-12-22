@@ -704,6 +704,24 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The tests use fake routers. No test has asked a real router yet. The internet play test does.
 - A joiner behind its own router needs nothing: it links out to the host.
 
+### The online start screen, as built
+
+- The start screen keeps one lobby on each machine: the players, what each chose, and the settings for everyone. Online, the host's lobby is the truth.
+- A link joins the start screens of every machine before the match. It has no buttons yet. Host and Join, and the cards of players on other machines, come with the start screen work.
+- A joiner's hello carries its build, a name for its machine, and its players. The host adds them to its lobby, gives each one an id, and sends the whole lobby to every joiner. Each joiner takes it, with its own players' ids from the host.
+- The name is never the computer's or the user's own name, which other players should not see. With no name, the cards say "Host" or "Machine 2".
+- A joiner's players choose on their own screen as on one machine. The link sends each change of their ship, colour, handicap, vote, and ready to the host. The host applies it with every check of a change on its own machine. So a refused change, such as a colour that another player has, comes back corrected.
+- A player's controller, keyboard, and layout stay on their own machine.
+- Only the host's players change the settings for everyone.
+- Each start screen message is sent again every half second. So a lost message does not matter, and these messages need no order. They are small and rare, so they are JSON.
+- Times there and back start in the lobby, before the match:
+  - At 150 ms or more, every machine marks that player slow, for the flag on their card.
+  - At 250 ms or more for 2 s, the host refuses the joiner. So a slow joiner never plays, which the game's own check can not promise.
+  - A machine that sends nothing for 5 s leaves the lobby.
+- When every player is ready, the host starts. Every machine takes the host's settings and level, and its own players' seats. Each world then plays the match over the link's own connection.
+- When the match ends, the link ends with it. The players are back on the start screen, and link again to play again.
+- The command line still starts an online game, for tests and play tests.
+
 ### The prototype
 
 The prototype is the first 16 tasks. It proves the first rule before the rest is built.
