@@ -26,6 +26,8 @@ var hit_glow := 0.0
 ## Where the body comes back after it is destroyed. When it is not set, the body comes back at home.
 var respawn_place: Callable
 var _respawn_in := 0.0
+## Online: true while the body's player has left the game. See leave().
+var gone := false
 var _material := Looks.solid(Color.WHITE)
 
 
@@ -119,6 +121,22 @@ func stay_destroyed() -> void:
 func may_come_back() -> void:
 	if not alive and not retired and _respawn_in == INF:
 		_respawn_in = respawn_delay
+
+
+## Online: the body's player left the game. It is gone, and does not come back until a new player takes its place.
+## See come_back().
+func leave() -> void:
+	gone = true
+	alive = false
+	visible = false
+	health = 0.0
+	_respawn_in = INF
+
+
+## Online: a new player takes the place of a body whose player left. It comes back at once.
+func come_back() -> void:
+	gone = false
+	_respawn()
 
 
 ## Seconds until the body comes back, while it is destroyed.

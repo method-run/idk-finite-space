@@ -147,12 +147,17 @@ func _on_linked(peer: ENetPacketPeer) -> void:
 	_enet.flush()
 
 
+## A link closed. The game hears of it as a message with no bytes. ENet drops the messages that wait when a link
+## closes at once, so the game can not count on a last message before it.
 func _on_unlinked(peer: ENetPacketPeer) -> void:
 	if _machine == Connection.HOST:
 		if _machine_of_peer.has(peer):
+			_arrived.append(Connection.Message.new(_machine_of_peer[peer], PackedByteArray()))
 			_peer_of_machine.erase(_machine_of_peer[peer])
 			_machine_of_peer.erase(peer)
 	elif peer == _host:
+		if _machine != NOT_KNOWN:
+			_arrived.append(Connection.Message.new(Connection.HOST, PackedByteArray()))
 		_host = null
 		_machine = NOT_KNOWN
 

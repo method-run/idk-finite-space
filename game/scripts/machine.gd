@@ -72,13 +72,15 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 12
+const VERSION := 13
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, the joiner's time, then how many players it brings.
-## - WELCOME: the level, the joiner's first player number, how many players it brings, how many players there are,
-##   and the thrust delay, then the joiner's time from its hello, and the host's time, then the pause as in PAUSE. A machine's players have the
-##   numbers that follow its first.
+## - WELCOME: the level, how many players the joiner brings, 4 bytes for their numbers (255 for none), how many
+##   players there are, and the thrust delay, then the joiner's time from its hello, and the host's time, then the
+##   pause as in PAUSE. A player's number is free again when their machine leaves, and the next machine takes it.
+## - LEAVE: nothing more. A machine that quits says so, and the host drops it at once. A host that quits says so too.
+## - DROPPED: why the host dropped this machine. See Ended.
 ## - WHAT_TIME: the joiner's time, then the longest time there and back that it measured, as a 32-bit float.
 ## - TIME: the joiner's time from its question, then the host's time.
 ## - COMMANDS: a player number, the newest step number as 4 bytes, how many commands follow, and then the commands,
@@ -95,15 +97,15 @@ const VERSION := 12
 ##   and how many points follow. Then each point: its number as 4 bytes, the point, the side, the up, when it was
 ##   laid, and its hue. See Ribbons.take_strand().
 ## - PICTURE: the step number as 4 bytes, how many ships follow, and then each player's ship in order: its state, its
-##   health, the seconds until it comes back, 1 when it fired at this step, and its player's kills and drones as 2
-##   bytes each. See ShipState.pack_into().
+##   health, the seconds until it comes back, its flags (1: it fired at this step, 2: its player left the game), and
+##   its player's kills and drones as 2 bytes each. See ShipState.pack_into().
 ## - HIT: the shooter's player number, the step at which it fired the bolt as 4 bytes, the player number of the ship
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
 enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8, RIBBONS = 9,
-		MENUS = 10, PAUSE = 11 }
+		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13 }
 const HELLO_SIZE := 11
-const WELCOME_SIZE := 44
+const WELCOME_SIZE := 47
 const WHAT_TIME_SIZE := 13
 const TIME_SIZE := 17
 const HIT_SIZE := 11
@@ -112,6 +114,19 @@ const PAUSE_SIZE := 23
 ## How often a machine sends its menus, and the host the pause, when nothing changes, in milliseconds. A lost message
 ## is sent again by then.
 const PAUSE_AGAIN_MSEC := 250.0
+## The host drops a machine that sends nothing for this long, in milliseconds. A joiner stops when the host sends
+## nothing for this long.
+const QUIET_MSEC := 5000.0
+## A machine whose time there and back is this long, or longer, is too slow, in milliseconds. The host refuses it in its
+## first JOIN_CHECK_MSEC, and drops it when it stays too slow for SLOW_MSEC.
+const SLOW_TRIP_MSEC := 250.0
+const JOIN_CHECK_MSEC := 2000.0
+const SLOW_MSEC := 10000.0
+## Why this machine's online game ended. NONE while it plays.
+enum Ended { NONE, LOST, TOO_SLOW, REFUSED, HOST_LEFT, LEFT }
+## A flag of a ship in a picture: it fired at this step, or its player left the game.
+const FIRED := 1
+const LEFT := 2
 ## The size of a COMMANDS message before its commands.
 const COMMANDS_HEAD := 7
 ## The size of a PICTURE message before its ships, and the size of each ship in it.
@@ -168,6 +183,8 @@ var picture_step := -1
 var picture: Array[ShipState] = []
 var picture_health := PackedFloat32Array()
 var picture_respawn_in := PackedFloat32Array()
+## On a joiner: whether each player in the newest picture has left the game.
+var picture_left: Array[bool] = []
 ## Every player's ship at now, as this machine draws it.
 var now := NowShips.new()
 ## Every bolt at now, as this machine draws it. Each bolt knows the step at which its ship fired it.
@@ -207,6 +224,18 @@ var _own_menus: Array[bool] = []
 var _menus_sent_msec := -INF
 ## On the host: whether each player's menu is open, by player number.
 var _menus := {}
+
+## Why this machine's online game ended: see Ended. A machine that ended stops: it reads and sends nothing more.
+var ended := Ended.NONE
+## On the host: when it last heard from each machine, by its own clock, and when it welcomed it, by machine number.
+var _heard_msec := {}
+var _welcomed_msec := {}
+## On the host: since when each machine has been too slow, by machine number.
+var _slow_since_msec := {}
+## On the host: the numbers of players who left, free for the next machine.
+var _free_players := PackedInt32Array()
+## On a joiner: when it last heard from the host, by its own clock.
+var _heard_host_msec := -INF
 
 var _parent: Node
 ## The pilot of each of this machine's players, in the order of players. Each reads its own player's controls.
@@ -300,7 +329,10 @@ static func host(parent: Node, link: Connection, pilot: Variant, now_msec: float
 	var machine := Machine.new(parent, link, pilot)
 	machine._made = made
 	machine.thrust_delay = clampi(delay, 0, MOST_THRUST_DELAY)
-	machine._start(Levels.current, machine._pilots.size(), 0, machine._pilots.size(), now_msec)
+	var numbers := PackedInt32Array()
+	for i in machine._pilots.size():
+		numbers.append(i)
+	machine._start(Levels.current, machine._pilots.size(), numbers, now_msec)
 	machine.game.add_drones()
 	machine.behind = HOST_EXTRA_STEPS
 	return machine
@@ -344,13 +376,22 @@ func is_playing() -> bool:
 ## it each frame: the time questions and answers wait for it, so a machine that reads its messages only at each step
 ## makes its clock up to half a step wrong.
 func tick(now_msec: float) -> void:
+	if ended != Ended.NONE:
+		return
 	_read_messages(now_msec)
+	if ended != Ended.NONE:
+		return
 	if not is_playing():
 		if now_msec - _asked_msec >= ASK_AGAIN_MSEC:
 			_ask_to_join(now_msec)
 		return
 	if not is_host() and now_msec - _asked_time_msec >= ASK_TIME_MSEC:
 		_ask_time(now_msec)
+	if is_host():
+		_check_machines(now_msec)
+	elif now_msec - _heard_host_msec >= QUIET_MSEC:
+		ended = Ended.LOST
+		return
 	_host_now = host_time(now_msec)
 	_send_menus(now_msec)
 	if is_host():
@@ -490,6 +531,11 @@ func host_time(now_msec: float) -> float:
 
 ## Takes this machine's game away. The machine can not play again.
 func leave() -> void:
+	# The others hear at once that this machine left, and do not wait for it to go quiet.
+	if is_playing() and ended == Ended.NONE:
+		connection.send(Connection.EVERYONE if is_host() else Connection.HOST, PackedByteArray([Kind.LEAVE]))
+	if ended == Ended.NONE:
+		ended = Ended.LEFT
 	if game != null:
 		game.free()
 		game = null
@@ -523,7 +569,13 @@ func _read_messages(now_msec: float) -> void:
 	for message in connection.receive():
 		var bytes := message.bytes
 		if bytes.is_empty():
+			# The link to that machine closed.
+			_on_leave(message.from)
 			continue
+		if is_host() and _players_of_machine.has(message.from):
+			_heard_msec[message.from] = now_msec
+		elif not is_host() and message.from == Connection.HOST:
+			_heard_host_msec = now_msec
 		match int(bytes[0]):
 			Kind.HELLO:
 				_on_hello(message.from, bytes, now_msec)
@@ -547,6 +599,10 @@ func _read_messages(now_msec: float) -> void:
 				_on_menus(message.from, bytes)
 			Kind.PAUSE:
 				_on_pause(message.from, bytes)
+			Kind.LEAVE:
+				_on_leave(message.from)
+			Kind.DROPPED:
+				_on_dropped(message.from, bytes)
 
 
 ## Reads the command of the step now of each of this machine's players, and keeps it. Each pilot reads its player's
@@ -651,7 +707,10 @@ func _send_picture() -> void:
 		_state.pack_into(message, at)
 		message.encode_float(at + ShipState.PACKED_SIZE, each.health)
 		message.encode_float(at + ShipState.PACKED_SIZE + 4, each.respawn_in())
-		message[at + ShipState.PACKED_SIZE + 8] = 1 if fired.has(each) else 0
+		message[at + ShipState.PACKED_SIZE + 8] = (FIRED if fired.has(each) else 0) | (LEFT if each.gone else 0)
+		if each.gone:
+			# A ship whose player left never comes back by itself: it waits for a new player.
+			message.encode_float(at + ShipState.PACKED_SIZE + 4, 0.0)
 		# The host's game counts the kills, so every machine shows the host's count.
 		var seat := game.seat_of(each)
 		message.encode_s16(at + ShipState.PACKED_SIZE + 9, clampi(seat.kills, -32768, 32767))
@@ -1006,7 +1065,7 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 	for i in count:
 		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
 		if not _state.unpack_from(bytes, at) or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE)) \
-				or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE + 4)) or bytes[at + ShipState.PACKED_SIZE + 8] > 1:
+				or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE + 4)) or bytes[at + ShipState.PACKED_SIZE + 8] > FIRED | LEFT:
 			return
 	# A player who joined after this machine: the host's picture has their ship, so this machine adds them, in order.
 	while game.players.size() < count:
@@ -1018,16 +1077,18 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 		picture.append(ShipState.new())
 	picture_health.resize(known)
 	picture_respawn_in.resize(known)
+	picture_left.resize(known)
 	for i in known:
 		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
 		picture[i].unpack_from(bytes, at)
 		picture_health[i] = bytes.decode_float(at + ShipState.PACKED_SIZE)
 		picture_respawn_in[i] = bytes.decode_float(at + ShipState.PACKED_SIZE + 4)
+		picture_left[i] = bytes[at + ShipState.PACKED_SIZE + 8] & LEFT != 0
 		var seat := game.seat_of(game.players[i])
 		seat.kills = bytes.decode_s16(at + ShipState.PACKED_SIZE + 9)
 		seat.drones = bytes.decode_u16(at + ShipState.PACKED_SIZE + 11)
 		# A shot of another machine's player: the bolt starts from the picture, unless this machine started it already.
-		if bytes[at + ShipState.PACKED_SIZE + 8] == 1 and not i in players:
+		if bytes[at + ShipState.PACKED_SIZE + 8] & FIRED and not i in players:
 			now.shot_players.append(i)
 			now.shot_steps.append(number)
 			now.shot_states.append(picture[i].copy())
@@ -1040,6 +1101,13 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 func _take_health() -> void:
 	for i in picture_health.size():
 		var ship := game.players[i]
+		# A player who left: their ship goes. A new player in their place: it comes back.
+		if picture_left[i]:
+			if not ship.gone:
+				ship.leave()
+			continue
+		if ship.gone:
+			ship.come_back()
 		match ship.take_picture(picture_health[i], picture_respawn_in[i]):
 			Body.DIED:
 				game.body_destroyed.emit(null, ship)
@@ -1056,26 +1124,91 @@ func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	if not is_finite(asked_at) or count < 1:
 		return
 	if not _players_of_machine.has(from):
-		if game.players.size() + count > Screens.MOST_PLAYERS:
+		if game.players.size() - _free_players.size() + count > Screens.MOST_PLAYERS:
 			return
 		var numbers := PackedInt32Array()
 		for i in count:
+			if not _free_players.is_empty():
+				# A new player takes the place of one who left: their number, their ship, and a clean slate.
+				var number := _free_players[0]
+				_free_players.remove_at(0)
+				commands[number].clear()
+				game.seat_of(game.players[number]).kills = 0
+				game.seat_of(game.players[number]).drones = 0
+				game.players[number].come_back()
+				numbers.append(number)
+				continue
 			numbers.append(game.players.size())
 			commands.append(KnownCommands.new())
 			game.add_player(_seat(game.players.size()), ReplayPilot.new(commands.back(), self))
 		_players_of_machine[from] = numbers
+		_heard_msec[from] = now_msec
+		_welcomed_msec[from] = now_msec
 	var numbers: PackedInt32Array = _players_of_machine[from]
-	var welcome := PackedByteArray([Kind.WELCOME, Levels.current, numbers[0], numbers.size(), game.players.size(),
-			thrust_delay])
+	var welcome := PackedByteArray([Kind.WELCOME, Levels.current, numbers.size(), 255, 255, 255, 255,
+			game.players.size(), thrust_delay])
+	for i in numbers.size():
+		welcome[3 + i] = numbers[i]
 	welcome.resize(WELCOME_SIZE)
-	welcome.encode_double(6, asked_at)
-	welcome.encode_double(14, host_time(now_msec))
+	welcome.encode_double(9, asked_at)
+	welcome.encode_double(17, host_time(now_msec))
 	# The pause, so that a joiner that arrives after a pause counts the same steps.
-	welcome.encode_u16(22, _pause_mark)
-	welcome.encode_s32(24, pause_step)
-	welcome.encode_double(28, _paused_msec)
-	welcome.encode_double(36, resume_at_msec if resume_at_msec != INF else -1.0)
+	welcome.encode_u16(25, _pause_mark)
+	welcome.encode_s32(27, pause_step)
+	welcome.encode_double(31, _paused_msec)
+	welcome.encode_double(39, resume_at_msec if resume_at_msec != INF else -1.0)
 	connection.send(from, welcome)
+
+
+## On the host: drops a machine that went quiet, that was too slow when it joined, or that stayed too slow.
+func _check_machines(now_msec: float) -> void:
+	for machine: int in _players_of_machine.keys():
+		var trip: float = _trip_of_machine.get(machine, 0.0)
+		if now_msec - _heard_msec.get(machine, now_msec) >= QUIET_MSEC:
+			_drop(machine, Ended.LOST)
+		elif trip >= SLOW_TRIP_MSEC and now_msec - _welcomed_msec.get(machine, -INF) < JOIN_CHECK_MSEC:
+			_drop(machine, Ended.REFUSED)
+		elif trip >= SLOW_TRIP_MSEC:
+			if not _slow_since_msec.has(machine):
+				_slow_since_msec[machine] = now_msec
+			elif now_msec - _slow_since_msec[machine] >= SLOW_MSEC:
+				_drop(machine, Ended.TOO_SLOW)
+		else:
+			_slow_since_msec.erase(machine)
+
+
+## On the host: takes a machine out of the game. Its players leave, and their numbers are free for the next machine.
+## The host tells the machine why, unless it left by itself.
+func _drop(machine: int, why: Ended) -> void:
+	if not _players_of_machine.has(machine):
+		return
+	if why != Ended.LOST:
+		connection.send(machine, PackedByteArray([Kind.DROPPED, why]))
+	for number in _players_of_machine[machine]:
+		game.players[number].leave()
+		commands[number].clear()
+		_menus.erase(number)
+		_free_players.append(number)
+	_free_players.sort()
+	for each in [_players_of_machine, _heard_msec, _welcomed_msec, _slow_since_msec, _trip_of_machine]:
+		each.erase(machine)
+
+
+## A machine says that it quits. On the host, it leaves the game at once. On a joiner, the host ended the game.
+func _on_leave(from: int) -> void:
+	if not is_playing():
+		return
+	if is_host():
+		_drop(from, Ended.LOST)
+	elif from == Connection.HOST:
+		ended = Ended.HOST_LEFT
+
+
+## On a joiner: the host dropped it, and says why.
+func _on_dropped(from: int, bytes: PackedByteArray) -> void:
+	if is_host() or from != Connection.HOST or bytes.size() != 2 or bytes[1] < Ended.LOST or bytes[1] > Ended.HOST_LEFT:
+		return
+	ended = bytes[1] as Ended
 
 
 ## On the host: a joiner asks the time. The host answers only a machine that has joined.
@@ -1120,40 +1253,45 @@ func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	if is_playing() or is_host() or from != Connection.HOST or bytes.size() != WELCOME_SIZE:
 		return
 	var level := int(bytes[1])
-	var number := int(bytes[2])
-	var own := int(bytes[3])
-	var count := int(bytes[4])
-	var delay := int(bytes[5])
-	var asked_at := bytes.decode_double(6)
-	var host_now := bytes.decode_double(14)
-	if level >= Levels.ALL.size() or count > Screens.MOST_PLAYERS or own != _pilots.size() or number + own > count \
-			or delay > MOST_THRUST_DELAY:
+	var own := int(bytes[2])
+	var count := int(bytes[7])
+	var delay := int(bytes[8])
+	var asked_at := bytes.decode_double(9)
+	var host_now := bytes.decode_double(17)
+	if level >= Levels.ALL.size() or count > Screens.MOST_PLAYERS or own != _pilots.size() or delay > MOST_THRUST_DELAY:
 		return
+	var numbers := PackedInt32Array()
+	for i in own:
+		var number := int(bytes[3 + i])
+		if number >= count or number in numbers:
+			return
+		numbers.append(number)
 	if not _is_answer(asked_at, host_now, now_msec):
 		return
-	var paused_msec := bytes.decode_double(28)
-	var resume_at := bytes.decode_double(36)
-	if not is_finite(paused_msec) or not is_finite(resume_at) or bytes.decode_s32(24) < -1:
+	var paused_msec := bytes.decode_double(31)
+	var resume_at := bytes.decode_double(39)
+	if not is_finite(paused_msec) or not is_finite(resume_at) or bytes.decode_s32(27) < -1:
 		return
 	clock.add_answer(asked_at, host_now, now_msec)
 	thrust_delay = delay
-	_pause_mark = bytes.decode_u16(22)
-	pause_step = bytes.decode_s32(24)
+	_pause_mark = bytes.decode_u16(25)
+	pause_step = bytes.decode_s32(27)
 	_paused_msec = paused_msec
 	resume_at_msec = resume_at if resume_at >= 0.0 else INF
-	_start(level, count, number, own, now_msec)
+	_heard_host_msec = now_msec
+	_start(level, count, numbers, now_msec)
 	_host_now = clock.host_time(now_msec)
 	step_now = _due(_host_now)
 	game.start_at(step_now, STEP_MSEC / 1000.0)
 
 
-## Starts this machine's game in a level, with count players. This machine's players are own players from number.
-func _start(level: int, count: int, number: int, own: int, now_msec: float) -> void:
+## Starts this machine's game in a level, with count players. This machine's players have the numbers given.
+func _start(level: int, count: int, numbers: PackedInt32Array, now_msec: float) -> void:
 	Levels.current = level
 	game = Game.new()
 	game.online = true
 	# The host is always player 0.
-	game.follows_host = number != 0
+	game.follows_host = numbers[0] != 0
 	if _made.is_valid():
 		_made.call(game)
 	_parent.add_child(game)
@@ -1163,11 +1301,11 @@ func _start(level: int, count: int, number: int, own: int, now_msec: float) -> v
 		game.add_child(pilot)
 	for each in count:
 		commands.append(KnownCommands.new())
-		var added := game.add_player(_seat(each), ReplayPilot.new(commands[each], self))
-		if each >= number and each < number + own:
-			players.append(each)
-			ships.append(added)
-	player_number = number
+		game.add_player(_seat(each), ReplayPilot.new(commands[each], self))
+	for number in numbers:
+		players.append(number)
+		ships.append(game.players[number])
+	player_number = numbers[0]
 	ship = ships[0]
 	started_msec = now_msec
 	step_now = 0

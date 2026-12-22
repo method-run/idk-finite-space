@@ -55,6 +55,8 @@ var _true_places: Array[Transform3D] = []
 var _true_mirrors: Array[bool] = []
 ## Online: whether the game was paused at the last frame, to stop the engines' sound once.
 var _was_paused := false
+## Online: true once the screen says why the game ended.
+var _end_shown := false
 ## Online, on the host: the place of each drone in the game, while the views draw it at now.
 var _true_drone_places: Array[Transform3D] = []
 ## Online: what the screen says while this machine joins, or why it can not.
@@ -111,6 +113,36 @@ func _start_online() -> void:
 	machine.hit_claimed.connect(_on_hit_claimed)
 
 
+## What the screen says when the online game ends, by Machine.Ended.
+const END_TEXT := {
+	Machine.Ended.LOST: "Lost the connection.",
+	Machine.Ended.TOO_SLOW: "The connection stayed too slow. The host dropped this game.",
+	Machine.Ended.REFUSED: "The connection is too slow to join.",
+	Machine.Ended.HOST_LEFT: "The host left the game.",
+}
+
+
+## Online: the game ended. The screen says why, and the game ends after WINNER_TIME.
+func _show_end() -> void:
+	if _end_shown or not END_TEXT.has(machine.ended):
+		return
+	_end_shown = true
+	Sounds.stop_engines()
+	var label := Label.new()
+	label.text = END_TEXT[machine.ended]
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 48)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 12)
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	layer.add_child(label)
+	add_child(layer)
+	get_tree().create_timer(WINNER_TIME).timeout.connect(end_match)
+
+
 func _on_hit_claimed(shooter: int, target: int) -> void:
 	if target >= game.players.size() or shooter >= game.players.size():
 		return
@@ -133,6 +165,9 @@ func _process(delta: float) -> void:
 	if game != null:
 		game.paused = false
 	machine.tick(_now_msec())
+	if machine.ended != Machine.Ended.NONE:
+		_show_end()
+		return
 	if not machine.is_playing():
 		return
 	if not _online_ready:

@@ -41,8 +41,8 @@ So every machine shows the same moment of the game, and each player's own machin
 - [ ] Make the menu, the settings, the scores, and the pause work across machines
 - [ ] Add Host and Join to the start screen, with the start screen rework of milestone 11
 - [ ] Show a slow connection: a flag on the player's panel on the start screen, and an icon in the corner of their screen
-- [ ] Refuse a joiner whose lag is too high, and drop a player whose connection stays too bad for too long
-- [ ] Handle players who leave, lose their connection, or join during play
+- [x] Refuse a joiner whose lag is too high, and drop a player whose connection stays too bad for too long
+- [x] Handle players who leave, lose their connection, or join during play
 - [ ] Set up the game's Steam page and app ID (the user does this)
 - [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays
 - [ ] Over Steam, link joiners to each other directly, so that their lags do not add
@@ -604,6 +604,17 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The host sends the pause again every quarter second, and in its welcome, so that a machine that joins after a pause counts the same steps.
 - The game's own pause flag stays off while the machine steps the game, so the host's game can always reach its step. The world turns the flag on only to show the pause.
 - Not yet: a joiner's "Menus open" text counts only its own players' menus.
+
+### Leaving and dropping, as built
+
+- A machine that quits says so, and the host takes its players out at once. A host that quits says so too, and every joiner stops.
+- ENet drops the messages that wait when a link closes at once, so that last message often does not arrive. So the connection also says when a link closes, as a message with no bytes. The game takes that as the same news.
+- The host drops a machine that sends nothing for 5 s. A joiner stops when the host sends nothing for 5 s.
+- Each joiner sends the longest of its last 8 times there and back. The host refuses a machine whose time is 250 ms or more in its first 2 s. It drops a machine whose time stays at 250 ms or more for 10 s.
+- The joiner learns why, and its screen says so for 5 s: the host left, the connection was lost, it is too slow to join, or it stayed too slow. Then the game ends, as at the end of an online match.
+- A player who leaves keeps their place. Their ship goes, and every machine hides it. The next machine to join takes the free number, with a ship that comes back at once and scores of 0. So the player numbers stay the same on every machine, and the messages need no new order.
+- A machine can still join during play. It takes a free number first.
+- Not yet: a refused machine plays for up to 2 s before the host refuses it, because its times there and back come after its welcome. Host and Join on the start screen can measure them before the game starts.
 
 ### The prototype
 
