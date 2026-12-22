@@ -79,6 +79,20 @@ static func fill(item: CanvasItem, rect: Rect2, colour: Color, radius := ROUND, 
 	item.draw_colored_polygon(points, colour)
 
 
+## The two halves of a bar that is split in two, left and right, with the round corner of each: see bar_lines().
+static func halves(bar: Rect2) -> Array:
+	var half := Vector2(bar.size.x / 2.0, bar.size.y)
+	return [[Rect2(bar.position, half), BOTTOM_LEFT_CORNER], [Rect2(bar.position + Vector2(half.x, 0.0), half), BOTTOM_RIGHT_CORNER]]
+
+
+## The lines of a bar along the bottom of a card: one straight line along its top splits it from the card above, and
+## for a bar that is split in two, one line splits its halves. The card's round corners frame the bar.
+static func bar_lines(item: CanvasItem, bar: Rect2, colour: Color, split := false, width := 1.6) -> void:
+	item.draw_line(bar.position, Vector2(bar.end.x, bar.position.y), colour, width, true)
+	if split:
+		item.draw_line(Vector2(bar.get_center().x, bar.position.y), Vector2(bar.get_center().x, bar.end.y), colour, width, true)
+
+
 static func text_width(item: CanvasItem, text: String, size: int) -> float:
 	return font(item).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 

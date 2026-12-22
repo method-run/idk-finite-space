@@ -31,6 +31,11 @@ func open(for_seat: Seat) -> void:
 	_show_tab(seat.device < 0 and _has_keys())
 
 
+## Names the menu buttons under the picture of the controller: see PadDiagram.menu_buttons.
+func use_menu_buttons(buttons: Array) -> void:
+	_pad.use_menu_buttons(buttons)
+
+
 func _has_keys() -> bool:
 	return seat != null and seat.with_keyboard and seat.keys != null
 

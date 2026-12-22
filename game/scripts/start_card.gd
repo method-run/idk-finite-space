@@ -37,6 +37,10 @@ const SLOW := Color(1.0, 0.55, 0.25)
 const TINT := 0.15
 ## How round the card's corners are, in pixels.
 const ROUND := 12.0
+## The value that sets the size of the words in the rows: about as long as a value gets. So the size depends only on
+## the card's room, and not on what the rows say, and a change of a value never changes it. A longer value, such as
+## the full name of a controller, is cut short with an ellipsis.
+const SIZING_VALUE := "Keyboard + any controller"
 
 var lobby: Lobby
 var player: LobbyPlayer
@@ -50,8 +54,8 @@ var slow := false
 var customizing := false
 ## True when the card is a strip. See StartLayout.cards().
 var compact := false
-## The largest size of the words in the rows. The start screen gives every card the same size, the size that fits
-## the card with the longest values.
+## The largest size of the words in the rows. The start screen gives every card the same size: the largest that fits
+## the room of every card. See SIZING_VALUE.
 var font_limit := 20
 ## What the Drop out row says after one press, for a few seconds, or "".
 var drop_note := ""
@@ -62,11 +66,11 @@ var _page := ControlsPage.new()
 var _bar := ""
 ## The controls as they were when the player opened Customize, for Back.
 var _snapshot := {}
-## Where the parts go. See _arrange().
+## Where the parts go. See _arrange(). The bar along the bottom of the card is the Ready bar, or Back and Confirm while
+## the player customizes.
 var _header := Rect2()
 var _rows := {}
-var _ready := Rect2()
-var _buttons := Rect2()
+var _bar_rect := Rect2()
 var _font := 16
 var _label_width := 0.0
 
@@ -75,6 +79,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_preview)
 	_page.visible = false
+	_page.use_menu_buttons(PadDiagram.START_SCREEN_MENU_BUTTONS)
 	add_child(_page)
 	resized.connect(refresh)
 
@@ -123,11 +128,10 @@ func _arrange() -> void:
 	var bar_height := clampf(size.y * 0.085, 26.0, 46.0)
 	var gap := clampf(size.y * 0.02, 4.0, 10.0)
 	_header = Rect2(inner.position, Vector2(inner.size.x, head))
-	# The Ready bar fills the bottom of the card, out to its border. Back and Confirm stand inside the card.
+	# The bar fills the bottom of the card, out to its border.
 	var edge := _edge()
-	_ready = Rect2(edge.position.x, edge.end.y - bar_height, edge.size.x, bar_height)
-	_buttons = Rect2(inner.position.x, inner.end.y - bar_height, inner.size.x, bar_height)
-	var bottom := (_buttons if customizing else _ready).position.y - gap
+	_bar_rect = Rect2(edge.position.x, edge.end.y - bar_height, edge.size.x, bar_height)
+	var bottom := _bar_rect.position.y - gap
 	var body := Rect2(inner.position.x, _header.end.y + gap, inner.size.x, bottom - _header.end.y - gap)
 	var wide := size.x >= WIDE
 	var column := Rect2(body.position, Vector2(body.size.x * 0.56 if wide else body.size.x, body.size.y))
@@ -152,25 +156,22 @@ func _arrange() -> void:
 	_page.size = body.size
 
 
-## True when every part of the card fits inside it: the rows above the Ready bar, each value in its row, and the bar
-## inside the card. A strip and a card that customizes have no rows.
+## True when every part of the card fits inside it: the rows above the bar, the labels and SIZING_VALUE across each
+## row, and the bar inside the card. A strip and a card that customizes have no rows.
 func fits() -> bool:
 	if compact or customizing:
 		return Rect2(Vector2.ZERO, size).encloses(_header)
 	var last: Rect2 = _rows[ROWS[-1]]
-	return last.end.y <= _ready.position.y and Rect2(Vector2.ZERO, size).encloses(_ready) and _fits(last.size.x)
+	return last.end.y <= _bar_rect.position.y and Rect2(Vector2.ZERO, size).encloses(_bar_rect) and _fits(last.size.x)
 
 
-## True when the labels and the longest value fit across a width at the card's font size.
+## True when the labels and SIZING_VALUE fit across a width at the card's font size.
 func _fits(width: float) -> bool:
 	_label_width = 0.0
 	for place in ROWS:
 		if not place in ACTIONS:
 			_label_width = maxf(_label_width, StartDraw.text_width(self, LABELS[place], _font))
-	for place in ROWS:
-		if not place in ACTIONS and _label_width + _font + StartDraw.choice_width(self, value_text(place), _font) > width:
-			return false
-	return true
+	return _label_width + _font + StartDraw.choice_width(self, SIZING_VALUE, _font) <= width
 
 
 ## The text of a row's value.
@@ -225,14 +226,14 @@ func _draw() -> void:
 	var hue := colour()
 	var edge := _edge()
 	StartDraw.fill(self, edge, Color(hue, TINT), ROUND)
-	if not compact and not customizing:
+	# The bar goes under the card's border, so that the border stays whole.
+	if not compact and customizing:
+		_draw_customize_bar(hue)
+	elif not compact:
 		_draw_ready(hue)
 	StartDraw.outline(self, edge, hue, 2.0, ROUND)
 	_draw_header(hue)
-	if compact:
-		return
-	if customizing:
-		_draw_customize_bar(hue)
+	if compact or customizing:
 		return
 	for place in ROWS:
 		_draw_row(place, _rows[place], hue)
@@ -346,15 +347,14 @@ func _fit(words: String, width: float, arrows: bool) -> String:
 ## The Ready bar. A straight line splits it from the rows. When the player is ready, it fills with their colour.
 func _draw_ready(hue: Color) -> void:
 	var on := focus == "ready"
-	var words_size := clampi(int(_ready.size.y * 0.5), 13, 22)
+	var words_size := clampi(int(_bar_rect.size.y * 0.5), 13, 22)
 	if player.ready:
-		StartDraw.fill(self, _ready, hue, ROUND, StartDraw.BOTTOM_CORNERS)
+		StartDraw.fill(self, _bar_rect, hue, ROUND, StartDraw.BOTTOM_CORNERS)
 	elif on:
-		StartDraw.fill(self, _ready, Color(StartDraw.GOLD, 0.12), ROUND, StartDraw.BOTTOM_CORNERS)
+		StartDraw.fill(self, _bar_rect, Color(StartDraw.GOLD, 0.12), ROUND, StartDraw.BOTTOM_CORNERS)
 	if on and player.ready:
-		StartDraw.outline(self, _ready.grow(-4.0), StartDraw.GOLD, 2.0, ROUND - 4.0, StartDraw.BOTTOM_CORNERS)
-	var line_colour := StartDraw.GOLD if on else hue
-	draw_line(_ready.position, Vector2(_ready.end.x, _ready.position.y), line_colour, 2.0 if on else 1.6, true)
+		StartDraw.outline(self, _bar_rect.grow(-4.0), StartDraw.GOLD, 2.0, ROUND - 4.0, StartDraw.BOTTOM_CORNERS)
+	StartDraw.bar_lines(self, _bar_rect, StartDraw.GOLD if on else hue, false, 2.0 if on else 1.6)
 	var words := "NOT READY"
 	var colour := hue
 	if player.ready:
@@ -363,16 +363,23 @@ func _draw_ready(hue: Color) -> void:
 	elif on and not is_read_only():
 		words = "READY?   A or Enter"
 		colour = StartDraw.GOLD
-	StartDraw.centred(self, _ready.get_center(), words, words_size, colour)
+	StartDraw.centred(self, _bar_rect.get_center(), words, words_size, colour)
 
 
+## Back and Confirm, while the player customizes: one bar along the bottom of the card, split in two, where the Ready
+## bar is at other times. The half that the player is on is gold.
 func _draw_customize_bar(hue: Color) -> void:
-	var half := (_buttons.size.x - 12.0) / 2.0
-	var back := Rect2(_buttons.position, Vector2(half, _buttons.size.y))
-	var confirm := Rect2(_buttons.position + Vector2(half + 12.0, 0.0), Vector2(half, _buttons.size.y))
-	var words_size := clampi(int(_buttons.size.y * 0.45), 12, 20)
-	StartDraw.button(self, back, "Back", words_size, StartDraw.GOLD if _bar == "back" else hue)
-	StartDraw.button(self, confirm, "Confirm", words_size, StartDraw.GOLD if _bar == "confirm" else hue)
+	var words_size := clampi(int(_bar_rect.size.y * 0.45), 12, 20)
+	var names := {"back": "Back", "confirm": "Confirm"}
+	var halves := StartDraw.halves(_bar_rect)
+	for i in halves.size():
+		var place: String = names.keys()[i]
+		var box: Rect2 = halves[i][0]
+		var on := _bar == place
+		if on:
+			StartDraw.fill(self, box, Color(StartDraw.GOLD, 0.12), ROUND, halves[i][1])
+		StartDraw.centred(self, box.get_center(), names[place], words_size, StartDraw.GOLD if on else hue)
+	StartDraw.bar_lines(self, _bar_rect, StartDraw.GOLD if _bar != "" else hue, true, 2.0 if _bar != "" else 1.6)
 
 
 ## Opens Customize: the card shows the player's controls page.
@@ -403,14 +410,17 @@ func is_picking() -> bool:
 
 
 ## One input of the player while they customize. Returns "back" or "confirm" when they choose to leave, and "" when
-## they stay. B or Esc goes to Back first, so that one press does not undo the changes. Start confirms.
+## they stay. B or Esc goes to Back first, so that one press does not undo the changes. As on the rest of the start
+## screen, Start chooses, as A does, and Select moves down. Tab switches the page's tabs here, so it does not move.
 func handle_customize(event: InputEvent) -> String:
 	if _page.is_picking():
 		_page.handle(event)
 		queue_redraw()
 		return ""
-	if event is InputEventJoypadButton and event.is_action_pressed("menu"):
-		return "confirm"
+	if StartFocus.is_start(event):
+		event = _pressed("menu_accept")
+	elif StartFocus.is_select(event) and not event is InputEventKey:
+		event = _pressed("menu_down")
 	var back := event.is_action_pressed("menu_back") or (event is InputEventKey and event.is_action_pressed("menu"))
 	if _bar == "":
 		if back:
@@ -441,6 +451,14 @@ func handle_customize(event: InputEvent) -> String:
 	Sounds.play("click")
 	queue_redraw()
 	return ""
+
+
+## A press of a menu action, so that Start and Select can do what A and down do.
+static func _pressed(action: String) -> InputEventAction:
+	var press := InputEventAction.new()
+	press.action = action
+	press.pressed = true
+	return press
 
 
 ## Where the player is while they customize: a place of the page, or "back" or "confirm" on the bar.

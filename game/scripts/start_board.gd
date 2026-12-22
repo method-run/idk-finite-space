@@ -23,6 +23,9 @@ const JOIN_STATUS := {
 const BAR_HEIGHT := 36.0
 ## How round the corners of the side cards are.
 const SIDE_ROUND := 10.0
+## The size of the level's name at the top right. Like every size on the start screen, it never depends on the words:
+## see level_lines().
+const LEVEL_SIZE := 22
 
 var lobby: Lobby
 ## Where each part goes: see StartLayout.of().
@@ -158,14 +161,29 @@ func _draw_length(rect: Rect2) -> void:
 
 ## The level that leads the vote, at the top right. Levels that tie show together, and Start picks one at random.
 func _draw_level(rect: Rect2) -> void:
-	var names: Array[String] = []
+	var lines := level_lines()
+	var step := LEVEL_SIZE * 1.25
+	var top: float = layout["title"].get_center().y - step * (lines.size() - 1) / 2.0
+	for i in lines.size():
+		StartDraw.right(self, Vector2(rect.end.x, top + i * step), lines[i], LEVEL_SIZE, StartDraw.VALUE)
+
+
+## The lines of the level at the top right: the name of the level that leads the vote, or the names of the levels that
+## tie, with " / " between them. A name that does not fit on the line goes on to the next line, so the words keep
+## their size.
+func level_lines() -> Array[String]:
+	var width: float = layout["level"].size.x
+	var lines: Array[String] = []
+	var line := ""
 	for level in lobby.leading_levels():
-		names.append(Levels.ALL[level]["name"])
-	var words := " / ".join(names)
-	var size := 22
-	while size > 14 and StartDraw.text_width(self, words, size) > rect.size.x:
-		size -= 1
-	StartDraw.right(self, Vector2(rect.end.x, layout["title"].get_center().y), words, size, StartDraw.VALUE)
+		var name: String = Levels.ALL[level]["name"]
+		if line != "" and StartDraw.text_width(self, line + " / " + name, LEVEL_SIZE) > width:
+			lines.append(line + " /")
+			line = name
+		else:
+			line = name if line == "" else line + " / " + name
+	lines.append(line)
+	return lines
 
 
 ## A side card's frame and title, gold when a player is on the card, with the motes of the players on it around the
@@ -259,21 +277,17 @@ func _draw_bots(rect: Rect2) -> void:
 ## + and − as one button split in two. It fills the bottom of the Bots card: a straight line splits it from the card
 ## above, another splits its halves, and the card's round corners frame it.
 func _draw_split_bar(bar: Rect2) -> void:
-	var half := Vector2(bar.size.x / 2.0, bar.size.y)
-	var halves := [
-		["bots_add", Rect2(bar.position, half), "+", lobby.bots.size() < Setup.MOST_BOTS, StartDraw.BOTTOM_LEFT_CORNER],
-		["bots_remove", Rect2(bar.position + Vector2(half.x, 0.0), half), "−", not lobby.bots.is_empty(), StartDraw.BOTTOM_RIGHT_CORNER],
-	]
-	for entry: Array in halves:
-		var place: String = entry[0]
-		var box: Rect2 = entry[1]
+	var halves := StartDraw.halves(bar)
+	var entries := [["bots_add", "+", lobby.bots.size() < Setup.MOST_BOTS], ["bots_remove", "−", not lobby.bots.is_empty()]]
+	for i in entries.size():
+		var place: String = entries[i][0]
+		var box: Rect2 = halves[i][0]
 		if not players_on(place).is_empty():
-			StartDraw.fill(self, box.grow(-1.0), Color(StartDraw.GOLD, 0.12), SIDE_ROUND, entry[4])
-		var colour := _colour_of(place, StartDraw.RAINBOW if entry[3] else StartDraw.DIM)
-		var symbol: String = entry[2]
+			StartDraw.fill(self, box.grow(-1.0), Color(StartDraw.GOLD, 0.12), SIDE_ROUND, halves[i][1])
+		var colour := _colour_of(place, StartDraw.RAINBOW if entries[i][2] else StartDraw.DIM)
+		var symbol: String = entries[i][1]
 		_with_motes(place, box.grow(-8.0), func() -> void: StartDraw.centred(self, box.get_center(), symbol, 24, colour))
-	draw_line(bar.position, Vector2(bar.end.x, bar.position.y), StartDraw.RAINBOW, 1.6, true)
-	draw_line(Vector2(bar.get_center().x, bar.position.y), Vector2(bar.get_center().x, bar.end.y), StartDraw.RAINBOW, 1.6, true)
+	StartDraw.bar_lines(self, bar, StartDraw.RAINBOW, true)
 
 
 func _draw_hazards(rect: Rect2) -> void:

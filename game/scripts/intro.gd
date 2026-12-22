@@ -5,8 +5,10 @@ extends Control
 ## for where things go, StartFocus for the order of the places, StartCard for a card, and StartBoard for the rest.
 ##
 ## Each player has their own focus: the place that they are on. Up and down go through their places, and left and
-## right change the value of a place. A or Enter chooses. Every player also changes the settings for everyone: the game
-## mode, the game length, the bots, and the hazards.
+## right change the value of a place. Select on a controller, or Tab on the keyboard, moves down too. A, Start, Enter,
+## or Space chooses. B, Backspace, and Esc do nothing on the main screen: they go back only in Customize and in the
+## credits. Every player also changes the settings for everyone: the game mode, the game length, the bots, and the
+## hazards.
 ##
 ## Joining: at first, player 1 has the keyboard. Any button on a controller that no one has joins a new player. While
 ## the keyboard player waits for a controller ("Keyboard + any controller"), the first controller goes to them. When no
@@ -14,12 +16,11 @@ extends Control
 ## At most one player has the keyboard. The Controller row moves the keyboard from player to player.
 ##
 ## Dropping out: every player but player 1 has Drop out on their card. It takes two presses within a few seconds, as
-## Quit does. B on a controller, or Backspace or Esc on the keyboard, drops out a player who is not ready.
+## Quit does.
 ##
-## Ready: one press of A on the Ready bar, or of Start on a controller, says that a player is ready. B says that they
-## are not, and so does a change to one of their choices. When every player is ready, everyone's focus goes to Start,
-## and one more press starts the match. Start does nothing until every player is ready. Start on a controller starts the
-## match too, once every player is ready.
+## Ready: one press on the Ready bar says that a player is ready, and one more says that they are not. A change to one
+## of their own choices also makes them not ready. When every player is ready, everyone's focus goes to Start, and one
+## more press starts the match. Start does nothing until every player is ready.
 
 ## How long a note shows, and how long a press of Quit or Drop out waits for the second press, in seconds.
 const NOTE_TIME := 3.0
@@ -173,19 +174,16 @@ func join_keyboard() -> void:
 		_focus[joined.id] = StartFocus.first(lobby, joined.id)
 
 
-## Handles one input of a player on the main screen: moving, changing values, Ready, and leaving.
+## Handles one input of a player on the main screen: moving, changing values, and choosing. Select, or Tab on the
+## keyboard, moves down, and Start chooses, as A does. B, Backspace, and Esc do nothing here.
 func handle(id: int, event: InputEvent) -> void:
-	var player := lobby.find(id)
-	if player == null:
+	if lobby.find(id) == null:
 		return
 	var at := StartFocus.fix(lobby, id, _focus.get(id, ""))
 	_focus[id] = at
-	if event is InputEventJoypadButton and event.is_action_pressed("menu"):
-		press_start(id)
-	elif event.is_action_pressed("menu_back") or (event is InputEventKey and event.is_action_pressed("menu")):
-		_back(player)
-	elif event.is_action_pressed("menu_up") or event.is_action_pressed("menu_down"):
-		_focus[id] = StartFocus.move(lobby, id, at, -1 if event.is_action_pressed("menu_up") else 1)
+	var down := event.is_action_pressed("menu_down") or StartFocus.is_select(event)
+	if event.is_action_pressed("menu_up") or down:
+		_focus[id] = StartFocus.move(lobby, id, at, 1 if down else -1)
 		Sounds.play("click")
 	elif event.is_action_pressed("menu_left") or event.is_action_pressed("menu_right"):
 		var direction := -1 if event.is_action_pressed("menu_left") else 1
@@ -194,7 +192,7 @@ func handle(id: int, event: InputEvent) -> void:
 			Sounds.play("click")
 		else:
 			act(id, at, direction)
-	elif event.is_action_pressed("menu_accept"):
+	elif event.is_action_pressed("menu_accept") or StartFocus.is_start(event):
 		act(id, at, 0)
 
 
@@ -311,16 +309,6 @@ func _change_input(id: int, direction: int) -> bool:
 	return next >= 0 and next < ways.size() and next != at and lobby.set_choice(id, "input", ways[next])
 
 
-## B on a controller, or Backspace or Esc on the keyboard: a player who is ready is not ready any more. A player who is
-## not ready drops out at once, but player 1 stays.
-func _back(player: LobbyPlayer) -> void:
-	if player.ready:
-		set_ready(player.id, false)
-		Sounds.play("click")
-	elif lobby.can_drop_out(player.id):
-		drop_out(player.id)
-
-
 ## Drop out takes two presses within a few seconds, as Quit does, so that one press by mistake does not drop a player
 ## out.
 func _press_drop_out(id: int) -> void:
@@ -356,21 +344,6 @@ func set_ready(id: int, is_ready: bool) -> void:
 			_focus[player.id] = "start"
 	elif not is_ready:
 		_focus[id] = "ready"
-
-
-## The Start button of a controller: once every player is ready, it starts the match. Before that, a player who is
-## not ready says that they are, and a player who is ready sees who the match waits for.
-func press_start(id: int) -> void:
-	if lobby.all_ready():
-		begin()
-		return
-	var player := lobby.find(id)
-	if player != null and not player.ready:
-		set_ready(id, true)
-		Sounds.play("click")
-		if lobby.all_ready():
-			return
-	_note("start", "Start waits until every player is ready")
 
 
 ## Quit takes two presses, so that one press by mistake does not end everyone's game.
@@ -457,7 +430,8 @@ func refresh() -> void:
 	var customizing := lobby.players.map(func(player: LobbyPlayer) -> bool: return _cards[player.id].customizing)
 	var layout := StartLayout.of(size, lobby.players.size(), customizing)
 	var rects: Array[Rect2] = layout["cards"]
-	# Every card's rows have the same size of words: the largest that fits every card.
+	# Every card's rows have the same size of words: the largest that fits the room of every card. It depends on the
+	# layout only, so a press that changes a value does not change it.
 	var font := 20
 	for pass_number in 2:
 		for i in lobby.players.size():

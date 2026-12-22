@@ -17,12 +17,29 @@ extends RefCounted
 ## The places outside the cards are shared: every player can be on them, and change their settings for everyone. On a
 ## machine that joins another online, the host owns those settings, so its players have only their own card and the
 ## bottom row.
+##
+## Two menu buttons have their own meaning on the start screen: Select moves down, and Start chooses, as A does. See
+## is_select() and is_start().
 
 ## The rows of a player's card, top to bottom.
 const CARD: Array[String] = ["vote", "ship", "colour", "device", "layout", "customize", "handicap", "drop_out", "ready"]
 ## The side cards that only show what to do, or what is coming.
 const SIDE: Array[String] = ["join_here", "host", "join"]
 const BOTTOM: Array[String] = ["quit", "credits", "start"]
+
+
+## True for a press of Select on a controller (View on Xbox, Create on PlayStation, Minus on Nintendo), or of Tab on the
+## keyboard. On the start screen, it moves to the next place, as down does.
+static func is_select(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		return event.pressed and not event.echo and event.physical_keycode == KEY_TAB
+	return event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_BACK
+
+
+## True for a press of Start on a controller. On the start screen, it chooses, as A does. Esc, the keyboard's menu key,
+## does not count.
+static func is_start(event: InputEvent) -> bool:
+	return event is InputEventJoypadButton and event.is_action_pressed("menu")
 
 
 ## The rows that a player goes through, in order. Each row is a list of places.

@@ -64,6 +64,11 @@ func is_picking() -> bool:
 	return _picking
 
 
+## Names the menu buttons under the picture: see PadDiagram.menu_buttons.
+func use_menu_buttons(buttons: Array) -> void:
+	_diagram.menu_buttons = buttons
+
+
 ## The places that up and down go through, in order. See PadDiagram.places().
 func places() -> Array[String]:
 	return PadDiagram.places()

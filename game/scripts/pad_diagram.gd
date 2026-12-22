@@ -58,8 +58,11 @@ const TOGGLES := {"invert_y": "Invert", "invert_x": "Invert"}
 ## The button under the controller that puts the starter layout back. The player comes to it last.
 const RESTORE := "restore"
 ## The menu buttons, which are the same for every player: [name, button]. "back_button" and "start_button" are the
-## small pills in the middle of the controller.
+## small pills in the middle of the controller: Select and Start.
 const MENU_BUTTONS := [["Next layout", "back_button"], ["Confirm", "bottom"], ["Back", "right"], ["Menu", "start_button"]]
+## The menu buttons on the start screen. There, Select moves to the next place, as down does, and Start chooses, as A
+## does. See Intro.handle().
+const START_SCREEN_MENU_BUTTONS := [["Next", "back_button"], ["Confirm", "bottom"], ["Back", "right"], ["Confirm", "start_button"]]
 
 ## The body's outline: the right half's corners, from the top middle round to the bottom middle, each as (x, y,
 ## radius) in units of PadLayout.INPUTS. Each corner is rounded off with its radius. The left half mirrors the right.
@@ -139,6 +142,11 @@ var pressed := ""
 var flashing: Array[String] = []
 ## Goes from 0 to 1 and back, for the rings and the flashing. The owner moves it on.
 var pulse := 0.0
+## The menu buttons that the picture names: MENU_BUTTONS in a game, or START_SCREEN_MENU_BUTTONS on the start screen.
+var menu_buttons: Array = MENU_BUTTONS:
+	set(value):
+		menu_buttons = value
+		queue_redraw()
 ## The lines, laid out for a size and layout: {group: [lines]}, each line from a button to its label or to the
 ## label's line, in pixels. _route_order lists the groups front first. See routes().
 var _routes := {}
@@ -665,10 +673,10 @@ func _draw_menu_buttons() -> void:
 	top += _header_height(sizes.x) + 2.0
 	var span := 9.0 * unit()
 	var icon := sizes.y + 5.0
-	for i in MENU_BUTTONS.size():
-		var name: String = MENU_BUTTONS[i][0]
-		var button: String = MENU_BUTTONS[i][1]
-		var x := size.x / 2.0 - span / 2.0 + span * (i + 0.5) / MENU_BUTTONS.size()
+	for i in menu_buttons.size():
+		var name: String = menu_buttons[i][0]
+		var button: String = menu_buttons[i][1]
+		var x := size.x / 2.0 - span / 2.0 + span * (i + 0.5) / menu_buttons.size()
 		var width := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, sizes.y).x
 		draw_string(font, Vector2(x - width / 2.0, top + sizes.y), name, HORIZONTAL_ALIGNMENT_LEFT, -1, sizes.y, NAMES)
 		var centre := Vector2(x, top + sizes.y + 4.0 + icon / 2.0)
