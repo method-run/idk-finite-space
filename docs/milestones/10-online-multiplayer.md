@@ -595,6 +595,16 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Only the host's game decides hits, so only it counts kills and drones. A joiner's game counted none, and its HUD showed 0.
 - Each ship in a picture now carries its player's kills and drones. Every machine shows the host's count.
 
+### Pause, as built
+
+- The rule is the same as on one machine: the game pauses while half or more of the players, or the host's player 1, have their menu open. The host's machine decides, because only it knows every player's menu.
+- Each joiner tells the host when its players' menus open and close, and again every quarter second, so a lost message does not matter.
+- Every machine counts its steps from the host's clock. So a pause stops that count at one step, on every machine. The host picks a step a little ahead, so that every machine hears of it before it gets there. Then every machine stands still at the same step.
+- To go on, the host picks a time a little ahead. From that time, every machine counts on from the paused step, less the paused time. So no machine skips steps, and all go on together.
+- The host sends the pause again every quarter second, and in its welcome, so that a machine that joins after a pause counts the same steps.
+- The game's own pause flag stays off while the machine steps the game, so the host's game can always reach its step. The world turns the flag on only to show the pause.
+- Not yet: a joiner's "Menus open" text counts only its own players' menus.
+
 ### The prototype
 
 The prototype is the first 16 tasks. It proves the first rule before the rest is built.

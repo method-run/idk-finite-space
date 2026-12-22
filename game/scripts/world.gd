@@ -53,6 +53,8 @@ var _online_ready := false
 ## Online: the place of each player's ship in the machine's game, while the views draw it at now.
 var _true_places: Array[Transform3D] = []
 var _true_mirrors: Array[bool] = []
+## Online: whether the game was paused at the last frame, to stop the engines' sound once.
+var _was_paused := false
 ## Online, on the host: the place of each drone in the game, while the views draw it at now.
 var _true_drone_places: Array[Transform3D] = []
 ## Online: what the screen says while this machine joins, or why it can not.
@@ -127,6 +129,9 @@ func _process(delta: float) -> void:
 	if machine == null:
 		return
 	_put_ships_back()
+	# The machine steps its game while the game's own pause is off. It shows the pause to the views only.
+	if game != null:
+		game.paused = false
 	machine.tick(_now_msec())
 	if not machine.is_playing():
 		return
@@ -135,7 +140,17 @@ func _process(delta: float) -> void:
 		_online_note.queue_free()
 		_set_up()
 	_draw_ships_at_now()
-	Sounds.update_engines(game.ships, views, delta)
+	var open: Array[bool] = []
+	for view in views:
+		open.append(view.menu.is_open)
+	machine.set_menus(open)
+	var was_paused := _was_paused
+	game.paused = machine.is_paused()
+	_was_paused = game.paused
+	if game.paused and not was_paused:
+		Sounds.stop_engines()
+	if not game.paused:
+		Sounds.update_engines(game.ships, views, delta)
 	_show_views(delta)
 
 

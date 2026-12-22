@@ -174,6 +174,7 @@ func _process(_delta: float) -> bool:
 	_test_a_joiner_draws_its_ship_held_back_by_a_hue_wall()
 	_test_a_machine_with_two_players()
 	_test_four_machines_know_every_player()
+	_test_the_game_pauses_on_every_machine()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -1902,4 +1903,71 @@ func _test_four_machines_know_every_player() -> void:
 				compared += 1
 	_check(compared > 2000, "the test compares many ships (%d)" % compared)
 	_check(worst < OTHER_SHIP_ERROR[100.0], "each machine draws every other ship near the host's game, the players who joined after it too (%.3f m)" % worst)
+	_leave(machines)
+
+
+## 3 machines at 100 ms of lag. One joiner's menu does not pause the game. Two of three do: every machine stops at the
+## same step, and its ships stand still. When they close, every machine goes on from that step at the same time, and no
+## step is skipped. The host's player 1 pauses the game alone. A machine that joins after the pauses counts the same
+## steps as the others.
+func _test_the_game_pauses_on_every_machine() -> void:
+	var four := _start_play(4, 100.0, 10.0, 0.0)
+	var late: Machine = four[3]
+	var machines: Array[Machine] = four.slice(0, 3)
+	for number in machines.size():
+		machines[number]._pilot = CalmWanderPilot.new(number * 10.0)
+	var host: Machine = machines[0]
+	_run(machines, 1500.0)
+	var closed: Array[bool] = [false]
+	var opened: Array[bool] = [true]
+	machines[1].set_menus(opened)
+	var before := host.step_now
+	_run(machines, _now + 600.0)
+	var paused := false
+	for machine in machines:
+		paused = paused or machine.is_paused()
+	_check(not paused and host.step_now > before + 30, "one menu of three players does not pause the game")
+	machines[2].set_menus(opened)
+	_run(machines, _now + 800.0)
+	var steps := []
+	var all_paused := true
+	for machine in machines:
+		steps.append(machine.step_now)
+		all_paused = all_paused and machine.is_paused()
+	_check(all_paused, "two menus of three pause the game on every machine")
+	_check(steps[0] == steps[1] and steps[1] == steps[2], "every machine stops at the same step (%s)" % [steps])
+	var places := []
+	for machine in machines:
+		places.append(machine.now.drawn(0).origin)
+	var game_step := host.game.step_number
+	_run(machines, _now + 1000.0)
+	var still := host.game.step_number == game_step
+	for number in machines.size():
+		still = still and machines[number].now.drawn(0).origin.is_equal_approx(places[number]) and machines[number].step_now == steps[number]
+	_check(still, "while the game pauses, no machine steps, and every ship stands still")
+	var made := host.steps_made
+	machines[1].set_menus(closed)
+	machines[2].set_menus(closed)
+	_run(machines, _now + 600.0)
+	var running := true
+	steps.clear()
+	for machine in machines:
+		running = running and not machine.is_paused()
+		steps.append(machine.step_now)
+	_check(running, "when the menus close, the game goes on on every machine")
+	_check(absi(steps[0] - steps[1]) <= 1 and absi(steps[1] - steps[2]) <= 1, "every machine goes on at the same step (%s)" % [steps])
+	# The game went on from the pause step, so the host made only the steps since it went on.
+	_check(host.steps_made - made < 40, "no machine skips the paused time (%d steps in 600 ms)" % (host.steps_made - made))
+	host.set_menus(opened)
+	_run(machines, _now + 800.0)
+	all_paused = true
+	for machine in machines:
+		all_paused = all_paused and machine.is_paused()
+	_check(all_paused, "the host's player 1 pauses the game alone")
+	host.set_menus(closed)
+	_run(machines, _now + 600.0)
+	_check(not machines[2].is_paused(), "the game goes on when the host's player 1 closes their menu")
+	machines.append(late)
+	_run(machines, _now + 1500.0)
+	_check(late.is_playing() and absi(late.step_now - host.step_now) <= 1, "a machine that joins after the pauses counts the same steps (%d, %d)" % [late.step_now, host.step_now])
 	_leave(machines)
