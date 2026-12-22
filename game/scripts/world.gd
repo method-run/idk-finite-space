@@ -221,6 +221,8 @@ func _set_up() -> void:
 	# Shards fade within 25 m, so their copies reach only the nearest noodles: 9 copies, not 25.
 	_draw(game.bolts.shard_drawing, 0.0, 1)
 	_draw(game.ribbons.drawing)
+	# The cubes of cube tails are small, so their copies reach only the nearest noodles, as for the dust: 9 copies, not 25.
+	_draw(game.ribbons.cube_tails.drawing, 0.0, 1)
 	if game.hue_walls.is_inside_tree():
 		_draw(game.hue_walls.drawing)
 	if game.structures.drawing.get_child_count() > 0:

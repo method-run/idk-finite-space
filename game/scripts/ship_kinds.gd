@@ -3,6 +3,7 @@ class_name ShipKinds
 ## entry here and a way to build its model in Ship._build_shape().
 ##
 ## - name: what the start screen calls it.
+## - tail: "cubes" for a cube tail, a trail of glowing cubes, in place of the ribbon. See CubeTail. Not given for a ribbon.
 ## - ribbon_blades: the shape of its afterburner's ribbon. See Ship.ribbon_blades.
 ## - ribbon_reach: how long each blade of the ribbon is at the ship, for a ship of size 1.
 ## - ribbon_origins: where each blade starts, away from the spine. Not given when every blade starts at the spine.
@@ -29,10 +30,12 @@ const ALL := {
 	},
 	CUBES: {
 		"name": "Cubes",
-		# Two upright bands, one along each side of the big block.
+		# Its ribbon would be two upright bands, one along each side of the big block. The cube tail takes its place.
 		"ribbon_blades": CubesModel.RIBBON_BLADES,
 		"ribbon_origins": CubesModel.RIBBON_ORIGINS,
 		"ribbon_reach": CubesModel.RIBBON_REACH,
+		# A trail of glowing cubes in place of the ribbon.
+		"tail": CubeTail.KIND,
 	},
 }
 

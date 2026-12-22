@@ -56,6 +56,7 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle o
 | `looks.gd` | The materials. Every visible thing uses one, so that it bends with the noodle. |
 | `../shaders/` | The bend: it draws the long axis of a noodle as a hoop. |
 | `bolts.gd` | The shots in flight: each bolt flies, crosses edges, gets weaker, and hits. |
+| `ribbons.gd`, `cube_tail.gd` | The ribbon of light that the afterburner leaves, and the cube tail: the trail of glowing cubes that the cubes ship leaves in its place. Its cubes follow the ribbon's rules. |
 | `hud.gd`, `minimap.gd` | The text on screen, and the map of the whole noodle. |
 
 <details>

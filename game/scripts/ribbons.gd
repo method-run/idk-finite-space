@@ -4,9 +4,8 @@ extends Node3D
 ## A ribbon has a shape across it, which its ship gives: blades that run out from its spine, each at an angle around
 ## the ship's long axis (see Ship.ribbon_blades). The first ship's ribbon is flat, in the plane of its wings: two
 ## blades, out to the left and to the right. The tri-hump ship's has three blades, one along each hump. A blade can
-## also start away from the spine, at its origin (see Ship.ribbon_origins). The cubes ship's ribbon is two upright
-## bands, one along each side of its big block: each band is two blades, up and down, from the middle of that side.
-## Each blade leaves the ship as long as the ship's ribbon reach, and fans out to twice that.
+## also start away from the spine, at its origin (see Ship.ribbon_origins). Each blade leaves the ship as long as the
+## ship's ribbon reach, and fans out to twice that.
 ## When the afterburner stops, the ribbon fades away from its tip toward the ship, as fast as it was laid down.
 ## Each part of a ribbon has the colour of the ship's energy when it was laid. Colours follow Energy's rule:
 ## - A ship's hull goes through a ribbon, and takes damage. Its own too.
@@ -15,6 +14,8 @@ extends Node3D
 ##   bog it down, and the hull takes the share of damage that is not blocked.
 ## - A ribbon blocks the share of a bolt that its colour blocks. The rest of the bolt goes on.
 ## - A faded ribbon does all of this less. Ribbons push drones aside.
+## A kind of ship can leave a cube tail in place of a ribbon: a trail of glowing cubes. The cubes ship does. Its strand
+## is laid as any other, and follows the same rules, but CubeTail draws it and finds its hits. See CubeTail.
 
 ## A ribbon destroyed a ship. The ribbon's ship counts as the shooter.
 signal body_destroyed(shooter: Ship, body: Body)
@@ -95,6 +96,8 @@ class Strand:
 var strands: Array[Strand] = []
 ## Draws every ribbon. Images draws copies of it in the neighbour noodles.
 var drawing := MeshInstance3D.new()
+## The cubes of the strands that are cube tails. Its own drawing draws them.
+var cube_tails := CubeTail.new(self)
 ## The time now, in seconds since the ribbons started.
 var time := 0.0
 
@@ -123,6 +126,7 @@ func _init() -> void:
 	drawing.mesh = _mesh
 	drawing.material_override = Looks.glow(Color.WHITE, 0.45)
 	add_child(drawing)
+	add_child(cube_tails)
 
 
 ## Lays, fades, and draws the ribbons, and crashes bodies into them.
@@ -132,6 +136,7 @@ func step(delta: float, ships: Array[Ship], bodies: Array[Body]) -> void:
 		for ship in ships:
 			_lay(ship, delta)
 	_fade()
+	cube_tails.sync()
 	if not follows_host:
 		for body in bodies:
 			if body.alive:
@@ -238,11 +243,11 @@ static func blade_origin(strand: Strand, index: int, blade: int) -> Vector3:
 ## Where a line first meets a ribbon, other than the strands in passed: a dictionary with the distance along
 ## the line, the strand, its hue there, and how bright it is. Empty when it meets none.
 func first_hit(origin: Vector3, direction: Vector3, max_range: float, passed: Array = []) -> Dictionary:
-	var hit := {}
-	var nearest := INF
+	var hit := cube_tails.first_hit(origin, direction, max_range, passed)
+	var nearest: float = hit.get("distance", INF)
 	var end := direction * max_range
 	for strand in strands:
-		if strand in passed:
+		if strand in passed or cube_tails.owns(strand):
 			continue
 		for start in range(0, strand.points.size() - 1, GROUP):
 			if not _near_group(strand, start, origin, max_range):
@@ -367,6 +372,8 @@ func hold_back(state: ShipState, ship: Ship, delta: float) -> void:
 ## Where a ball touches a strand: the way to the nearest point of the strand, the strand's face there, how bright
 ## it is, and its hue. Empty when the ball does not touch it. own skips the part that the ship laid just now.
 func _touch(strand: Strand, centre: Vector3, radius: float, own: bool) -> Array:
+	if cube_tails.owns(strand):
+		return cube_tails.touch(strand, centre, radius, own)
 	var nearest := Vector3.INF
 	var facing := Vector3.ZERO
 	var nearest_bright := 0.0
@@ -488,9 +495,12 @@ static func _closest_on_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3)
 ## bands of light flow along it, away from the ship. A ribbon that is being laid runs on to the ship's tail.
 func _draw() -> void:
 	_mesh.clear_surfaces()
+	cube_tails.draw()
 	var triangles := PackedVector3Array()
 	var colours := PackedColorArray()
 	for strand in strands:
+		if cube_tails.owns(strand):
+			continue
 		var centres: Array[Vector3] = []
 		var sides: Array[Vector3] = []
 		var ups: Array[Vector3] = []
