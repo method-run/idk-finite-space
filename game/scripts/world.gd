@@ -776,6 +776,7 @@ func _draw_views(delta: float) -> void:
 		view.hud.show_status(view.ship, game.seat_of(view.ship), _pause_text(open_menus) + _where_text(view), game.match_state.status(view.ship))
 		view.hud.show_hit_bars(delta, view.camera(), view.ship.position, view.curve)
 		view.hud.show_aim(view.camera(), view.ship, view.curve, not view.is_outside() and not view.circling, view.tracking, game.aim_reach(view.ship))
+		_show_lock(view)
 		if view.circling:
 			view.hud.reticle.visible = false
 		view.hud.visible = not view.menu.is_open
@@ -783,6 +784,15 @@ func _draw_views(delta: float) -> void:
 			_show_menu_items(view)
 	if _minimap != null:
 		_minimap.show_ships(game.ships, game.players)
+
+
+## Shows the mark around the player's locked target. When the target is off their screen, the lock ends.
+func _show_lock(view: PlayerView) -> void:
+	var pilot := _view_pilot(view)
+	var target: Body = pilot.lock.target if pilot != null else null
+	var on_screen := view.hud.show_lock(view.camera(), view.ship.position, view.curve, target, view.ship.colour)
+	if pilot != null:
+		pilot.lock.seen(on_screen)
 
 
 ## In a top-down level, the shared view shows the whole level, with each player's power ring around their ship. Each

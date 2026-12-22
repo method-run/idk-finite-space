@@ -83,6 +83,7 @@ On the page:
 | Roll left / right | X / B | X / B | X / Y |
 | Fire | RB, LB | RB, LB | RT, LT |
 | Afterburner | Click the left stick | Click the left stick | Click the left stick |
+| Lock on | Click the right stick | Click the right stick | Click the right stick |
 | Colour of your energy | D-pad left / right | D-pad left / right | D-pad left / right |
 | Change the view | D-pad up | D-pad up | D-pad up |
 
@@ -91,6 +92,18 @@ The table uses Xbox names. The buttons are the same by position on every control
 - **Default** gives each of the six motions its own input, and the analog triggers give a variable speed forward and back.
 - **Stick moves** is like a first-person shooter: the left stick moves forward, back, left, and right, and the top and bottom face buttons strafe up and down.
 - **No bumpers** fires with the triggers, for controllers whose bumpers are hard to reach. Forward and back are face buttons, so they go at full speed or not at all.
+
+## Lock on
+
+Lock on turns your nose to a target and keeps it there.
+
+- Press lock to lock on the ship or drone nearest the line that your shots fly. It must be in your shots' range, within 30 degrees of your nose, and not behind rock.
+- While the lock holds, your nose follows the target, as fast as your ship can turn and no faster. The lock takes your look. You still roll, move, fire, and change colour.
+- A small broken triangle, in your colour, marks the target.
+- Press lock again to end the lock. When another target is now nearer the line of your shots, the lock moves to it instead.
+- The lock also ends when the target burns its afterburner, leaves your screen, or is destroyed.
+
+In the curved view, your shots' line and every target bend the same way, so the target nearest the line on screen is the one that the lock picks.
 
 ## In every layout
 
@@ -159,6 +172,7 @@ The default keys:
 | Roll left, right | Q, E |
 | Fire | Left click, or F |
 | Afterburner | Right click, or Ctrl |
+| Lock on | Middle click, or T |
 | Change the view, as D-pad up | C |
 | Colour of your energy | Z, X |
 | Next level | F2 |

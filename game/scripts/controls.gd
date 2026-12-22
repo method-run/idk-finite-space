@@ -24,7 +24,7 @@ const BUTTON_NAMES := {
 const ACTIONS := [
 	"forward", "back", "slide_left", "slide_right", "slide_up", "slide_down",
 	"turn_left", "turn_right", "pitch_up", "pitch_down", "roll_left", "roll_right",
-	"fire", "afterburner", "hue_left", "hue_right", "next_layout", "next_level", "next_view",
+	"fire", "lock", "afterburner", "hue_left", "hue_right", "next_layout", "next_level", "next_view",
 	# The menus. "menu" opens and closes each player's menu.
 	"menu", "menu_up", "menu_down", "menu_left", "menu_right", "menu_accept", "menu_back",
 ]

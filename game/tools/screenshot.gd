@@ -54,6 +54,7 @@ extends SceneTree
 ## card. Player 4's cursor is on Start.
 ## 48, on the start screen, has the last player in Customize, with their cursor on the Fire label. The seventh argument
 ## is how many players there are, as for 47.
+## 70: player 1 locks on a bot that sits ahead, a little off the nose. See LockOn.
 ## 49 opens every player's menu, with each player's cursor on an item: player 1's on the < of Bots, player 2's on
 ## Resume, player 3's on the > of Colour, and player 4's on Handicap.
 ## 57 is like 40, with player 2 waiting in Change device for a press on a new device. Player 3 is not ready, and on
@@ -226,7 +227,7 @@ func _process(_delta: float) -> bool:
 			# For option 49, each player has a pilot of their own, so that their menu shows their seat and colour. Their
 			# open menus stop their ships. In a top-down level, each player has scripted sticks.
 			var pilot: Pilot = Pilot.new()
-			if _view_option == 49:
+			if _view_option == 49 or _view_option == 70:
 				pilot = PlayerPilot.new(seat)
 			elif _is_arena_option():
 				pilot = StickPilot.new(seat)
@@ -274,6 +275,8 @@ func _process(_delta: float) -> bool:
 			_point_menu_cursors()
 		if _view_option == 60 and _world.views.size() > 1 and not _world.views[1].menu.is_open:
 			_world._open_menu(_world.views[1])
+		if _view_option == 70:
+			_lock_on_a_bot()
 		if _view_option == 10:
 			# The bot sits close beside the first player, to the right, and the aura's blobs are printed.
 			var first: Ship = _world.game.players[0]
@@ -609,6 +612,20 @@ func _arena_scene() -> void:
 				drone.position = drone.home
 			elif _frames == _burst_frame:
 				drone.take_damage(INF)
+
+
+## Option 70: a bot sits ahead of player 1, a little off the nose, and player 1 locks on it. The lock turns player
+## 1's nose to it, and the lock mark shows around it.
+func _lock_on_a_bot() -> void:
+	var first: Ship = _world.game.players[0]
+	var pilot: PlayerPilot = first.pilot
+	for bot: Ship in _world.game.bots:
+		if _elapsed < 2:
+			bot.position = first.position + first.basis * Vector3(6.0, 3.0, -40.0)
+			bot.basis = first.basis
+		bot.velocity = first.velocity
+	if _elapsed == 2:
+		pilot.lock.target = LockOn.pick(first, _world.game)
 
 
 ## Keeps the bots on the far side of the level from a ship, so that the screenshot shows the ship's own ribbon.

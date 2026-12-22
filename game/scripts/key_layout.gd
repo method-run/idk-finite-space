@@ -25,6 +25,7 @@ const DEFAULT_KEYS := {
 	"roll_left": [KEY_Q], "roll_right": [KEY_E],
 	"hue_left": [KEY_Z], "hue_right": [KEY_X],
 	"fire": [-MOUSE_BUTTON_LEFT, KEY_F], "afterburner": [-MOUSE_BUTTON_RIGHT, KEY_CTRL], "next_view": [KEY_C],
+	"lock": [KEY_T, -MOUSE_BUTTON_MIDDLE],
 }
 const DEFAULT_AXES := {"mouse_x": "look_x", "mouse_y": "look_y", "wheel_y": "", "wheel_x": ""}
 ## Keys that the player cannot choose, since they are fixed.

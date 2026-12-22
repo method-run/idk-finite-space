@@ -747,6 +747,13 @@ func _add_ship(at: Vector3, colour: Color, hue: float, pilot: Pilot, size := 1.0
 	return ship
 
 
+## The game that a node is in, such as a ship, or null.
+static func of(node: Node) -> Game:
+	while node != null and not node is Game:
+		node = node.get_parent()
+	return node as Game
+
+
 func _add_body(body: Body) -> void:
 	add_child(body)
 	bodies.append(body)

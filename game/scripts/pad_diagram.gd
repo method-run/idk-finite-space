@@ -50,7 +50,7 @@ const FILL_ALPHA := 0.35
 ## look label that it goes with. See TOGGLES.
 const SECTIONS := [
 	{"name": "Movement", "right": false, "groups": ["strafe_x", "strafe_y", "look_x", "invert_x", "look_y", "invert_y", "roll", "move", "afterburner"]},
-	{"name": "Actions", "right": true, "groups": ["fire", "hue"]},
+	{"name": "Actions", "right": true, "groups": ["fire", "lock", "hue"]},
 	{"name": "View", "right": true, "groups": ["view"]},
 ]
 ## The switches among the labels, and their names.
