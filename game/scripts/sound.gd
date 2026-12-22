@@ -175,7 +175,7 @@ static func _show_aura(key: String, sound: String, point: Vector3, velocity: Vec
 
 
 ## Keeps each ship's engine humming: louder with thrust, higher with speed, and with the blue and red shift.
-## Call it every physics step.
+## Call it once a frame, with the game time since the last call as delta. The world calls it after the game's steps.
 static func update_engines(ships: Array, views: Array, delta: float) -> void:
 	var board := _board()
 	if board != null:

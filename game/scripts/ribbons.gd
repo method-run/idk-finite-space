@@ -110,7 +110,8 @@ var _touched := {}
 ## Online, on a joiner: the host's game lays every ribbon, and decides every crash. This only fades and draws the
 ## points that the host sends. See take_strand().
 var follows_host := false
-## Online: the world draws the ribbons once each frame, with redraw(), after it puts each ship at now.
+## The world draws the ribbons once each frame, with redraw(): online, after it puts each ship at now; offline, after
+## the frame's steps. step() then does not draw them.
 var drawn_by_caller := false
 ## Online, the strand that a joiner keeps for each of the host's strands, by its serial.
 var _by_serial := {}
@@ -145,8 +146,8 @@ func step(delta: float, ships: Array[Ship], bodies: Array[Body]) -> void:
 		_draw()
 
 
-## Draws the ribbons now. Online, the world calls it each frame, once it has put each ship at now, so that each
-## laying ribbon runs on to its ship as the players see it.
+## Draws the ribbons now. The world calls it once each frame. Online, it calls it once it has put each ship at now, so
+## that each laying ribbon runs on to its ship as the players see it.
 func redraw() -> void:
 	_draw()
 
