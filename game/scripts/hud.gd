@@ -26,6 +26,8 @@ var _health_back := ColorRect.new()
 var _health_fill := ColorRect.new()
 var _counts := Label.new()
 var _status := Label.new()
+## Online: a mark in the corner while this player's connection is slow. See show_slow().
+var _slow := Label.new()
 ## The bodies that this player hit lately, and the seconds left to show each one's bar.
 var _hits := {}
 var _hit_bars: Array[ColorRect] = []
@@ -55,6 +57,13 @@ func _ready() -> void:
 	_status.add_theme_font_size_override("font_size", 13)
 	_status.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
 	_corner.add_child(_status)
+	_slow.text = "▲ Slow connection"
+	_slow.add_theme_font_size_override("font_size", 16)
+	_slow.add_theme_color_override("font_color", Color(1.0, 0.6, 0.15))
+	_slow.add_theme_color_override("font_outline_color", Color.BLACK)
+	_slow.add_theme_constant_override("outline_size", 4)
+	_slow.visible = false
+	_corner.add_child(_slow)
 	set_corner(_corner_preset)
 
 
@@ -69,12 +78,18 @@ func set_corner(corner: Control.LayoutPreset) -> void:
 	_corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
 	_corner.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
 	_corner.alignment = BoxContainer.ALIGNMENT_END if bottom else BoxContainer.ALIGNMENT_BEGIN
-	for label: Label in [_counts, _status]:
+	for label: Label in [_counts, _status, _slow]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
 	_health_back.size_flags_horizontal = Control.SIZE_SHRINK_END if right else Control.SIZE_SHRINK_BEGIN
 	# The health bar is nearest the corner: at the top in a top corner, at the bottom in a bottom corner.
 	_corner.move_child(_health_back, _corner.get_child_count() - 1 if bottom else 0)
 	_corner.move_child(_status, 0 if bottom else _corner.get_child_count() - 1)
+
+
+## Online: shows the slow connection mark while the player's connection is slow, so that they see when it gets bad and
+## when it gets better.
+func show_slow(slow: bool) -> void:
+	_slow.visible = slow
 
 
 ## Shows the player's health, kills, and status, and how to open their menu.

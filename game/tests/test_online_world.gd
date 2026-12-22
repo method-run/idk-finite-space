@@ -130,6 +130,7 @@ func _check_playing() -> void:
 		_check(drawn, "between frames, the %s's world puts each ship where the machine draws it at now" % ("host" if machine.is_host() else "joiner"))
 		_check(machine.now_bolts.is_inside_tree(), "the world draws the bolts at now")
 	_check(joiner.picture_step > 0, "the joiner gets pictures of the host's game")
+	_check(not _host.views[0].hud._slow.visible and not _joiner.views[0].hud._slow.visible and _host.views[0].hud._slow.get_parent() != null, "with no lag, no screen shows the slow connection mark")
 	# The host's game deals the joiner's hit on the host's ship. The host has a view only for its own player.
 	_host.game.body_hit.emit(_host.game.players[1], _host.game.players[0])
 	_check(_host.views[0].hud._hits.is_empty(), "the host's world does not show the joiner's hit on the host's screen")

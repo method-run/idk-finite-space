@@ -72,7 +72,7 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 13
+const VERSION := 14
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, the joiner's time, then how many players it brings.
@@ -97,7 +97,8 @@ const VERSION := 13
 ##   and how many points follow. Then each point: its number as 4 bytes, the point, the side, the up, when it was
 ##   laid, and its hue. See Ribbons.take_strand().
 ## - PICTURE: the step number as 4 bytes, how many ships follow, and then each player's ship in order: its state, its
-##   health, the seconds until it comes back, its flags (1: it fired at this step, 2: its player left the game), and
+##   health, the seconds until it comes back, its flags (1: it fired at this step, 2: its player left the game, 4: its
+##   player's connection is slow), and
 ##   its player's kills and drones as 2 bytes each. See ShipState.pack_into().
 ## - HIT: the shooter's player number, the step at which it fired the bolt as 4 bytes, the player number of the ship
 ##   that the bolt hit, and the step of the hit as 4 bytes.
@@ -120,6 +121,9 @@ const QUIET_MSEC := 5000.0
 ## A machine whose time there and back is this long, or longer, is too slow, in milliseconds. The host refuses it in its
 ## first JOIN_CHECK_MSEC, and drops it when it stays too slow for SLOW_MSEC.
 const SLOW_TRIP_MSEC := 250.0
+## A player whose machine's time there and back is this long, or longer, sees that their connection is slow, in
+## milliseconds.
+const SLOW_MARK_MSEC := 150.0
 const JOIN_CHECK_MSEC := 2000.0
 const SLOW_MSEC := 10000.0
 ## Why this machine's online game ended. NONE while it plays.
@@ -127,6 +131,7 @@ enum Ended { NONE, LOST, TOO_SLOW, REFUSED, HOST_LEFT, LEFT }
 ## A flag of a ship in a picture: it fired at this step, or its player left the game.
 const FIRED := 1
 const LEFT := 2
+const SLOW := 4
 ## The size of a COMMANDS message before its commands.
 const COMMANDS_HEAD := 7
 ## The size of a PICTURE message before its ships, and the size of each ship in it.
@@ -185,6 +190,8 @@ var picture_health := PackedFloat32Array()
 var picture_respawn_in := PackedFloat32Array()
 ## On a joiner: whether each player in the newest picture has left the game.
 var picture_left: Array[bool] = []
+## On a joiner: whether each player in the newest picture has a slow connection.
+var picture_slow: Array[bool] = []
 ## Every player's ship at now, as this machine draws it.
 var now := NowShips.new()
 ## Every bolt at now, as this machine draws it. Each bolt knows the step at which its ship fired it.
@@ -707,7 +714,8 @@ func _send_picture() -> void:
 		_state.pack_into(message, at)
 		message.encode_float(at + ShipState.PACKED_SIZE, each.health)
 		message.encode_float(at + ShipState.PACKED_SIZE + 4, each.respawn_in())
-		message[at + ShipState.PACKED_SIZE + 8] = (FIRED if fired.has(each) else 0) | (LEFT if each.gone else 0)
+		message[at + ShipState.PACKED_SIZE + 8] = (FIRED if fired.has(each) else 0) | (LEFT if each.gone else 0) \
+				| (SLOW if is_slow(game.players.find(each)) else 0)
 		if each.gone:
 			# A ship whose player left never comes back by itself: it waits for a new player.
 			message.encode_float(at + ShipState.PACKED_SIZE + 4, 0.0)
@@ -1065,7 +1073,7 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 	for i in count:
 		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
 		if not _state.unpack_from(bytes, at) or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE)) \
-				or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE + 4)) or bytes[at + ShipState.PACKED_SIZE + 8] > FIRED | LEFT:
+				or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE + 4)) or bytes[at + ShipState.PACKED_SIZE + 8] > FIRED | LEFT | SLOW:
 			return
 	# A player who joined after this machine: the host's picture has their ship, so this machine adds them, in order.
 	while game.players.size() < count:
@@ -1078,12 +1086,14 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 	picture_health.resize(known)
 	picture_respawn_in.resize(known)
 	picture_left.resize(known)
+	picture_slow.resize(known)
 	for i in known:
 		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
 		picture[i].unpack_from(bytes, at)
 		picture_health[i] = bytes.decode_float(at + ShipState.PACKED_SIZE)
 		picture_respawn_in[i] = bytes.decode_float(at + ShipState.PACKED_SIZE + 4)
 		picture_left[i] = bytes[at + ShipState.PACKED_SIZE + 8] & LEFT != 0
+		picture_slow[i] = bytes[at + ShipState.PACKED_SIZE + 8] & SLOW != 0
 		var seat := game.seat_of(game.players[i])
 		seat.kills = bytes.decode_s16(at + ShipState.PACKED_SIZE + 9)
 		seat.drones = bytes.decode_u16(at + ShipState.PACKED_SIZE + 11)
@@ -1192,6 +1202,19 @@ func _drop(machine: int, why: Ended) -> void:
 	_free_players.sort()
 	for each in [_players_of_machine, _heard_msec, _welcomed_msec, _slow_since_msec, _trip_of_machine]:
 		each.erase(machine)
+
+
+## Whether a player's connection is slow: their machine's time there and back is SLOW_MARK_MSEC or more. The host
+## knows each machine's time, and its pictures tell the joiners.
+func is_slow(number: int) -> bool:
+	if not is_playing():
+		return false
+	if not is_host():
+		return number >= 0 and number < picture_slow.size() and picture_slow[number]
+	for machine: int in _players_of_machine:
+		if number in _players_of_machine[machine]:
+			return _trip_of_machine.get(machine, 0.0) >= SLOW_MARK_MSEC
+	return false
 
 
 ## A machine says that it quits. On the host, it leaves the game at once. On a joiner, the host ended the game.

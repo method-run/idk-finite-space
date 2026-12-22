@@ -177,6 +177,7 @@ func _process(_delta: float) -> bool:
 	_test_the_game_pauses_on_every_machine()
 	_test_machines_leave_and_are_dropped()
 	_test_a_joiner_hears_that_the_host_left()
+	_test_every_machine_knows_who_is_slow()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -2058,3 +2059,28 @@ func _run_on(machines: Array[Machine], until_msec: float, links: Array[Lag] = []
 			machine.tick(_now)
 		for link in links:
 			link.receive()
+
+
+## A joiner at 200 ms of lag is slow, and every machine knows it. The host and a joiner at 50 ms are not. When the
+## slow joiner's lag falls, the mark goes.
+func _test_every_machine_knows_who_is_slow() -> void:
+	_now = 0.0
+	var network := LocalNetwork.new()
+	var host := Machine.host(root, network.join(), CalmWanderPilot.new(0.0), 0.0)
+	var slow_link := _lagged(network, 200.0, 5)
+	var slow := Machine.join(root, slow_link, CalmWanderPilot.new(10.0))
+	var quick := Machine.join(root, _lagged(network, 50.0, 6), CalmWanderPilot.new(20.0))
+	var machines: Array[Machine] = [host, slow, quick]
+	_run_on(machines, 3000.0)
+	var seen := []
+	var wanted := [false, false, false]
+	wanted[slow.player_number] = true
+	for machine in machines:
+		seen.append([machine.is_slow(0), machine.is_slow(1), machine.is_slow(2)])
+	_check(seen.all(func(each: Array) -> bool: return each == wanted), "every machine knows that the player at 200 ms is slow, and that the others are not (%s)" % [seen])
+	_check(slow.ended == Machine.Ended.NONE, "a slow player under 250 ms stays")
+	slow_link.lag_msec = 50.0
+	_run_on(machines, _now + 3000.0)
+	var number := slow.player_number
+	_check(not host.is_slow(number) and not slow.is_slow(number) and not quick.is_slow(number), "when the lag falls, the player is no longer slow")
+	_leave(machines)

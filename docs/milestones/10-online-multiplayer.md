@@ -40,7 +40,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Fly 3 and 4 machines, with the host passing commands between joiners
 - [ ] Make the menu, the settings, the scores, and the pause work across machines
 - [ ] Add Host and Join to the start screen, with the start screen rework of milestone 11
-- [ ] Show a slow connection: a flag on the player's panel on the start screen, and an icon in the corner of their screen
+- [ ] Show a slow connection: a flag on the player's panel on the start screen, and an icon in the corner of their screen (the icon is done; the flag comes with Host and Join)
 - [x] Refuse a joiner whose lag is too high, and drop a player whose connection stays too bad for too long
 - [x] Handle players who leave, lose their connection, or join during play
 - [ ] Set up the game's Steam page and app ID (the user does this)
@@ -615,6 +615,13 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A player who leaves keeps their place. Their ship goes, and every machine hides it. The next machine to join takes the free number, with a ship that comes back at once and scores of 0. So the player numbers stay the same on every machine, and the messages need no new order.
 - A machine can still join during play. It takes a free number first.
 - Not yet: a refused machine plays for up to 2 s before the host refuses it, because its times there and back come after its welcome. Host and Join on the start screen can measure them before the game starts.
+
+### A slow connection, as built
+
+- The host knows each machine's longest time there and back. A player whose machine's time is 150 ms or more is slow.
+- The host's pictures flag each slow player, so every machine knows who is slow. The host's own players are never slow.
+- A slow player sees "▲ Slow connection" in their screen's corner, under their health and status, while it lasts. The longest of the last 8 times decides, so the mark goes about 2 s after the lag falls.
+- Not yet: the flag on the player's panel on the start screen. It comes with Host and Join.
 
 ### The prototype
 
