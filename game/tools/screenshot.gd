@@ -54,7 +54,7 @@ extends SceneTree
 ## 36 draws the minimap over the whole screen, on black.
 ## 37 holds a second ship still 5 m in front of the first player, so the first player sees its model up close. The
 ## seventh argument turns it, in degrees: 0 shows its nose, 180 its tail. The eighth argument is its kind's place in
-## ShipKinds.ORDER, the last kind if it is not given. Use 2 players. On the start screen (0 players), 37 shows player
+## ShipKinds.ORDER, or a kind's own name, such as "tetra" or "wedge", the last kind if it is not given. Use 2 players. On the start screen (0 players), 37 shows player
 ## 1's card with the last kind.
 ## 38 shows cube tails: cubes ships fly along the noodle and burn the afterburner, and each player watches the first
 ## of them. The seventh argument is where the first player watches from: 0 from the side, 20 m off, in the flat view;
@@ -144,9 +144,15 @@ func _init() -> void:
 	if _view_option == 35 and args.size() > 7:
 		# The first player flies the kind that the eighth argument gives.
 		Seat.ensure_first()
-		Seat.all[0].ship_kind = ShipKinds.ORDER[int(args[7])]
+		Seat.all[0].ship_kind = _kind(args[7])
 	_world = load("res://world.tscn").instantiate()
 	root.add_child(_world)
+
+
+## A kind of ship from an argument: its place in ShipKinds.ORDER, or its own name, for kinds that players do not
+## choose, such as the bots' shape and the wedge.
+static func _kind(arg: String) -> String:
+	return ShipKinds.ORDER[int(arg)] if arg.is_valid_int() else arg
 
 
 func _process(_delta: float) -> bool:
@@ -160,7 +166,7 @@ func _process(_delta: float) -> bool:
 			var seat := Seat.join(-1)
 			var args := OS.get_cmdline_user_args()
 			if _view_option == 37 and _world.game.players.size() == 1:
-				seat.ship_kind = ShipKinds.ORDER[int(args[7]) if args.size() > 7 else -1]
+				seat.ship_kind = _kind(args[7]) if args.size() > 7 else ShipKinds.ORDER[-1]
 			_world.add_player(seat, Pilot.new())
 		if _view_option == 37 and _world.game.players.size() > 1:
 			_show_model()

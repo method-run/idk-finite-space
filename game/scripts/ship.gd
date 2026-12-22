@@ -392,6 +392,8 @@ func _build_shape(shape_material: Material) -> void:
 			_build_parts(ShipModel.parts(size), shape_material)
 		ShipKinds.CUBES:
 			_build_parts(CubesModel.parts(size), shape_material)
+		ShipKinds.TETRA:
+			_build_parts(ShipKinds.tetra_parts(size), shape_material)
 		_:
 			_build_wedge(shape_material)
 	_build_glows()

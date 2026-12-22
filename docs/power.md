@@ -40,7 +40,8 @@ The shield, the laser, and the afterburner share the ship's power.
 - Pressing the afterburner first sends the shield to the back. The ship, the pilot's view, and the engine rumble meanwhile. The burn itself starts only once the shield is all the way back. So a tap shorter than that lays no ribbon.
 - While it burns, the ship leaves a ribbon of light behind it, as a light cycle leaves a wall. It starts at the rim of the shield at the back.
 - Each kind of ship has its own ribbon shape: blades that run out from the ribbon's spine, each at an angle around the ship's long axis. Each blade leaves the ship at the ship's ribbon reach, and fans out to twice that. A strip stands across each blade's outer edge, so that a blade seen edge on still shows as a band.
-  - The first ship's ribbon is flat, in the plane of its wings: two blades, out to the left and right, each half the wingspan long.
+  - The bots' four-sided shape has three blades, one to each corner of its flat back face.
+  - The wedge's ribbon is flat, in the plane of its wings: two blades, out to the left and right, each half the wingspan long. Players and bots no longer fly the wedge; it stays in the code as a placeholder.
   - The tri-hump ship's ribbon has three blades, one along each hump: up, and down to each side. Each is as long as a hump reaches.
   - The cubes ship lays no ribbon. It leaves a cube tail in its place: see below.
 - The blades all crash ships and block bolts in the same way. A ribbon with three or four blades is a wall from more sides, but has gaps between its blades.

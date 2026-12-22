@@ -542,18 +542,28 @@ func _test_shields_while_circling() -> void:
 	_check(hurt_from_side, "circling, bolts that hurt come from outside the shield")
 
 
-## Each player flies the kind of ship they chose. The first ship, the wedge, is the default, and each kind brings its
-## own model and ribbon.
+## Each player flies the kind of ship they chose. The tri-hump ship is the default, and each kind brings its own model
+## and ribbon. Bots fly a plain four-sided shape. The wedge stays in the code as a placeholder that nobody chooses.
 func _test_players_choose_their_ship() -> void:
-	_check(Seat.new().ship_kind == ShipKinds.WEDGE, "a new player flies the wedge")
-	_check(ShipKinds.ORDER == [ShipKinds.WEDGE, ShipKinds.TRI_HUMP, ShipKinds.CUBES], "the start screen shows the wedge, the tri-hump ship, then the cubes ship")
-	_check(ShipKinds.step(ShipKinds.WEDGE, 1) == ShipKinds.TRI_HUMP and ShipKinds.step(ShipKinds.CUBES, 1) == ShipKinds.WEDGE, "the start screen goes round the kinds")
-	_check(ShipKinds.step(ShipKinds.WEDGE, -1) == ShipKinds.CUBES, "the start screen goes back from the wedge to the cubes ship")
+	_check(Seat.new().ship_kind == ShipKinds.TRI_HUMP, "a new player flies the tri-hump ship")
+	_check(ShipKinds.ORDER == [ShipKinds.TRI_HUMP, ShipKinds.CUBES], "the start screen shows the tri-hump ship, then the cubes ship, and not the wedge")
+	_check(ShipKinds.step(ShipKinds.TRI_HUMP, 1) == ShipKinds.CUBES and ShipKinds.step(ShipKinds.CUBES, 1) == ShipKinds.TRI_HUMP, "the start screen goes round the kinds")
 	for kind: String in ShipKinds.ORDER:
 		_check(ShipKinds.name_of(kind) != "", "%s has a name" % kind)
 	var wedge := Ship.new()
 	root.add_child(wedge)
-	_check(wedge.body_parts.size() == 2 and wedge.ribbon_blades == Ribbons.FLAT, "the wedge keeps its hull and wings, and its flat ribbon")
+	_check(wedge.body_parts.size() == 2 and wedge.ribbon_blades == Ribbons.FLAT, "a ship that nobody chose is the wedge, with its hull and wings, and its flat ribbon")
+	var tetra := Ship.new()
+	tetra.kind = ShipKinds.BOT
+	root.add_child(tetra)
+	var faces := (tetra.body_parts[0].mesh as Mesh).get_faces()
+	var tip := Vector3.ZERO
+	for point in faces:
+		if point.z < tip.z:
+			tip = point
+	_check(ShipKinds.BOT == ShipKinds.TETRA and faces.size() == 12, "a bot flies a four-sided shape")
+	_check(absf(tip.x) < 0.001 and absf(tip.y) < 0.001 and tip.length() < tetra.radius, "its point is forward, on the ship's long axis, inside its ball")
+	tetra.free()
 	var tri := Ship.new()
 	tri.kind = ShipKinds.TRI_HUMP
 	root.add_child(tri)
