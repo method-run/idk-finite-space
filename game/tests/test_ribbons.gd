@@ -403,17 +403,20 @@ func _test_a_tri_ribbon_has_a_blade_along_each_hump() -> void:
 	ribbons.free()
 
 
-## A body or a bolt skips the groups of points that are out of its reach, and whole strands. It finds the same touch
-## and the same hit, bit for bit, as when it tests every point: in open space, in the noodle, and in a noodle so thin
-## that a strand is longer than the loop.
+## A body or a bolt skips the groups of points that are out of its reach, whole strands, and the pieces out of its
+## reach in a group that it does not skip. It finds the same touch and the same hit, bit for bit, as when it tests
+## every point: in open space, in the noodle, in a noodle so thin that a strand is longer than the loop, and on the
+## plane of a top-down level.
 func _test_skipping_far_points_finds_the_same_touches_and_hits() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 31
 	var touches := 0
 	var hits := 0
 	var skipped := 0
-	for space: Vector3 in [Vector3.ZERO, Vector3(80.0, 1500.0, 80.0), Vector3(40.0, 300.0, 40.0)]:
+	var skipped_pieces := 0
+	for space: Vector3 in [Vector3.ZERO, Vector3(80.0, 1500.0, 80.0), Vector3(40.0, 300.0, 40.0), Vector3(160.0, 0.0, 90.0)]:
 		Space.size = space
+		Space.planar = space.y == 0.0 and space.x > 0.0
 		var ribbons := Ribbons.new()
 		ribbons.time = 10.0
 		var ships: Array[Ship] = []
@@ -431,6 +434,8 @@ func _test_skipping_far_points_finds_the_same_touches_and_hits() -> void:
 			var radius := random.randf_range(0.3, 6.0)
 			var own := random.randf() < 0.3
 			var way := _random_way(random)
+			if Space.planar:
+				way = TopDown.flat(way).normalized()
 			var length := random.randf_range(0.5, 40.0)
 			_test_every_point(ribbons, strand)
 			var every := ribbons._touch(strand, centre, radius, own)
@@ -444,13 +449,19 @@ func _test_skipping_far_points_finds_the_same_touches_and_hits() -> void:
 			hits += 1 if not hit.is_empty() else 0
 			for other in ribbons.strands:
 				skipped += 0 if Ribbons._near_strand(ribbons._bounds_of(other), centre, radius) else 1
+			var bounds := ribbons._bounds_of(strand)
+			for i in strand.points.size() - 1:
+				if Ribbons._near_group(bounds, i - i % Ribbons.GROUP, centre, radius) and not Ribbons._near_piece(strand, bounds, i, centre, radius):
+					skipped_pieces += 1
 		for ship in ships:
 			ship.free()
 		ribbons.free()
-	_check(touches > 300, "balls touch the ribbons, so the test covers touches (%d)" % touches)
-	_check(hits > 200, "lines hit the ribbons, so the test covers hits (%d)" % hits)
+	_check(touches > 400, "balls touch the ribbons, so the test covers touches (%d)" % touches)
+	_check(hits > 250, "lines hit the ribbons, so the test covers hits (%d)" % hits)
 	_check(skipped > 5000, "balls skip whole strands, so the test covers skipping (%d)" % skipped)
+	_check(skipped_pieces > 5000, "balls skip far pieces in the groups that they test, so the test covers it (%d)" % skipped_pieces)
 	Space.size = Vector3.ZERO
+	Space.planar = false
 
 
 ## Gives a strand bounds that keep every point, so that a touch or a hit tests them all.
@@ -461,7 +472,11 @@ func _test_every_point(ribbons: Ribbons, strand: Ribbons.Strand) -> void:
 	for group in bounds[1].size():
 		reaches.append(INF)
 	bounds[1] = reaches
-	bounds[3] = INF
+	bounds[3] = Vector3.INF
+	var piece_reaches := PackedFloat64Array()
+	for piece in bounds[7].size():
+		piece_reaches.append(INF)
+	bounds[7] = piece_reaches
 	ribbons._bounds[strand] = bounds
 
 
@@ -486,6 +501,9 @@ func _random_strand(random: RandomNumberGenerator, ship: Ship, number: int, now:
 	var way := _random_way(random)
 	for i in count:
 		way = (way + _random_way(random) * 0.3).normalized()
+		if Space.planar:
+			# In a top-down level, the ship that lays the strand flies on the plane.
+			way = TopDown.flat(way).normalized() if TopDown.flat(way).length() > 0.01 else Vector3.RIGHT
 		at += way * random.randf_range(1.0, 8.0)
 		var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized()
 		strand.points.append(at)

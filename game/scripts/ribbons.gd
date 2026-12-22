@@ -62,7 +62,7 @@ const LONGEST_RUN_ON := 40.0
 const FAINTEST := 0.05
 ## Points are checked in groups of this many: a group far from a body is skipped.
 const GROUP := 8
-## How far past the ball around a whole strand a body is still near it, in metres. See _near_strand().
+## How far past the bounds of a strand, or of a piece of it, a body is still near it, in metres. See _group_bounds().
 const NEAR_MARGIN := 1.0
 
 
@@ -270,6 +270,8 @@ func first_hit(origin: Vector3, direction: Vector3, max_range: float, passed: Ar
 			if not _near_group(bounds, start, origin, max_range):
 				continue
 			for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
+				if not _near_piece(strand, bounds, i, origin, max_range):
+					continue
 				if (brightness(strand, i) + brightness(strand, i + 1)) / 2.0 < FAINTEST:
 					continue
 				if on_plane:
@@ -369,10 +371,15 @@ func _bounds_of(strand: Strand) -> Array:
 	return bounds
 
 
-## A ball around each group of points of a strand, with its blades: the middle point of each group, and how far the
-## group reaches from it. A group whose ball is out of reach of a point is skipped. See _near_group().
-## Then a ball around the whole strand: its middle group's middle, and how far the strand reaches from there. See
-## _near_strand(). Last, the strand's count of points and its ship's size, which _bounds_of() checks.
+## The bounds of a strand, with its blades. A touch or a hit skips the parts of the strand that they put out of reach.
+## - A ball around each group of points: the middle point of each group, and how far the group reaches from it. See
+##   _near_group().
+## - A box around the whole strand: its middle, and how far it reaches from there along each axis. A strand is long and
+##   thin, so a box leaves out much more than a ball. See _near_strand().
+## - The strand's count of points and its ship's size, which _bounds_of() checks.
+## - A ball around each piece of the strand, from point i to point i + 1: the way from point i to the middle of the
+##   piece, and how far the piece reaches from its middle. See _near_piece().
+## The margins cover rounding.
 func _group_bounds(strand: Strand) -> Array:
 	var middles := PackedVector3Array()
 	var reaches := PackedFloat64Array()
@@ -388,12 +395,20 @@ func _group_bounds(strand: Strand) -> Array:
 			spread = maxf(spread, (strand.points[i] - middle).length())
 		middles.append(middle)
 		reaches.append(spread + widest)
-	var centre := middles[middles.size() / 2] if not middles.is_empty() else Vector3.ZERO
-	var strand_reach := 0.0
-	for group in middles.size():
-		strand_reach = maxf(strand_reach, (middles[group] - centre).length() + reaches[group])
-	# The margin covers rounding: _near_strand() never skips a group that _near_group() keeps.
-	return [middles, reaches, centre, strand_reach + NEAR_MARGIN, strand.points.size(), strand.ship.size]
+	var low := strand.points[0] if not strand.points.is_empty() else Vector3.ZERO
+	var high := low
+	for point in strand.points:
+		low = low.min(point)
+		high = high.max(point)
+	var box_reach := (high - low) / 2.0 + Vector3.ONE * (widest + NEAR_MARGIN)
+	var to_piece_middles := PackedVector3Array()
+	var piece_reaches := PackedFloat64Array()
+	for i in strand.points.size() - 1:
+		var half_way := (strand.points[i + 1] - strand.points[i]) / 2.0
+		to_piece_middles.append(half_way)
+		piece_reaches.append(half_way.length() + widest + NEAR_MARGIN)
+	return [middles, reaches, (low + high) / 2.0, box_reach, strand.points.size(), strand.ship.size, to_piece_middles,
+			piece_reaches]
 
 
 ## True when the group of points that starts at start may be within reach of a point. bounds are the strand's, from
@@ -403,11 +418,23 @@ static func _near_group(bounds: Array, start: int, point: Vector3, reach: float)
 	return Space.offset(bounds[0][group], point).length() <= bounds[1][group] + reach
 
 
-## False when no group of a strand is within reach of a point, so that the strand is skipped at once. bounds are the
-## strand's, from _group_bounds(). In a looping space, the nearest copy of the point to the strand's middle is at
-## most as far from it as the group's nearest copy, plus the way from the group to the middle.
+## False when no part of a strand is within reach of a point, so that the strand is skipped at once. bounds are the
+## strand's, from _group_bounds(). In a looping space, the copy of the point nearest to the box's middle is the copy
+## nearest to the box, along each axis.
 static func _near_strand(bounds: Array, point: Vector3, reach: float) -> bool:
-	return Space.offset(bounds[2], point).length() <= bounds[3] + reach
+	var out_of_box: Vector3 = Space.offset(bounds[2], point).abs() - bounds[3]
+	return out_of_box.max(Vector3.ZERO).length() <= reach
+
+
+## True when piece i of a strand, from point i to point i + 1, with its blades, may be within reach of a point. Only
+## then do a touch and a hit test the piece's corners, which cost much more. The piece is in the copy that _corners()
+## takes: the copy of point i nearest to the point. In a top-down level, the touches and the hits are on the plane,
+## so this measures on the plane too. bounds are the strand's, from _group_bounds().
+static func _near_piece(strand: Strand, bounds: Array, i: int, point: Vector3, reach: float) -> bool:
+	var to_middle: Vector3 = Space.offset(point, strand.points[i]) + bounds[6][i]
+	if Space.planar:
+		to_middle.y = 0.0
+	return to_middle.length() <= bounds[7][i] + reach
 
 
 ## Crashes a body into each ribbon it touches, at the nearest point of that ribbon.
@@ -451,6 +478,8 @@ func _touch(strand: Strand, centre: Vector3, radius: float, own: bool) -> Array:
 		for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
 			if own and minf(time, strand.stopped) - strand.laid[i] < OWN_SAFE_TIME:
 				continue
+			if not _near_piece(strand, bounds, i, centre, radius):
+				continue
 			var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
 			if bright < FAINTEST:
 				continue
@@ -485,6 +514,8 @@ func _touch_on_plane(strand: Strand, centre: Vector3, radius: float, own: bool) 
 			continue
 		for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
 			if own and minf(time, strand.stopped) - strand.laid[i] < OWN_SAFE_TIME:
+				continue
+			if not _near_piece(strand, bounds, i, centre, radius):
 				continue
 			var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
 			if bright < FAINTEST:
@@ -648,15 +679,12 @@ func _draw() -> void:
 	for strand in strands:
 		if cube_tails.owns(strand):
 			continue
-		var centres: Array[Vector3] = []
-		var sides: Array[Vector3] = []
-		var ups: Array[Vector3] = []
-		var halves: Array[float] = []
-		var shades: Array[Color] = []
+		var centres := PackedVector3Array(strand.points)
+		var sides := PackedVector3Array(strand.sides)
+		var ups := PackedVector3Array(strand.ups)
+		var halves := PackedFloat64Array()
+		var shades := PackedColorArray()
 		for i in strand.points.size():
-			centres.append(strand.points[i])
-			sides.append(strand.sides[i])
-			ups.append(strand.ups[i])
 			halves.append(half_width(strand, i))
 			shades.append(Energy.colour(strand.hues[i]) * brightness(strand, i) * _band(strand.laid[i]))
 		if _laying.get(strand.ship) == strand and not centres.is_empty():
@@ -669,16 +697,30 @@ func _draw() -> void:
 				ups.append(ship.basis.y)
 				halves.append(strand.reach * ship.size)
 				shades.append(Energy.colour(ship.hue) * _band(time))
+		var pieces := centres.size() - 1
+		if pieces < 1:
+			continue
+		# The mesh grows once for each strand, and each piece fills its part. This is much faster than to add each
+		# corner on its own, because the ribbons are drawn again each frame.
+		var at := triangles.size()
+		triangles.resize(at + strand.blades.size() * pieces * PIECE_CORNERS)
+		colours.resize(triangles.size())
 		for blade in strand.blades.size():
 			var cosine := cos(deg_to_rad(strand.blades[blade]))
 			var sine := sin(deg_to_rad(strand.blades[blade]))
 			var origin := strand.origins[blade] * strand.ship.size if blade < strand.origins.size() else Vector2.ZERO
-			for i in centres.size() - 1:
-				var near := centres[i] + sides[i] * origin.x + ups[i] * origin.y
-				var far := centres[i + 1] + sides[i + 1] * origin.x + ups[i + 1] * origin.y
-				var near_edge := (sides[i] * cosine + ups[i] * sine) * halves[i]
-				var far_edge := (sides[i + 1] * cosine + ups[i + 1] * sine) * halves[i + 1]
-				_draw_piece(triangles, colours, near, near_edge, shades[i], far, far_edge, shades[i + 1])
+			# Where the blade starts at each point, and the way from there to its edge. Two pieces meet at each point,
+			# and both use these.
+			var starts := PackedVector3Array()
+			var edges := PackedVector3Array()
+			starts.resize(centres.size())
+			edges.resize(centres.size())
+			for i in centres.size():
+				starts[i] = centres[i] + sides[i] * origin.x + ups[i] * origin.y
+				edges[i] = (sides[i] * cosine + ups[i] * sine) * halves[i]
+			for i in pieces:
+				_draw_piece(triangles, colours, at, starts[i], edges[i], shades[i], starts[i + 1], edges[i + 1], shades[i + 1])
+				at += PIECE_CORNERS
 	if triangles.is_empty():
 		return
 	var arrays := []
@@ -693,18 +735,40 @@ func _band(laid: float) -> float:
 	return 0.75 + 0.25 * sin(TAU * (laid + BAND_SPEED * time) / BAND_TIME)
 
 
+## The corners of the triangles of one piece of one blade: two triangles for the flat piece, and two for the strip
+## along its edge.
+const PIECE_CORNERS := 12
+
+
 ## One piece of one blade of a ribbon, from a near spine point and edge to a far one: the flat piece, and a strip
-## along its outer edge, across it, so that it shows when it is seen edge on.
-func _draw_piece(triangles: PackedVector3Array, colours: PackedColorArray, near: Vector3, near_edge: Vector3, near_shade: Color, far: Vector3, far_edge: Vector3, far_shade: Color) -> void:
-	var corners: Array[Vector3] = [near, near + near_edge, far, far + far_edge]
-	for corner in [0, 1, 2, 2, 1, 3]:
-		triangles.append(corners[corner])
-		colours.append(near_shade if corner < 2 else far_shade)
-	var across := (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized() * THICKNESS / 2.0
-	for edge in [[1, 3]]:
-		var a := corners[edge[0]]
-		var b := corners[edge[1]]
-		for point in [a - across, a + across, b - across, b - across, a + across, b + across]:
-			triangles.append(point)
-		for shade in [near_shade, near_shade, far_shade, far_shade, near_shade, far_shade]:
-			colours.append(shade)
+## along its outer edge, across it, so that it shows when it is seen edge on. It fills PIECE_CORNERS corners of the
+## mesh, from at.
+static func _draw_piece(triangles: PackedVector3Array, colours: PackedColorArray, at: int, near: Vector3, near_edge: Vector3, near_shade: Color, far: Vector3, far_edge: Vector3, far_shade: Color) -> void:
+	var near_out := near + near_edge
+	var far_out := far + far_edge
+	triangles[at] = near
+	triangles[at + 1] = near_out
+	triangles[at + 2] = far
+	triangles[at + 3] = far
+	triangles[at + 4] = near_out
+	triangles[at + 5] = far_out
+	var across := (near_out - near).cross(far - near).normalized() * THICKNESS / 2.0
+	triangles[at + 6] = near_out - across
+	triangles[at + 7] = near_out + across
+	triangles[at + 8] = far_out - across
+	triangles[at + 9] = far_out - across
+	triangles[at + 10] = near_out + across
+	triangles[at + 11] = far_out + across
+	# The corners at the near end take the near shade, and the corners at the far end the far shade.
+	colours[at] = near_shade
+	colours[at + 1] = near_shade
+	colours[at + 2] = far_shade
+	colours[at + 3] = far_shade
+	colours[at + 4] = near_shade
+	colours[at + 5] = far_shade
+	colours[at + 6] = near_shade
+	colours[at + 7] = near_shade
+	colours[at + 8] = far_shade
+	colours[at + 9] = far_shade
+	colours[at + 10] = near_shade
+	colours[at + 11] = far_shade
