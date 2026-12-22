@@ -72,7 +72,7 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 18
+const VERSION := 19
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, the joiner's time, then how many players it brings, then the seat that each asks for, then
@@ -88,6 +88,8 @@ const VERSION := 18
 ##   pause as in PAUSE, then each player's seat. A player's number is free again when their machine leaves, and the next machine takes it.
 ## - LEAVE: nothing more. A machine that quits says so, and the host drops it at once. A host that quits says so too.
 ## - DROPPED: why the host dropped this machine. See Ended.
+## - SEAT: a joiner's player number and the seat they now ask for, as in a hello. A player changes their colour or
+##   handicap in the menu. The host settles the seat, and its pictures carry it to every machine.
 ## - WHAT_TIME: the joiner's time, then the longest time there and back that it measured, as a 32-bit float.
 ## - TIME: the joiner's time from its question, then the host's time.
 ## - COMMANDS: a player number, the newest step number as 4 bytes, how many commands follow, and then the commands,
@@ -112,7 +114,7 @@ const VERSION := 18
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
 enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8, RIBBONS = 9,
-		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13, MATCH = 14, WRONG_BUILD = 200 }
+		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13, MATCH = 14, SEAT = 16, WRONG_BUILD = 200 }
 const HELLO_SIZE := 11
 const WELCOME_SIZE := 49
 const WHAT_TIME_SIZE := 13
@@ -254,6 +256,11 @@ var host_build := ""
 var ended := Ended.NONE
 ## On the host: when it last heard from each machine, by its own clock, and when it welcomed it, by machine number.
 var _heard_msec := {}
+## On a joiner: the seat that each of its players asked for in the menu, by their place on this machine, until the host
+## takes it. See change_seat().
+var _asked_seats := {}
+var _seat_asks := {}
+var _seat_asked_msec := {}
 var _welcomed_msec := {}
 ## On the host: since when each machine has been too slow, by machine number.
 var _slow_since_msec := {}
@@ -421,6 +428,7 @@ func tick(now_msec: float) -> void:
 		return
 	_host_now = host_time(now_msec)
 	_send_menus(now_msec)
+	_send_seats(now_msec)
 	if is_host():
 		_decide_pause()
 		_send_pause(now_msec)
@@ -668,6 +676,8 @@ func _read_messages(now_msec: float) -> void:
 				_on_wrong_build(message.from, bytes)
 			Kind.DROPPED:
 				_on_dropped(message.from, bytes)
+			Kind.SEAT:
+				_on_seat(message.from, bytes)
 
 
 ## Reads the command of the step now of each of this machine's players, and keeps it. Each pilot reads its player's
@@ -1492,8 +1502,77 @@ func _start(level: int, seats: Array[PackedByteArray], numbers: PackedInt32Array
 
 
 const SEAT_SIZE := 3
+## How many times a joiner asks for a seat before it stops. The host's settled seat may differ from the one it asked.
+const SEAT_ASKS := 8
 ## In a hello: the player takes any colour that is free.
 const ANY_COLOUR := 255
+
+
+## One of this machine's players changed their seat in the menu: their colour or handicap. index is the player's
+## place on this machine. The host settles the seat at once. A joiner asks the host, which settles it, and the host's
+## pictures bring it back. A colour that another player has becomes the next free one, and the player's own seat
+## follows.
+func change_seat(index: int) -> void:
+	if not is_playing() or index < 0 or index >= players.size():
+		return
+	var asked := _own_seat_bytes(index)
+	if is_host():
+		_set_seat(players[index], _settled_seat(asked, players[index]))
+		return
+	_asked_seats[index] = asked
+	_seat_asks[index] = 0
+	_seat_asked_msec[index] = -INF
+
+
+## The next colour in direction that no other player in the game has, from the colour of this machine's player at
+## index. The menu uses it online, because Seat.next_free_colour() knows only this machine's players.
+func next_free_colour(index: int, direction: int) -> int:
+	if not is_playing() or index < 0 or index >= players.size():
+		return 0
+	var number := players[index]
+	var used := []
+	for other in _seats.size():
+		if other != number and other < game.players.size() and not game.players[other].gone:
+			used.append(_seats[other][0])
+	var count := Palette.COLOURS.size()
+	var from := int(_seats[number][0])
+	for step in range(1, count + 1):
+		var candidate := posmod(from + step * direction, count)
+		if not candidate in used:
+			return candidate
+	return from
+
+
+## On a joiner: sends each seat that the host has not taken yet, every PAUSE_AGAIN_MSEC, at most SEAT_ASKS times.
+## The host may settle another seat, so the joiner stops asking then too.
+func _send_seats(now_msec: float) -> void:
+	for index: int in _asked_seats.keys():
+		var number := players[index]
+		if _seats[number] == _asked_seats[index] or _seat_asks[index] >= SEAT_ASKS:
+			_asked_seats.erase(index)
+			# The player's own seat shows what the host settled, which may be the seat from before.
+			_follow_own_seat(number, _seats[number])
+			continue
+		if now_msec - _seat_asked_msec[index] < PAUSE_AGAIN_MSEC:
+			continue
+		var message := PackedByteArray([Kind.SEAT, number])
+		message.append_array(_asked_seats[index])
+		connection.send(Connection.HOST, message)
+		_seat_asked_msec[index] = now_msec
+		_seat_asks[index] += 1
+
+
+## On the host: a joiner's player asks for another seat. The host settles it, as for a player who joins.
+func _on_seat(from: int, bytes: PackedByteArray) -> void:
+	if not is_host() or not is_playing() or bytes.size() != 2 + SEAT_SIZE:
+		return
+	var number := int(bytes[1])
+	if not number in _players_of_machine.get(from, PackedInt32Array()) or game.players[number].gone:
+		return
+	var asked := bytes.slice(2)
+	if not _is_seat(asked):
+		return
+	_set_seat(number, _settled_seat(asked, number))
 
 
 ## A seat as bytes: the colour, the ship's kind, and the handicap.
@@ -1575,8 +1654,21 @@ func _set_seat(number: int, seat: PackedByteArray) -> void:
 		game.set_handicap(ship_now, seat[2])
 		_seats[number] = seat
 		game.seat_of(ship_now).colour = seat[0]
+		_follow_own_seat(number, seat)
 		return
 	# The seat keeps the player's kills and drones, from 0.
 	made.set_meta(&"seat", _seat_of(seat))
+	_follow_own_seat(number, seat)
 	_now_dirty = true
+
+
+## One of this machine's players has the seat that the host settled. Their own seat, which the menu shows, follows it.
+func _follow_own_seat(number: int, seat: PackedByteArray) -> void:
+	var index := players.find(number)
+	if index < 0:
+		return
+	var own: Variant = _pilots[index].get("seat")
+	if own is Seat:
+		own.colour = seat[0]
+		own.handicap = seat[2]
 

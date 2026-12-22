@@ -645,12 +645,16 @@ The game warns every player about a slow connection, and keeps out a connection 
 
 ### The menu and the settings online, as built
 
-- Each player's own items work as on one machine: Resume, the controls, the layout, the inverted sticks, split screen, and Quit.
+- Each player's own items work as on one machine: Resume, the controls, the layout, the inverted sticks, split screen, Colour, Handicap, and Quit.
 - The settings are the host's alone, as decided. The host's Drones and Win items work online: the host's game makes and retires the drones, and keeps the match, and every joiner's game follows it.
 - Online, these items do nothing yet, on every machine:
   - Bots, their difficulty, and whether they fight: bots online come later.
   - Next level: every machine would need to start the new level together.
-  - Colour and handicap: each player keeps the colour and handicap that they chose on the start screen. A change during play would need a new ship on every machine, so the menu does not change them online.
+- Colour and handicap online:
+  - The menu offers the next colour that no player in the game has, on any machine.
+  - The host's game settles the change, as for a player who joins: a colour that another player took meanwhile becomes the next free one. The host's pictures carry each player's seat, so every machine paints the ship and sets its handicap. The player's own seat follows what the host settled, so their menu shows it.
+  - A joiner sends its change to the host every 250 ms until the host's pictures show it, at most 8 times. So a lost message only makes the change come later.
+  - A joiner sees its own change after one trip there and back, because it waits for the host's picture.
 - So the task "Make the menu, the settings, the scores, and the pause work across machines" stays open for the next level.
 
 ### The match online, as built

@@ -872,7 +872,7 @@ func _help_text(seat: Seat) -> String:
 
 ## Online, these menu items do nothing: each would change only this machine's game. Bots online come later. A match,
 ## a new level, and each player's colour and handicap need the host to send them.
-const _NOT_ONLINE := ["colour", "handicap", "bots", "difficulty", "bots_fight", "drones", "win", "next_level"]
+const _NOT_ONLINE := ["bots", "difficulty", "bots_fight", "drones", "win", "next_level"]
 ## Online, the host may use these anyway: the host's game decides them, and the joiners follow it. The settings are the
 ## host's alone.
 const _HOST_ONLINE := ["drones", "win"]
@@ -893,8 +893,14 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 			_arrange_screens()
 		"colour":
 			if pilot != null:
-				pilot.seat.colour = Seat.next_free_colour(pilot.seat.colour, direction if direction != 0 else 1)
-				_paint(view.ship, pilot.seat.colour_value())
+				var step := direction if direction != 0 else 1
+				pilot.seat.colour = machine.next_free_colour(machine.ships.find(view.ship), step) if machine != null \
+						else Seat.next_free_colour(pilot.seat.colour, step)
+				if machine != null:
+					# The host's game settles the colour, and paints the ship on every machine.
+					machine.change_seat(machine.ships.find(view.ship))
+				else:
+					_paint(view.ship, pilot.seat.colour_value())
 		"layout":
 			# A opens the layout page. Left and right change the starter layout.
 			if direction == 0:
@@ -913,7 +919,10 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 		"handicap":
 			if pilot != null:
 				pilot.seat.handicap = posmod(pilot.seat.handicap + (direction if direction != 0 else 1), ShipStats.MOST_HANDICAP + 1)
-				game.set_handicap(view.ship, pilot.seat.handicap)
+				if machine != null:
+					machine.change_seat(machine.ships.find(view.ship))
+				else:
+					game.set_handicap(view.ship, pilot.seat.handicap)
 				_show_menu_items(view)
 		"bots":
 			game.set_bot_count(clampi(Setup.bots + (direction if direction != 0 else 1), 0, Setup.MOST_BOTS))
