@@ -93,6 +93,8 @@ Changing single buttons on the picture of the controller comes next. These rules
 
 ## Keyboard and mouse
 
+One player at a time plays on the keyboard and mouse. It can be any player, not only player 1. On the start screen, when no player has the keyboard, Enter or Space joins a new player on it. See [Game setup](./milestones/11-game-setup.md "game-setup").
+
 The default keys:
 
 | Action | Keys |

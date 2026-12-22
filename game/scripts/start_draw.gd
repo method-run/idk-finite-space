@@ -3,13 +3,16 @@ extends RefCounted
 ## The look of the start screen, and how its parts are drawn: outlines with round corners, choices with arrows, and
 ## buttons. Each function draws on the CanvasItem that it is given, inside that item's _draw().
 ##
-## Lines and words that have no colour of their own are drawn in RAINBOW, the marker colour. The item's material,
-## shimmer(), turns them into the rainbow that slides across the screen, as on the controller picture: see
-## pad_rainbow.gdshader. What a player is on is GOLD.
+## The colours say what is whose. A player's card, and every word in it, is in the player's colour. What every player
+## shares, outside the cards, is in RAINBOW, the marker colour: the item's material turns it into the rainbow that
+## slides across the screen, as on the controller picture. See pad_rainbow.gdshader. What a player is on is GOLD.
 
 const RAINBOW := Color(1.0, 0.0, 1.0)
 ## The same, faint, for the parts of a card that are coming soon.
 const FAINT_RAINBOW := Color(1.0, 0.0, 1.0, 0.35)
+## The cut-out colour, on the board only: what the board draws in it shows the screen behind the board, as the word
+## Start does in its button. See start_board.gdshader.
+const CUT_OUT := Color(0.0, 1.0, 0.0)
 const GOLD := Color(1.0, 0.82, 0.3)
 ## Values that a player can change, when they are not on them.
 const VALUE := Color(0.92, 0.94, 1.0)
@@ -20,6 +23,12 @@ const DIM := Color(0.42, 0.44, 0.5)
 const BACKGROUND := Color(0.01, 0.01, 0.03)
 ## How round the corners of cards and buttons are, in pixels.
 const ROUND := 8.0
+## Which corners of a rect are round, clockwise from the top left. A bar across the bottom of a card has round corners
+## only at the bottom, where the card's own corners are. The halves of a bar that is split in two have one each.
+const ALL_CORNERS: Array[bool] = [true, true, true, true]
+const BOTTOM_CORNERS: Array[bool] = [false, false, true, true]
+const BOTTOM_LEFT_CORNER: Array[bool] = [false, false, false, true]
+const BOTTOM_RIGHT_CORNER: Array[bool] = [false, false, true, false]
 ## The arrows that say left and right change a choice: how wide each is, and the gap to the value, in font sizes.
 const ARROW := 0.42
 const ARROW_GAP := 0.45
@@ -32,28 +41,40 @@ static func shimmer() -> ShaderMaterial:
 	return material
 
 
-## The points around a rect with round corners, clockwise from the top left, closed.
-static func rounded_rect(rect: Rect2, radius: float) -> PackedVector2Array:
+## The material of the board: the sliding rainbow, and the cut-out colour.
+static func board_look() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/start_board.gdshader")
+	return material
+
+
+## The points around a rect with round corners, clockwise from the top left, closed. corners says which corners are
+## round. The others are square.
+static func rounded_rect(rect: Rect2, radius: float, corners: Array[bool] = ALL_CORNERS) -> PackedVector2Array:
 	var r := minf(radius, minf(rect.size.x, rect.size.y) / 2.0)
 	var out := PackedVector2Array()
-	var corners := [
-		[rect.position + Vector2(r, r), PI], [Vector2(rect.end.x - r, rect.position.y + r), PI * 1.5],
-		[rect.end - Vector2(r, r), 0.0], [Vector2(rect.position.x + r, rect.end.y - r), PI * 0.5],
+	var places := [
+		[rect.position, Vector2(r, r), PI], [Vector2(rect.end.x, rect.position.y), Vector2(-r, r), PI * 1.5],
+		[rect.end, Vector2(-r, -r), 0.0], [Vector2(rect.position.x, rect.end.y), Vector2(r, -r), PI * 0.5],
 	]
-	for corner: Array in corners:
+	for i in places.size():
+		var corner: Vector2 = places[i][0]
+		if not corners[i]:
+			out.append(corner)
+			continue
 		for step in 7:
-			var angle: float = corner[1] + step * PI / 12.0
-			out.append(corner[0] + Vector2(cos(angle), sin(angle)) * r)
+			var angle: float = places[i][2] + step * PI / 12.0
+			out.append(corner + places[i][1] + Vector2(cos(angle), sin(angle)) * r)
 	out.append(out[0])
 	return out
 
 
-static func outline(item: CanvasItem, rect: Rect2, colour: Color, width := 1.6, radius := ROUND) -> void:
-	item.draw_polyline(rounded_rect(rect, radius), colour, width, true)
+static func outline(item: CanvasItem, rect: Rect2, colour: Color, width := 1.6, radius := ROUND, corners: Array[bool] = ALL_CORNERS) -> void:
+	item.draw_polyline(rounded_rect(rect, radius, corners), colour, width, true)
 
 
-static func fill(item: CanvasItem, rect: Rect2, colour: Color, radius := ROUND) -> void:
-	var points := rounded_rect(rect, radius)
+static func fill(item: CanvasItem, rect: Rect2, colour: Color, radius := ROUND, corners: Array[bool] = ALL_CORNERS) -> void:
+	var points := rounded_rect(rect, radius, corners)
 	points.remove_at(points.size() - 1)
 	item.draw_colored_polygon(points, colour)
 

@@ -1,10 +1,13 @@
 class_name StartCard
 extends Control
-## One player's card on the start screen. Its border and its tint are the player's colour. See Intro.
+## One player's card on the start screen. Its border, its tint, and all of its words are the player's colour. The row
+## that the player is on is gold. See Intro.
 ##
 ## Its rows, top to bottom: the level that the player votes for, their ship, their colour, their controller, their
-## controller layout with Customize under it, and their handicap. Ready is a bar across the bottom. When the card has
-## room, a picture of the player's ship turns in its right half, or under the rows.
+## controller layout with Customize under it, their handicap, and Drop out. Player 1 has no Drop out, so the start
+## screen always has a player. Ready is a bar across the bottom of the card: it fills the card's width, a straight line
+## splits it from the rows, and the card's round corners frame it. When the card has room, a picture of the player's
+## ship turns in its right half, or under the rows.
 ##
 ## A card of a player on another machine shows the same rows, but no one here can change them: it has no arrows and no
 ## focus, and it has a small screen in its top corner, with the machine's name.
@@ -17,17 +20,23 @@ extends Control
 ## compact while the other card in its column customizes, in a grid of 3 or 4 players. See StartLayout.cards().
 
 ## The rows, top to bottom. Ready is the bar under them.
-const ROWS: Array[String] = ["vote", "ship", "colour", "device", "layout", "customize", "handicap"]
+const ROWS: Array[String] = ["vote", "ship", "colour", "device", "layout", "customize", "handicap", "drop_out"]
 const LABELS := {
 	"vote": "LEVEL", "ship": "SHIP", "colour": "COLOUR", "device": "CONTROLLER", "layout": "LAYOUT",
-	"customize": "Customize", "handicap": "HANDICAP",
+	"customize": "Customize", "handicap": "HANDICAP", "drop_out": "Drop out",
 }
+## The rows that do something when the player presses A or Enter on them, and have no value.
+const ACTIONS: Array[String] = ["customize", "drop_out"]
 ## A card at least this wide has the ship in its right half.
 const WIDE := 560.0
 ## A narrow card shows the ship under its rows when that leaves at least this much height.
 const LEAST_PREVIEW := 96.0
 ## The colour of the flag for a slow connection.
 const SLOW := Color(1.0, 0.55, 0.25)
+## How strong the tint of the player's colour is, over the screen's background.
+const TINT := 0.15
+## How round the card's corners are, in pixels.
+const ROUND := 12.0
 
 var lobby: Lobby
 var player: LobbyPlayer
@@ -44,6 +53,8 @@ var compact := false
 ## The largest size of the words in the rows. The start screen gives every card the same size, the size that fits
 ## the card with the longest values.
 var font_limit := 20
+## What the Drop out row says after one press, for a few seconds, or "".
+var drop_note := ""
 
 var _preview := ShipPreview.new()
 var _page := ControlsPage.new()
@@ -55,12 +66,12 @@ var _snapshot := {}
 var _header := Rect2()
 var _rows := {}
 var _ready := Rect2()
+var _buttons := Rect2()
 var _font := 16
 var _label_width := 0.0
 
 
 func _init() -> void:
-	material = StartDraw.shimmer()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_preview)
 	_page.visible = false
@@ -89,9 +100,14 @@ func refresh() -> void:
 	queue_redraw()
 
 
-## The size of the words in the rows, which fits the card. See font_limit.
+## The size of the words in the rows. See font_limit.
 func font_size() -> int:
 	return _font
+
+
+## The card's border, just inside its edges.
+func _edge() -> Rect2:
+	return Rect2(Vector2.ONE, size - Vector2.ONE * 2.0)
 
 
 ## Works out where each part of the card goes, and how big its words are, for the size of the card.
@@ -104,11 +120,15 @@ func _arrange() -> void:
 		_page.visible = false
 		return
 	var head := clampf(size.y * 0.085, 24.0, 40.0)
-	var ready_height := clampf(size.y * 0.085, 26.0, 46.0)
+	var bar_height := clampf(size.y * 0.085, 26.0, 46.0)
 	var gap := clampf(size.y * 0.02, 4.0, 10.0)
 	_header = Rect2(inner.position, Vector2(inner.size.x, head))
-	_ready = Rect2(inner.position.x, inner.end.y - ready_height, inner.size.x, ready_height)
-	var body := Rect2(inner.position.x, _header.end.y + gap, inner.size.x, _ready.position.y - gap - _header.end.y - gap)
+	# The Ready bar fills the bottom of the card, out to its border. Back and Confirm stand inside the card.
+	var edge := _edge()
+	_ready = Rect2(edge.position.x, edge.end.y - bar_height, edge.size.x, bar_height)
+	_buttons = Rect2(inner.position.x, inner.end.y - bar_height, inner.size.x, bar_height)
+	var bottom := (_buttons if customizing else _ready).position.y - gap
+	var body := Rect2(inner.position.x, _header.end.y + gap, inner.size.x, bottom - _header.end.y - gap)
 	var wide := size.x >= WIDE
 	var column := Rect2(body.position, Vector2(body.size.x * 0.56 if wide else body.size.x, body.size.y))
 	var row_height := minf(body.size.y / ROWS.size(), 54.0 if wide else 34.0)
@@ -145,10 +165,10 @@ func fits() -> bool:
 func _fits(width: float) -> bool:
 	_label_width = 0.0
 	for place in ROWS:
-		if place != "customize":
+		if not place in ACTIONS:
 			_label_width = maxf(_label_width, StartDraw.text_width(self, LABELS[place], _font))
 	for place in ROWS:
-		if place != "customize" and _label_width + _font + StartDraw.choice_width(self, value_text(place), _font) > width:
+		if not place in ACTIONS and _label_width + _font + StartDraw.choice_width(self, value_text(place), _font) > width:
 			return false
 	return true
 
@@ -191,21 +211,23 @@ func device_text() -> String:
 	return "Keyboard + " + (pad if pad != "" else "any controller")
 
 
-## True when left and right change this row's value. A controller player keeps their controller, and only the
-## keyboard player can change theirs.
+## True when left and right change this row's value. The Controller row changes only when the player has more than
+## one way to play: see Lobby.inputs_of().
 func is_changeable(place: String) -> bool:
-	if is_read_only() or place == "customize":
+	if is_read_only() or place in ACTIONS:
 		return false
-	return place != "device" or player.keyboard
+	return place != "device" or (lobby != null and lobby.inputs_of(player.id).size() > 1)
 
 
 func _draw() -> void:
 	if player == null:
 		return
 	var hue := colour()
-	var whole := Rect2(Vector2.ONE, size - Vector2.ONE * 2.0)
-	StartDraw.fill(self, whole, Color(hue, 0.09), 12.0)
-	StartDraw.outline(self, whole, hue, 2.0, 12.0)
+	var edge := _edge()
+	StartDraw.fill(self, edge, Color(hue, TINT), ROUND)
+	if not compact and not customizing:
+		_draw_ready(hue)
+	StartDraw.outline(self, edge, hue, 2.0, ROUND)
 	_draw_header(hue)
 	if compact:
 		return
@@ -213,8 +235,7 @@ func _draw() -> void:
 		_draw_customize_bar(hue)
 		return
 	for place in ROWS:
-		_draw_row(place, _rows[place])
-	_draw_ready(hue)
+		_draw_row(place, _rows[place], hue)
 
 
 func _draw_header(hue: Color) -> void:
@@ -226,7 +247,7 @@ func _draw_header(hue: Color) -> void:
 	var right := _header.end.x - 4.0
 	if is_read_only():
 		var mark := float(small) * 1.4
-		StartDraw.machine_mark(self, Vector2(right - mark * 0.6, middle - 2.0), mark, StartDraw.NOTE)
+		StartDraw.machine_mark(self, Vector2(right - mark * 0.6, middle - 2.0), mark, hue)
 		right -= mark * 1.3 + 6.0
 	# The flag for a slow connection goes before the machine's name. Its room stays, so that the header does not
 	# move when the connection slows.
@@ -245,7 +266,7 @@ func _draw_header(hue: Color) -> void:
 			words = words.left(-1)
 		if words != machine:
 			words += "…"
-		StartDraw.right(self, Vector2(right, middle), words, small, StartDraw.NOTE)
+		StartDraw.right(self, Vector2(right, middle), words, small, hue)
 		right -= StartDraw.text_width(self, words, small) + 12.0
 	if slow and flag != "":
 		var pill := Rect2(right - flag_width, middle - small * 0.75, flag_width, small * 1.5)
@@ -271,7 +292,7 @@ func _header_title(width: float, size: int) -> String:
 ## A compact card shows the row that the player is on, at the right of its header. Returns where the room to its
 ## left ends.
 func _draw_compact_row(right: float, middle: float, small: int) -> float:
-	if not focus in ROWS or focus == "customize":
+	if not focus in ROWS or focus in ACTIONS:
 		return right
 	var size := small + 1
 	var value := value_text(focus)
@@ -282,33 +303,34 @@ func _draw_compact_row(right: float, middle: float, small: int) -> float:
 	return right - StartDraw.text_width(self, LABELS[focus], size) - 12.0
 
 
-func _draw_row(place: String, rect: Rect2) -> void:
+func _draw_row(place: String, rect: Rect2, hue: Color) -> void:
+	# Player 1 cannot drop out, and no one here can drop out a player on another machine, or open their controls.
+	if (place == "drop_out" and (lobby == null or not lobby.can_drop_out(player.id))) or (place in ACTIONS and is_read_only()):
+		return
 	var on := focus == place
 	var middle := rect.get_center().y
 	if on:
 		StartDraw.fill(self, rect.grow_individual(0.0, -1.0, 0.0, -1.0), Color(StartDraw.GOLD, 0.1), 6.0)
-	var label_colour := StartDraw.GOLD if on else StartDraw.RAINBOW
-	if place == "customize":
-		# No one here can open the controls of a player on another machine.
-		if is_read_only():
-			return
+	var colour := StartDraw.GOLD if on else hue
+	if place in ACTIONS:
 		var indent := _font * 1.2
-		var words := "Customize"
-		if on:
-			words += "   A or Enter opens it"
-		StartDraw.text(self, Vector2(rect.position.x + indent, middle), "›", _font, label_colour)
-		StartDraw.text(self, Vector2(rect.position.x + indent + _font * 0.8, middle), words, _font - 1, label_colour)
+		StartDraw.text(self, Vector2(rect.position.x + indent, middle), "›", _font, colour)
+		StartDraw.text(self, Vector2(rect.position.x + indent + _font * 0.8, middle), _action_words(place, on), _font - 1, colour)
 		return
-	StartDraw.text(self, Vector2(rect.position.x + 6.0, middle), LABELS[place], _font, label_colour)
-	var value_colour := StartDraw.VALUE
-	if place == "colour":
-		value_colour = colour()
-	if on:
-		value_colour = StartDraw.GOLD
+	StartDraw.text(self, Vector2(rect.position.x + 6.0, middle), LABELS[place], _font, colour)
 	var at := Vector2(rect.position.x + 6.0 + _label_width + _font, middle)
 	var room := rect.end.x - at.x
 	var words := _fit(value_text(place), room, is_changeable(place))
-	StartDraw.choice(self, at, words, _font, value_colour, is_changeable(place))
+	StartDraw.choice(self, at, words, _font, colour, is_changeable(place))
+
+
+## What an action row says: its name, and when the player is on it, what to press.
+func _action_words(place: String, on: bool) -> String:
+	if place == "drop_out" and drop_note != "":
+		return drop_note
+	if not on:
+		return LABELS[place]
+	return LABELS[place] + ("   A or Enter opens it" if place == "customize" else "   A or Enter, twice")
 
 
 ## The text, cut short with an ellipsis when it does not fit in a width with its arrows.
@@ -321,25 +343,34 @@ func _fit(words: String, width: float, arrows: bool) -> String:
 	return words + "…"
 
 
+## The Ready bar. A straight line splits it from the rows. When the player is ready, it fills with their colour.
 func _draw_ready(hue: Color) -> void:
 	var on := focus == "ready"
 	var words_size := clampi(int(_ready.size.y * 0.5), 13, 22)
 	if player.ready:
-		StartDraw.fill(self, _ready, hue, 8.0)
-		StartDraw.centred(self, _ready.get_center(), "READY", words_size, StartDraw.BACKGROUND)
-		if on:
-			StartDraw.outline(self, _ready.grow(3.0), StartDraw.GOLD, 2.0, 10.0)
-		return
-	StartDraw.outline(self, _ready, StartDraw.GOLD if on else hue, 2.0 if on else 1.6, 8.0)
-	var words := "READY?   A or Enter" if on and not is_read_only() else "NOT READY"
-	StartDraw.centred(self, _ready.get_center(), words, words_size, StartDraw.GOLD if on else StartDraw.RAINBOW)
+		StartDraw.fill(self, _ready, hue, ROUND, StartDraw.BOTTOM_CORNERS)
+	elif on:
+		StartDraw.fill(self, _ready, Color(StartDraw.GOLD, 0.12), ROUND, StartDraw.BOTTOM_CORNERS)
+	if on and player.ready:
+		StartDraw.outline(self, _ready.grow(-4.0), StartDraw.GOLD, 2.0, ROUND - 4.0, StartDraw.BOTTOM_CORNERS)
+	var line_colour := StartDraw.GOLD if on else hue
+	draw_line(_ready.position, Vector2(_ready.end.x, _ready.position.y), line_colour, 2.0 if on else 1.6, true)
+	var words := "NOT READY"
+	var colour := hue
+	if player.ready:
+		words = "READY"
+		colour = StartDraw.BACKGROUND
+	elif on and not is_read_only():
+		words = "READY?   A or Enter"
+		colour = StartDraw.GOLD
+	StartDraw.centred(self, _ready.get_center(), words, words_size, colour)
 
 
 func _draw_customize_bar(hue: Color) -> void:
-	var half := (_ready.size.x - 12.0) / 2.0
-	var back := Rect2(_ready.position, Vector2(half, _ready.size.y))
-	var confirm := Rect2(_ready.position + Vector2(half + 12.0, 0.0), Vector2(half, _ready.size.y))
-	var words_size := clampi(int(_ready.size.y * 0.45), 12, 20)
+	var half := (_buttons.size.x - 12.0) / 2.0
+	var back := Rect2(_buttons.position, Vector2(half, _buttons.size.y))
+	var confirm := Rect2(_buttons.position + Vector2(half + 12.0, 0.0), Vector2(half, _buttons.size.y))
+	var words_size := clampi(int(_buttons.size.y * 0.45), 12, 20)
 	StartDraw.button(self, back, "Back", words_size, StartDraw.GOLD if _bar == "back" else hue)
 	StartDraw.button(self, confirm, "Confirm", words_size, StartDraw.GOLD if _bar == "confirm" else hue)
 
@@ -349,7 +380,7 @@ func open_customize() -> void:
 	var seat := lobby.seat_of(player.id)
 	if seat == null:
 		return
-	_snapshot = _controls_of(seat)
+	_snapshot = seat.controls()
 	customizing = true
 	_bar = ""
 	_page.open(seat)
@@ -360,7 +391,7 @@ func open_customize() -> void:
 func close_customize(keep: bool) -> void:
 	var seat := lobby.seat_of(player.id)
 	if seat != null and not keep:
-		_put_back(seat, _snapshot)
+		seat.use_controls(_snapshot)
 	customizing = false
 	_bar = ""
 	refresh()
@@ -415,30 +446,3 @@ func handle_customize(event: InputEvent) -> String:
 ## Where the player is while they customize: a place of the page, or "back" or "confirm" on the bar.
 func customize_place() -> String:
 	return _bar if _bar != "" else _page.place()
-
-
-## The player's controls, to put back later.
-static func _controls_of(seat: Seat) -> Dictionary:
-	var out := {
-		"preset": seat.pad.preset, "groups": seat.pad.groups.duplicate(true),
-		"invert_x": seat.pad.invert_x, "invert_y": seat.pad.invert_y,
-	}
-	if seat.keys != null:
-		out["keys"] = seat.keys.keys.duplicate(true)
-		out["axes"] = seat.keys.axes.duplicate()
-	return out
-
-
-static func _put_back(seat: Seat, controls: Dictionary) -> void:
-	if controls.is_empty():
-		return
-	seat.pad.use_preset(controls["preset"])
-	for group: String in controls["groups"]:
-		seat.pad.bind(group, controls["groups"][group].duplicate(true))
-	seat.pad.invert_x = controls["invert_x"]
-	seat.pad.invert_y = controls["invert_y"]
-	seat.save_pad()
-	if seat.keys != null and controls.has("keys"):
-		seat.keys.keys = controls["keys"].duplicate(true)
-		seat.keys.axes = controls["axes"].duplicate()
-		seat.save_keys()

@@ -45,6 +45,9 @@ extends SceneTree
 ## 42 is like 40, with every player ready, and on Start, in a game to 10 kills.
 ## 43 is like 40, with every player on Credits but player 1, who is on Start, so the motes of the others circle Credits.
 ## 44 is like 40, with one more player who plays on another machine, on a slow connection.
+## 45 is like 40, with the players on shared places: player 1 on Hazards, players 2 and 3 on Bot 1, and player 4 on
+## Start. So each has a mote, and two motes circle Bot 1.
+## 46 is like 40, with player 1 on a controller only, and player 2 on the keyboard, on their Controller row.
 ## 35 shows the first player in the tracking view, from just behind their ship. The seventh argument: 0 sits still,
 ## 1 fires, and 2 burns the afterburner. The eighth argument, when given, is the ship's kind: its place in
 ## ShipKinds.ORDER.
@@ -339,11 +342,17 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-## The start screen options: 3, 32, 33, 34, 37, and 40 to 44.
+## The start screen options: 3, 32, 33, 34, 37, and 40 to 46.
 func _set_up_intro() -> void:
 	var args := OS.get_cmdline_user_args()
 	var lobby := _intro.lobby
 	var count := clampi(_burst_frame if args.size() > 6 else 2, 1, Screens.MOST_PLAYERS)
+	if _view_option == 46:
+		# Player 1 takes a controller, and gives the keyboard up. Then the keyboard joins as player 2.
+		var first := lobby.players[0]
+		lobby.set_choice(first.id, "device", 0)
+		lobby.set_choice(first.id, "input", "controller")
+		_intro.join_keyboard()
 	if _view_option == 3:
 		_intro.open_credits()
 	if _view_option == 32:
@@ -368,7 +377,7 @@ func _set_up_intro() -> void:
 		page.show_layout()
 	if _view_option == 37:
 		lobby.set_choice(lobby.players[0].id, "ship_kind", ShipKinds.ORDER[-1])
-	if _view_option >= 40 and _view_option <= 44:
+	if _view_option >= 40 and _view_option <= 46:
 		_join_players(count)
 		var rows: Array[String] = ["ship", "colour", "handicap", "vote"]
 		for i in lobby.players.size():
@@ -400,6 +409,12 @@ func _set_up_intro() -> void:
 		lobby.add_player(away)
 		_intro.refresh()
 		_intro.card_of(away.id).slow = true
+	if _view_option == 45:
+		var places: Array[String] = ["hazards", "bot_0", "bot_0", "start"]
+		for i in lobby.players.size():
+			_intro._focus[lobby.players[i].id] = places[i]
+	if _view_option == 46:
+		_intro._focus[lobby.players[1].id] = "device"
 	_intro.refresh()
 
 
