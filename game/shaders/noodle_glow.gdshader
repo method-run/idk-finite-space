@@ -20,6 +20,19 @@ uniform float ball_radius = 0.0;
 // along their own length.
 uniform vec3 velocity = vec3(0.0);
 uniform float bolt_speed = 0.0;
+// A ship's shield: a shell of radius shield_reach around the ship, from the angle shield_front to the angle
+// shield_back from the nose. Its mesh is a fixed grid: UV is the way around the ship's long axis, and UV2.x is how
+// far a point is from the front edge to the back edge, from 0 to 1. The ship sets these values each frame, and the
+// mesh never changes. A reach of 0 hides the shield. See Ship._show_shield().
+uniform bool is_shield = false;
+uniform float shield_front = 0.0;
+uniform float shield_back = 1.0;
+uniform float shield_reach = 0.0;
+// Bands of light flow across the shield: their phase in radians, and how strongly they show.
+uniform float shield_flow = 0.0;
+uniform float shield_bands = 0.0;
+// How many bands there are to a radian. The same as Ship.SHIELD_BANDS.
+const float SHIELD_BANDS = 2.2;
 // How much of each thing's colour the full shift covers. Some of the colour shows through.
 // A bolt's hue only turns, by up to this share of a full turn, so that it keeps the colour of its ship's energy:
 // shields block bolts by colour, so players must be able to read it.
@@ -48,6 +61,18 @@ varying vec3 tint;
 varying float fade_near_camera;
 
 void vertex() {
+	if (is_shield) {
+		float along = UV2.x;
+		float theta = mix(shield_front, shield_back, along);
+		VERTEX = (MODEL_MATRIX * vec4(vec3(UV * sin(theta), -cos(theta)) * shield_reach, 1.0)).xyz;
+		// The rim of the field is bright, and its middle faint. An edge at the nose or the tail is no edge: the field
+		// closes there.
+		float near_front = 1.0 - along;
+		float front_rim = shield_front < 0.02 ? 0.0 : near_front * near_front * near_front * near_front;
+		float back_rim = shield_back > PI - 0.02 ? 0.0 : along * along * along * along;
+		float band = 0.5 + 0.5 * sin(theta * SHIELD_BANDS * TAU - shield_flow);
+		COLOR.rgb = vec3(clamp(0.02 + 0.98 * max(front_rim, back_rim) + shield_bands * band, 0.0, 1.0));
+	}
 	VERTEX = noodle_copy_step(VERTEX, INSTANCE_CUSTOM);
 	VERTEX = noodle_fall_stretch(VERTEX);
 	tint = COLOR.rgb;
