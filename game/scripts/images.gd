@@ -20,6 +20,9 @@ extends Node3D
 ## curved view. Godot's own visibility ranges and mesh LODs measure from the box around each mesh. That box does not
 ## know the bend, and the far copies of a mesh share one box, so they would change model all together. See
 ## choose_models().
+##
+## A part of a source can hide, such as a ship's flame while the afterburner does not burn. Then no copy draws it, so
+## it costs nothing to draw. See HIDES_META.
 
 ## The layer of things that every view shows, before they are moved to a player's own layer.
 const SHARED_LAYER := 1
@@ -38,6 +41,10 @@ const FAR_PIXELS := 3.0
 ## A copy changes model only when it is this share past the switch distance, nearer or further. So a copy near the
 ## switch distance does not flicker between the models.
 const FAR_MARGIN := 0.1
+## A part with this meta can hide. Its copies show only while the part itself is visible: they follow it as soon as it
+## shows or hides. A ship hides its flame while it does not burn, so that no copy draws the flame then. See
+## Entry.show_hiding().
+const HIDES_META := &"noodle_hides"
 
 ## How many copies of the noodle to draw on each side, along each short axis.
 var reach := 2
@@ -127,6 +134,11 @@ class Entry:
 	var far_copies_far := PackedByteArray()
 	## True while every far copy shows the far model.
 	var all_far_copies_far := false
+	## The parts of the source that can hide, and the nodes that hold their copies: the holder of part i's nearest copy
+	## is hiding_holders[2 * i], and the holder of its far copies is hiding_holders[2 * i + 1]. A holder shows only while
+	## its part is visible, whatever model the copies in it show. See HIDES_META.
+	var hiding_parts: Array[GeometryInstance3D] = []
+	var hiding_holders: Array[Node3D] = []
 	## Where the holder was put last, and how it was turned. They start as no transform at all, so that the first
 	## update places every copy.
 	var _last_transform := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
@@ -135,6 +147,13 @@ class Entry:
 	## True when the source has both models, so that its copies change model with their distance.
 	func has_far_model() -> bool:
 		return not full_model.nearest.is_empty() and not far_model.nearest.is_empty()
+
+	## Shows the copies of the part that can hide, hiding_parts[i], while the part is visible. The part calls it as soon
+	## as it shows or hides. So its copies follow it in the same frame, whatever changes it, before or after update().
+	func show_hiding(i: int) -> void:
+		for holder in [hiding_holders[2 * i], hiding_holders[2 * i + 1]]:
+			if is_instance_valid(holder):
+				holder.visible = hiding_parts[i].visible
 
 	## Draws the copies where the source is now, around the player, each with the model that its distance from the
 	## cameras gives. See Images.eyes, Images.curve, and Images.far_from.
@@ -260,20 +279,32 @@ func add(source: Node3D, hide_nearest := false, draw_distance := 0.0, copy_reach
 	entry.holder.add_child(entry.far)
 	for geometry in _geometries(source):
 		var part := source.global_transform.affine_inverse() * geometry.global_transform
+		# The copies of a part that can hide go in holders of their own.
+		var near_holder: Node3D = entry.nearest
+		var far_holder: Node3D = entry.far
+		if geometry.get_meta(HIDES_META, false):
+			near_holder = Node3D.new()
+			far_holder = Node3D.new()
+			entry.nearest.add_child(near_holder)
+			entry.far.add_child(far_holder)
+			entry.hiding_parts.append(geometry)
+			entry.hiding_holders.append_array([near_holder, far_holder])
+			entry.show_hiding(entry.hiding_parts.size() - 1)
+			geometry.visibility_changed.connect(entry.show_hiding.bind(entry.hiding_parts.size() - 1))
 		var nearest_copy := _copy_of(geometry, part)
-		entry.nearest.add_child(nearest_copy)
+		near_holder.add_child(nearest_copy)
 		var far_copies: MultiMeshInstance3D = null
 		if entry.steps.is_empty():
 			pass
 		elif geometry is MultiMeshInstance3D:
 			for step in entry.steps:
 				var copy := _copy_of(geometry, part)
-				entry.far.add_child(copy)
+				far_holder.add_child(copy)
 				entry.step_copies.append(copy)
 				entry.step_parts.append(part)
 		else:
 			far_copies = _far_copies_of(geometry, part, entry.steps)
-			entry.far.add_child(far_copies)
+			far_holder.add_child(far_copies)
 		# A MultiMesh, such as the bolts, has no far model.
 		var model: int = geometry.get_meta(MODEL_META, 0) if not geometry is MultiMeshInstance3D else 0
 		if model == FULL or model == FAR:

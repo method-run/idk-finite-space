@@ -79,9 +79,15 @@ var bolts_in_flight := 0
 var shield := 1.0
 ## The share of the full power that the bolts in flight borrow, from 0 to 1.
 var laser_share := 0.0
-var _shield_shape := MeshInstance3D.new()
+## The shield's shell, and the far shell, with fewer faces, for the copies far from the camera. See _build_glows().
 var _shield_mesh := ArrayMesh.new()
+var _far_shield_mesh := ArrayMesh.new()
 var _shield_material: ShaderMaterial
+## The parts of each glow: its full mesh, and its far mesh. A glow that shows nothing is hidden, so that no copy draws
+## it. See _process().
+var _flame_parts: Array[MeshInstance3D] = []
+var _sputter_parts: Array[MeshInstance3D] = []
+var _shield_parts: Array[MeshInstance3D] = []
 ## The values that the shield's shader has now, by name, and the front edge, back edge and reach of the mesh's box.
 ## See _show_shield().
 var _shield_shown := {}
@@ -276,10 +282,19 @@ func _flow_bands(delta: float) -> void:
 	_shield_flow += flow * SHIELD_FLOW_SPEED * delta
 
 
-## Each frame, the ship shows its shield as its values are then. Online, the world puts each player's ship at now
-## before the frame is drawn, with the values of now. So the shield follows the values, whatever sets them.
+## Each frame, the ship shows its shield, its flame, and its sputter as their values are then. Online, the world puts
+## each player's ship at now before the frame is drawn, with the values of now. So the glows follow the values,
+## whatever sets them.
 func _process(_delta: float) -> void:
 	_show_shield()
+	# A flame or a sputter of no strength shows nothing. It is hidden, so that no copy draws it: see Images.HIDES_META.
+	_show_parts(_flame_parts, flame > 0.0)
+	_show_parts(_sputter_parts, sputter > 0.0)
+
+
+static func _show_parts(parts: Array[MeshInstance3D], shown: bool) -> void:
+	for part in parts:
+		part.visible = shown
 
 
 ## Shows the shield's shell: its edges, its reach, and its bands of light. The shader shapes the shell from these few
@@ -289,6 +304,7 @@ func _show_shield() -> void:
 		return
 	var shown := alive and shield_back - shield_front >= 0.02
 	var reach := SHIELD_RADIUS * size if shown else 0.0
+	_show_parts(_shield_parts, shown)
 	_show_shield_value(&"shield_front", shield_front)
 	_show_shield_value(&"shield_back", shield_back)
 	_show_shield_value(&"shield_reach", reach)
@@ -300,6 +316,7 @@ func _show_shield() -> void:
 	if boxed != _shield_boxed:
 		_shield_boxed = boxed
 		_shield_mesh.custom_aabb = _shield_box(shield_front, shield_back, reach)
+		_far_shield_mesh.custom_aabb = _shield_mesh.custom_aabb
 
 
 ## A value that the shader does not have yet is NAN here, which is unlike every value.
@@ -319,13 +336,13 @@ static func _shield_box(front: float, back: float, reach: float) -> AABB:
 	return AABB(Vector3(-across, -across, near) * reach, Vector3(across * 2.0, across * 2.0, far - near) * reach)
 
 
-## The shield's shell, as a fixed grid of SHIELD_RINGS + 1 rings of SHIELD_SEGMENTS points: the shader shapes it. UV
-## is each point's way around the ship's long axis, and UV2.x how far its ring is from the front edge to the back
-## edge, from 0 to 1. The points themselves make the whole shell. _show_shield() gives the mesh the box of the part
-## that shows.
-func _make_shield_mesh() -> void:
-	if _shield_corners.is_empty():
-		_make_shield_tables()
+## Builds a shield's shell in mesh, as a fixed grid of SHIELD_RINGS + 1 rings of points, segments points round each
+## ring: the shader shapes it. UV is each point's way around the ship's long axis, and UV2.x how far its ring is from
+## the front edge to the back edge, from 0 to 1. The points themselves make the whole shell. _show_shield() gives the
+## mesh the box of the part that shows.
+func _make_shield_mesh(mesh: ArrayMesh, segments: int) -> void:
+	var tables := _shield_tables(segments)
+	var round_ways: PackedVector2Array = tables[0]
 	var points := PackedVector3Array()
 	var ways := PackedVector2Array()
 	var rings := PackedVector2Array()
@@ -333,8 +350,8 @@ func _make_shield_mesh() -> void:
 	for ring in SHIELD_RINGS + 1:
 		var along := float(ring) / SHIELD_RINGS
 		var theta := PI * along
-		for segment in SHIELD_SEGMENTS:
-			var way := _shield_round[segment]
+		for segment in segments:
+			var way := round_ways[segment]
 			points.append(Vector3(way.x * sin(theta), way.y * sin(theta), -cos(theta)) * reach)
 			ways.append(way)
 			rings.append(Vector2(along, 0.0))
@@ -343,27 +360,36 @@ func _make_shield_mesh() -> void:
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_TEX_UV] = ways
 	arrays[Mesh.ARRAY_TEX_UV2] = rings
-	arrays[Mesh.ARRAY_INDEX] = _shield_corners
-	_shield_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	arrays[Mesh.ARRAY_INDEX] = tables[1]
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 
-## The shield's shell is SHIELD_RINGS + 1 rings of SHIELD_SEGMENTS points. These tables do not change: the points
-## around one ring, and the corners of the shell's triangles. Every ship shares them.
+## The shield's shell has SHIELD_RINGS + 1 rings of points. The full shell has SHIELD_SEGMENTS points round each ring.
+## The far shell has FAR_SHIELD_SEGMENTS, so it has half the faces. Its rings are as many, so its rims and its bands of
+## light look the same. For a ship of size 1, its edge is at most 0.07 m from round, less than half a pixel at the switch
+## distance. See Images.
 const SHIELD_RINGS := 12
 const SHIELD_SEGMENTS := 24
-static var _shield_round := PackedVector2Array()
-static var _shield_corners := PackedInt32Array()
+const FAR_SHIELD_SEGMENTS := 12
+## For each count of points round a ring, the tables of a shell, which do not change: the points around one ring, and
+## the corners of the shell's triangles. Every ship shares them.
+static var _shield_tables_by_segments := {}
 
 
-static func _make_shield_tables() -> void:
-	for segment in SHIELD_SEGMENTS:
-		var phi := TAU * segment / SHIELD_SEGMENTS
-		_shield_round.append(Vector2(cos(phi), sin(phi)))
-	for ring in SHIELD_RINGS:
-		for segment in SHIELD_SEGMENTS:
-			var a := ring * SHIELD_SEGMENTS + segment
-			var b := ring * SHIELD_SEGMENTS + (segment + 1) % SHIELD_SEGMENTS
-			_shield_corners.append_array([a, a + SHIELD_SEGMENTS, b, b, a + SHIELD_SEGMENTS, b + SHIELD_SEGMENTS])
+static func _shield_tables(segments: int) -> Array:
+	if not _shield_tables_by_segments.has(segments):
+		var round_ways := PackedVector2Array()
+		var corners := PackedInt32Array()
+		for segment in segments:
+			var phi := TAU * segment / segments
+			round_ways.append(Vector2(cos(phi), sin(phi)))
+		for ring in SHIELD_RINGS:
+			for segment in segments:
+				var a := ring * segments + segment
+				var b := ring * segments + (segment + 1) % segments
+				corners.append_array([a, a + segments, b, b, a + segments, b + segments])
+		_shield_tables_by_segments[segments] = [round_ways, corners]
+	return _shield_tables_by_segments[segments]
 
 
 ## Tells the shaders how far the ship has fallen into the black hole, so that others see it stretch into a cone that
@@ -480,40 +506,54 @@ func _build_wedge(shape_material: Material) -> void:
 		body_parts.append(shape)
 
 
-## The flame, the sputter, and the shield.
+## The flame, the sputter, and the shield. Each glow has a full mesh, and a far mesh with fewer faces, which the copies
+## far from the camera show: there they look the same. See Images.
 func _build_glows() -> void:
 	# The afterburner's flame: a cone behind the ship that glows while it burns. Its material is shared with the
-	# ship's copies, so they all burn together.
-	var flame_shape := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.4 * size
-	cone.height = 2.6 * size
-	flame_shape.mesh = cone
-	flame_shape.rotation.x = PI / 2.0  # point the tip back
-	flame_shape.position.z = (_flame_back() + 1.3) * size
+	# ship's copies, so they all burn together. The far cone has 8 sides, not 64.
 	_flame_material = Looks.glow(shot_colour, 0.0)
-	flame_shape.material_override = _flame_material
-	add_child(flame_shape)
+	for far: bool in [false, true]:
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = 0.4 * size
+		cone.height = 2.6 * size
+		if far:
+			cone.radial_segments = 8
+			cone.rings = 0
+		var flame_shape := _add_glow(cone, _flame_material, far, _flame_parts)
+		flame_shape.rotation.x = PI / 2.0  # point the tip back
+		flame_shape.position.z = (_flame_back() + 1.3) * size
 
 	# The laser's sputter: a soft glow at the muzzle, while the pilot fires with almost no power.
-	var sputter_shape := MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = 0.6 * size
-	ball.height = 1.2 * size
-	ball.radial_segments = 12
-	ball.rings = 6
-	sputter_shape.mesh = ball
-	sputter_shape.position = MUZZLE * size
 	_sputter_material = Looks.glow(shot_colour, 0.0)
-	sputter_shape.material_override = _sputter_material
-	add_child(sputter_shape)
+	for far: bool in [false, true]:
+		var ball := SphereMesh.new()
+		ball.radius = 0.6 * size
+		ball.height = 1.2 * size
+		ball.radial_segments = 8 if far else 12
+		ball.rings = 4 if far else 6
+		_add_glow(ball, _sputter_material, far, _sputter_parts).position = MUZZLE * size
 
-	# The shield's shell. The mesh is shared with the ship's copies, and the shader shapes it: see _show_shield().
-	_make_shield_mesh()
-	_shield_shape.mesh = _shield_mesh
+	# The shield's shell. The meshes are shared with the ship's copies, and the shader shapes them: see _show_shield().
 	_shield_material = Looks.glow(shot_colour, 0.3)
 	_shield_material.set_shader_parameter("is_shield", true)
-	_shield_shape.material_override = _shield_material
-	add_child(_shield_shape)
+	_make_shield_mesh(_shield_mesh, SHIELD_SEGMENTS)
+	_make_shield_mesh(_far_shield_mesh, FAR_SHIELD_SEGMENTS)
+	_add_glow(_shield_mesh, _shield_material, false, _shield_parts)
+	_add_glow(_far_shield_mesh, _shield_material, true, _shield_parts)
 	_show_shield()
+	_show_parts(_flame_parts, false)
+	_show_parts(_sputter_parts, false)
+
+
+## Adds a mesh of a glow to the ship's full model or its far model, and to the glow's parts. The glow can hide: see
+## _process().
+func _add_glow(mesh: Mesh, material: Material, far: bool, parts: Array[MeshInstance3D]) -> MeshInstance3D:
+	var shape := MeshInstance3D.new()
+	shape.mesh = mesh
+	shape.material_override = material
+	shape.set_meta(Images.MODEL_META, Images.FAR if far else Images.FULL)
+	shape.set_meta(Images.HIDES_META, true)
+	add_child(shape)
+	parts.append(shape)
+	return shape
