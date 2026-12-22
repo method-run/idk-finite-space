@@ -80,9 +80,15 @@ func _process(_delta: float) -> bool:
 				_phase = 2
 				_frames = 0
 		2:
+			# The host quits. The joiner's screen says so.
 			if _frames == 1:
 				_host.queue_free()
+			elif _joiner._end_shown or _frames > 120:
+				_check(_joiner._end_shown and _joiner.machine.ended == Machine.Ended.HOST_LEFT, "when the host quits, the joiner's screen says that the host left")
 				_joiner.queue_free()
+				_phase = 6
+				_frames = 0
+		6:
 			if _frames >= 3:
 				_phase = 3
 		3:

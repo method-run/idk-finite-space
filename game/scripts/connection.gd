@@ -34,7 +34,8 @@ func send(_to: int, _bytes: PackedByteArray) -> void:
 	pass
 
 
-## The messages that arrived since the last call, oldest first.
+## The messages that arrived since the last call, oldest first. A message with no bytes says that the link to its
+## machine closed: that machine quit, or the way between the machines broke.
 func receive() -> Array[Message]:
 	return []
 

@@ -26,6 +26,13 @@ func _init() -> void:
 		_commands.append(ShipCommand.new())
 
 
+## Forgets every command, as for a new player who takes a player's place.
+func clear() -> void:
+	newest = -1
+	first = -1
+	_numbers.fill(-1)
+
+
 ## Keeps the command of step number. It ignores a step older than the room holds.
 func put(number: int, command: ShipCommand) -> void:
 	if number < 0 or number <= newest - ROOM:

@@ -160,6 +160,7 @@ func _test_a_joiner_that_leaves_frees_its_number() -> void:
 	_check(not first.is_linked(), "a joiner that closes its connection is not linked")
 	_wait(links, func() -> bool: return host.joiners() == 1)
 	_check(host.joiners() == 1, "the host lets go of a joiner that leaves")
+	_check(_took(host) == [[1, -1]], "the host hears that the joiner left, as a message with no bytes from it")
 	var third := _joiner()
 	links.append(third)
 	_wait(links, third.is_linked)
@@ -168,6 +169,7 @@ func _test_a_joiner_that_leaves_frees_its_number() -> void:
 	links.erase(host)
 	_wait(links, func() -> bool: return not second.is_linked() and not third.is_linked())
 	_check(not second.is_linked() and not third.is_linked(), "the joiners know when the host goes away")
+	_check(_took(second) == [[0, -1]] and _took(third) == [[0, -1]], "each joiner hears that the host left, as a message with no bytes from it")
 	_close(links)
 
 

@@ -175,6 +175,8 @@ func _process(_delta: float) -> bool:
 	_test_a_machine_with_two_players()
 	_test_four_machines_know_every_player()
 	_test_the_game_pauses_on_every_machine()
+	_test_machines_leave_and_are_dropped()
+	_test_a_joiner_hears_that_the_host_left()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -379,10 +381,10 @@ func _test_a_machine_ignores_bad_messages() -> void:
 		_sized([Machine.Kind.HELLO, Machine.VERSION, 0, 0, 0, 0, 0, 0, 0xf0, 0x7f], Machine.HELLO_SIZE),
 		# A hello that brings no player.
 		_sized([Machine.Kind.HELLO, Machine.VERSION], Machine.HELLO_SIZE),
-		_sized([Machine.Kind.WELCOME, 0, 1, 1, 2], Machine.WELCOME_SIZE),
-		_sized([Machine.Kind.WELCOME, 200, 1, 1, 2], Machine.WELCOME_SIZE),
-		_sized([Machine.Kind.WELCOME, 0, 3, 1, 2], Machine.WELCOME_SIZE),
-		_sized([Machine.Kind.WELCOME, 0, 1, 1, 9], Machine.WELCOME_SIZE),
+		_sized([Machine.Kind.WELCOME, 0, 1, 1, 255, 255, 255, 2], Machine.WELCOME_SIZE),
+		_sized([Machine.Kind.WELCOME, 200, 1, 1, 255, 255, 255, 2], Machine.WELCOME_SIZE),
+		_sized([Machine.Kind.WELCOME, 0, 1, 3, 255, 255, 255, 2], Machine.WELCOME_SIZE),
+		_sized([Machine.Kind.WELCOME, 0, 1, 1, 255, 255, 255, 9], Machine.WELCOME_SIZE),
 		_sized([Machine.Kind.WHAT_TIME], Machine.WHAT_TIME_SIZE),
 		_sized([Machine.Kind.TIME], Machine.TIME_SIZE),
 		PackedByteArray([99, 1, 2, 3]),
@@ -401,19 +403,19 @@ func _test_a_machine_ignores_bad_messages() -> void:
 	_check(not joiner.is_playing(), "a joiner does not start for a welcome from a machine that is not the host")
 	# A welcome from the host itself, but with a player number out of range, a time from the future, or a thrust delay
 	# that is too long, does not start the joiner either.
-	network._deliver(Connection.HOST, 1, _sized([Machine.Kind.WELCOME, 0, 5, 1, 2], Machine.WELCOME_SIZE))
-	var future := _sized([Machine.Kind.WELCOME, 0, 1, 1, 2], Machine.WELCOME_SIZE)
-	future.encode_double(6, 500.0)
+	network._deliver(Connection.HOST, 1, _sized([Machine.Kind.WELCOME, 0, 1, 5, 255, 255, 255, 2], Machine.WELCOME_SIZE))
+	var future := _sized([Machine.Kind.WELCOME, 0, 1, 1, 255, 255, 255, 2], Machine.WELCOME_SIZE)
+	future.encode_double(9, 500.0)
 	network._deliver(Connection.HOST, 1, future)
-	var old := _sized([Machine.Kind.WELCOME, 0, 1, 1, 2], Machine.WELCOME_SIZE)
-	old.encode_double(6, 100.0 - Machine.OLDEST_ANSWER_MSEC - 1.0)
+	var old := _sized([Machine.Kind.WELCOME, 0, 1, 1, 255, 255, 255, 2], Machine.WELCOME_SIZE)
+	old.encode_double(9, 100.0 - Machine.OLDEST_ANSWER_MSEC - 1.0)
 	network._deliver(Connection.HOST, 1, old)
-	var slow := _sized([Machine.Kind.WELCOME, 0, 1, 1, 2, Machine.MOST_THRUST_DELAY + 1], Machine.WELCOME_SIZE)
-	slow.encode_double(6, 90.0)
+	var slow := _sized([Machine.Kind.WELCOME, 0, 1, 1, 255, 255, 255, 2, Machine.MOST_THRUST_DELAY + 1], Machine.WELCOME_SIZE)
+	slow.encode_double(9, 90.0)
 	network._deliver(Connection.HOST, 1, slow)
 	# A welcome for 2 players, to a joiner that brings 1.
-	var two := _sized([Machine.Kind.WELCOME, 0, 1, 2, 3], Machine.WELCOME_SIZE)
-	two.encode_double(6, 90.0)
+	var two := _sized([Machine.Kind.WELCOME, 0, 2, 1, 2, 255, 255, 3], Machine.WELCOME_SIZE)
+	two.encode_double(9, 90.0)
 	network._deliver(Connection.HOST, 1, two)
 	joiner._read_messages(100.0)
 	_check(not joiner.is_playing(), "a joiner does not start for a welcome that does not make sense")
@@ -1971,3 +1973,88 @@ func _test_the_game_pauses_on_every_machine() -> void:
 	_run(machines, _now + 1500.0)
 	_check(late.is_playing() and absi(late.step_now - host.step_now) <= 1, "a machine that joins after the pauses counts the same steps (%d, %d)" % [late.step_now, host.step_now])
 	_leave(machines)
+
+
+## A machine linked to network through the lag tool, with lag ms of lag, on the test's clock.
+func _lagged(network: LocalNetwork, lag: float, seed: int) -> Lag:
+	var link := Lag.new(network.join(), lag, 10.0, 0.0)
+	link.clock = func() -> float: return _now
+	link.random.seed = seed
+	return link
+
+
+## At 100 ms of lag: a joiner that quits says so, and the host takes its player out at once. A joiner that goes quiet
+## is dropped after 5 s. The next machine takes a free number, and its ship comes back. A machine at 300 ms is refused.
+## A joiner that becomes too slow is dropped after 10 s. A joiner whose host goes quiet stops.
+func _test_machines_leave_and_are_dropped() -> void:
+	_now = 0.0
+	var network := LocalNetwork.new()
+	var host := Machine.host(root, network.join(), CalmWanderPilot.new(0.0), 0.0)
+	var first_link := _lagged(network, 100.0, 1)
+	var first := Machine.join(root, first_link, CalmWanderPilot.new(10.0))
+	var second_link := _lagged(network, 100.0, 2)
+	var second := Machine.join(root, second_link, CalmWanderPilot.new(20.0))
+	var machines: Array[Machine] = [host, first, second]
+	_run_on(machines, 1500.0)
+	_check(host.game.players.size() == 3 and second.game.players.size() == 3, "3 machines play")
+
+	first.leave()
+	machines.erase(first)
+	# The lag tool still sends the machine's last message.
+	_run_on(machines, _now + 600.0, [first_link])
+	_check(host.game.players[1].gone and host._free_players == PackedInt32Array([1]), "a joiner that quits leaves the host's game at once, and its number is free")
+	_check(second.game.players[1].gone and not second.game.players[1].visible, "the other joiner sees that its player left")
+	_check(host.game.players.size() == 3, "the host keeps the place of a player who left")
+
+	var third := Machine.join(root, _lagged(network, 100.0, 3), CalmWanderPilot.new(30.0))
+	machines.append(third)
+	_run_on(machines, _now + 1000.0)
+	_check(third.is_playing() and third.player_number == 1 and host._free_players.is_empty(), "the next machine takes the free number (%d)" % third.player_number)
+	_check(not host.game.players[1].gone and host.game.players[1].alive, "the ship of the new player comes back in the host's game")
+	_check(not second.game.players[1].gone and second.game.players[1].alive, "the other joiner sees the new player's ship come back")
+
+	var slow := Machine.join(root, _lagged(network, 300.0, 4), Pilot.new())
+	machines.append(slow)
+	_run_on(machines, _now + 3000.0)
+	_check(slow.ended == Machine.Ended.REFUSED, "the host refuses a machine at 300 ms of lag (%d)" % slow.ended)
+	_check(host.game.players.size() == 4 and host.game.players[3].gone and host._free_players == PackedInt32Array([3]), "a refused machine's player leaves at once")
+	machines.erase(slow)
+
+	second_link.lag_msec = 300.0
+	_run_on(machines, _now + 8000.0)
+	_check(second.ended == Machine.Ended.NONE, "a joiner that is too slow for less than 10 s stays")
+	_run_on(machines, _now + 4000.0)
+	_check(second.ended == Machine.Ended.TOO_SLOW, "the host drops a joiner that stays too slow for 10 s (%d)" % second.ended)
+	_check(host.game.players[2].gone, "its player leaves")
+	machines.erase(second)
+
+	# third goes quiet: it stops ticking.
+	machines.erase(third)
+	_run_on(machines, _now + 4000.0)
+	_check(not host.game.players[1].gone, "the host waits up to 5 s for a quiet machine")
+	_run_on(machines, _now + 1500.0)
+	_check(host.game.players[1].gone, "the host drops a machine that is quiet for 5 s")
+	# The host goes quiet for third, which ticks again.
+	_run_on([third] as Array[Machine], _now + 5500.0)
+	_check(third.ended == Machine.Ended.LOST or third.ended == Machine.Ended.NONE, "a dropped joiner stops")
+	_check(third.ended == Machine.Ended.LOST, "a joiner that hears nothing from the host for 5 s stops (%d)" % third.ended)
+	_leave([host, first, second, third, slow])
+
+
+## A host that quits says so, and its joiner stops at once.
+func _test_a_joiner_hears_that_the_host_left() -> void:
+	var machines := _play(2, 100.0, 10.0, 0.0, 1000.0)
+	machines[0].leave()
+	_run_on([machines[1]] as Array[Machine], _now + 400.0)
+	_check(machines[1].ended == Machine.Ended.HOST_LEFT, "a joiner hears that the host left (%d)" % machines[1].ended)
+	_leave(machines)
+
+
+## Ticks only these machines, each by the test's clock, until the time.
+func _run_on(machines: Array[Machine], until_msec: float, links: Array[Lag] = []) -> void:
+	while _now < until_msec:
+		_now += 1.0
+		for machine in machines:
+			machine.tick(_now)
+		for link in links:
+			link.receive()
