@@ -21,6 +21,12 @@ extends Control
 ## Ready: one press on the Ready bar says that a player is ready, and one more says that they are not. A change to one
 ## of their own choices also makes them not ready. When every player is ready, everyone's focus goes to Start, and one
 ## more press starts the match. Start does nothing until every player is ready.
+##
+## The cursor: each player's left stick moves a cursor of their own, a ring in their colour. The mouse moves the cursor
+## of the player who has the keyboard. The place under a cursor becomes its player's focus, and A, Start, or a click
+## acts on it. Over an arrow of a value, the press steps the value that way. A player's cursor finds only the places
+## that they can use: over another player's card, it is dim, and their focus stays where it was. The D-pad, Select, the
+## arrow keys, and Tab hide the cursor, and then they move from the focus as always. See MenuCursor.
 
 ## How long a note shows, and how long a press of Quit or Drop out waits for the second press, in seconds.
 const NOTE_TIME := 3.0
@@ -34,6 +40,8 @@ var _credits := CreditsPage.new()
 var _cards := {}
 ## The place that each player on this machine is on, by player id.
 var _focus := {}
+## The cursor of each player on this machine, by player id. See MenuCursor.
+var _cursors := {}
 ## Notes by place, each [text, the time when it goes].
 var _notes := {}
 ## Until this time, a press of Quit quits.
@@ -78,12 +86,15 @@ func _on_lobby_changed() -> void:
 	_dirty = true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if lobby == null:
+		return
 	var now := _now()
 	for place: String in _notes.keys():
 		if _notes[place][1] < now:
 			_notes.erase(place)
 			_dirty = true
+	steer_cursors(delta)
 	if _dirty:
 		refresh()
 
@@ -95,15 +106,20 @@ func _now() -> float:
 func _unhandled_input(event: InputEvent) -> void:
 	if lobby == null:
 		return
+	if event is InputEventMouseMotion:
+		_point_mouse(event)
+		return
 	var player := _player_of_event(event)
 	if player == null:
 		return
 	get_viewport().set_input_as_handled()
+	var card: StartCard = _cards.get(player.id)
+	if not (card != null and card.is_picking()) and _cursor_event(player.id, event):
+		return
 	if _credits.visible:
 		if _credits.handle(event) or event.is_action_pressed("menu_up") or event.is_action_pressed("menu_down"):
 			Sounds.play("click")
 		return
-	var card: StartCard = _cards.get(player.id)
 	if card != null and card.customizing:
 		var done := card.handle_customize(event)
 		if done != "":
@@ -336,12 +352,14 @@ static func _drop_note_place(id: int) -> String:
 	return "drop_out_%d" % id
 
 
-## Says that a player is ready, or not. When every player is ready, everyone on this machine goes to Start.
+## Says that a player is ready, or not. When every player is ready, everyone on this machine goes to Start, and every
+## cursor hides, so that the next press of A starts the match.
 func set_ready(id: int, is_ready: bool) -> void:
 	lobby.set_ready(id, is_ready)
 	if is_ready and lobby.all_ready():
 		for player in lobby.local_players():
 			_focus[player.id] = "start"
+			_hide_cursor(player.id)
 	elif not is_ready:
 		_focus[id] = "ready"
 
@@ -407,6 +425,155 @@ func open_credits() -> void:
 	_credits.open(credits_text())
 
 
+## The cursor of a player on this machine, or null.
+func cursor_of(id: int) -> MenuCursor:
+	return _cursors.get(id)
+
+
+## Gives each player on this machine a cursor, and takes away the cursors of players who left. The cursors go on top
+## of everything, the credits too.
+func _keep_cursors() -> void:
+	for id: int in _cursors.keys():
+		var player := lobby.find(id)
+		if player == null or not player.on_this_machine:
+			_cursors[id].queue_free()
+			_cursors.erase(id)
+			_board.pointing.erase(id)
+	for player in lobby.local_players():
+		if not _cursors.has(player.id):
+			var cursor := MenuCursor.new()
+			add_child(cursor)
+			_cursors[player.id] = cursor
+
+
+## What a player's cursor can point at: their own card, and the shared places that they can use. While they
+## customize, the places of their controls page, with Back and Confirm. While the credits show, Back.
+func targets_of(id: int) -> Array:
+	if _credits.visible:
+		return _credits.targets()
+	var card := card_of(id)
+	if card == null:
+		return []
+	if card.customizing:
+		return card.customize_targets()
+	var places := StartFocus.places(lobby, id)
+	var out: Array = []
+	for each: Dictionary in card.targets() + _board.targets():
+		if each["place"] in places:
+			out.append(each)
+	return out
+
+
+## Where a player is: their focus, or while they customize, their place on the page. While the credits show, Back.
+func _place_of(id: int) -> String:
+	if _credits.visible:
+		return "back"
+	var card := card_of(id)
+	if card != null and card.customizing:
+		return card.customize_place()
+	return _focus.get(id, "")
+
+
+## Once a frame: each player's left stick moves their cursor, and each player goes to the place under their cursor.
+## While a player customizes, their cursor stays on their card. While they choose a new button, it waits.
+func steer_cursors(delta: float) -> void:
+	for player in lobby.local_players():
+		var cursor := cursor_of(player.id)
+		var card := card_of(player.id)
+		if cursor == null or card == null:
+			continue
+		cursor.colour = card.colour()
+		cursor.area = card.get_global_rect() if card.customizing and not _credits.visible else Rect2()
+		if card.is_picking():
+			cursor.wait_for_centre()
+			continue
+		var id := player.id
+		_hover(id, cursor.update(MenuCursor.stick_of(player.device), delta, func() -> Array: return targets_of(id), _place_of(id)))
+		cursor.scroll_edges(_credits.scroller() if _credits.visible else card.scroller(), delta)
+
+
+## A player's cursor is over a target, or over nothing ({}). Over a target, the player goes to its place, as a press
+## of the D-pad would take them: it is gold, and their mote goes there. Their cursor takes the place of their mote. Over
+## nothing, they stay where they were.
+func _hover(id: int, target: Dictionary) -> void:
+	var place: String = target.get("place", "")
+	var card := card_of(id)
+	if place == "" or card == null or _credits.visible:
+		_board.pointing.erase(id)
+		return
+	if card.customizing:
+		_board.pointing.erase(id)
+		if card.hover_customize(place):
+			Sounds.play("click")
+		return
+	_board.pointing[id] = place
+	if _focus.get(id, "") != place:
+		_focus[id] = place
+		Sounds.play("click")
+		_dirty = true
+
+
+## The cursor's part of a player's input. A press that cycles, such as the D-pad, hides the cursor, and then does what
+## it always did, from the place that the cursor was on. So does B in Customize, which goes to Back. A, Start, or a
+## click acts on the target under the cursor: see _press(). Returns true when the cursor used the input.
+func _cursor_event(id: int, event: InputEvent) -> bool:
+	var cursor := cursor_of(id)
+	if cursor == null:
+		return false
+	var card := card_of(id)
+	var back := event.is_action_pressed("menu_back") or (event is InputEventKey and event.is_action_pressed("menu"))
+	if MenuCursor.is_cycling(event) or (back and card != null and card.customizing and not _credits.visible):
+		_hide_cursor(id)
+		return false
+	if MenuCursor.is_click(event):
+		cursor.point_at(event.position)
+		_hover(id, cursor.hover(targets_of(id)))
+	elif not cursor.shown or not (MenuCursor.is_press(event) or StartFocus.is_start(event)):
+		return false
+	_press(id, cursor.hovered)
+	return true
+
+
+## A, Start, or a click with the cursor: it acts on the target under the cursor. An arrow steps its value that way,
+## and the rest of a place does what A does there: a value steps on, and goes round. Over nothing, it does nothing.
+func _press(id: int, target: Dictionary) -> void:
+	if target.is_empty():
+		return
+	if _credits.visible:
+		_credits.close()
+		Sounds.play("click")
+		return
+	var card := card_of(id)
+	if card != null and card.customizing:
+		var done := card.press_customize(target)
+		if done != "":
+			Sounds.play("click")
+			close_customize(id, done == "confirm")
+		return
+	var place: String = target["place"]
+	_focus[id] = place
+	act(id, place, target["way"])
+	refresh()
+
+
+func _hide_cursor(id: int) -> void:
+	var cursor := cursor_of(id)
+	if cursor != null:
+		cursor.disappear()
+	_board.pointing.erase(id)
+
+
+## The mouse moves the cursor of the player who has the keyboard, but not while they choose a new key.
+func _point_mouse(event: InputEventMouseMotion) -> void:
+	var typist := keyboard_player()
+	if typist == null:
+		return
+	var card := card_of(typist.id)
+	var cursor := cursor_of(typist.id)
+	if cursor != null and not (card != null and card.is_picking()):
+		cursor.point_at(event.position)
+
+
 ## Shows the lobby: a card for each player, in the layout for their number, and the board around them.
 func refresh() -> void:
 	_dirty = false
@@ -427,6 +594,7 @@ func refresh() -> void:
 			_cards[player.id] = card
 		if player.on_this_machine:
 			_focus[player.id] = StartFocus.fix(lobby, player.id, _focus.get(player.id, StartFocus.first(lobby, player.id)))
+	_keep_cursors()
 	var customizing := lobby.players.map(func(player: LobbyPlayer) -> bool: return _cards[player.id].customizing)
 	var layout := StartLayout.of(size, lobby.players.size(), customizing)
 	var rects: Array[Rect2] = layout["cards"]

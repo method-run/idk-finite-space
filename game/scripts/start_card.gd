@@ -239,12 +239,18 @@ func _draw() -> void:
 		_draw_row(place, _rows[place], hue)
 
 
-func _draw_header(hue: Color) -> void:
+## The sizes of the words in the header: the player's number, and the smaller words.
+func _header_sizes() -> Vector2i:
 	var size_of_name := clampi(int(_header.size.y * 0.6), 14, 24)
 	if compact:
 		size_of_name = clampi(int(_header.size.y * 0.5), 14, 18)
+	return Vector2i(size_of_name, clampi(size_of_name - 6, 11, 15))
+
+
+func _draw_header(hue: Color) -> void:
+	var size_of_name := _header_sizes().x
 	var middle := _header.get_center().y
-	var small := clampi(size_of_name - 6, 11, 15)
+	var small := _header_sizes().y
 	var right := _header.end.x - 4.0
 	if is_read_only():
 		var mark := float(small) * 1.4
@@ -295,13 +301,22 @@ func _header_title(width: float, size: int) -> String:
 func _draw_compact_row(right: float, middle: float, small: int) -> float:
 	if not focus in ROWS or focus in ACTIONS:
 		return right
-	var size := small + 1
-	var value := value_text(focus)
-	var width := StartDraw.choice_width(self, value, size) if is_changeable(focus) else StartDraw.text_width(self, value, size)
-	StartDraw.choice(self, Vector2(right - width, middle), value, size, StartDraw.GOLD, is_changeable(focus))
+	var shown := _compact_value(right, middle, small)
+	var size: int = shown[2]
+	var width: float = shown[1]
+	StartDraw.choice(self, shown[0], value_text(focus), size, StartDraw.GOLD, is_changeable(focus))
 	right -= width + 10.0
 	StartDraw.right(self, Vector2(right, middle), LABELS[focus], size, StartDraw.GOLD)
 	return right - StartDraw.text_width(self, LABELS[focus], size) - 12.0
+
+
+## Where a strip shows the value of the row that the player is on, with its right end at right: [its left end and
+## middle, its width, the size of its words].
+func _compact_value(right: float, middle: float, small: int) -> Array:
+	var size := small + 1
+	var value := value_text(focus)
+	var width := StartDraw.choice_width(self, value, size) if is_changeable(focus) else StartDraw.text_width(self, value, size)
+	return [Vector2(right - width, middle), width, size]
 
 
 func _draw_row(place: String, rect: Rect2, hue: Color) -> void:
@@ -319,10 +334,19 @@ func _draw_row(place: String, rect: Rect2, hue: Color) -> void:
 		StartDraw.text(self, Vector2(rect.position.x + indent + _font * 0.8, middle), _action_words(place, on), _font - 1, colour)
 		return
 	StartDraw.text(self, Vector2(rect.position.x + 6.0, middle), LABELS[place], _font, colour)
-	var at := Vector2(rect.position.x + 6.0 + _label_width + _font, middle)
-	var room := rect.end.x - at.x
-	var words := _fit(value_text(place), room, is_changeable(place))
-	StartDraw.choice(self, at, words, _font, colour, is_changeable(place))
+	StartDraw.choice(self, _value_at(place), _value_words(place), _font, colour, is_changeable(place))
+
+
+## Where a row's value starts: its left end and middle.
+func _value_at(place: String) -> Vector2:
+	var rect: Rect2 = _rows[place]
+	return Vector2(rect.position.x + 6.0 + _label_width + _font, rect.get_center().y)
+
+
+## The words of a row's value, cut short to fit the row.
+func _value_words(place: String) -> String:
+	var rect: Rect2 = _rows[place]
+	return _fit(value_text(place), rect.end.x - _value_at(place).x, is_changeable(place))
 
 
 ## What an action row says: its name, and when the player is on it, what to press.
@@ -464,3 +488,72 @@ static func _pressed(action: String) -> InputEventAction:
 ## Where the player is while they customize: a place of the page, or "back" or "confirm" on the bar.
 func customize_place() -> String:
 	return _bar if _bar != "" else _page.place()
+
+
+## What a cursor can point at on this card, for MenuCursor, in the canvas's coordinates: each row, the two arrows of
+## each value, and the Ready bar. A strip has one target, the row that the player is on, with the arrows of its value.
+## Over a strip, a player who is not on their card goes to its top row. While the player customizes, see
+## customize_targets() instead. A card that no one here can change has none.
+func targets() -> Array:
+	var out: Array = []
+	if player == null or is_read_only() or customizing:
+		return out
+	var to_canvas := get_global_transform()
+	if compact:
+		var place := focus if focus in StartFocus.CARD else "vote"
+		if place == focus and focus in ROWS and is_changeable(focus):
+			var shown := _compact_value(_header.end.x - 4.0, _header.get_center().y, _header_sizes().y)
+			var arrows := StartDraw.arrow_rects(shown[0], shown[1], shown[2], _header.size.y)
+			out.append(MenuCursor.target(place, to_canvas * arrows[0], -1))
+			out.append(MenuCursor.target(place, to_canvas * arrows[1], 1))
+		out.append(MenuCursor.target(place, to_canvas * _edge()))
+		return out
+	for place in ROWS:
+		var rect: Rect2 = _rows[place]
+		if is_changeable(place):
+			var arrows := StartDraw.arrow_rects(_value_at(place), StartDraw.choice_width(self, _value_words(place), _font), _font, rect.size.y)
+			out.append(MenuCursor.target(place, to_canvas * arrows[0], -1))
+			out.append(MenuCursor.target(place, to_canvas * arrows[1], 1))
+		out.append(MenuCursor.target(place, to_canvas * rect))
+	out.append(MenuCursor.target("ready", to_canvas * _bar_rect))
+	return out
+
+
+## What a cursor can point at while the player customizes: the places of the page, and Back and Confirm on the bar.
+func customize_targets() -> Array:
+	var out := _page.targets()
+	var to_canvas := get_global_transform()
+	var halves := StartDraw.halves(_bar_rect)
+	out.append(MenuCursor.target("back", to_canvas * (halves[0][0] as Rect2)))
+	out.append(MenuCursor.target("confirm", to_canvas * (halves[1][0] as Rect2)))
+	return out
+
+
+## A cursor is over a place of Customize: a place of the page, or Back or Confirm on the bar. The player goes there.
+## Returns true when that is a new place.
+func hover_customize(place: String) -> bool:
+	var before := customize_place()
+	if place == "back" or place == "confirm":
+		_bar = place
+	elif place in _page.places():
+		_bar = ""
+		if _page.place() != place:
+			_page.go_to(place)
+	queue_redraw()
+	return customize_place() != before
+
+
+## A press of A, Start, or a click, on a target of Customize. Returns "back" or "confirm" when the player leaves, as
+## handle_customize() does, and "" when they stay.
+func press_customize(target: Dictionary) -> String:
+	var place: String = target["place"]
+	if place == "back" or place == "confirm":
+		return place
+	_page.press(target)
+	queue_redraw()
+	return ""
+
+
+## The list that a cursor scrolls at its edges while the player customizes, or null.
+func scroller() -> ScrollContainer:
+	return _page.scroller() if customizing else null

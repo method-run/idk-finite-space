@@ -66,9 +66,11 @@ var _mouth_viewport: SubViewport
 var _mouth_camera: Camera3D
 
 
-## Puts the view in a rect of the screen's layout. See Screens.place_sharp().
+## Puts the view in a rect of the screen's layout. See Screens.place_sharp(). The menu learns where it is, for the
+## mouse.
 func place(rect: Rect2) -> void:
 	Screens.place_sharp(self, _viewport, rect)
+	menu.screen_position = rect.position
 
 
 func _init(for_viewer: int, for_ship: Ship) -> void:

@@ -27,6 +27,7 @@ Players can set up a game before it starts, and change it while they play. This 
 - [ ] Let two players share one keyboard, or one keyboard and one mouse
 - [x] Win a game: first to a number of kills, or a number of lives with the last ship standing
 - [x] Rework the start screen, so that every player joins, leaves, and sets up the same way
+- [x] Give each player a cursor in the menus, on their left stick, and on the mouse for the keyboard player
 - [ ] Play it, and tune it
 
 ## How it works
@@ -188,3 +189,20 @@ Players can set up a game before it starts, and change it while they play. This 
 - Credits & licences opens a page that scrolls: who made the game, its licences, and Godot's licence notice. Up and down scroll it. A, B, Esc, or Start closes it.
 - The card of a player on another machine shows the same rows, with no arrows and no focus. A small screen and the machine's name are in its top corner. The card keeps room for a flag that says the connection is slow.
 - The start screen keeps everything it shows in one plain object, the lobby. The lobby turns into plain data and back, so that online play can send it to other machines. The screen only reads the lobby, and changes it through a few functions, such as set_choice() and set_ready().
+
+### The menu cursor
+
+![Four players on the start screen, each with a cursor. Player 3's cursor is dim over player 1's card, and player 3's mote circles +, next to player 2's cursor.](../media/menu-cursor-start-screen.png)
+
+- Each player has a cursor in the menus: a small ring in their colour. Their left stick moves it on the start screen, in Customize, on the credits page, and in their menu during a game, on both of its pages. Before, the left stick did nothing in the menus. See [Controls](../controls.md "controls").
+- Each player is in one of two modes. In cycling mode, the D-pad and Select go from place to place, as before, and the cursor hides. A push of the left stick past its dead zone shows the cursor, over the place that the player is on. A press of the D-pad or Select hides it again. The press then does what it always does, from the place that the cursor was on last. The cursor shows again only after the stick comes back to the middle.
+- The place under the cursor becomes the player's place, so it goes gold and clicks, and A acts on it. Over a place that the player cannot use, such as another player's card, the cursor is dim, and their place stays where it was. On the start screen, A and Start choose. In a game, A chooses, and Start still closes the menu.
+- The arrows of a value are places of their own. A on the left arrow steps back, and A on the right arrow steps on. A on the rest of the value does what A does with the D-pad. + and − are two places. In a game, the setting that the player is on shows a < and a > while their cursor shows.
+- On a place for everyone, a player's cursor takes the place of their mote, since it shows where they are. The motes of the players who cycle still show.
+- The speed comes from the stick's push. The stick has the game's dead zone, 22% of its travel, round the middle. Past it, the top speed grows with the square of the push, from 60 to 1100 units a second, so a small push aims well. The speed builds up at 3000 units a second each second, and drops at once when the push eases.
+- The cursor moves in layout units, which the game stretches with the window. So it crosses the screen in the same time in a window of any size.
+- The cursor stays in its area: the screen, the player's card while they customize, or the player's own view in a game. Near the top or the bottom of a list that scrolls, it scrolls the list.
+- While a player chooses a new button or key, their cursor waits, so the stick is free to choose. A stick that the player holds past half its travel when the change starts counts only after it comes back. So the push that brought them to the label is not the new button.
+- The mouse moves the cursor of the player who has the keyboard, and a left click chooses. The arrow keys, W A S D, and Tab hide the cursor, as the D-pad does. Enter and Space keep their roles.
+- When every player is ready, every cursor hides, and every player's place goes to Start, so the next A starts the match.
+- One shared part, MenuCursor, draws and moves each cursor. Each menu gives it the rects of its places and arrows, and says what a press on each one does.

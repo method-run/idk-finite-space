@@ -12,6 +12,7 @@ code:
   - game/scripts/key_layout.gd
   - game/scripts/key_editor.gd
   - game/scripts/controls_page.gd
+  - game/scripts/menu_cursor.gd
 tags: [system/game/controls]
 ---
 # Controls
@@ -73,8 +74,8 @@ The table uses Xbox names. The buttons are the same by position on every control
 
 ## In every layout
 
-- Menu (Xbox), Options (PlayStation), or Plus (Nintendo) opens your menu. In the menu, the D-pad moves, A chooses, and B closes. These buttons do not change with the layout, so that no player can lose the menu.
-- On the start screen, the D-pad moves, and A or Start chooses. Select moves down, as D-pad down does: it is View on Xbox, Create on PlayStation, and Minus on Nintendo. B does nothing there, except in Customize and in the credits, where it goes back. On the keyboard, Enter or Space chooses, and Tab moves down.
+- Menu (Xbox), Options (PlayStation), or Plus (Nintendo) opens your menu. In the menu, the D-pad moves, A chooses, and B closes. The left stick moves your cursor: see [The menu cursor](#the-menu-cursor). These buttons do not change with the layout, so that no player can lose the menu.
+- On the start screen, the D-pad moves, and A or Start chooses. Select moves down, as D-pad down does: it is View on Xbox, Create on PlayStation, and Minus on Nintendo. The left stick moves your cursor. B does nothing there, except in Customize and in the credits, where it goes back. On the keyboard, Enter or Space chooses, and Tab moves down.
 - D-pad up changes the view. It goes through four views in turn: curved from the cockpit, curved from behind the ship, flat from behind the ship, and flat from the cockpit. In the black hole level, it changes between the cockpit and behind the ship.
 - The colour of your energy sweeps around the colour wheel: once around in 2 seconds.
 - The sticks ignore small movements, up to 22% of their travel, so that a stick that does not quite centre does not turn the ship.
@@ -91,6 +92,38 @@ Actions come in groups. Some groups are pairs, such as forward and back, and tak
 - A diagonal pair, such as the bottom and right face buttons, fits any group.
 
 Changing single buttons on the picture of the controller comes next. These rules decide which pairs it offers.
+
+## The menu cursor
+
+![Four players on the start screen. Player 1's cursor is on the right arrow of their ship. Player 2's cursor is on +. Player 3's cursor is dim over player 1's card, and player 3's mote circles +. Player 4's cursor is on Start.](media/menu-cursor-start-screen.png)
+
+On the start screen, in Customize, on the credits page, and in your menu during a game, your left stick moves a cursor. It is a small ring in your colour. Each player has their own cursor.
+
+There are two ways to move in a menu, and you can change between them at any time:
+
+- **Cycling:** the D-pad and Select go from place to place, as they always did. Your cursor hides.
+- **Pointing:** push the left stick, and your cursor shows over the place that you are on. Then it goes where you push. The place under it becomes your place: it goes gold, with a click, as when you move there with the D-pad.
+
+How the cursor works:
+
+- The stick ignores small movements, up to 22% of its travel, as it does in flight. A small push moves the cursor slowly, so you can aim. A full push builds up speed, and crosses the screen in about a second.
+- A or Start chooses the place under your cursor. In your menu during a game, A chooses, and Start still closes the menu.
+- The arrows of a value, such as the ◂ and ▸ of "◂ Easiest ▸", are places of their own. Over an arrow, the dot in your ring turns into an arrow. A on the left arrow steps back, and A on the right arrow steps on. A on the rest of the value does what A does there with the D-pad: on most values, it steps on. + and − are two places.
+- Over a place that you cannot choose, such as another player's card or empty space, your ring is dim, and A does nothing. Your place stays where it was.
+- On a place for everyone, such as + or Start, your cursor shows where you are, so you have no mote there. The players who cycle still have their motes.
+- The D-pad or Select hides your cursor. The press then does what it always does, from the place where your cursor was. So you can point at a place, and go on from there with the D-pad. Your cursor shows again when the stick comes back to the middle and you push it again.
+- In Customize, B or Esc hides your cursor too, since it goes to Back.
+- When every player is ready, every cursor hides, and every player is on Start. One more A starts the match.
+- Your cursor stays on the screen. In Customize, it stays in your card. In a game, it stays in your own view.
+- Near the top or the bottom of a list that scrolls, such as the credits, the cursor scrolls it.
+- In your menu during a game, the setting that you are on has a < and a > while your cursor shows. Point at them and press A to change the setting.
+- While you choose a new button, the cursor waits, so the left stick is free to choose. A stick that you hold when the change starts counts only after it comes back to the middle. So the push that brought you there is not the new button.
+
+On the keyboard, the mouse moves the cursor of the player who has the keyboard. A left click chooses the place under it. The arrow keys, W A S D, and Tab hide the cursor, as the D-pad does. Enter and Space still choose the place that you are on. While you choose a new key, the mouse does not move the cursor.
+
+![Player 2 customizes. Their cursor is on Fire, and Fire is gold.](media/menu-cursor-customize.png)
+
+![Two players have their menus open in a game. Player 1's cursor is on the < of Bots. Player 2's cursor is on Resume. Each cursor stays in its own view.](media/menu-cursor-in-game.png)
 
 ## Keyboard and mouse
 

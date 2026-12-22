@@ -7,6 +7,12 @@ extends CanvasLayer
 ##
 ## A on the controller layout opens the page where the player sees and changes their controls: see ControlsPage.
 ## B goes back to the list.
+##
+## The player's left stick moves their cursor, a ring in their colour, and for the keyboard player, the mouse moves it
+## too. The cursor stays in the player's own part of the screen. The item under it is the one that the player is on,
+## and A or a click chooses it. While the cursor shows, the setting that the player is on has < and > at its ends: a
+## press on one steps the setting that way. The D-pad, Select, and the arrow keys hide the cursor. Start still closes
+## the menu. See MenuCursor.
 
 ## The player chose item. direction is -1 or 1 for left or right on a setting, and 0 for A or Enter.
 signal chosen(item: String, direction: int)
@@ -22,11 +28,19 @@ const NOT_SELECTED := Color(0.65, 0.68, 0.75)
 
 var is_open := false
 var selected := 0
+## Where this menu's part of the screen starts, in the screen's layout: see PlayerView.place(). The mouse's position
+## comes in the whole screen's units, and the menu's start at this point.
+var screen_position := Vector2.ZERO
 
 var _shade := ColorRect.new()
 var _title := Label.new()
 var _labels: Array[Label] = []
+## The words of each item, without the mark of the item that the player is on.
+var _texts: Array[String] = []
 var _help := Label.new()
+var _cursor := MenuCursor.new()
+## True when the item that the player is on shows < and > for the cursor: see _show_selection().
+var _arrows := false
 ## The menu scrolls when it is taller than the player's part of the screen, as with 4 players.
 var _scroll := ScrollContainer.new()
 ## The page where the player sees and changes their controller layout.
@@ -57,6 +71,7 @@ func _init() -> void:
 	for item in ITEMS:
 		var label := Label.new()
 		_labels.append(label)
+		_texts.append(item)
 		column.add_child(label)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 10.0
@@ -66,6 +81,8 @@ func _init() -> void:
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_help)
 	_build_layout_page()
+	# The cursor fills the menu's part of the screen, and stays in it.
+	add_child(_cursor)
 
 
 func _build_layout_page() -> void:
@@ -104,6 +121,7 @@ func open() -> void:
 	is_open = true
 	visible = true
 	selected = 0
+	_cursor.disappear()
 	_show_list()
 	_show_selection()
 
@@ -111,15 +129,117 @@ func open() -> void:
 func close() -> void:
 	is_open = false
 	visible = false
+	_cursor.disappear()
 
 
 ## Sets the title, the text of each item (keyed by the names in ITEMS), and the controls help.
 func show_items(title: String, texts: Dictionary, help: String) -> void:
 	_title.text = title
 	for i in ITEMS.size():
-		_labels[i].text = texts.get(ITEMS[i], ITEMS[i])
+		_texts[i] = texts.get(ITEMS[i], ITEMS[i])
 	_help.text = help
 	_show_selection()
+
+
+## The player's cursor. See MenuCursor.
+func cursor() -> MenuCursor:
+	return _cursor
+
+
+## Where the player is: an item of the list, or a place of the layout page.
+func place() -> String:
+	return _editor.place() if is_showing_layout() else ITEMS[selected]
+
+
+## True while the player chooses a new button or key on the layout page. Then the cursor waits.
+func is_picking() -> bool:
+	return is_showing_layout() and _editor.is_picking()
+
+
+## Once a frame, while the menu is open: the player's left stick moves their cursor, and the player goes to the item
+## under it. See MenuCursor.
+func _process(delta: float) -> void:
+	if not is_open:
+		return
+	if _seat != null:
+		_cursor.colour = _seat.colour_value()
+	if is_picking():
+		_cursor.wait_for_centre()
+		return
+	var stick := MenuCursor.stick_of(_seat.device if _seat != null else -1)
+	_hover(_cursor.update(stick, delta, targets, place()))
+	_cursor.scroll_edges(_editor.scroller() if is_showing_layout() else _scroll, delta)
+	if _cursor.shown != _arrows:
+		_show_selection(false)
+
+
+## What the cursor can point at, in the menu's coordinates: the words of each item of the list that shows, with the <
+## and > of the setting that the player is on. The list draws only words, so the cursor finds an item only near its
+## words. On the layout page, the page's targets: see ControlsPage.targets().
+func targets() -> Array:
+	if is_showing_layout():
+		return _editor.targets()
+	var out: Array = []
+	var room := _scroll.get_global_rect()
+	for i in ITEMS.size():
+		var label := _labels[i]
+		var rect := MenuCursor.text_rect(label, 0, label.text.length(), 16.0).intersection(room)
+		if not rect.has_area():
+			continue
+		if i == selected and _arrows and ITEMS[i] in SETTINGS:
+			for arrow: Array in [[0, -1], [label.text.length() - 1, 1]]:
+				var zone := MenuCursor.text_rect(label, arrow[0], 1, 8.0).intersection(room)
+				if zone.has_area():
+					out.append(MenuCursor.target(ITEMS[i], zone, arrow[1]))
+		out.append(MenuCursor.target(ITEMS[i], rect))
+	return out
+
+
+## The cursor is over a target, or over nothing ({}). Over an item, the player is on it. Over nothing, they stay.
+func _hover(target: Dictionary) -> void:
+	var where: String = target.get("place", "")
+	if where == "":
+		return
+	if is_showing_layout():
+		if where in _editor.places() and _editor.place() != where:
+			_editor.go_to(where)
+			Sounds.play("click")
+	elif ITEMS.find(where) != selected:
+		selected = ITEMS.find(where)
+		Sounds.play("click")
+		# The item is under the cursor, so it shows: the list does not scroll to it.
+		_show_selection(false)
+
+
+## The cursor's part of an input. A press that cycles, such as the D-pad or Select, hides the cursor, and then does
+## what it always did. A, or a click, chooses the target under the cursor: see _press(). Returns true when the cursor
+## used the input.
+func _cursor_event(event: InputEvent) -> bool:
+	if MenuCursor.is_cycling(event):
+		_cursor.disappear()
+		_show_selection(false)
+		return false
+	if MenuCursor.is_click(event):
+		_cursor.point_at(event.position - screen_position)
+		_hover(_cursor.hover(targets()))
+	elif not (_cursor.shown and MenuCursor.is_press(event)):
+		return false
+	_press(_cursor.hovered)
+	return true
+
+
+## A, or a click, with the cursor: it chooses the target under the cursor. On a setting, < and > step it that way, and
+## the rest of the item does what A does. On the layout page, see ControlsPage.press(). Over nothing, it does nothing.
+func _press(target: Dictionary) -> void:
+	if target.is_empty():
+		return
+	if is_showing_layout():
+		_editor.press(target)
+		return
+	Sounds.play("click")
+	selected = ITEMS.find(target["place"])
+	_show_selection(false)
+	chosen.emit(ITEMS[selected], target["way"])
 
 
 ## True for a press that does something in the menu, and so clicks.
@@ -130,10 +250,17 @@ func _is_menu_press(event: InputEvent, item: String) -> bool:
 	return item in SETTINGS and (event.is_action_pressed("menu_left") or event.is_action_pressed("menu_right"))
 
 
-## Handles one input from this menu's player. Returns true when the menu used it.
+## Handles one input from this menu's player. Returns true when the menu used it. The mouse's position is in the whole
+## screen's units: see screen_position.
 func handle(event: InputEvent) -> bool:
 	if not is_open:
 		return false
+	if event is InputEventMouseMotion:
+		if not is_picking():
+			_cursor.point_at(event.position - screen_position)
+		return true
+	if not is_picking() and _cursor_event(event):
+		return true
 	var item := ITEMS[selected]
 	if is_showing_layout():
 		return _handle_layout_page(event)
@@ -174,12 +301,21 @@ func _handle_layout_page(event: InputEvent) -> bool:
 	return true
 
 
-func _show_selection() -> void:
+## Marks the item that the player is on: "> " before it, or while the cursor shows and the item is a setting, "< "
+## before it and "  >" after it. With scroll, the list scrolls to show it.
+func _show_selection(scroll := true) -> void:
+	_arrows = _cursor.shown
 	for i in _labels.size():
 		var label := _labels[i]
-		var text := label.text.trim_prefix("> ").trim_prefix("  ")
-		label.text = ("> " if i == selected else "  ") + text
+		if i != selected:
+			label.text = "  " + _texts[i]
+		elif _arrows and ITEMS[i] in SETTINGS:
+			label.text = "< %s  >" % _texts[i]
+		else:
+			label.text = "> " + _texts[i]
 		label.add_theme_color_override("font_color", SELECTED if i == selected else NOT_SELECTED)
+	if not scroll:
+		return
 	# The title shows with the first item, and the help with the last.
 	var shown: Control = _title if selected == 0 else (_help if selected == _labels.size() - 1 else _labels[selected])
 	_scroll.ensure_control_visible.call_deferred(shown)

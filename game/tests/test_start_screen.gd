@@ -3,8 +3,8 @@ extends SceneTree
 ## everyone, what makes a player not ready, the level vote, what Start writes into Setup, the order of each player's
 ## places, the motes, the level's lines, the layout of the cards for 1 to 4 players, sizes that stay the same in
 ## windows of other sizes and after a press, joining on a controller and on the keyboard, Customize, Drop out, Ready
-## and Start, Select and Start as menu buttons, the card of a player on another machine, and the keyboard and Keyboard
-## only in the match.
+## and Start, Select and Start as menu buttons, the card of a player on another machine, the cursor on the full screen,
+## and the keyboard and Keyboard only in the match. test_menu_cursor.gd checks the cursor in more detail.
 ## Run from the repository root: npm test
 
 var _failures := 0
@@ -89,6 +89,8 @@ func _process(_delta: float) -> bool:
 			_check_customize()
 		12:
 			_check_remote_card()
+		13:
+			_check_cursor()
 		14:
 			_check_cards_fit()
 		15:
@@ -567,6 +569,50 @@ func _check_remote_card() -> void:
 	# The card draws in the next frame. A script error there fails the test.
 	card.slow = true
 	card.queue_redraw()
+
+
+## The cursor with 4 cards, one of them from another machine. Player 3's stick shows their cursor and moves it, and
+## the row under it is their focus. The other machine's card has nothing for a cursor. Over Hazards, the cursor takes
+## the place of player 3's mote. Select hides it, and moves on from Hazards. Then player 3 goes back to their Layout row.
+## Controller 1 is not connected, so a real controller on this machine does not move the cursor.
+func _check_cursor() -> void:
+	var lobby := _intro.lobby
+	var cursor := _intro.cursor_of(_third.id)
+	var away := lobby.players[3]
+	_check(cursor != null and not cursor.shown and _intro.cursor_of(away.id) == null, "each player on this machine has a cursor, hidden at first, and a player on another machine has none here")
+	_check(_intro.card_of(away.id).targets().is_empty(), "no cursor finds anything on the card of a player on another machine")
+	_stick(1, Vector2(0.0, 0.8))
+	_intro.steer_cursors(1.0 / 60.0)
+	_check(cursor.shown and _intro.focus_of(_third.id) == "layout", "player 3's stick shows their cursor, over their focus")
+	for i in 8:
+		_intro.steer_cursors(1.0 / 60.0)
+	_stick(1, Vector2.ZERO)
+	_intro.steer_cursors(1.0 / 60.0)
+	var under: String = MenuCursor.target_at(_intro.targets_of(_third.id), cursor.point).get("place", "")
+	_check(under != "layout" and under != "" and _intro.focus_of(_third.id) == under, "the stick moves the cursor down, and the row under it is player 3's focus")
+	cursor.point_at(_intro.card_of(away.id).get_global_rect().get_center())
+	_intro.steer_cursors(1.0 / 60.0)
+	_check(cursor.hovered.is_empty() and _intro.focus_of(_third.id) == under, "over the other machine's card, the cursor is dim, and the focus stays where it was")
+	var hazards: Rect2 = _intro._board.layout["hazards"]
+	cursor.point_at(Vector2(hazards.get_center().x, hazards.end.y - 10.0))
+	_intro.steer_cursors(1.0 / 60.0)
+	_check(_intro.focus_of(_third.id) == "hazards" and not _third in _intro._board.motes_on("hazards"), "over Hazards, the cursor puts player 3 there, and takes the place of their mote")
+	_press(1, JOY_BUTTON_BACK)
+	var next := StartFocus.move(lobby, _third.id, "hazards", 1)
+	_check(not cursor.shown and _intro.focus_of(_third.id) == next and _third in _intro._board.motes_on(next), "Select hides the cursor, moves on from Hazards, and the mote comes back")
+	_intro._focus[_third.id] = "layout"
+	_intro.refresh()
+
+
+## Sets a controller's left stick, as the controller would.
+func _stick(device: int, at: Vector2) -> void:
+	for axis: Array in [[JOY_AXIS_LEFT_X, at.x], [JOY_AXIS_LEFT_Y, at.y]]:
+		var motion := InputEventJoypadMotion.new()
+		motion.device = device
+		motion.axis = axis[0]
+		motion.axis_value = axis[1]
+		Input.parse_input_event(motion)
+	Input.flush_buffered_events()
 
 
 func _check_cards_fit() -> void:

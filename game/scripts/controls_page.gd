@@ -3,6 +3,9 @@ extends VBoxContainer
 ## A player's controls page, in their menu and on the start screen: the Controller tab (PadEditor), and for a
 ## keyboard player, the Keyboard tab (KeyEditor). Tab, or LB and RB, switch tabs. A player with no controller yet
 ## starts on the Keyboard tab.
+##
+## The player's cursor points at the names of the tabs, and at the places of the tab that shows: see targets() and
+## MenuCursor. A press on a tab's name opens that tab.
 
 ## The player changed their layout on either tab.
 signal changed
@@ -81,6 +84,38 @@ func handle(event: InputEvent) -> bool:
 		_show_tab(not _on_keys())
 		return true
 	return _keys.handle(event) if _on_keys() else _pad.handle(event)
+
+
+## What a cursor can point at on this page, for MenuCursor, in the canvas's coordinates: the names of the tabs, and
+## the targets of the tab that shows. The tabs' names are not places that up and down go through.
+func targets() -> Array:
+	var out: Array = []
+	if _tabs.visible:
+		for tab: Array in [["tab_pad", "Controller"], ["tab_keys", "Keyboard and mouse"]]:
+			var name: String = tab[1]
+			out.append(MenuCursor.target(tab[0], MenuCursor.text_rect(_tabs, _tabs.text.find(name), name.length(), 10.0)))
+	out.append_array(_keys.targets() if _on_keys() else _pad.targets())
+	return out
+
+
+## A press of A, or a click, with the cursor on a target: see targets(). A tab's name opens the tab. On the tab that
+## shows, see PadEditor.press() and KeyEditor.press().
+func press(target: Dictionary) -> void:
+	var place: String = target["place"]
+	if place == "tab_pad" or place == "tab_keys":
+		var keys := place == "tab_keys"
+		if keys != _on_keys():
+			Sounds.play("click")
+			_show_tab(keys)
+	elif _on_keys():
+		_keys.press(target)
+	else:
+		_pad.press(target)
+
+
+## The list that a cursor scrolls at its top and bottom edges, or null when the tab that shows has none.
+func scroller() -> ScrollContainer:
+	return _keys.scroller() if _on_keys() else null
 
 
 static func _is_tab_switch(event: InputEvent) -> bool:

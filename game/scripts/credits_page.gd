@@ -2,6 +2,9 @@ class_name CreditsPage
 extends Control
 ## The Credits & licences page of the start screen: who made the game, its licences, and Godot's licence notice, in a
 ## page that scrolls, with Back under it. Any player scrolls it with up and down. A, B, Esc, or Start closes it.
+##
+## A player's cursor points at Back, and A, Start, or a click there closes the page. Over the text, they do nothing,
+## and the cursor scrolls the text at its top and bottom edges. See MenuCursor.
 
 ## How far one press scrolls, in pixels.
 const SCROLL := 120
@@ -45,6 +48,20 @@ func handle(event: InputEvent) -> bool:
 		visible = false
 		return true
 	return false
+
+
+func close() -> void:
+	visible = false
+
+
+## What a cursor can point at, for MenuCursor, in the canvas's coordinates: Back.
+func targets() -> Array:
+	return [MenuCursor.target("back", get_global_transform() * _back)]
+
+
+## The text, which a cursor scrolls at its top and bottom edges.
+func scroller() -> ScrollContainer:
+	return _scroll
 
 
 func _arrange() -> void:
