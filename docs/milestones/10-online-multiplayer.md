@@ -32,7 +32,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Fly bolts on every machine, and move each new bolt forward to now
 - [x] Decide hits on the shooter's machine, and check each hit in the host's game
 - [x] Build the shooting test: one bot leads its shots, one bot dodges, with and without lag
-- [ ] Pass the shooting test at 100 ms and at 150 ms of lag
+- [x] Pass the shooting test at 100 ms and at 150 ms of lag
 - [ ] Fly two machines on a LAN with added lag, and choose the thrust delay by feel
 - [x] Send the rest of the game: ribbons, drones, bursts, hue walls, the black hole, and the wormhole
 - [x] Predict your own ship against ribbons and hue walls
@@ -476,6 +476,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 | 100 ms | 182 | 178 | 97.8 % | 95 % | 4 | 0 | 0 m |
 | 150 ms | 174 | 169 | 97.1 % | 90 % | 0 | 0 | 0.08 m |
 
+- The test passes every row of the plan's table: the shares, the refused hits, the widest hit, the circling ships, and the time on a Steam Deck. The prototype's other half, two players at `lag=150` who see their good shots hit, is the LAN play test.
 - Lag costs about 2 to 4 % of the hits at 100 and 150 ms. The lost hits are true hits that miss the target on the shooter's screen, because the screen guesses where the target is.
 - The host refuses no hit, and the widest hit passes 8 cm outside the ship. So this test does not need the 1 m margin.
 - The shooter's machine sends each hit twice: at once, and again at the next step. The host keeps one claim for each bolt. Before, the lag tool's 1 lost message in 100 lost 1 or 2 good hits in each case. Now it loses none. A hit message is 11 bytes, and a player makes at most about 10 hits a second, so the copy costs about 0.1 KB a second.
