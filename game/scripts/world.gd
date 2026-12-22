@@ -411,8 +411,8 @@ func keyboard_player() -> int:
 
 
 ## The player that an input comes from: the owner of the controller, or the keyboard player for the keyboard and mouse.
-## A controller that has no player yet goes to the first player who has none; or A makes it a new player. Returns -1
-## when the input belongs to no player.
+## A controller that has no player yet goes to the first player who waits for one; or A makes it a new player. Returns
+## -1 when the input belongs to no player.
 func _player_of_event(event: InputEvent) -> int:
 	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		return keyboard_player()
@@ -421,11 +421,12 @@ func _player_of_event(event: InputEvent) -> int:
 		return found
 	var pressed: bool = event is InputEventJoypadButton and event.pressed
 	var pushed: bool = event is InputEventJoypadMotion and absf(event.axis_value) > STICK_TO_TAKE
-	# A controller that no player has goes to the first player who has none. Offline, only the keyboard player can have
-	# none, while they wait for one. Online, a machine's players are set from the start.
+	# A controller that no player has goes to the first player who has none and waits for one. Offline, that is the
+	# keyboard player on "Keyboard + any controller". A player on "Keyboard only" keeps to the keyboard. Online, a
+	# machine's players are set from the start.
 	for i in views.size():
 		var pilot := _view_pilot(views[i])
-		if pilot != null and pilot.device < 0 and (pressed or pushed):
+		if pilot != null and pilot.device < 0 and not pilot.seat.keyboard_only and (pressed or pushed):
 			pilot.device = event.device
 			return i
 	# Online, no player joins during play yet.

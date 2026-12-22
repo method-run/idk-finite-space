@@ -11,6 +11,12 @@ extends RefCounted
 ##
 ## Customize needs room for the picture of the controller. So in the grid, a card that customizes takes the whole
 ## height of its column, and the other card of that column becomes a strip at its end: see StartCard.compact.
+##
+## Every size on the start screen is in layout units. The screen is 1280 by 720 units, or wider or taller to match the
+## shape of the window. Godot stretches the units to fill the window, as it does for the HUD: see display/window/stretch
+## in project.godot (canvas_items, expand). So every word and line grows and shrinks with the window, and a window of
+## another shape gets a layout of its own. Nothing on the start screen reads the window's size in pixels, and no size
+## of words depends on what the words say, so a press never changes a size.
 
 const MARGIN := 24.0
 const GAP := 12.0

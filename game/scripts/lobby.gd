@@ -578,9 +578,9 @@ static func from_dict(data: Dictionary) -> Lobby:
 	return lobby
 
 
-## Gives a player's choices to their seat, for the world: the colour, the ship, the handicap, the keyboard, and the
-## starter layout. A layout that the player already has stays as it is, with any buttons that they changed. Then the
-## lobby notes the seat's controls, to see the next change.
+## Gives a player's choices to their seat, for the world: the colour, the ship, the handicap, the keyboard, Keyboard
+## only, and the starter layout. A layout that the player already has stays as it is, with any buttons that they
+## changed. Then the lobby notes the seat's controls, to see the next change.
 func _put_in_seat(player: LobbyPlayer) -> void:
 	var seat := seat_of(player.id)
 	if seat == null:
@@ -590,6 +590,8 @@ func _put_in_seat(player: LobbyPlayer) -> void:
 	seat.handicap = player.handicap
 	if seat.with_keyboard != player.keyboard:
 		seat.use_keyboard(player.keyboard)
+	# A player on Keyboard only keeps to it during the match too: see World._player_of_event().
+	seat.keyboard_only = player.device == LobbyPlayer.KEYBOARD_ONLY
 	if seat.pad.preset != player.layout:
 		seat.pad.use_preset(player.layout)
 		seat.save_pad()

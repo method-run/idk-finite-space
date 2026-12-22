@@ -18,6 +18,9 @@ var device := -1:
 		device = value
 ## True when this player plays on the keyboard and mouse. At most one player has them: any player, not only player 1.
 var with_keyboard := false
+## True when the player chose the keyboard alone, "Keyboard only" on the start screen. Then a controller that no one
+## has does not go to them during a match.
+var keyboard_only := false
 ## The index of the player's colour in Palette.COLOURS.
 var colour := 0
 ## The kind of ship the player flies. See ShipKinds.

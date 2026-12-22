@@ -1,13 +1,19 @@
 extends SceneTree
 ## Checks the start screen: the lobby and its changes, its plain data, the keyboard player, who changes the settings for
 ## everyone, what makes a player not ready, the level vote, what Start writes into Setup, the order of each player's
-## places, the motes, the layout of the cards for 1 to 4 players, joining on a controller and on the keyboard,
-## Customize, Drop out, Ready and Start, the card of a player on another machine, and the keyboard in the match.
+## places, the motes, the level's lines, the layout of the cards for 1 to 4 players, sizes that stay the same in
+## windows of other sizes and after a press, joining on a controller and on the keyboard, Customize, Drop out, Ready
+## and Start, Select and Start as menu buttons, the card of a player on another machine, and the keyboard and Keyboard
+## only in the match.
 ## Run from the repository root: npm test
 
 var _failures := 0
 var _frame := 0
 var _intro: Intro
+## The viewport that the start screen draws in, as the window would.
+var _screen: SubViewport
+## The sizes on the start screen at 1280 by 720: see _sizes_now().
+var _sizes_720 := {}
 ## The players of the start screen, as they join: player 1 on controller 0, the keyboard player, and a player on
 ## controller 1.
 var _first: LobbyPlayer
@@ -26,6 +32,7 @@ func _init() -> void:
 	_check_start_match()
 	_check_focus()
 	_check_motes()
+	_check_level_lines()
 	_check_layout()
 	_check_join_hint()
 	Seat.all.clear()
@@ -37,11 +44,11 @@ func _init() -> void:
 	Setup.drones = -1
 	Setup.win_rule = &"none"
 	# Without a window, the window's size is not the game's. So the start screen opens in a viewport of 1280 by 720.
-	var screen := SubViewport.new()
-	screen.size = Vector2i(1280, 720)
-	root.add_child(screen)
+	_screen = SubViewport.new()
+	_screen.size = Vector2i(1280, 720)
+	root.add_child(_screen)
 	_intro = load("res://intro.tscn").instantiate()
-	screen.add_child(_intro)
+	_screen.add_child(_intro)
 
 
 func _process(_delta: float) -> bool:
@@ -50,23 +57,73 @@ func _process(_delta: float) -> bool:
 		3:
 			_check(_intro.lobby != null and _intro.lobby.players.size() == 1, "the start screen opens with player 1")
 			_check(_intro.size == Vector2(1280.0, 720.0), "the start screen fills the screen")
-			_check_joining()
-		4:
-			_check_moving()
+			# Three more players, on controllers, so that the cards are small, and their words only as big as fit.
+			for device in [5, 6, 7]:
+				_intro.lobby.join_here(device)
+			_intro.refresh()
+			_sizes_720 = _sizes_now()
+			_check_presses_keep_sizes("at 1280 by 720")
+			# A window of 1920 by 1080, as the game's stretch makes it: the same layout units, drawn half as big again.
+			_screen.size = Vector2i(1920, 1080)
+			_screen.size_2d_override = Vector2i(1280, 720)
+			_screen.size_2d_override_stretch = true
 		5:
-			_check_customize()
-		6:
-			_check_remote_card()
-		8:
-			_check_cards_fit()
+			_check(_intro.size == Vector2(1280.0, 720.0) and _sizes_now() == _sizes_720, "in a window of 1920 by 1080, the start screen has the same layout and sizes, and the stretch draws them half as big again")
+			_check_presses_keep_sizes("at 1920 by 1080")
+			# A window of another shape: taller for its width.
+			_screen.size_2d_override = Vector2i.ZERO
+			_screen.size = Vector2i(1280, 960)
+		7:
+			_check(_intro.size == Vector2(1280.0, 960.0) and _sizes_now() != _sizes_720, "a window of another shape gets a layout of its own")
+			_check_presses_keep_sizes("at 1280 by 960")
+			_screen.size = Vector2i(1280, 720)
 		9:
-			_check_drop_out()
+			_check(_sizes_now() == _sizes_720, "back at 1280 by 720, every size is as it was")
+			for player in _intro.lobby.players.slice(1):
+				_intro.lobby.remove_player(player.id)
+			_intro.refresh()
+			_check_joining()
 		10:
+			_check_moving()
+		11:
+			_check_customize()
+		12:
+			_check_remote_card()
+		14:
+			_check_cards_fit()
+		15:
+			_check_drop_out()
+		16:
 			_check_ready_and_start()
-		22:
+		28:
 			_check_keyboard_in_the_match()
 			return _finish()
 	return false
+
+
+## Every size on the start screen: the screen, each card's rect and size of words, each part of the board, and the
+## lines of the level.
+func _sizes_now() -> Dictionary:
+	var out := {"screen": _intro.size, "board": _intro._board.layout.duplicate(), "level": _intro._board.level_lines().size()}
+	for id: int in _intro._cards:
+		var card: StartCard = _intro._cards[id]
+		out[id] = [card.get_rect(), card.font_size()]
+	return out
+
+
+## A press never changes a size: not a move, and not a value that gets shorter or longer. Player 1 goes down to their
+## Controller row, changes "Keyboard + any controller" to "Keyboard only" and back, and goes back up.
+func _check_presses_keep_sizes(where: String) -> void:
+	var before := _sizes_now()
+	var sizes: Array[Dictionary] = []
+	var inputs: Array[String] = []
+	for key: Key in [KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_UP, KEY_UP]:
+		_key(key)
+		sizes.append(_sizes_now())
+		inputs.append(_intro.lobby.input_of(_intro.lobby.players[0].id))
+	_check(inputs[3] == "keyboard" and inputs[4] == "both", "%s, left and right on the Controller row change player 1's value" % where)
+	_check(sizes.all(func(after: Dictionary) -> bool: return after == before), "%s, a press changes no size: not a move, and not a shorter or longer value" % where)
+	_check(_intro.focus_of(_intro.lobby.players[0].id) == "vote" and _intro.lobby.input_of(_intro.lobby.players[0].id) == "both", "%s, player 1 is back on their first row, with the keyboard and any controller" % where)
 
 
 func _finish() -> bool:
@@ -130,11 +187,14 @@ func _check_keyboard() -> void:
 	_check(Array(lobby.inputs_of(first.id)) == ["controller"] and not "device" in StartFocus.places(lobby, first.id), "while player 2 has the keyboard, player 1 keeps their controller, and has no Controller row")
 	_check(not lobby.set_choice(first.id, "input", "both"), "player 1 cannot take the keyboard from player 2")
 	_check(Array(lobby.inputs_of(typist.id)) == ["keyboard", "both"], "a keyboard player with no controller cannot play on a controller alone")
+	_check(Seat.all[1].keyboard_only, "a player who joins on Keyboard only keeps to the keyboard in the match too")
 	_check(lobby.set_choice(typist.id, "input", "both") and typist.device == -1, "Keyboard + any controller waits for a controller")
+	_check(not Seat.all[1].keyboard_only, "so in the match, the first controller that no one has goes to them")
 	_check(lobby.set_choice(typist.id, "device", 5) and Seat.all[1].device == 5 and lobby.inputs_of(typist.id).size() == 3, "once player 2 has a controller, they can give the keyboard up")
 	_check(lobby.set_choice(typist.id, "input", "controller") and not typist.keyboard and not Seat.all[1].with_keyboard and lobby.keyboard_player() == null, "player 2 gives the keyboard up, and keeps their controller")
 	_check(lobby.set_choice(first.id, "input", "both") and first.keyboard and first.device == 0 and Seat.all[0].with_keyboard, "then player 1 takes the keyboard, with their controller")
 	_check(lobby.set_choice(first.id, "input", "keyboard") and first.device == LobbyPlayer.KEYBOARD_ONLY and Seat.all[0].device == -1, "Keyboard only gives the controller up, so it is free to join")
+	_check(Seat.all[0].keyboard_only, "and in the match, that controller does not come back to player 1")
 
 
 func _check_plain_data() -> void:
@@ -324,6 +384,27 @@ func _check_motes() -> void:
 	board.free()
 
 
+## The level at the top right keeps its size. Levels that tie and do not fit on one line go on to the next line.
+func _check_level_lines() -> void:
+	Seat.all.clear()
+	var lobby := Lobby.new()
+	var players: Array[LobbyPlayer] = [lobby.join_here(-1, true), lobby.join_here(1), lobby.join_here(2)]
+	var board := StartBoard.new()
+	board.lobby = lobby
+	board.layout = StartLayout.of(Vector2(1280.0, 720.0), players.size())
+	for player in players:
+		lobby.vote(player.id, 0)
+	_check(board.level_lines() == [Levels.ALL[0]["name"]], "the level that leads shows on one line")
+	for i in players.size():
+		lobby.vote(players[i].id, i)
+	var lines := board.level_lines()
+	var width: float = board.layout["level"].size.x
+	var names := " ".join(lines).split(" / ")
+	_check(lines.size() == 2 and lines.all(func(line: String) -> bool: return StartDraw.text_width(board, line, StartBoard.LEVEL_SIZE) <= width), "three levels that tie go on two lines, and each line fits at the same size")
+	_check(Array(names) == [Levels.ALL[0]["name"], Levels.ALL[1]["name"], Levels.ALL[2]["name"]], "the lines name every level that ties, in order")
+	board.free()
+
+
 func _check_layout() -> void:
 	var names: Array[String] = ["title", "mode", "length", "level", "join_here", "host", "join", "bots", "hazards", "quit", "credits", "start"]
 	for height: float in [720.0, 800.0]:
@@ -452,10 +533,19 @@ func _check_customize() -> void:
 	_press(1, JOY_BUTTON_B)
 	_check(not card.customizing and seat.pad.preset == "Default" and _third.layout == "Default", "B on Back puts the controls back as they were")
 	_check(_third.ready, "so nothing changed, and the player is still ready")
-	_press(1, JOY_BUTTON_A)
-	_press(1, JOY_BUTTON_DPAD_RIGHT)
 	_press(1, JOY_BUTTON_START)
-	_check(not card.customizing and seat.pad.preset == "Stick moves" and _third.layout == "Stick moves", "Start confirms, and the layout row shows the new layout")
+	_check(card.customizing and card.customize_place() == card._page.places()[0], "Start on Customize opens it, as A does")
+	_check(card._bar_rect.position.x == 1.0 and is_equal_approx(card._bar_rect.end.x, card.size.x - 1.0) and is_equal_approx(card._bar_rect.end.y, card.size.y - 1.0), "Back and Confirm fill the bottom of the card out to its border, as the Ready bar does")
+	_press(1, JOY_BUTTON_DPAD_RIGHT)
+	_press(1, JOY_BUTTON_BACK)
+	_check(card.customize_place() == card._page.places()[1], "Select moves to the next place, as down does")
+	var presses := 0
+	while card.customize_place() != "confirm" and presses < 60:
+		_press(1, JOY_BUTTON_BACK)
+		presses += 1
+	_check(card.customize_place() == "confirm", "Select goes on down to Confirm")
+	_press(1, JOY_BUTTON_START)
+	_check(not card.customizing and seat.pad.preset == "Stick moves" and _third.layout == "Stick moves", "Start on Confirm confirms, as A does, and the layout row shows the new layout")
 	_check(not _third.ready, "new controls make a ready player not ready")
 	_press(1, JOY_BUTTON_DPAD_UP)
 	_check(_intro.focus_of(_third.id) == "layout", "after Customize, the player is still on their card")
@@ -493,8 +583,8 @@ func _check_cards_fit() -> void:
 	_intro.refresh()
 
 
-## Drop out is the last row of each card but player 1's. It takes two presses. B, Backspace, and Esc drop out a player
-## who is not ready at once. Then the player's controller or the keyboard can join again.
+## Drop out is the last row of each card but player 1's. It takes two presses, and nothing else drops a player out: not
+## B, Backspace, or Esc. Then the player's controller or the keyboard can join again.
 func _check_drop_out() -> void:
 	var lobby := _intro.lobby
 	for i in 3:
@@ -510,17 +600,25 @@ func _check_drop_out() -> void:
 	_check(lobby.players.size() == 3 and _third.device == 1, "the controller can join again")
 	_press(0, JOY_BUTTON_B)
 	_check(lobby.find(_first.id) != null and not "drop_out" in StartFocus.places(lobby, _first.id), "player 1 has no Drop out, and B does not drop them out")
+	_press(1, JOY_BUTTON_B)
+	_check(lobby.find(_third.id) != null and _intro.focus_of(_third.id) == "vote", "B does nothing on the start screen: a player who is not ready stays")
+	var typist_at := _intro.focus_of(_typist.id)
 	_intro.set_ready(_typist.id, true)
 	_key(KEY_BACKSPACE)
-	_check(lobby.find(_typist.id) != null and not _typist.ready, "Backspace makes the keyboard player not ready first")
 	_key(KEY_ESCAPE)
-	_check(lobby.find(_typist.id) == null and lobby.keyboard_player() == null, "then Esc drops them out, at once, as B does")
+	_check(lobby.find(_typist.id) != null and _typist.ready and _intro.focus_of(_typist.id) == typist_at, "Backspace and Esc do nothing either: the keyboard player stays, and stays ready")
+	_intro.set_ready(_typist.id, false)
+	_key(KEY_UP)
+	_key(KEY_ENTER)
+	_key(KEY_ENTER)
+	_check(lobby.find(_typist.id) == null and lobby.keyboard_player() == null, "the keyboard player drops out with two presses of Enter on their Drop out row")
 	_key(KEY_ENTER)
 	_typist = lobby.players[-1]
 	_check(lobby.players.size() == 3 and _typist.keyboard and lobby.number_of(_typist.id) == 3, "the keyboard can join again, now as player 3")
 
 
-## Ready takes one press. A change to a player's own choices makes them not ready, but moving does not.
+## Only the Ready bar says that a player is ready, or not, with one press each way. A change to a player's own choices
+## makes them not ready too, but moving does not. Select moves down, and Start chooses, as A does.
 func _check_ready_and_start() -> void:
 	var lobby := _intro.lobby
 	var second := lobby.players[1]
@@ -529,22 +627,42 @@ func _check_ready_and_start() -> void:
 	_intro.act(_first.id, "start", 0)
 	# Starting writes the game length into Setup, so Setup still has its own rule when nothing started.
 	_check(Setup.win_rule == &"none" and not _first.ready, "A on Start before everyone is ready does nothing")
+	var vote := second.level_vote
 	_press(1, JOY_BUTTON_START)
-	_check(second.ready and not _intro.can_start(), "one press of Start on a controller says that its player is ready")
-	_press(1, JOY_BUTTON_DPAD_DOWN)
-	_check(second.ready and _intro.focus_of(second.id) == "ship", "moving does not make the player not ready")
-	_press(1, JOY_BUTTON_DPAD_RIGHT)
-	_check(not second.ready, "a new ship makes them not ready at once")
+	_check(second.level_vote == posmod(vote + 1, Levels.ALL.size()) and not second.ready, "Start does what A does: on the vote row, it changes the vote, and the player is not ready")
+	_press(1, JOY_BUTTON_BACK)
+	_check(_intro.focus_of(second.id) == "ship", "Select moves to the next place, as down does")
+	for i in 6:
+		_press(1, JOY_BUTTON_BACK)
+	_check(_intro.focus_of(second.id) == "ready", "player 2 goes down to their Ready bar")
 	_press(1, JOY_BUTTON_START)
+	_check(second.ready and not _intro.can_start(), "on the Ready bar, Start says that the player is ready, as A does")
 	_press(1, JOY_BUTTON_B)
-	_check(not second.ready and _intro.focus_of(second.id) == "ready", "B says that the player is not ready, on their Ready bar")
+	_check(second.ready and _intro.focus_of(second.id) == "ready", "B does not make the player not ready")
 	_press(1, JOY_BUTTON_A)
-	_check(second.ready, "one press of A on the Ready bar says that the player is ready")
-	for i in 8:
+	_check(not second.ready and _intro.focus_of(second.id) == "ready", "one press of A on the Ready bar says that the player is not ready, with no question")
+	_press(1, JOY_BUTTON_A)
+	_check(second.ready, "one more says that they are ready again")
+	_press(1, JOY_BUTTON_DPAD_UP)
+	_press(1, JOY_BUTTON_DPAD_UP)
+	_check(second.ready and _intro.focus_of(second.id) == "handicap", "moving does not make the player not ready")
+	_press(1, JOY_BUTTON_DPAD_RIGHT)
+	_check(not second.ready, "a new handicap makes them not ready at once")
+	_press(1, JOY_BUTTON_DPAD_DOWN)
+	_press(1, JOY_BUTTON_DPAD_DOWN)
+	_press(1, JOY_BUTTON_A)
+	_check(second.ready, "player 2 is ready again")
+	for i in 4:
+		_key(KEY_TAB)
+	_check(_intro.focus_of(_typist.id) == "layout", "on the keyboard, Tab moves to the next place, as down does")
+	for i in 4:
 		_key(KEY_DOWN)
 	_check(_intro.focus_of(_typist.id) == "ready", "the keyboard player goes down to their Ready bar")
 	_key(KEY_ENTER)
 	_check(_typist.ready, "one press of Enter on the Ready bar says that the keyboard player is ready")
+	for i in 6:
+		_press(0, JOY_BUTTON_DPAD_DOWN)
+	_check(_intro.focus_of(_first.id) == "ready", "player 1 goes down to their Ready bar")
 	_press(0, JOY_BUTTON_START)
 	_check(_intro.can_start() and lobby.players.all(func(player: LobbyPlayer) -> bool: return _intro.focus_of(player.id) == "start"), "when every player is ready, everyone goes to Start")
 	_key(KEY_ENTER)
@@ -570,6 +688,15 @@ func _check_keyboard_in_the_match() -> void:
 	escape.pressed = true
 	world._unhandled_input(escape)
 	_check(world.views[2].menu.is_open and not world.views[0].menu.is_open, "Esc opens player 3's menu, not player 1's")
+	# A press on a controller that no player has. Player 3 has the keyboard and no controller.
+	var free := InputEventJoypadButton.new()
+	free.device = 7
+	free.button_index = JOY_BUTTON_X
+	free.pressed = true
+	Seat.all[2].keyboard_only = true
+	_check(world._player_of_event(free) == -1 and Seat.all[2].device == -1, "a controller that no one has does not go to a player on Keyboard only")
+	Seat.all[2].keyboard_only = false
+	_check(world._player_of_event(free) == 2 and Seat.all[2].device == 7, "on Keyboard + any controller, it goes to them")
 
 
 ## Holds a key down, or lets it go, as Godot sees it.

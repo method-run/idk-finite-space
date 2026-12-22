@@ -390,8 +390,10 @@ func _set_up_intro() -> void:
 		if lobby.players.size() > 2:
 			_intro.set_ready(lobby.players[2].id, true)
 	if _view_option == 41:
+		# The last player customizes, and is on Confirm, on the bar along the bottom of their card.
 		lobby.set_shared(lobby.players[0].id, "rule", "lives")
 		_intro.open_customize(lobby.players[-1].id)
+		_intro.card_of(lobby.players[-1].id)._bar = "confirm"
 	if _view_option == 42:
 		lobby.set_shared(lobby.players[0].id, "rule", "kills")
 		for player in lobby.players:
