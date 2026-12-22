@@ -61,6 +61,8 @@ var _end_shown := false
 var _true_drone_places: Array[Transform3D] = []
 ## Online: what the screen says while this machine joins, or why it can not.
 var _online_note := Label.new()
+## Offline: the time that the game stepped since the views last showed it, in seconds. See _show_steps().
+var _unshown_time := 0.0
 
 
 func _exit_tree() -> void:
@@ -157,8 +159,10 @@ static func _now_msec() -> float:
 
 ## Online, each frame: the machine moves its game on to now, and the views draw every ship where the machine draws
 ## it at now. The ships go back to their places in the game before the game steps again.
+## Offline, the views show the game's last step: see _show_steps().
 func _process(delta: float) -> void:
 	if machine == null:
+		_show_steps()
 		return
 	_put_ships_back()
 	# The machine steps its game while the game's own pause is off. It shows the pause to the views only.
@@ -270,6 +274,8 @@ func _set_up() -> void:
 		_draw(machine.now_bolts.drawing)
 	else:
 		_draw(game.bolts.drawing)
+		# Offline too, the world draws the ribbons once a frame, with the views: see _show_steps().
+		game.ribbons.drawn_by_caller = true
 	# Shards fade within 25 m, so their copies reach only the nearest noodles: 9 copies, not 25.
 	_draw(game.bolts.shard_drawing, 0.0, 1)
 	_draw(game.ribbons.drawing)
@@ -538,7 +544,7 @@ static func should_pause(open_menus: int, player_count: int, first_open: bool) -
 	return player_count > 0 and (first_open or open_menus * 2 >= player_count)
 
 
-## Each step, the game moves on, unless it is paused, and then every view shows it.
+## Each step, the game moves on, unless it is paused. The views show it once a frame: see _show_steps().
 ## The game stops while half or more of the players, or player 1, have their menu open. With one player, the menu stops it.
 func _physics_process(delta: float) -> void:
 	if machine != null:
@@ -548,24 +554,52 @@ func _physics_process(delta: float) -> void:
 	if game.paused and not was_paused:
 		Sounds.stop_engines()
 	game.step(delta)
+	_steer_views(delta)
+	_unshown_time += delta
+
+
+## Offline, once a frame: the ribbons, the engines' sounds, and the views show the game's last step. When the game
+## falls behind, Godot runs several steps in the next frame to catch up, and only the last one shows. So this work is
+## done once a frame, not once a step, and the time since the last frame moves the fades on. A frame with no new step
+## has nothing new to show.
+func _show_steps() -> void:
+	if _unshown_time <= 0.0:
+		return
+	var time := _unshown_time
+	_unshown_time = 0.0
+	game.ribbons.redraw()
 	if not game.paused:
-		Sounds.update_engines(game.ships, views, delta)
-	_show_views(delta)
+		Sounds.update_engines(game.ships, views, time)
+	_draw_views(time)
 
 
+## Online, once a frame, after the ships move to now: every view follows its ship, and shows it.
 func _show_views(delta: float) -> void:
-	var open_menus := menus_open()
+	_steer_views(delta)
+	_draw_views(delta)
+
+
+## While the game is paused, each player's sticks turn their camera. Each player's pilot knows if their menu is open,
+## so that their ship stops. Offline, this is part of each step: see _physics_process().
+func _steer_views(delta: float) -> void:
 	for view in views:
 		_circle_while_paused(view, delta)
+		var pilot := _view_pilot(view)
+		if pilot != null:
+			pilot.menu_open = view.menu.is_open
+
+
+## Each view moves its cameras and copies to its ship, and shows the HUD, the aim, and the menu. Then the map shows
+## every ship. delta is the time since the views last showed the game.
+func _draw_views(delta: float) -> void:
+	var open_menus := menus_open()
+	for view in views:
 		view.update(0.0 if game.paused else delta)
 		view.hud.show_status(view.ship, game.seat_of(view.ship), _pause_text(open_menus) + _where_text(view), game.match_state.status(view.ship))
 		view.hud.show_hit_bars(delta, view.camera(), view.ship.position, view.curve)
 		view.hud.show_aim(view.camera(), view.ship, view.curve, not view.is_outside() and not view.circling, view.tracking, game.aim_reach(view.ship))
 		if view.circling:
 			view.hud.reticle.visible = false
-		var pilot := _view_pilot(view)
-		if pilot != null:
-			pilot.menu_open = view.menu.is_open
 		view.hud.visible = not view.menu.is_open
 		if view.menu.is_open:
 			_show_menu_items(view)

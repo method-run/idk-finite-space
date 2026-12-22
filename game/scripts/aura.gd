@@ -11,7 +11,7 @@ extends ColorRect
 ## Each blob has a key, as "laser" and a ship, so that the sounds of one source share one blob: the bolts of a
 ## ship that fires make one blob that stays lit, not ten.
 
-## How fast a blob fades, each second. A sound that goes on, as an engine, adds to its blob every step,
+## How fast a blob fades, each second. A sound that goes on, as an engine, adds to its blob every frame,
 ## so it stays at its own strength.
 const FADE := 5.0
 ## How deep a blob is, as a radius in pixels, for a quiet sound and for a loud one. A blob is an oval along
@@ -75,7 +75,7 @@ func flash(key: String, colour: Color, direction: Vector3, strength: float, fade
 	_blobs[key] = blob
 
 
-## Keeps a blob lit for a sound that goes on, as an engine. Call it every step, with the step's length.
+## Keeps a blob lit for a sound that goes on, as an engine. Call it every frame, with the time since the last call.
 func hold(key: String, colour: Color, direction: Vector3, strength: float, delta: float) -> void:
 	flash(key, colour, direction, strength * FADE * delta)
 

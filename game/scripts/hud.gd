@@ -42,7 +42,7 @@ func _ready() -> void:
 	add_child(_red_flash)
 
 	add_child(reticle)
-	# show_aim() moves the power ring onto the line that shots fly, every step.
+	# show_aim() moves the power ring onto the line that shots fly, every frame.
 	_place_reticle(_screen_middle())
 
 	_corner.add_theme_constant_override("separation", 4)
