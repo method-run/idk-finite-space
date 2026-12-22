@@ -88,6 +88,10 @@ func machine() -> int:
 	return _machine
 
 
+func links_every_machine() -> bool:
+	return true
+
+
 func send(to: int, bytes: PackedByteArray) -> void:
 	if state != State.LINKED:
 		return

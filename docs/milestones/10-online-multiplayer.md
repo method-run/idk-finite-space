@@ -46,7 +46,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Let only the host's build join: refuse another build, and tell the player both builds
 - [ ] Set up the game's Steam page and app ID (the user does this)
 - [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays
-- [ ] Over Steam, link joiners to each other directly, so that their lags do not add
+- [x] Over Steam, link joiners to each other directly, so that their lags do not add
 - [x] Join over the internet by address, with UPnP to open the host's port
 - [ ] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
 - [ ] Play it over the internet, and tune it
@@ -676,7 +676,15 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The lobby shows the host's build, so a joiner can see it before it joins.
 - Messages are not sent again, as over ENet. Steam starts a broken link again by itself.
 - A test checks it against a fake Steam that keeps each machine's callbacks until it asks for them, as Steam does. A host and two joiners play over it. The fake has GodotSteam's names, read from its documents, but no test has run it against the real GodotSteam yet.
-- Joiners can link directly, but the game still sends a joiner's commands through the host. The task "Over Steam, link joiners to each other directly" stays open for that.
+- Joiners link directly: see "Joiners linked directly, as built".
+
+### Joiners linked directly, as built
+
+- A connection says whether it links every machine to every other. Steam's does. ENet's does not: every message between joiners goes through the host.
+- When it does, a joiner sends its commands to every machine at once, and the host does not pass them on. So another joiner gets them after one trip, not two, and the host sends less.
+- Each ship in a picture now carries its player's machine. A joiner takes a player's commands from the host, or straight from that player's machine, and from no other machine.
+- In a test with 100 ms of lag on each machine, the host too, a joiner got another joiner's commands about 6 steps after it sent them, not 12 through the host. Every command arrived either way.
+- Only the test's own network has tried it, acting as Steam. A game over Steam between two computers has not yet.
 
 ### GodotSteam in the game, as built
 

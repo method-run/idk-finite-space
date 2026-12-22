@@ -40,6 +40,13 @@ func receive() -> Array[Message]:
 	return []
 
 
+## True when this machine links to every other machine directly, as over Steam. Then a joiner sends its commands to
+## every machine at once, and they do not wait for the host to pass them on. False when every message between joiners
+## goes through the host, as over ENet.
+func links_every_machine() -> bool:
+	return false
+
+
 ## Breaks the links to the other machines. The connection sends and receives nothing after it.
 func close() -> void:
 	pass
