@@ -1,33 +1,39 @@
 class_name Intro
 extends Control
-## The first screen. Player 1 picks a test level, players join and choose their colours, and Start begins.
+## The start screen. Each player who has joined on this machine has a card. Every player sets up their own card the same
+## way, says that they are ready, and then any player starts the match. See Lobby for what the screen keeps, StartLayout
+## for where things go, StartFocus for the order of the places, StartCard for a card, and StartBoard for the rest.
 ##
-## Player 1 has the keyboard, and the first controller that is used. Player 1 moves up and down the list,
-## and left and right change the level, their colour, their ship, or their controller layout. Another controller
-## presses A to join, left and right to change its colour, up and down to change its ship, and B to leave. Start, or Begin in the list, starts the match.
-## Credits shows Godot's licence notice and the licences of the libraries inside Godot.
+## Each player has their own focus: the place that they are on. Up and down go through their places, and left and
+## right change the value of a place. A or Enter chooses. Player 1 of this machine also changes the settings for
+## everyone: the game mode, the game length, the bots, and the hazards.
 ##
-## A player who joins sees their controller layout first, on a page where they can change it: see ControlsPage. B says
-## they are ready. Player 1 opens theirs with A on the controller layout row, and another player with A on their card.
+## Joining: player 1 has the keyboard. Any button on a controller that no one has joins a new player. While player 1
+## waits for a controller ("Keyboard + any controller"), the first controller goes to player 1. That first press only
+## joins the controller. B on a controller leaves, when the player is not ready.
+##
+## Ready: A on the Ready bar, or Start on a controller, says that a player is ready. B says that they are not. When every
+## player is ready, everyone's focus goes to Start, and one more press starts the match. Start does nothing until every
+## player is ready. Start on a controller starts the match too, once every player is ready.
 
-const ROWS: Array[String] = ["level", "colour", "ship", "controller", "begin", "credits", "quit"]
-const SELECTED := Color(1.0, 1.0, 1.0)
-const NOT_SELECTED := Color(0.65, 0.68, 0.75)
-## How far one press scrolls the credits, in pixels.
-const CREDITS_SCROLL := 120
+## How long a note shows, and how long a press of Quit waits for the second press, in seconds.
+const NOTE_TIME := 3.0
+const QUIT_TIME := 3.0
 
-var _row := 0
-var _rows: Array[Label] = []
-var _cards: Array[Label] = []
-var _swatches: Array[ColorRect] = []
-var _credits := PanelContainer.new()
-var _credits_scroll := ScrollContainer.new()
-## The players who are looking at the picture of their controller layout, and the panels that show it.
-var _reviewing: Array[Seat] = []
-var _panels: Array[Dictionary] = []
-## Behind the panels when more than one player looks, with a note in each quarter of a player who does not.
-var _backdrop := ColorRect.new()
-var _waiting: Array[Label] = []
+## The lobby of this machine. It lasts while the game runs: see Lobby.this_machine().
+var lobby: Lobby
+var _board := StartBoard.new()
+var _credits := CreditsPage.new()
+## The card of each player, by player id.
+var _cards := {}
+## The place that each player on this machine is on, by player id.
+var _focus := {}
+## Notes by place, each [text, the time when it goes].
+var _notes := {}
+## Until this time, a press of Quit quits.
+var _quit_until := -1.0
+var _random := RandomNumberGenerator.new()
+var _dirty := true
 
 
 func _ready() -> void:
@@ -39,333 +45,426 @@ func _ready() -> void:
 	if Online.wanted():
 		get_tree().change_scene_to_file.call_deferred("res://world.tscn")
 		return
-	_build()
-	_show()
+	_random.randomize()
+	lobby = Lobby.this_machine()
+	lobby.changed.connect(_on_lobby_changed)
+	var shade := ColorRect.new()
+	shade.color = StartDraw.BACKGROUND
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	_board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_board.lobby = lobby
+	add_child(_board)
+	add_child(_credits)
+	resized.connect(_on_lobby_changed)
+	refresh()
+
+
+func _exit_tree() -> void:
+	if lobby != null and lobby.changed.is_connected(_on_lobby_changed):
+		lobby.changed.disconnect(_on_lobby_changed)
+
+
+func _on_lobby_changed() -> void:
+	_dirty = true
+
+
+func _process(_delta: float) -> void:
+	var now := _now()
+	for place: String in _notes.keys():
+		if _notes[place][1] < now:
+			_notes.erase(place)
+			_dirty = true
+	if _dirty:
+		refresh()
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var seat := _seat_of_event(event)
-	if seat == null:
+	if lobby == null:
+		return
+	var player := _player_of_event(event)
+	if player == null:
 		return
 	get_viewport().set_input_as_handled()
-	if not seat in _reviewing:
-		_click(event)
-	if seat in _reviewing:
-		_handle_review(event, seat)
-	elif _credits.visible:
-		_handle_credits(event)
-	elif seat == Seat.all[0]:
-		_handle_first(event)
-	else:
-		_handle_other(event, seat)
-	_show()
+	if _credits.visible:
+		if _credits.handle(event) or event.is_action_pressed("menu_up") or event.is_action_pressed("menu_down"):
+			Sounds.play("click")
+		return
+	var card: StartCard = _cards.get(player.id)
+	if card != null and card.customizing:
+		var done := card.handle_customize(event)
+		if done != "":
+			Sounds.play("click")
+			close_customize(player.id, done == "confirm")
+		return
+	handle(player.id, event)
+	refresh()
 
 
-## The seat that an input belongs to. A controller that has no seat yet goes to player 1 if they have none,
-## or joins with A. Returns null when the input belongs to no one.
-func _seat_of_event(event: InputEvent) -> Seat:
+## The player on this machine that an input belongs to. The keyboard and the mouse are player 1's. A controller is its
+## player's. A button on a controller that no one has joins it: see join_controller(). Returns null when the input is
+## no one's, or when it only joined a controller.
+func _player_of_event(event: InputEvent) -> LobbyPlayer:
 	if event is InputEventKey or event is InputEventMouseButton:
-		return Seat.all[0] if event.is_pressed() else null
+		return keyboard_player() if event.is_pressed() else null
 	if event is InputEventJoypadMotion:
-		# A stick or trigger counts only for a player who is choosing a new button for their layout.
-		var picking := Seat.of_device(event.device)
-		return picking if picking in _reviewing and _editor_of(picking).is_picking() else null
+		# A stick or a trigger counts only for a player who is choosing a new button.
+		var picking := player_of_device(event.device)
+		return picking if picking != null and _cards.has(picking.id) and _cards[picking.id].is_picking() else null
 	if not event is InputEventJoypadButton or not event.pressed:
 		return null
-	var seat := Seat.of_device(event.device)
-	if seat != null:
-		return seat
-	if Seat.all[0].device < 0:
-		Seat.all[0].device = event.device
-		return Seat.all[0]
-	if event.button_index == JOY_BUTTON_A:
-		var joined := Seat.join(event.device)
-		if joined != null:
-			Sounds.play("join")
-			_review(joined)
-		_show()
+	var owner := player_of_device(event.device)
+	if owner != null:
+		return owner
+	join_controller(event.device)
 	return null
 
 
-func _handle_first(event: InputEvent) -> void:
-	if event.is_action_pressed("menu") and event is InputEventJoypadButton:
-		_begin()
-	elif event.is_action_pressed("menu_up"):
-		_row = posmod(_row - 1, ROWS.size())
-	elif event.is_action_pressed("menu_down"):
-		_row = posmod(_row + 1, ROWS.size())
-	elif event.is_action_pressed("menu_left"):
-		_change(ROWS[_row], -1)
-	elif event.is_action_pressed("menu_right"):
-		_change(ROWS[_row], 1)
-	elif event.is_action_pressed("menu_accept"):
-		match ROWS[_row]:
-			"level", "colour", "ship":
-				_change(ROWS[_row], 1)
-			"controller":
-				_review(Seat.all[0])
-			"begin":
-				_begin()
-			"credits":
-				_credits.visible = true
-				_credits_scroll.scroll_vertical = 0
-			"quit":
-				get_tree().quit()
+## The player on this machine who has the keyboard, or null.
+func keyboard_player() -> LobbyPlayer:
+	for player in lobby.local_players():
+		if player.keyboard:
+			return player
+	return null
 
 
-func _handle_other(event: InputEvent, seat: Seat) -> void:
-	if event.is_action_pressed("menu"):
-		_begin()
-	elif event.is_action_pressed("menu_left"):
-		seat.colour = Seat.next_free_colour(seat.colour, -1)
-	elif event.is_action_pressed("menu_right"):
-		seat.colour = Seat.next_free_colour(seat.colour, 1)
-	elif event.is_action_pressed("menu_up"):
-		seat.ship_kind = ShipKinds.step(seat.ship_kind, -1)
-	elif event.is_action_pressed("menu_down"):
-		seat.ship_kind = ShipKinds.step(seat.ship_kind, 1)
-	elif event.is_action_pressed("menu_accept"):
-		_review(seat)
+## The player on this machine who has a controller, or null.
+func player_of_device(device: int) -> LobbyPlayer:
+	for player in lobby.local_players():
+		if player.device == device and device >= 0:
+			return player
+	return null
+
+
+## A controller that no one has: it goes to player 1 if they wait for one, or else it joins a new player.
+func join_controller(device: int) -> void:
+	var first := keyboard_player()
+	if first != null and first.device == -1:
+		lobby.set_choice(first.id, "device", device)
+		Sounds.play("join")
+		return
+	var joined := lobby.join_here(device)
+	if joined != null:
+		Sounds.play("join")
+		_focus[joined.id] = StartFocus.first(lobby, joined.id)
+
+
+## Handles one input of a player on the main screen: moving, changing values, Ready, and leaving.
+func handle(id: int, event: InputEvent) -> void:
+	var player := lobby.find(id)
+	if player == null:
+		return
+	var at := StartFocus.fix(lobby, id, _focus.get(id, ""))
+	_focus[id] = at
+	if event is InputEventJoypadButton and event.is_action_pressed("menu"):
+		press_start(id)
 	elif event.is_action_pressed("menu_back"):
-		Seat.all.erase(seat)
-
-
-## One input from a player who is on their layout page. The page takes what it uses. Then Start begins, and B
-## or Esc says the player is ready.
-func _handle_review(event: InputEvent, seat: Seat) -> void:
-	if _editor_of(seat).handle(event):
-		return
-	if event.is_action_pressed("menu") and not event is InputEventKey:
-		_begin()
-	elif event.is_action_pressed("menu_back") or event.is_action_pressed("menu"):
+		_back(player)
+	elif event.is_action_pressed("menu_up") or event.is_action_pressed("menu_down"):
+		_focus[id] = StartFocus.move(lobby, id, at, -1 if event.is_action_pressed("menu_up") else 1)
 		Sounds.play("click")
-		_reviewing.erase(seat)
-
-
-## Opens a player's layout page, from its first group.
-func _review(seat: Seat) -> void:
-	_reviewing.append(seat)
-	_editor_of(seat).open(seat)
-
-
-## The layout page of a player, opened for them if it showed someone else.
-func _editor_of(seat: Seat) -> ControlsPage:
-	var editor: ControlsPage = _panels[Seat.all.find(seat)]["editor"]
-	if editor.seat != seat:
-		editor.open(seat)
-	return editor
-
-
-func _handle_credits(event: InputEvent) -> void:
-	if event.is_action_pressed("menu_up"):
-		_credits_scroll.scroll_vertical -= CREDITS_SCROLL
-	elif event.is_action_pressed("menu_down"):
-		_credits_scroll.scroll_vertical += CREDITS_SCROLL
-	elif event.is_action_pressed("menu_back") or event.is_action_pressed("menu") or event.is_action_pressed("menu_accept"):
-		_credits.visible = false
-
-
-func _change(row: String, direction: int) -> void:
-	match row:
-		"level":
-			Levels.current = posmod(Levels.current + direction, Levels.ALL.size())
-		"colour":
-			Seat.all[0].colour = Seat.next_free_colour(Seat.all[0].colour, direction)
-		"ship":
-			Seat.all[0].ship_kind = ShipKinds.step(Seat.all[0].ship_kind, direction)
-		"controller":
-			Seat.all[0].pad.step_preset(direction)
-			Seat.all[0].save_pad()
-
-
-## Clicks for a press that does something on this screen. Begin plays its own sound.
-func _click(event: InputEvent) -> void:
-	var begins := event.is_action_pressed("menu") and not event is InputEventKey
-	begins = begins or (event.is_action_pressed("menu_accept") and ROWS[_row] == "begin" and not _credits.visible)
-	if begins:
-		return
-	for action in ["menu", "menu_back", "menu_up", "menu_down", "menu_left", "menu_right", "menu_accept"]:
-		if event.is_action_pressed(action):
+	elif event.is_action_pressed("menu_left") or event.is_action_pressed("menu_right"):
+		var direction := -1 if event.is_action_pressed("menu_left") else 1
+		if StartFocus.is_in_wide_row(at):
+			_focus[id] = StartFocus.along(lobby, id, at, direction)
 			Sounds.play("click")
+		else:
+			act(id, at, direction)
+	elif event.is_action_pressed("menu_accept"):
+		act(id, at, 0)
+
+
+## Does what a place does: left (direction -1) and right (1) change its value, and A or Enter (0) chooses it.
+func act(id: int, at: String, direction: int) -> void:
+	var player := lobby.find(id)
+	if player == null:
+		return
+	var step := direction if direction != 0 else 1
+	var used := true
+	match at:
+		"mode":
+			_note("mode", "Team match and Story mode are coming soon")
+			used = false
+		"rule":
+			used = lobby.set_shared(id, "rule", Lobby.RULES[posmod(Lobby.RULES.find(lobby.rule) + step, Lobby.RULES.size())])
+		"count":
+			used = lobby.set_shared(id, "rule_count", Lobby.step_count(lobby.rule, lobby.rule_count, step))
+		"vote":
+			used = lobby.vote(id, posmod(player.level_vote + step, Levels.ALL.size()))
+		"ship":
+			used = lobby.set_choice(id, "ship_kind", ShipKinds.step(player.ship_kind, step))
+		"colour":
+			used = lobby.set_choice(id, "hue", lobby.next_free_hue(player.hue, step, id))
+		"device":
+			# The keyboard player chooses between the keyboard alone, and the keyboard with a controller.
+			used = lobby.set_choice(id, "device", -1 if player.device == LobbyPlayer.KEYBOARD_ONLY else LobbyPlayer.KEYBOARD_ONLY)
+		"layout":
+			var presets := PadLayout.PRESET_ORDER
+			used = lobby.set_choice(id, "layout", presets[posmod(presets.find(player.layout) + step, presets.size())])
+		"customize":
+			used = direction == 0
+			if used:
+				open_customize(id)
+		"handicap":
+			# Left and right stop at the ends, and A goes round.
+			var handicap := posmod(player.handicap + 1, ShipStats.MOST_HANDICAP + 1) if direction == 0 else player.handicap + direction
+			used = handicap >= 0 and handicap <= ShipStats.MOST_HANDICAP and lobby.set_choice(id, "handicap", handicap)
+		"ready":
+			used = direction == 0
+			if used:
+				set_ready(id, not player.ready)
+		"bots_add", "bots_remove":
+			used = direction == 0 and _change_bots(id, at == "bots_add")
+		"hazards":
+			var level := posmod(lobby.hazards + 1, Lobby.HAZARDS.size()) if direction == 0 else lobby.hazards + direction
+			used = level >= 0 and level < Lobby.HAZARDS.size() and lobby.set_shared(id, "hazards", level)
+		"quit":
+			used = direction == 0
+			if used:
+				_press_quit()
+		"credits":
+			used = direction == 0
+			if used:
+				_credits.open(credits_text())
+		"start":
+			# Start does nothing until every player is ready.
+			used = direction == 0 and can_start()
+			if used:
+				begin()
+			elif direction == 0:
+				_note("start", "Start waits until every player is ready")
+		_:
+			if at.begins_with("bot_"):
+				used = _change_bot(id, at.trim_prefix("bot_").to_int(), direction)
+	if used:
+		Sounds.play("click")
+
+
+## Adds a bot, with the difficulty of the last bot, or takes the last bot away.
+func _change_bots(id: int, add: bool) -> bool:
+	var bots: Array[int] = lobby.bots.duplicate()
+	if add and bots.size() < Setup.MOST_BOTS:
+		bots.append(bots[-1] if not bots.is_empty() else Setup.difficulty)
+	elif not add and not bots.is_empty():
+		bots.pop_back()
+	else:
+		return false
+	return lobby.set_shared(id, "bots", bots)
+
+
+## Changes one bot's difficulty: left and right stop at the ends, and A goes round.
+func _change_bot(id: int, bot: int, direction: int) -> bool:
+	if bot < 0 or bot >= lobby.bots.size():
+		return false
+	var most := Setup.DIFFICULTIES.size() - 1
+	var difficulty := posmod(lobby.bots[bot] + 1, most + 1) if direction == 0 else lobby.bots[bot] + direction
+	if difficulty < 0 or difficulty > most:
+		return false
+	var bots: Array[int] = lobby.bots.duplicate()
+	bots[bot] = difficulty
+	return lobby.set_shared(id, "bots", bots)
+
+
+## B: a player who is ready is not ready any more. A controller player who is not ready leaves.
+func _back(player: LobbyPlayer) -> void:
+	if player.ready:
+		set_ready(player.id, false)
+		Sounds.play("click")
+	elif not player.keyboard:
+		lobby.remove_player(player.id)
+		_focus.erase(player.id)
+		Sounds.play("click")
+
+
+## Says that a player is ready, or not. When every player is ready, everyone on this machine goes to Start.
+func set_ready(id: int, is_ready: bool) -> void:
+	lobby.set_ready(id, is_ready)
+	if is_ready and lobby.all_ready():
+		for player in lobby.local_players():
+			_focus[player.id] = "start"
+	elif not is_ready:
+		_focus[id] = "ready"
+
+
+## The Start button of a controller: once every player is ready, it starts the match. Before that, a player who is
+## not ready says that they are, and a player who is ready sees who the match waits for.
+func press_start(id: int) -> void:
+	if lobby.all_ready():
+		begin()
+		return
+	var player := lobby.find(id)
+	if player != null and not player.ready:
+		set_ready(id, true)
+		Sounds.play("click")
+		if lobby.all_ready():
 			return
+	_note("start", "Start waits until every player is ready")
 
 
-func _begin() -> void:
+## Quit takes two presses, so that one press by mistake does not end everyone's game.
+func _press_quit() -> void:
+	if _now() < _quit_until:
+		get_tree().quit()
+		return
+	_quit_until = _now() + QUIT_TIME
+	_note("quit", "Press again to quit")
+
+
+func _note(place: String, words: String) -> void:
+	_notes[place] = [words, _now() + NOTE_TIME]
+	_dirty = true
+
+
+## Starts the match: the lobby writes the settings into Setup and picks the level, and the world opens.
+func begin() -> void:
 	Sounds.play("begin")
-	Seat.reset_scores()
+	lobby.start_match(_random)
 	get_tree().change_scene_to_file("res://world.tscn")
 
 
-func _show() -> void:
-	var texts := {
-		"level": "Level:  <  %s  >" % Levels.level()["name"],
-		"colour": "Your colour:  <  %s  >" % Palette.NAMES[Seat.all[0].colour],
-		"ship": "Your ship:  <  %s  >" % ShipKinds.name_of(Seat.all[0].ship_kind),
-		"controller": "Your controller layout:  <  %s  >   (A to see it)" % Seat.all[0].pad.preset,
-		"begin": "Begin",
-		"credits": "Credits and licences",
-		"quit": "Quit the game",
-	}
-	for i in ROWS.size():
-		_rows[i].text = ("> " if i == _row else "  ") + texts[ROWS[i]]
-		_rows[i].add_theme_color_override("font_color", SELECTED if i == _row else NOT_SELECTED)
-	for i in Screens.MOST_PLAYERS:
-		if i < Seat.all.size():
-			var seat := Seat.all[i]
-			var plays_with: Array[String] = []
-			if seat.with_keyboard:
-				plays_with.append("Keyboard")
-			if seat.device >= 0:
-				plays_with.append(Input.get_joy_name(seat.device))
-			var how := "  Ready.  < > colour, up / down ship, A controls, B leaves" if i > 0 else ""
-			if seat in _reviewing:
-				how = "  Looking at the controls"
-			_cards[i].text = "Player %d\n%s, %s\n%s%s" % [i + 1, Palette.NAMES[seat.colour], ShipKinds.name_of(seat.ship_kind), " + ".join(plays_with), how]
-			_swatches[i].color = seat.colour_value()
-		else:
-			_cards[i].text = "Player %d\nPress A on a controller to join" % (i + 1)
-			_swatches[i].color = Color(0.2, 0.2, 0.25)
-	_show_panels()
+## True when Start works: every player is ready.
+func can_start() -> bool:
+	return lobby.all_ready()
 
 
-## Shows the picture of the controller layout of each player who is looking at it. One player has the whole screen.
-## With more, each has their own quarter, as in the game, and the other quarters say who is ready.
-func _show_panels() -> void:
-	_reviewing.assign(_reviewing.filter(func(seat: Seat) -> bool: return seat in Seat.all))
-	var whole := get_viewport_rect().size
-	var quarters := Screens.rects(Screens.MOST_PLAYERS, true, whole)
-	_backdrop.visible = _reviewing.size() > 1
-	for i in _panels.size():
-		var panel: Dictionary = _panels[i]
-		var box: PanelContainer = panel["box"]
-		var seat: Seat = Seat.all[i] if i < Seat.all.size() else null
-		box.visible = seat in _reviewing
-		var waiting: Label = _waiting[i]
-		waiting.visible = _backdrop.visible and not box.visible
-		waiting.position = quarters[i].position + Vector2(24.0, 24.0)
-		waiting.text = "Player %d\n%s" % [i + 1, "Ready" if seat != null else "Press A on a controller to join"]
-		if not box.visible:
-			continue
-		var rect := Rect2(Vector2.ZERO, whole) if _reviewing.size() == 1 else quarters[i]
-		box.position = rect.position
-		box.size = rect.size
-		var number := i + 1
-		panel["swatch"].color = seat.colour_value()
-		panel["title"].text = "Player %d.   B: %s.   Start begins." % [number, "back" if number == 1 else "ready"]
-		_editor_of(seat).show_layout()
+## The place that a player is on.
+func focus_of(id: int) -> String:
+	return _focus.get(id, "")
 
 
-func _build() -> void:
-	var shade := ColorRect.new()
-	shade.color = Color(0.01, 0.01, 0.03)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
-
-	var column := VBoxContainer.new()
-	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 48)
-	column.add_theme_constant_override("separation", 10)
-	add_child(column)
-
-	var title := Label.new()
-	title.text = "FINITE SPACE"
-	title.add_theme_font_size_override("font_size", 48)
-	column.add_child(title)
-	var note := Label.new()
-	note.text = "Early test build. Fly in looping space, alone or with up to 4 players on one screen."
-	note.add_theme_color_override("font_color", NOT_SELECTED)
-	column.add_child(note)
-
-	for row in ROWS:
-		var label := Label.new()
-		label.add_theme_font_size_override("font_size", 24)
-		_rows.append(label)
-		column.add_child(label)
-
-	var cards := HBoxContainer.new()
-	cards.add_theme_constant_override("separation", 16)
-	column.add_child(cards)
-	for i in Screens.MOST_PLAYERS:
-		var card := VBoxContainer.new()
-		card.custom_minimum_size.x = 260.0
-		var swatch := ColorRect.new()
-		swatch.custom_minimum_size = Vector2(260.0, 8.0)
-		card.add_child(swatch)
-		var label := Label.new()
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(label)
-		cards.add_child(card)
-		_swatches.append(swatch)
-		_cards.append(label)
-
-	var help := Label.new()
-	help.text = "Player 1: D-pad or arrows to move and change, A or Enter to choose. Anyone: Start to begin."
-	help.add_theme_color_override("font_color", NOT_SELECTED)
-	column.add_child(help)
-
-	_build_credits()
-	_build_panels()
+## The card of a player, or null.
+func card_of(id: int) -> StartCard:
+	return _cards.get(id)
 
 
-func _build_panels() -> void:
-	_backdrop.color = Color(0.01, 0.01, 0.03)
-	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_backdrop.visible = false
-	add_child(_backdrop)
-	for i in Screens.MOST_PLAYERS:
-		var waiting := Label.new()
-		waiting.add_theme_font_size_override("font_size", 20)
-		waiting.add_theme_color_override("font_color", NOT_SELECTED)
-		_backdrop.add_child(waiting)
-		_waiting.append(waiting)
-	for i in Screens.MOST_PLAYERS:
-		var box := PanelContainer.new()
-		box.visible = false
-		var background := StyleBoxFlat.new()
-		background.bg_color = Color(0.03, 0.03, 0.06)
-		background.set_content_margin_all(14.0)
-		box.add_theme_stylebox_override("panel", background)
-		add_child(box)
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation", 6)
-		box.add_child(column)
-		var swatch := ColorRect.new()
-		swatch.custom_minimum_size.y = 6.0
-		column.add_child(swatch)
-		var title := Label.new()
-		title.add_theme_color_override("font_color", NOT_SELECTED)
-		column.add_child(title)
-		var editor := ControlsPage.new()
-		editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		column.add_child(editor)
-		_panels.append({"box": box, "swatch": swatch, "title": title, "editor": editor})
+func open_customize(id: int) -> void:
+	var card := card_of(id)
+	if card != null:
+		card.open_customize()
 
 
-func _build_credits() -> void:
-	_credits.visible = false
-	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0.03, 0.03, 0.06)
-	background.set_content_margin_all(16.0)
-	_credits.add_theme_stylebox_override("panel", background)
-	_credits.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 32)
-	add_child(_credits)
-	_credits_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_credits.add_child(_credits_scroll)
-	var text := Label.new()
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_font_size_override("font_size", 13)
-	text.text = credits_text()
-	_credits_scroll.add_child(text)
+## Closes a player's Customize. With keep false, their controls go back to how they were. The layout row then shows
+## the starter layout that the page chose.
+func close_customize(id: int, keep: bool) -> void:
+	var card := card_of(id)
+	if card == null:
+		return
+	card.close_customize(keep)
+	var seat := lobby.seat_of(id)
+	if seat != null:
+		lobby.set_choice(id, "layout", seat.pad.preset)
+	refresh()
 
 
-## The credits: the game's own licences, Godot's licence notice, and the licences of the libraries inside Godot.
-## Godot's licence asks every game made with it to include its notice. Godot gives the text itself.
+## Opens the Credits & licences page.
+func open_credits() -> void:
+	_credits.open(credits_text())
+
+
+## Shows the lobby: a card for each player, in the layout for their number, and the board around them.
+func refresh() -> void:
+	_dirty = false
+	if lobby == null:
+		return
+	for id: int in _cards.keys():
+		if lobby.find(id) == null:
+			_cards[id].queue_free()
+			_cards.erase(id)
+			_focus.erase(id)
+	for player in lobby.players:
+		if not _cards.has(player.id):
+			var card := StartCard.new()
+			card.lobby = lobby
+			card.player = player
+			add_child(card)
+			move_child(card, _credits.get_index())
+			_cards[player.id] = card
+		if player.on_this_machine:
+			_focus[player.id] = StartFocus.fix(lobby, player.id, _focus.get(player.id, StartFocus.first(lobby, player.id)))
+	var customizing := lobby.players.map(func(player: LobbyPlayer) -> bool: return _cards[player.id].customizing)
+	var layout := StartLayout.of(size, lobby.players.size(), customizing)
+	var rects: Array[Rect2] = layout["cards"]
+	# Every card's rows have the same size of words: the largest that fits every card.
+	var font := 20
+	for pass_number in 2:
+		for i in lobby.players.size():
+			var player := lobby.players[i]
+			var card: StartCard = _cards[player.id]
+			card.player = player
+			card.number = i + 1
+			card.focus = _focus.get(player.id, "")
+			card.compact = StartLayout.is_strip(rects[i])
+			card.font_limit = 20 if pass_number == 0 else font
+			card.position = rects[i].position
+			card.size = rects[i].size
+			card.refresh()
+			if not card.compact and not card.customizing:
+				font = mini(font, card.font_size())
+	_board.layout = layout
+	_board.focus = _focus
+	var shown := {}
+	for place: String in _notes:
+		shown[place] = _notes[place][0]
+	_board.notes = shown
+	_board.join_hint = join_hint(lobby.players.size(), _free_controllers().size(), _first_waits())
+	_board.queue_redraw()
+
+
+## The controllers that are connected and that no player on this machine has.
+func _free_controllers() -> Array[int]:
+	var out: Array[int] = []
+	for device in Input.get_connected_joypads():
+		if player_of_device(device) == null:
+			out.append(device)
+	return out
+
+
+## True when player 1 waits for a controller: the next one goes to them.
+func _first_waits() -> bool:
+	var first := keyboard_player()
+	return first != null and first.device == -1
+
+
+## What the Join locally card says: how to join, for the controllers that are free.
+static func join_hint(players: int, free_controllers: int, first_waits: bool) -> String:
+	if players >= Screens.MOST_PLAYERS:
+		return "4 players: the game is full."
+	if free_controllers == 0:
+		return "Connect a controller to join."
+	if first_waits:
+		return "Press any button on a controller. The first goes to player 1. The next ones join."
+	return "Press any button on a controller to join."
+
+
+## The credits: who made the game, its licences, Godot's licence notice, and the licences of the libraries inside
+## Godot. Godot's licence asks every game made with it to include its notice. Godot gives the text itself.
 static func credits_text() -> String:
 	var lines: Array[String] = [
-		"Finite Space. Copyright (C) 2026 Pixelbandito and contributors.",
-		"The code is under the GNU Affero General Public License, version 3 or later.",
-		"The art and other assets are under Creative Commons Attribution-ShareAlike 4.0.",
+		"FINITE SPACE",
+		"",
+		"Made by Pixelbandito and the Finite Space contributors.",
+		"Copyright (C) 2026 Pixelbandito and the Finite Space contributors.",
+		"",
+		"Finite Space is free and open source. You can play it, study it, change it, and share it, on two conditions:",
+		"- Give credit. Keep the copyright notices, and say that your work is based on Finite Space.",
+		"- Share alike. If you share a changed version, share it on the same terms, with its source.",
+		"",
+		"The code (scripts, shaders, tests, and project settings) is under the GNU Affero General Public License, version 3 or any later version (AGPL-3.0-or-later), with an extra permission for platform libraries.",
+		"The art, sound, music, levels, and docs are under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
+		"A file that says otherwise in its own header follows its header.",
 		"See LICENSING.md, LICENSE, and LICENSE-ASSETS.txt with the source code.",
+		"",
+		"Extra permission for platform libraries, under section 7 of the GNU AGPL version 3:",
+		"If you modify this Program, or any covered work, by linking or combining it with a platform library (or a modified version of that library), containing parts covered by the terms of that library's own license, the licensors of this Program grant you additional permission to convey the resulting work.",
+		"A \"platform library\" is a library or software development kit that a game store or a game console provides, so that games can run on that platform or use its services. Examples are the Steamworks SDK and the SDKs of console makers.",
+		"This permission does not change the license of the platform library, and it does not remove any duty to provide the Corresponding Source of the covered work itself.",
+		"",
+		"The sounds of shots, explosions, Begin, and the menu clicks are made in jsfxr. The game's own tools make the join sounds and the engine hums.",
 		"",
 		"This game uses Godot Engine, available under the following license:",
 		"",
@@ -384,6 +483,4 @@ static func credits_text() -> String:
 		lines.append("")
 		lines.append(name)
 		lines.append(licenses[name])
-	lines.append("")
-	lines.append("B or Esc to close. Up and down to scroll.")
 	return "\n".join(lines)

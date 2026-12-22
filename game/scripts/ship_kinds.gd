@@ -1,6 +1,6 @@
 class_name ShipKinds
 ## The kinds of ship that a player can fly. Each kind has a name, a model, and a ribbon shape. To add a kind, add an
-## entry here and a way to build its model in Ship._build_shape().
+## entry here, its model's parts in parts(), and a way to build its model in Ship._build_shape().
 ##
 ## - name: what the start screen calls it.
 ## - tail: "cubes" for a cube tail, a trail of glowing cubes, in place of the ribbon. See CubeTail. Not given for a ribbon.
@@ -47,3 +47,26 @@ static func name_of(kind: String) -> String:
 ## The kind before or after another, in ORDER, going round.
 static func step(kind: String, direction: int) -> String:
 	return ORDER[posmod(ORDER.find(kind) + direction, ORDER.size())]
+
+
+## The parts of a kind's model, for a ship of a size: each [mesh, transform, is_glass]. The ship builds its model from
+## them, and so does the picture of the ship on the start screen.
+static func parts(kind: String, size := 1.0) -> Array:
+	match kind:
+		TRI_HUMP:
+			return ShipModel.parts(size)
+		CUBES:
+			return CubesModel.parts(size)
+	return wedge_parts(size)
+
+
+## The wedge: a hull with its tip forward, and a flat wing.
+static func wedge_parts(size: float) -> Array:
+	var hull := PrismMesh.new()
+	hull.size = Vector3(1.2, 3.0, 0.6) * size
+	var wings := BoxMesh.new()
+	wings.size = Vector3(3.6, 0.12, 1.0) * size
+	return [
+		[hull, Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO), false],
+		[wings, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.8 * size)), false],
+	]

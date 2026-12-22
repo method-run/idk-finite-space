@@ -421,25 +421,15 @@ func _build_parts(parts: Array, shape_material: Material) -> void:
 		body_parts.append(shape)
 
 
-## The first ship: a wedge with a flat wing.
+## The first ship: a wedge with a flat wing. See ShipKinds.wedge_parts().
 func _build_wedge(shape_material: Material) -> void:
-	var hull := MeshInstance3D.new()
-	var hull_mesh := PrismMesh.new()
-	hull_mesh.size = Vector3(1.2, 3.0, 0.6) * size
-	hull.mesh = hull_mesh
-	hull.rotation.x = -PI / 2.0  # point the tip forward
-	hull.material_override = shape_material
-	add_child(hull)
-	body_parts.append(hull)
-
-	var wings := MeshInstance3D.new()
-	var wings_mesh := BoxMesh.new()
-	wings_mesh.size = Vector3(3.6, 0.12, 1.0) * size
-	wings.mesh = wings_mesh
-	wings.position.z = 0.8 * size
-	wings.material_override = shape_material
-	add_child(wings)
-	body_parts.append(wings)
+	for part: Array in ShipKinds.wedge_parts(size):
+		var shape := MeshInstance3D.new()
+		shape.mesh = part[0]
+		shape.transform = part[1]
+		shape.material_override = shape_material
+		add_child(shape)
+		body_parts.append(shape)
 
 
 ## The flame, the sputter, and the shield.

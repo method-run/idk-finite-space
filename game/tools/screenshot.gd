@@ -33,19 +33,26 @@ extends SceneTree
 ## to the left, louder for each next player.
 ## 31 opens every player's menu at the page with the picture of their controller layout. The seventh argument, when
 ## given, is the starter layout's place in PadLayout.PRESET_ORDER.
-## 32, on the start screen, has players join and look at their controller layouts. The seventh argument is how many
-## players there are, from 1 to 4. Player 1 looks only when they are alone.
+## 32, on the start screen, has players join and customize their controls. The seventh argument is how many
+## players there are, from 1 to 4. Player 1 customizes only when they are alone.
 ## 33, on the start screen, shows player 1 changing forward / back, with RT pressed and the buttons that finish the
 ## pair ringed.
 ## 34, on the start screen, shows player 1's Keyboard tab, choosing a new key for fire.
+## 40, on the start screen, has players join, each with their own choices and on their own row. The seventh argument is
+## how many players there are, from 1 to 4. The eighth argument, for every start screen option, is the height of the
+## screen: 800 is the Steam Deck's.
+## 41 is like 40, with the last player in Customize, and a game of 3 lives.
+## 42 is like 40, with every player ready, and on Start, in a game to 10 kills.
+## 43 is like 40, with every player on Credits but player 1, who is on Start, so the motes of the others circle Credits.
+## 44 is like 40, with one more player who plays on another machine, on a slow connection.
 ## 35 shows the first player in the tracking view, from just behind their ship. The seventh argument: 0 sits still,
 ## 1 fires, and 2 burns the afterburner. The eighth argument, when given, is the ship's kind: its place in
 ## ShipKinds.ORDER.
 ## 36 draws the minimap over the whole screen, on black.
 ## 37 holds a second ship still 5 m in front of the first player, so the first player sees its model up close. The
 ## seventh argument turns it, in degrees: 0 shows its nose, 180 its tail. The eighth argument is its kind's place in
-## ShipKinds.ORDER, the last kind if it is not given. Use 2 players. On the start screen (0 players), 37 shows the
-## ship row on the last kind.
+## ShipKinds.ORDER, the last kind if it is not given. Use 2 players. On the start screen (0 players), 37 shows player
+## 1's card with the last kind.
 ## 38 shows cube tails: cubes ships fly along the noodle and burn the afterburner, and each player watches the first
 ## of them. The seventh argument is where the first player watches from: 0 from the side, 20 m off, in the flat view;
 ## 1 from behind and above the ship, in the flat view; 2 from the side, 60 m off, in the curved view; 3 from behind,
@@ -71,6 +78,10 @@ var _view_option := 0
 var _burst_frame := 8
 var _world: World
 var _intro: Intro
+## The viewport that the screenshot shows: the window, or the start screen's own viewport for another height.
+var _capture: Viewport = null
+## True once the start screen options are set up.
+var _intro_ready := false
 var _last_second: Array[int] = []
 ## Option 38: the cubes ships that burn, and the game's time when they started.
 var _burners: Array[Ship] = []
@@ -112,8 +123,20 @@ func _init() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Seat.side_by_side = not stacked
 	if _players == 0:
+		# The start screen neither reads nor saves the layouts of the person who runs this.
+		PadLayout.file = ""
 		_intro = load("res://intro.tscn").instantiate()
-		root.add_child(_intro)
+		var height := int(args[7]) if args.size() > 7 else 720
+		if height == 720:
+			root.add_child(_intro)
+			return
+		# A screen of another height draws in a viewport of its own, as a window that tall may not fit on this screen.
+		var screen := SubViewport.new()
+		screen.size = Vector2i(1280, height)
+		screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		root.add_child(screen)
+		screen.add_child(_intro)
+		_capture = screen
 		return
 	if _view_option == 35 and args.size() > 7:
 		# The first player flies the kind that the eighth argument gives.
@@ -125,33 +148,9 @@ func _init() -> void:
 
 func _process(_delta: float) -> bool:
 	if _intro != null:
-		if _view_option == 3:
-			_intro._credits.visible = true
-		if _view_option == 32 and _intro._reviewing.is_empty():
-			# Players join, and look at their controller layouts: the seventh argument is how many, 1 to 4.
-			var count := _burst_frame if OS.get_cmdline_user_args().size() > 6 else 2
-			while Seat.all.size() < count:
-				Seat.join(-1)
-			_intro._reviewing.assign(Seat.all.slice(1 if count > 1 else 0))
-			_intro._show()
-		if _view_option == 34 and _intro._reviewing.is_empty():
-			_intro._review(Seat.all[0])
-			var keys: KeyEditor = _intro._editor_of(Seat.all[0])._keys
-			keys.at = "fire"
-			keys._picking = true
-			_intro._show()
-		if _view_option == 33 and _intro._reviewing.is_empty():
-			# Player 1 changes forward / back: they pressed RT, and the page rings the buttons that finish the pair.
-			_intro._review(Seat.all[0])
-			_intro._editor_of(Seat.all[0])._show_tab(false)
-			var editor: PadEditor = _intro._editor_of(Seat.all[0])._pad
-			editor.at = "move"
-			editor._picking = true
-			editor._first = "rt"
-			_intro._show()
-		if _view_option == 37 and Seat.all[0].ship_kind != ShipKinds.ORDER[-1]:
-			Seat.all[0].ship_kind = ShipKinds.ORDER[-1]
-			_intro._show()
+		if not _intro_ready and _intro.lobby != null:
+			_intro_ready = true
+			_set_up_intro()
 	else:
 		# The world is ready only once the tree runs, so the players join on the first frame.
 		while _world.game.players.size() < _players:
@@ -335,9 +334,80 @@ func _process(_delta: float) -> bool:
 	_elapsed += 1
 	if _frames > 0:
 		return false
-	root.get_texture().get_image().save_png(_file)
+	(_capture if _capture != null else root).get_texture().get_image().save_png(_file)
 	print("saved %s, %d frames in the last second" % [_file, _last_second.size()])
 	return true
+
+
+## The start screen options: 3, 32, 33, 34, 37, and 40 to 44.
+func _set_up_intro() -> void:
+	var args := OS.get_cmdline_user_args()
+	var lobby := _intro.lobby
+	var count := clampi(_burst_frame if args.size() > 6 else 2, 1, Screens.MOST_PLAYERS)
+	if _view_option == 3:
+		_intro.open_credits()
+	if _view_option == 32:
+		# Players join, and customize their controls. Player 1 customizes only when they are alone.
+		_join_players(count)
+		for player in lobby.players.slice(1 if count > 1 else 0):
+			_intro.open_customize(player.id)
+	if _view_option == 33 or _view_option == 34:
+		var first := lobby.players[0]
+		_intro.open_customize(first.id)
+		var page: ControlsPage = _intro.card_of(first.id)._page
+		if _view_option == 33:
+			# Player 1 changes forward / back: they pressed RT, and the page rings the buttons that finish the pair.
+			page._show_tab(false)
+			page._pad.at = "move"
+			page._pad._picking = true
+			page._pad._first = "rt"
+		else:
+			page._show_tab(true)
+			page._keys.at = "fire"
+			page._keys._picking = true
+		page.show_layout()
+	if _view_option == 37:
+		lobby.set_choice(lobby.players[0].id, "ship_kind", ShipKinds.ORDER[-1])
+	if _view_option >= 40 and _view_option <= 44:
+		_join_players(count)
+		var rows: Array[String] = ["ship", "colour", "handicap", "vote"]
+		for i in lobby.players.size():
+			var player := lobby.players[i]
+			lobby.set_choice(player.id, "ship_kind", ShipKinds.ORDER[i % ShipKinds.ORDER.size()])
+			lobby.vote(player.id, [0, 1, 1, 2][i])
+			if i == 3:
+				lobby.set_choice(player.id, "handicap", 2)
+			_intro._focus[player.id] = rows[i]
+		if lobby.players.size() > 2:
+			_intro.set_ready(lobby.players[2].id, true)
+	if _view_option == 41:
+		lobby.set_shared(lobby.players[0].id, "rule", "lives")
+		_intro.open_customize(lobby.players[-1].id)
+	if _view_option == 42:
+		lobby.set_shared(lobby.players[0].id, "rule", "kills")
+		for player in lobby.players:
+			_intro.set_ready(player.id, true)
+	if _view_option == 43:
+		for player in lobby.players:
+			_intro._focus[player.id] = "credits"
+		_intro._focus[lobby.players[0].id] = "start"
+	if _view_option == 44:
+		var away := LobbyPlayer.new()
+		away.on_this_machine = false
+		away.machine = "Living room PC"
+		away.ship_kind = ShipKinds.TRI_HUMP
+		away.ready = true
+		lobby.add_player(away)
+		_intro.refresh()
+		_intro.card_of(away.id).slow = true
+	_intro.refresh()
+
+
+## Players join the start screen, each on a controller that is not there, up to count.
+func _join_players(count: int) -> void:
+	while _intro.lobby.players.size() < count:
+		_intro.lobby.join_here(-1)
+	_intro.refresh()
 
 
 ## Option 37: the second player's ship sits still in front of the first player, in sunlight. The seventh argument
