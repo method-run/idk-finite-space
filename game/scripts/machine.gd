@@ -72,13 +72,15 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 17
+const VERSION := 18
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, the joiner's time, then how many players it brings, then the seat that each asks for, then
 ##   its build as UTF-8. See Build, and _seat_bytes() for a seat.
 ## - A seat is 3 bytes: the colour's index in Palette.COLOURS (255 in a hello: any free colour), the ship's kind as
 ##   its index in ShipKinds.ALL, and the handicap. The host gives each player a colour that no other player has.
+## - MATCH: the win rule as its index in Setup.WIN_RULES, the count, 1 when the match is over, the winner's player
+##   number (254 for a bot, 255 for nobody), how many players, then each player's kills (2 bytes) and lost lives.
 ## - WRONG_BUILD: the host's build as UTF-8. The host refuses a joiner of another build. Its kind and layout never
 ##   change, so that a joiner of any build can read it.
 ## - WELCOME: the level, how many players the joiner brings, 4 bytes for their numbers (255 for none), how many
@@ -110,7 +112,7 @@ const VERSION := 17
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
 enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8, RIBBONS = 9,
-		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13, WRONG_BUILD = 200 }
+		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13, MATCH = 14, WRONG_BUILD = 200 }
 const HELLO_SIZE := 11
 const WELCOME_SIZE := 49
 const WHAT_TIME_SIZE := 13
@@ -422,6 +424,7 @@ func tick(now_msec: float) -> void:
 	if is_host():
 		_decide_pause()
 		_send_pause(now_msec)
+		_send_match(now_msec)
 	var due := _due(_host_now)
 	while step_now < due:
 		step_now += 1
@@ -654,6 +657,8 @@ func _read_messages(now_msec: float) -> void:
 				_on_pause(message.from, bytes)
 			Kind.LEAVE:
 				_on_leave(message.from)
+			Kind.MATCH:
+				_on_match(message.from, bytes)
 			Kind.WRONG_BUILD:
 				_on_wrong_build(message.from, bytes)
 			Kind.DROPPED:
@@ -761,7 +766,8 @@ func _send_picture() -> void:
 		_state.take(each)
 		_state.pack_into(message, at)
 		message.encode_float(at + ShipState.PACKED_SIZE, each.health)
-		message.encode_float(at + ShipState.PACKED_SIZE + 4, each.respawn_in())
+		# A ship that never comes back, as with no lives left, says so with a number that a message carries.
+		message.encode_float(at + ShipState.PACKED_SIZE + 4, minf(each.respawn_in(), NEVER_BACK))
 		message[at + ShipState.PACKED_SIZE + 8] = (FIRED if fired.has(each) else 0) | (LEFT if each.gone else 0) \
 				| (SLOW if is_slow(i) else 0)
 		if each.gone:
@@ -1146,6 +1152,8 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 		picture[i].unpack_from(bytes, at)
 		picture_health[i] = bytes.decode_float(at + ShipState.PACKED_SIZE)
 		picture_respawn_in[i] = bytes.decode_float(at + ShipState.PACKED_SIZE + 4)
+		if picture_respawn_in[i] >= NEVER_BACK:
+			picture_respawn_in[i] = INF
 		picture_left[i] = bytes[at + ShipState.PACKED_SIZE + 8] & LEFT != 0
 		picture_slow[i] = bytes[at + ShipState.PACKED_SIZE + 8] & SLOW != 0
 		var seat := game.seat_of(game.players[i])
@@ -1267,6 +1275,8 @@ func _drop(machine: int, why: Ended) -> void:
 	_free_players.sort()
 	for each in [_players_of_machine, _heard_msec, _welcomed_msec, _slow_since_msec, _trip_of_machine]:
 		each.erase(machine)
+	if game.match_state.note_left(game.ships):
+		game.match_over.emit(game.match_state.winner)
 
 
 ## Whether a player's connection is slow: their machine's time there and back is SLOW_MARK_MSEC or more. The host
@@ -1290,6 +1300,67 @@ func _on_leave(from: int) -> void:
 		_drop(from, Ended.LOST)
 	elif from == Connection.HOST:
 		ended = Ended.HOST_LEFT
+
+
+## In a picture: the seconds until a ship comes back, for a ship that never comes back.
+const NEVER_BACK := 1.0e9
+const MATCH_HEAD := 6
+const MATCH_PLAYER_SIZE := 3
+## The host sends the match at a change, and again this often, in milliseconds.
+const MATCH_AGAIN_MSEC := 1000.0
+var _match_sent := PackedByteArray()
+var _match_sent_msec := -INF
+
+
+## On the host: the match as a message. See MATCH.
+func _match_message() -> PackedByteArray:
+	var state := game.match_state
+	var winner := 255
+	if state.winner != null:
+		winner = game.players.find(state.winner) if state.winner in game.players else 254
+	var message := PackedByteArray([Kind.MATCH, maxi(Setup.WIN_RULES.find(state.rule), 0), clampi(state.count, 0, 255),
+			1 if state.over else 0, winner, game.players.size()])
+	message.resize(MATCH_HEAD + game.players.size() * MATCH_PLAYER_SIZE)
+	for i in game.players.size():
+		var at := MATCH_HEAD + i * MATCH_PLAYER_SIZE
+		message.encode_s16(at, clampi(state.kills(game.players[i]), -32768, 32767))
+		message[at + 2] = clampi(state.count - state.lives_left(game.players[i]), 0, 255)
+	return message
+
+
+## On the host: sends the match at a change, and again now and then, so that a lost message does not matter.
+func _send_match(now_msec: float) -> void:
+	if _players_of_machine.is_empty():
+		return
+	var message := _match_message()
+	if message == _match_sent and now_msec - _match_sent_msec < MATCH_AGAIN_MSEC:
+		return
+	_match_sent = message
+	_match_sent_msec = now_msec
+	for machine in _players_of_machine:
+		connection.send(machine, message)
+
+
+## On a joiner: takes the host's match. When the host's match is over, this machine's game says so too, once.
+func _on_match(from: int, bytes: PackedByteArray) -> void:
+	if not is_playing() or is_host() or from != Connection.HOST or bytes.size() < MATCH_HEAD:
+		return
+	var count := int(bytes[5])
+	if bytes.size() != MATCH_HEAD + count * MATCH_PLAYER_SIZE or bytes[1] >= Setup.WIN_RULES.size() or bytes[3] > 1 \
+			or count > Screens.MOST_PLAYERS:
+		return
+	var state := game.match_state
+	state.rule = Setup.WIN_RULES[bytes[1]]
+	state.count = bytes[2]
+	for i in mini(count, game.players.size()):
+		var at := MATCH_HEAD + i * MATCH_PLAYER_SIZE
+		state.set_counts(game.players[i], bytes.decode_s16(at), bytes[at + 2])
+	if bytes[3] == 1 and not state.over:
+		var winner: Ship = null
+		if bytes[4] < game.players.size():
+			winner = game.players[bytes[4]]
+		state.end_with(winner)
+		game.match_over.emit(winner)
 
 
 ## On a joiner: the host runs another build, and does not let it in.

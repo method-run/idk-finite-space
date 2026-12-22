@@ -26,6 +26,9 @@ var hit_glow := 0.0
 ## Where the body comes back after it is destroyed. When it is not set, the body comes back at home.
 var respawn_place: Callable
 var _respawn_in := 0.0
+## Online, on a joiner: the seconds until the body comes back, as the host's newest picture says, or -1 when it does
+## not say. The body itself waits for a picture that says it is back. See take_picture().
+var _picture_respawn_in := -1.0
 ## Online: true while the body's player has left the game. See leave().
 var gone := false
 var _material := Looks.solid(Color.WHITE)
@@ -93,6 +96,7 @@ func step(delta: float) -> void:
 ## is destroyed in the host's game. A body that this destroys waits for a picture that says it is back, so only the
 ## host's game decides when it comes back. Returns DIED, CAME_BACK, or 0.
 func take_picture(new_health: float, comes_back_in: float) -> int:
+	_picture_respawn_in = comes_back_in if comes_back_in > 0.0 else -1.0
 	if comes_back_in > 0.0:
 		if not alive:
 			return 0
@@ -141,7 +145,9 @@ func come_back() -> void:
 
 ## Seconds until the body comes back, while it is destroyed.
 func respawn_in() -> float:
-	return _respawn_in if not alive else 0.0
+	if alive:
+		return 0.0
+	return _picture_respawn_in if _picture_respawn_in >= 0.0 else _respawn_in
 
 
 func _respawn() -> void:

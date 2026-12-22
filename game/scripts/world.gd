@@ -55,6 +55,8 @@ var _true_places: Array[Transform3D] = []
 var _true_mirrors: Array[bool] = []
 ## Online: whether the game was paused at the last frame, to stop the engines' sound once.
 var _was_paused := false
+## True once the screen shows who won the match.
+var _winner_shown := false
 ## Online: true once the screen says why the game ended.
 var _end_shown := false
 ## Online, on the host: the place of each drone in the game, while the views draw it at now.
@@ -127,7 +129,8 @@ const END_TEXT := {
 
 ## Online: the game ended. The screen says why, and the game ends after WINNER_TIME.
 func _show_end() -> void:
-	if _end_shown or not END_TEXT.has(machine.ended):
+	# A joiner hears that the host left just after the host's match is over. The winner stays on the screen.
+	if _end_shown or _winner_shown or not END_TEXT.has(machine.ended):
 		return
 	_end_shown = true
 	Sounds.stop_engines()
@@ -715,6 +718,7 @@ const WINNER_TIME := 5.0
 
 ## The match is over. Every screen shows who won, and then the game goes back to the start screen.
 func _on_match_over(winner: Ship) -> void:
+	_winner_shown = true
 	var text := "Nobody wins"
 	if winner in game.players:
 		text = "Player %d wins" % (game.players.find(winner) + 1)
@@ -797,7 +801,7 @@ func _help_text(seat: Seat) -> String:
 const _NOT_ONLINE := ["colour", "handicap", "bots", "difficulty", "bots_fight", "drones", "win", "next_level"]
 ## Online, the host may use these anyway: the host's game decides them, and the joiners follow it. The settings are the
 ## host's alone.
-const _HOST_ONLINE := ["drones"]
+const _HOST_ONLINE := ["drones", "win"]
 
 
 func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:

@@ -97,7 +97,8 @@ var follows_host := false:
 		ribbons.follows_host = value
 		hue_walls.follows_host = value
 
-## How the game is won, and the count toward it. Online play keeps no match yet: the host's game would have to send it.
+## How the game is won, and the count toward it. Online, the host's game keeps it, and every joiner's game takes it from
+## the host. See Machine.
 var match_state := Match.new()
 var bolts := Bolts.new()
 var ribbons := Ribbons.new()
@@ -195,6 +196,8 @@ func replace_player(number: int, seat: Seat, pilot: Pilot) -> Ship:
 	bodies.erase(old)
 	bolts.forget(old)
 	ribbons.forget(old)
+	# A new player in a left player's place starts the match from 0.
+	match_state.forget(old)
 	var ship := _add_player_ship(number, seat, pilot)
 	players[number] = ship
 	player_replaced.emit(old, ship)
@@ -682,7 +685,7 @@ func _fire(ship: Ship, delta: float) -> void:
 ## A drone counts on its own.
 func _on_body_destroyed(shooter: Ship, body: Body) -> void:
 	body_destroyed.emit(shooter, body)
-	if not online and match_state.note_destroyed(shooter, body, ships):
+	if not follows_host and match_state.note_destroyed(shooter, body, ships):
 		match_over.emit(match_state.winner)
 	if not shooter in players:
 		return
