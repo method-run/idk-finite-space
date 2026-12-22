@@ -26,6 +26,7 @@ func _init() -> void:
 	_test_a_ship_circling_crosses_the_other_ships_ribbon()
 	_test_a_tri_ribbon_has_a_blade_along_each_hump()
 	_test_a_cubes_ribbon_is_two_bands()
+	_test_skipping_far_points_finds_the_same_touches_and_hits()
 	Space.size = Vector3.ZERO
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
@@ -400,3 +401,96 @@ func _test_a_tri_ribbon_has_a_blade_along_each_hump() -> void:
 	_check(not below.is_empty() and absf(below["distance"] - (reach + 2.0 - reach * cos(PI / 6.0))) < 0.3, "a line from the side, below the spine, meets the lower right blade near its edge")
 	ship.free()
 	ribbons.free()
+
+
+## A body or a bolt skips the groups of points that are out of its reach, and whole strands. It finds the same touch
+## and the same hit, bit for bit, as when it tests every point: in open space, in the noodle, and in a noodle so thin
+## that a strand is longer than the loop.
+func _test_skipping_far_points_finds_the_same_touches_and_hits() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 31
+	var touches := 0
+	var hits := 0
+	var skipped := 0
+	for space: Vector3 in [Vector3.ZERO, Vector3(80.0, 1500.0, 80.0), Vector3(40.0, 300.0, 40.0)]:
+		Space.size = space
+		var ribbons := Ribbons.new()
+		ribbons.time = 10.0
+		var ships: Array[Ship] = []
+		for s in 10:
+			var ship := Ship.new()
+			ship.size = random.randf_range(0.5, 2.0)
+			ships.append(ship)
+			ribbons.strands.append(_random_strand(random, ship, s, ribbons.time))
+		for n in 400:
+			var strand: Ribbons.Strand = ribbons.strands[random.randi() % ribbons.strands.size()]
+			# The line passes every other strand, so that it tests this one alone.
+			var others := ribbons.strands.filter(func(other: Ribbons.Strand) -> bool: return other != strand)
+			var near := strand.points[random.randi() % strand.points.size()]
+			var centre := Space.wrap(near + _random_way(random) * random.randf_range(0.0, 10.0))
+			var radius := random.randf_range(0.3, 6.0)
+			var own := random.randf() < 0.3
+			var way := _random_way(random)
+			var length := random.randf_range(0.5, 40.0)
+			_test_every_point(ribbons, strand)
+			var every := ribbons._touch(strand, centre, radius, own)
+			var every_hit := ribbons.first_hit(centre, way, length, others)
+			ribbons._bounds.clear()
+			var found := ribbons._touch(strand, centre, radius, own)
+			var hit := ribbons.first_hit(centre, way, length, others)
+			_check(found == every, "a ball skips only far points of a ribbon: %s, not %s" % [found, every])
+			_check(hit == every_hit, "a line skips only far points of a ribbon: %s, not %s" % [hit, every_hit])
+			touches += 1 if not found.is_empty() else 0
+			hits += 1 if not hit.is_empty() else 0
+			for other in ribbons.strands:
+				skipped += 0 if Ribbons._near_strand(ribbons._bounds_of(other), centre, radius) else 1
+		for ship in ships:
+			ship.free()
+		ribbons.free()
+	_check(touches > 300, "balls touch the ribbons, so the test covers touches (%d)" % touches)
+	_check(hits > 200, "lines hit the ribbons, so the test covers hits (%d)" % hits)
+	_check(skipped > 5000, "balls skip whole strands, so the test covers skipping (%d)" % skipped)
+	Space.size = Vector3.ZERO
+
+
+## Gives a strand bounds that keep every point, so that a touch or a hit tests them all.
+func _test_every_point(ribbons: Ribbons, strand: Ribbons.Strand) -> void:
+	ribbons._bounds.clear()
+	var bounds := ribbons._group_bounds(strand)
+	var reaches := PackedFloat64Array()
+	for group in bounds[1].size():
+		reaches.append(INF)
+	bounds[1] = reaches
+	bounds[3] = INF
+	ribbons._bounds[strand] = bounds
+
+
+func _random_way(random: RandomNumberGenerator) -> Vector3:
+	return Vector3(random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0), random.randf_range(-1.0, 1.0)).normalized()
+
+
+## A strand that wanders through space, with 2 or 3 blades, some from origins away from the spine. Some of it is still
+## laid, some is fading, and some has faded.
+func _random_strand(random: RandomNumberGenerator, ship: Ship, number: int, now: float) -> Ribbons.Strand:
+	var strand := Ribbons.Strand.new()
+	strand.ship = ship
+	strand.blades.assign(Ribbons.FLAT if number % 2 == 0 else ShipModel.HUMP_ANGLES)
+	strand.reach = random.randf_range(0.5, 2.0)
+	if number % 3 == 0:
+		for blade in strand.blades.size():
+			strand.origins.append(Vector2(random.randf_range(-1.5, 1.5), random.randf_range(-1.5, 1.5)))
+	var count := random.randi_range(2, 70)
+	strand.started = now - count * Ribbons.LAY_EVERY - random.randf_range(0.0, 1.0)
+	strand.stopped = INF if number % 2 == 0 else now - random.randf_range(0.0, 0.5)
+	var at := Space.wrap(_random_way(random) * random.randf_range(0.0, 700.0))
+	var way := _random_way(random)
+	for i in count:
+		way = (way + _random_way(random) * 0.3).normalized()
+		at += way * random.randf_range(1.0, 8.0)
+		var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized()
+		strand.points.append(at)
+		strand.sides.append(side)
+		strand.ups.append(side.cross(way).normalized())
+		strand.laid.append(strand.started + i * Ribbons.LAY_EVERY)
+		strand.hues.append(random.randf())
+	return strand
