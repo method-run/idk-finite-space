@@ -58,6 +58,10 @@ var hazards := NORMAL_HAZARDS
 ## "" for a game on this machine, "host" while it hosts, or "join:ADDRESS" while it joins. Nothing sets it yet.
 var online := ""
 
+## True on a machine that joins: the host owns the settings for everyone, so no player here changes them. The online
+## link sets it. See can_change_shared().
+var shared_by_host := false
+
 ## The number of the next player who joins.
 var _next_id := 1
 ## The seat of each player on this machine, by player id. Seats stay on their machine, so to_dict() leaves them out.
@@ -164,7 +168,8 @@ func join_here(device: int, keyboard := false) -> LobbyPlayer:
 	return add_player(player)
 
 
-## Adds a player, if there is room: up to Screens.MOST_PLAYERS on every machine. A player on this machine gets a seat:
+## Adds a player, if there is room: up to Screens.MOST_PLAYERS on every machine. A player who comes with an id that no
+## other player has keeps it, so the host can give each player their id, and set their machine_number first. A player on this machine gets a seat:
 ## for_seat, or a new seat in Seat.all with their controller and keyboard. A new controller brings the layout saved for
 ## its kind. A colour that another player has changes to a free one. Returns the player, or null when there is no room,
 ## or when the player wants the keyboard and another player on this machine has it.
@@ -200,11 +205,7 @@ func remove_player(id: int) -> bool:
 	var player := find(id)
 	if player == null:
 		return false
-	players.erase(player)
-	if _seats.has(id):
-		Seat.all.erase(_seats[id])
-		_seats.erase(id)
-	_controls.erase(id)
+	_forget(player)
 	_index_seats()
 	changed.emit()
 	return true
@@ -397,7 +398,7 @@ func set_shared(id: int, key: String, value: Variant) -> bool:
 ## True when this player may change the settings for everyone: every player on this machine, offline and on the host.
 ## A machine that joins does not: the host owns the settings. Online, the host's machine decides who can.
 func can_change_shared(id: int) -> bool:
-	if online.begins_with("join:"):
+	if shared_by_host or online.begins_with("join:"):
 		return false
 	var player := find(id)
 	return player != null and player.on_this_machine
@@ -543,6 +544,101 @@ func start_match(random: RandomNumberGenerator) -> int:
 	return Levels.current
 
 
+## Online, on the host: applies a change that a player on another machine made, as their own machine would: action
+## "choice" calls set_choice(), "vote" calls vote() (value is the level), and "ready" calls set_ready() (key is not
+## used). Every check of those functions holds, so the host takes nothing that a player could not do on their own
+## machine. Settings for everyone never come from another machine: only the host changes them. Returns true when the
+## change is taken.
+func apply_remote(id: int, action: String, key: String, value: Variant) -> bool:
+	var player := find(id)
+	if player == null:
+		return false
+	match action:
+		"choice":
+			return set_choice(id, key, value)
+		"vote":
+			return value is int and vote(id, value)
+		"ready":
+			return value is bool and set_ready(id, value)
+	return false
+
+
+## Online, on a machine that joins: takes the lobby that the host sent, in place, so the start screen keeps its lobby.
+## A player whose machine_number is this_machine is on this machine. The host gives the ids, so a player here is found by
+## their seat, the place in Seat.all that the host keeps for them, and takes the host's id. Players here keep their
+## seats, and take the host's copy of their choices. Players that the host no longer has leave. Then changed() comes
+## once.
+func apply_dict(data: Dictionary, this_machine: int) -> void:
+	var sent := Lobby.from_dict(data)
+	var result: Array[LobbyPlayer] = []
+	var seats := {}
+	var controls := {}
+	for incoming in sent.players:
+		incoming.on_this_machine = incoming.machine_number == this_machine
+		var player := _local_in_seat(incoming.seat) if incoming.on_this_machine else find(incoming.id)
+		if player == null or player in result or (not incoming.on_this_machine and player.on_this_machine):
+			if incoming.on_this_machine:
+				# The host has a player for a seat that this machine does not have. It can not play here.
+				continue
+			player = LobbyPlayer.new()
+		var old_id := player.id
+		for key: String in incoming.to_dict():
+			player.set(key, incoming.get(key))
+		if player.on_this_machine:
+			seats[player.id] = _seats[old_id]
+		else:
+			player.seat = -1
+			if _controls.has(old_id):
+				controls[player.id] = _controls[old_id]
+		result.append(player)
+	for id: int in _seats:
+		if not _seats[id] in seats.values():
+			Seat.all.erase(_seats[id])
+	players = result
+	_seats = seats
+	_controls = controls
+	_index_seats()
+	for player in local_players():
+		_put_in_seat(player)
+	mode = sent.mode
+	rule = sent.rule
+	rule_count = sent.rule_count
+	bots = sent.bots
+	hazards = sent.hazards
+	_next_id = maxi(_next_id, sent._next_id)
+	changed.emit()
+
+
+## The player on this machine in this place of Seat.all, or null.
+func _local_in_seat(seat: int) -> LobbyPlayer:
+	if seat < 0 or seat >= Seat.all.size():
+		return null
+	for id: int in _seats:
+		if _seats[id] == Seat.all[seat]:
+			return find(id)
+	return null
+
+
+## Online, on the host: takes out every player of a machine that left. Returns how many players left.
+func remove_machine(machine_number: int) -> int:
+	var leaving := players.filter(func(player: LobbyPlayer) -> bool: return player.machine_number == machine_number)
+	for player: LobbyPlayer in leaving:
+		_forget(player)
+	if not leaving.is_empty():
+		_index_seats()
+		changed.emit()
+	return leaving.size()
+
+
+## Takes a player out, and frees their seat if they have one here, with no signal.
+func _forget(player: LobbyPlayer) -> void:
+	players.erase(player)
+	if _seats.has(player.id):
+		Seat.all.erase(_seats[player.id])
+		_seats.erase(player.id)
+	_controls.erase(player.id)
+
+
 ## The lobby as plain data, for another machine. Seats stay on this machine.
 func to_dict() -> Dictionary:
 	var list: Array = []
@@ -598,10 +694,9 @@ func _put_in_seat(player: LobbyPlayer) -> void:
 	_controls[player.id] = seat.controls()
 
 
-## Gives each player on this machine their place in Seat.all.
+## Gives each player on this machine their place in Seat.all. A player on another machine keeps the seat that their
+## machine gave: on the host, it says which player is which when the lobby goes back to their machine.
 func _index_seats() -> void:
 	for player in players:
 		if _seats.has(player.id):
 			player.seat = Seat.all.find(_seats[player.id])
-		elif not player.on_this_machine:
-			player.seat = -1
