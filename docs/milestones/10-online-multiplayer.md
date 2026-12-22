@@ -662,6 +662,20 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A ship that never comes back, as with no lives left, would put an endless number in the host's pictures, and every joiner would refuse them. So a picture says "never" with 1 000 000 000 s.
 - A joiner's destroyed ship waits for the host's picture to come back. Before, its corner said "Out of lives" for each death. Now it shows the host's countdown.
 
+### The Steam connection, as built
+
+- A Steam connection is ready, behind the same connection as ENet. The game does not use it yet: it needs GodotSteam in the project, and Steam on the machine.
+- The host makes a Steam lobby for its friends. A joiner joins it from the friends list, an invite, or the lobby's number.
+- The host gives each machine its number, and keeps the list in the lobby's data. Steam gives that data to every member, so every machine knows every number. A machine's number is not known until the list has it.
+- Every machine links to every other machine directly, through Steam's relays. No player sees another's address, and no port needs to be open.
+- A machine accepts messages only from a member of the list. A Steam user who is not in the game can not talk to it.
+- When a member leaves the lobby, every machine hears that its link closed. When the host leaves, every link closes. A new joiner takes the lowest free number.
+- The lobby shows the host's build, so a joiner can see it before it joins.
+- Messages are not sent again, as over ENet. Steam starts a broken link again by itself.
+- A test checks it against a fake Steam that keeps each machine's callbacks until it asks for them, as Steam does. A host and two joiners play over it. The fake has GodotSteam's names, read from its documents, but no test has run it against the real GodotSteam yet.
+- Joiners can link directly, but the game still sends a joiner's commands through the host. The task "Over Steam, link joiners to each other directly" stays open for that.
+- Next, with the user: add GodotSteam to the project, try it with Steam's test app (480) until the game has its own app ID, and add Host and Join over Steam to the start screen.
+
 ### Builds, as built
 
 - Two builds can step the same game in different ways, and then their games drift apart. So every machine must run the host's build, exactly. A layer that lets close builds play together can come later.
