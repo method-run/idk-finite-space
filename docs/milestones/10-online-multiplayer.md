@@ -754,6 +754,8 @@ The game warns every player about a slow connection, and keeps out a connection 
 - When every player is ready, the host starts. Every machine takes the host's settings and level, and its own players' seats. Each world then plays the match over the link's own connection.
 - When the match ends, the link ends with it. The players are back on the start screen, and link again to play again.
 - The command line still starts an online game, for tests and play tests.
+- The link works over Steam as over ENet. The host makes a Steam lobby for its friends, and a joiner joins it by its number. A start screen shows the number, so friends can join without an invite. The match then plays over the same Steam link, with every machine linked to every other.
+- When Steam does not start, the link does not start, and SteamApp says why. When Steam can not make or join the lobby, the link ends and says so. Then the start screen is the machine's own again.
 
 ### The prototype
 

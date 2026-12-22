@@ -88,6 +88,23 @@ static func join(for_lobby: Lobby, address: String, port := EnetConnection.PORT)
 	return current
 
 
+## Hosts over Steam: makes a Steam lobby for the host's friends. They join it from the Steam friends list, or by its
+## number: see steam_lobby(). Returns null when Steam does not start: then SteamApp.error says why.
+static func host_steam(for_lobby: Lobby, steam: Object = SteamApp.steam()) -> LobbyLink:
+	if steam == null:
+		return null
+	current = LobbyLink.new(for_lobby, SteamConnection.host(steam), true)
+	return current
+
+
+## Joins the host's Steam lobby with that number. Returns null when Steam does not start: then SteamApp.error says why.
+static func join_steam(for_lobby: Lobby, lobby_id: int, steam: Object = SteamApp.steam()) -> LobbyLink:
+	if steam == null:
+		return null
+	current = LobbyLink.new(for_lobby, SteamConnection.join(steam, lobby_id), false)
+	return current
+
+
 func _init(for_lobby: Lobby, link: Connection, hosting: bool) -> void:
 	lobby = for_lobby
 	connection = link
@@ -115,6 +132,10 @@ func poll() -> void:
 		_read(message, now)
 		if state == State.ENDED or state == State.STARTED:
 			return
+	var steam := connection as SteamConnection
+	if steam != null and steam.state == SteamConnection.State.FAILED:
+		_end("Steam could not make a lobby." if is_host else "Steam could not join that game. Did the host close it?")
+		return
 	if is_host:
 		_check_joiners(now)
 		_send_lobby(now, false)
@@ -124,6 +145,12 @@ func poll() -> void:
 			return
 		_send_ping(now)
 		_send_players(now, false)
+
+
+## Over Steam: the number of the Steam lobby, which friends can join by. 0 over ENet, and until Steam made the lobby.
+func steam_lobby() -> int:
+	var steam := connection as SteamConnection
+	return steam.lobby if steam != null else 0
 
 
 ## On the host: starts the match on every machine. Returns the level. The start screen calls it when every player is
