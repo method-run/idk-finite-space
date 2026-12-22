@@ -72,7 +72,7 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 14
+const VERSION := 15
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, the joiner's time, then how many players it brings.
@@ -90,7 +90,8 @@ const VERSION := 14
 ##   drone's state. See Drone.pack_into().
 ## - MENUS: a player's number, then 1 when their menu is open. A joiner sends it for each of its players.
 ## - PAUSE: a mark that the host counts up at each change, as 2 bytes, the step to stop at as 4 bytes (-1 for none),
-##   then as 8-byte floats: the time that the step count leaves out, and the host's time to go on (-1 for not yet).
+##   then as 8-byte floats: the time that the step count leaves out, and the host's time to go on (-1 for not yet),
+##   then how many players have their menu open, and how many players play.
 ##   See _due().
 ## - RIBBONS: the step, and how many strands follow. Then each strand: the player who laid it, its serial as 2 bytes,
 ##   when it started and stopped (-1 while it is laid), how many blades it has and each blade's angle, its reach,
@@ -106,12 +107,12 @@ const VERSION := 14
 enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8, RIBBONS = 9,
 		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13 }
 const HELLO_SIZE := 11
-const WELCOME_SIZE := 47
+const WELCOME_SIZE := 49
 const WHAT_TIME_SIZE := 13
 const TIME_SIZE := 17
 const HIT_SIZE := 11
 const MENUS_SIZE := 3
-const PAUSE_SIZE := 23
+const PAUSE_SIZE := 25
 ## How often a machine sends its menus, and the host the pause, when nothing changes, in milliseconds. A lost message
 ## is sent again by then.
 const PAUSE_AGAIN_MSEC := 250.0
@@ -221,6 +222,10 @@ var pause_step := -1
 var resume_at_msec := INF
 ## The host's time that the step count leaves out: the time of the pauses so far.
 var _paused_msec := 0.0
+## How many players have their menu open, and how many play, on every machine. The host counts them, and tells the
+## joiners. See menus_open().
+var _open_menus := 0
+var _playing := 0
 ## The host counts this up at each change of the pause, so that a joiner ignores an older PAUSE message.
 var _pause_mark := 0
 var _pause_sent_msec := -INF
@@ -436,6 +441,17 @@ func _due(host_now: float) -> int:
 	return count
 
 
+## How many players have their menu open, on every machine. A joiner's count is as new as the host's last PAUSE
+## message.
+func menus_open() -> int:
+	return _open_menus
+
+
+## How many players play, on every machine, without the players who left.
+func players_playing() -> int:
+	return _playing
+
+
 ## True while the game stands still at the step of a pause. The world shows the pause then.
 func is_paused() -> bool:
 	return pause_step >= 0 and step_now >= pause_step and _host_now < resume_at_msec
@@ -475,10 +491,19 @@ func _on_menus(from: int, bytes: PackedByteArray) -> void:
 ## that every machine hears of it before it reaches it.
 func _decide_pause() -> void:
 	var open := 0
+	var playing := 0
+	# A player who left counts for nothing.
 	for player in game.players.size():
+		if game.players[player].gone:
+			continue
+		playing += 1
 		if _menus.get(player, false):
 			open += 1
-	var wanted := World.should_pause(open, game.players.size(), _menus.get(0, false))
+	if open != _open_menus or playing != _playing:
+		_open_menus = open
+		_playing = playing
+		_pause_sent_msec = -INF
+	var wanted := World.should_pause(open, playing, _menus.get(0, false))
 	var pausing := pause_step >= 0 and resume_at_msec == INF
 	var ahead := behind + HOST_EXTRA_STEPS
 	if wanted and not pausing:
@@ -505,6 +530,8 @@ func _send_pause(now_msec: float) -> void:
 	message.encode_s32(3, pause_step)
 	message.encode_double(7, _paused_msec)
 	message.encode_double(15, resume_at_msec if resume_at_msec != INF else -1.0)
+	message[23] = _open_menus
+	message[24] = _playing
 	for machine in _players_of_machine:
 		connection.send(machine, message)
 
@@ -520,8 +547,11 @@ func _on_pause(from: int, bytes: PackedByteArray) -> void:
 	var step := int(bytes.decode_s32(3))
 	var paused_msec := bytes.decode_double(7)
 	var resume_at := bytes.decode_double(15)
-	if not is_finite(paused_msec) or not is_finite(resume_at) or step < -1:
+	if not is_finite(paused_msec) or not is_finite(resume_at) or step < -1 or bytes[24] > Screens.MOST_PLAYERS \
+			or bytes[23] > bytes[24]:
 		return
+	_open_menus = bytes[23]
+	_playing = bytes[24]
 	_pause_mark = mark
 	pause_step = step
 	_paused_msec = paused_msec
@@ -1167,6 +1197,8 @@ func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	welcome.encode_s32(27, pause_step)
 	welcome.encode_double(31, _paused_msec)
 	welcome.encode_double(39, resume_at_msec if resume_at_msec != INF else -1.0)
+	welcome[47] = _open_menus
+	welcome[48] = _playing
 	connection.send(from, welcome)
 
 
@@ -1301,6 +1333,8 @@ func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	pause_step = bytes.decode_s32(27)
 	_paused_msec = paused_msec
 	resume_at_msec = resume_at if resume_at >= 0.0 else INF
+	_open_menus = mini(bytes[47], Screens.MOST_PLAYERS)
+	_playing = mini(bytes[48], Screens.MOST_PLAYERS)
 	_heard_host_msec = now_msec
 	_start(level, count, numbers, now_msec)
 	_host_now = clock.host_time(now_msec)
