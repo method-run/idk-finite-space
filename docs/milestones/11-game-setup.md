@@ -103,7 +103,7 @@ Players can set up a game before it starts, and change it while they play. This 
 #### Keyboard
 
 - The Keyboard tab lists each action with its keys and mouse buttons, then mouse movement and the mouse wheel, each of which drives an action pair. The player can change each one. Esc, F1, and F2 are fixed.
-- Each player who plays on the keyboard has their own keys, saved by player number. Only one player can have the mouse.
+- One player at a time plays on the keyboard and mouse. It can be any player, not only player 1. In a match, the keyboard flies that player's ship, and Esc opens their menu. Their keys are saved by their player number.
 - Tab, or LB and RB, switch between the Controller and Keyboard tabs. Only a keyboard player has the Keyboard tab.
 - The menu keys stay fixed: arrows and W A S D move, Enter and Space choose, Backspace goes back, and Esc closes.
 
@@ -112,38 +112,56 @@ Players can set up a game before it starts, and change it while they play. This 
 ![The start screen with 4 players. Player 3 is ready. Each player is on a row of their own card.](../media/start-screen-4-players.png)
 
 - Each player who has joined has a card. One player has one big card. Two players have two cards side by side. Three or four players have a grid of 2 by 2. The side cards stay in their two columns on the right, so they do not move as players join. Everything fits at 1280 by 720, and at 1280 by 800 on the Steam Deck.
-- A card's border and tint are the player's colour. Its rows, top to bottom: the level that the player votes for, their ship, their colour, their controller, their controller layout with Customize under it, and their handicap. Ready is a bar across the bottom. When the card has room, a picture of the player's ship turns in its right half, or under its rows, in the player's kind of ship and colour.
+- A card's border, tint, and words are the player's colour. Its rows, top to bottom: the level that the player votes for, their ship, their colour, their controller, their controller layout with Customize under it, their handicap, and Drop out. Player 1 has no Drop out. Ready is a bar along the bottom of the card, under one straight line, and the card's round corners frame it. When the card has room, a picture of the player's ship turns in its right half, or under its rows, in the player's kind of ship and colour.
 - Each player has their own focus: the place that they are on. Up and down go through their places, and round. Left and right change a value. A or Enter chooses.
-- Player 1 goes through the game mode and the game length at the top, their own card, the Bots and Hazards cards, and then Quit, Credits & licences, and Start at the bottom. The settings for everyone are player 1's, so only player 1 goes to the top and to the side cards. The other players go through their own card, and then the bottom row. The Join locally, Host online, and Join online cards are not places. They only show what to do, or what is coming.
-- What a player is on is gold. Lines and words that have no colour of their own take the rainbow that slides across the screen, as on the controller diagram. When more than one player is on the same place, each player after the first has a small mote of light in their colour. The mote circles the place on a tilted orbit that turns slowly. Behind the label, it is smaller and dimmer.
+- Every player goes through the same places, in the order of the screen:
+  1. Their own card, top to bottom. No player goes into another player's card.
+  2. The side cards, one column at a time, each top to bottom: Join locally, Host online, and Join online, then each bot, + and −, and Hazards.
+  3. Quit, Credits & licences, and Start, at the bottom. Left and right go along this row.
+  4. Round to the top: the game mode, and the game length. They sit just above the cards, so up from the top of a card goes to the game length, and down from it comes back.
+- The places outside the cards are settings for everyone, and every player on this machine can change them. Online, the host's machine owns them. On a machine that joins, its players have only their own card and the bottom row.
+- Join locally only shows what to do. A on Host online or Join online says that they are coming soon.
+- What a player is on is gold. Outside the cards, everything that a player can change takes the rainbow that slides across the screen, as on the controller diagram: the game mode and length, each bot's difficulty, + and −, Hazards, the side cards' parts, Quit, and Credits & licences. The title is plain white. The level at the top right is white too, since no one changes it there.
+- Each player on a place outside the cards has a small mote of light in their colour, also a player who is alone there. Gold says that someone is on the place, and the motes say who. Every player can be on these places, so gold alone cannot say whose focus it is. Each mote circles the place on a tilted orbit of its own, which turns slowly. Behind the label, it is smaller and dimmer.
+- In their own card, a player has no mote, only the gold row. No other player can be there, so the gold row is theirs.
 
-![Two players are ready, and both are on Start. Player 2's red mote circles Start.](../media/start-screen-ready.png)
+![Player 1 is on Hazards. Players 2 and 3 are both on Bot 1. Each has a mote in their colour.](../media/start-screen-motes.png)
 
 #### At the top
 
 - The title, Finite Space, is at the top left.
 - The game mode is at the top in the middle: Free for all. Team match and Story mode show as coming soon, and no one can choose them.
 - The game length is under the game mode: No limit, First to N kills, or N lives. A new rule starts at its own count: 10 kills, or 3 lives. When the match starts, the start screen writes the rule and its count into Setup. The world does the counting.
-- The level is at the top right: the level with the most votes, or the levels that tie, such as "Mine / Noodleverse". Start picks one of the levels that tie at random.
+- The level is at the top right: only the name of the level with the most votes, or the names of the levels that tie, such as "Mine / Noodleverse". When levels tie, Start picks one of them at random.
 
 #### Joining and leaving
 
-- Player 1 has the keyboard. Any button on a controller that no one has joins a new player, with the first free colour. The press that joins does nothing else.
-- Player 1's controller row is "Keyboard + any controller" or "Keyboard only". While player 1 waits for a controller, the first controller goes to them. With Keyboard only, the first controller joins as player 2.
-- The Join locally card says what to do: connect a controller, press any button on one, or that the game is full.
-- B on a controller says that its player is not ready. When they are not ready, B leaves, and their card goes.
+- At first, player 1 has the keyboard. Any button on a controller that no one has joins a new player, with the first free colour. The press that joins does nothing else.
+- The keyboard can be any player's, but only one player's at a time. A player's Controller row offers the ways to play that make sense: "Keyboard only", the keyboard with a controller ("Keyboard + any controller" while they wait for one), and their controller alone. The keyboard ways show only while no other player has the keyboard. A player with only one way to play has no Controller row.
+- While the keyboard player waits for a controller, the first controller goes to them. With Keyboard only, the next controller joins a new player.
+- When no player has the keyboard, Enter or Space joins a new player on it, with Keyboard only. So player 1 can play on a controller alone, and the keyboard player can be player 2, 3, or 4. The press that joins does nothing else.
+- The Join locally card says what to do: connect a controller, press any button on one, or that the game is full. While no player has the keyboard, it also says to press Enter or Space.
+- Drop out is the last row of every card but player 1's, just above the Ready bar. It takes two presses within 3 seconds, as Quit does, so that one press by mistake does not drop a player out. After the first press, the row says "Press again to drop out".
+- B on a controller, or Backspace or Esc on the keyboard, says that its player is not ready. When they are not ready, the same press drops them out at once. Player 1 stays, so the screen always has a player.
+- When a player drops out, their card goes, and the other cards fill the room. Their controller, or the keyboard, can join again.
+- Later, two players can share one keyboard. Then the Controller row could offer "Left keyboard" and "Right keyboard". See the task above.
+
+![Player 1 plays on a controller alone. Player 2 joined on the keyboard, and is on their Controller row.](../media/start-screen-keyboard.png)
 
 #### Ready and Start
 
-- A on the Ready bar, or Start on a controller, says that a player is ready. The bar fills with their colour.
+- One press says that a player is ready: A or Enter on the Ready bar, or Start on a controller. The bar fills with their colour. A or Enter on the bar again says that they are not ready.
+- A player who is ready and changes a choice on their own card is not ready any more, at once. Their choices are their level vote, ship, colour, controller, layout, handicap, and their controls from Customize. Moving does not count, and the same value again does not count. The lobby does this in set_choice() and vote(), so it works the same online.
 - When every player is ready, every player's focus goes to Start, and one more press starts the match. Start on a controller starts it too.
-- Until every player is ready, Start is dim and does nothing. Beside it, the screen says who the match waits for.
+- Until every player is ready, Start is dim and does nothing. A press on it says that Start waits until every player is ready. When every player is ready, Start fills with the rainbow, and its word is cut out of the fill, so the screen behind shows through the letters.
 - After a match, the start screen comes back with the players still joined, and no one is ready. Choices from the menu during the match, such as a player's colour and the number of bots, show on the start screen.
+
+![Two players are ready, and both are on Start. Start fills with the rainbow. A blue mote and a red mote circle it.](../media/start-screen-ready.png)
 
 #### Customize
 
 - Customize fills the player's card with their controls page: the controller diagram, and the Keyboard tab for the keyboard player. Back and Confirm are under it. Restore defaults is the last place on the page, and down from it goes to Confirm.
-- Changes show at once. Back puts the controls back as they were when the page opened. Confirm keeps them.
+- Changes show at once. Back puts the controls back as they were when the page opened. Confirm keeps them. When Confirm keeps new controls, a player who is ready is not ready any more.
 - B or Esc goes to Back first, so that one press does not undo the changes. B on Back goes back. Start confirms.
 - In a grid of 3 or 4 players, the card takes the whole height of its column, since the diagram needs room. The other card in that column becomes a strip: the player's number, whether they are ready, and the row that they are on. That player can still change it.
 
@@ -151,7 +169,7 @@ Players can set up a game before it starts, and change it while they play. This 
 
 #### The side cards
 
-- Bots: a row for each bot, each with its own difficulty. + adds a bot with the difficulty of the last one. − takes the last bot away. There are 0 to 4 bots.
+- Bots: a row for each bot, each with its own difficulty. + and − are one split button along the bottom of the card. + adds a bot with the difficulty of the last one. − takes the last bot away. There are 0 to 4 bots.
 - Hazards: one slider, from None to Most. For now it sets the drones: none, 3, the level's own number, 20, or 30. Later it can set asteroids too. When the menu sets a number of drones that is not on the slider, the slider shows the nearest step, and the menu's number stays until a player moves the slider.
 - Host online and Join online are coming soon. Their cards show the parts to come, dimmed. Host online: Host, the name and address with port 41960, Invite friends, the players who joined, and Stop hosting. Join online: the games on this network, an address, Join a friend, Cancel, and a line for what is happening.
 
@@ -164,6 +182,7 @@ Players can set up a game before it starts, and change it while they play. This 
 
 ## Open questions
 
-- Should the keyboard be able to join as a player other than player 1? The world gives the keyboard to player 1, so the start screen does too.
 - Should a change to the settings for everyone make the players who are ready not ready? For now, they stay ready.
-- Should the world keep to Keyboard only during a match? Today it gives an unused controller to player 1 when someone presses it.
+- Should the world keep to Keyboard only during a match? Today it gives an unused controller to the keyboard player when someone presses it.
+- Should B, Backspace, and Esc also take two presses to drop a player out, as the Drop out row does? Today one press drops out a player who is not ready.
+- Should Back and Confirm in Customize sit on the card's bottom edge, as the Ready bar does? Today they are two buttons inside the card.

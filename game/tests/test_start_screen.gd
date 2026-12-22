@@ -1,22 +1,31 @@
 extends SceneTree
-## Checks the start screen: the lobby and its changes, its plain data, who changes the settings for everyone, the level
-## vote, what Start writes into Setup, the order of each player's places, the layout of the cards for 1 to 4 players,
-## joining, Customize, Ready and Start, and the card of a player on another machine.
+## Checks the start screen: the lobby and its changes, its plain data, the keyboard player, who changes the settings for
+## everyone, what makes a player not ready, the level vote, what Start writes into Setup, the order of each player's
+## places, the motes, the layout of the cards for 1 to 4 players, joining on a controller and on the keyboard,
+## Customize, Drop out, Ready and Start, the card of a player on another machine, and the keyboard in the match.
 ## Run from the repository root: npm test
 
 var _failures := 0
 var _frame := 0
 var _intro: Intro
+## The players of the start screen, as they join: player 1 on controller 0, the keyboard player, and a player on
+## controller 1.
+var _first: LobbyPlayer
+var _typist: LobbyPlayer
+var _third: LobbyPlayer
 
 
 func _init() -> void:
 	Controls.register()
 	_check_lobby()
+	_check_keyboard()
 	_check_plain_data()
 	_check_shared()
+	_check_ready_rules()
 	_check_votes()
 	_check_start_match()
 	_check_focus()
+	_check_motes()
 	_check_layout()
 	_check_join_hint()
 	Seat.all.clear()
@@ -51,11 +60,11 @@ func _process(_delta: float) -> bool:
 		8:
 			_check_cards_fit()
 		9:
+			_check_drop_out()
+		10:
 			_check_ready_and_start()
-		20:
-			_check(current_scene is World, "one more press of A on Start starts the match")
-			_check(Seat.all.size() == 2, "the world gets both players' seats")
-			_check(Setup.win_rule == &"kills" and Setup.win_count == 15, "the game length goes to Setup when the match starts")
+		22:
+			_check_keyboard_in_the_match()
 			return _finish()
 	return false
 
@@ -106,6 +115,28 @@ func _check_lobby() -> void:
 	_check(lobby.not_ready().size() == 3, "back on the start screen, no one is ready")
 
 
+## The keyboard can be any player's, but only one player's at a time. The Controller row offers the ways to play that
+## make sense: the keyboard alone, the keyboard with a controller, or a controller alone.
+func _check_keyboard() -> void:
+	Seat.all.clear()
+	var lobby := Lobby.new()
+	var first := lobby.join_here(0)
+	_check(lobby.keyboard_player() == null and Array(lobby.inputs_of(first.id)) == ["keyboard", "both", "controller"], "while the keyboard is free, a controller player can take it, alone or with their controller")
+	_check("device" in StartFocus.places(lobby, first.id), "so the Controller row is one of their places")
+	var typist := lobby.join_here(LobbyPlayer.KEYBOARD_ONLY, true)
+	_check(typist != null and lobby.number_of(typist.id) == 2 and lobby.keyboard_player() == typist, "the keyboard joins as player 2")
+	_check(Seat.all[1].with_keyboard and Seat.all[1].keys != null and not Seat.all[0].with_keyboard, "player 2's seat has the keyboard and their keys, and player 1's seat does not")
+	_check(lobby.join_here(LobbyPlayer.KEYBOARD_ONLY, true) == null and lobby.players.size() == 2, "a second keyboard player is refused")
+	_check(Array(lobby.inputs_of(first.id)) == ["controller"] and not "device" in StartFocus.places(lobby, first.id), "while player 2 has the keyboard, player 1 keeps their controller, and has no Controller row")
+	_check(not lobby.set_choice(first.id, "input", "both"), "player 1 cannot take the keyboard from player 2")
+	_check(Array(lobby.inputs_of(typist.id)) == ["keyboard", "both"], "a keyboard player with no controller cannot play on a controller alone")
+	_check(lobby.set_choice(typist.id, "input", "both") and typist.device == -1, "Keyboard + any controller waits for a controller")
+	_check(lobby.set_choice(typist.id, "device", 5) and Seat.all[1].device == 5 and lobby.inputs_of(typist.id).size() == 3, "once player 2 has a controller, they can give the keyboard up")
+	_check(lobby.set_choice(typist.id, "input", "controller") and not typist.keyboard and not Seat.all[1].with_keyboard and lobby.keyboard_player() == null, "player 2 gives the keyboard up, and keeps their controller")
+	_check(lobby.set_choice(first.id, "input", "both") and first.keyboard and first.device == 0 and Seat.all[0].with_keyboard, "then player 1 takes the keyboard, with their controller")
+	_check(lobby.set_choice(first.id, "input", "keyboard") and first.device == LobbyPlayer.KEYBOARD_ONLY and Seat.all[0].device == -1, "Keyboard only gives the controller up, so it is free to join")
+
+
 func _check_plain_data() -> void:
 	Seat.all.clear()
 	var lobby := Lobby.new()
@@ -117,7 +148,8 @@ func _check_plain_data() -> void:
 	away.handicap = 1
 	away.level_vote = 2
 	away.ready = true
-	lobby.add_player(away)
+	away.keyboard = true
+	_check(lobby.add_player(away) != null, "a player on another machine can play on their own keyboard")
 	lobby.set_shared(here.id, "rule", "kills")
 	lobby.set_shared(here.id, "rule_count", 20)
 	lobby.set_shared(here.id, "bots", [1, 4])
@@ -135,8 +167,13 @@ func _check_shared() -> void:
 	var lobby := Lobby.new()
 	var first := lobby.join_here(-1, true)
 	var second := lobby.join_here(2)
-	_check(lobby.can_change_shared(first.id) and not lobby.can_change_shared(second.id), "offline, only player 1 changes the settings for everyone")
-	_check(not lobby.set_shared(second.id, "hazards", 0) and lobby.hazards == Lobby.NORMAL_HAZARDS, "player 2 cannot change the hazards")
+	var third := lobby.join_here(3)
+	_check(lobby.can_change_shared(first.id) and lobby.can_change_shared(second.id) and lobby.can_change_shared(third.id), "offline, every player here changes the settings for everyone")
+	_check(lobby.set_shared(second.id, "hazards", 0) and lobby.hazards == 0, "player 2 changes the hazards")
+	_check(lobby.set_shared(third.id, "bots", [2, 2]) and lobby.bots.size() == 2, "player 3 changes the bots")
+	lobby.set_ready(first.id, true)
+	lobby.set_shared(second.id, "hazards", 1)
+	_check(first.ready, "a change to a setting for everyone leaves the players who are ready ready")
 	_check(not lobby.set_shared(first.id, "mode", "team_match") and lobby.mode == "free_for_all", "a mode that is coming soon is refused")
 	_check(lobby.set_shared(first.id, "rule", "lives") and lobby.rule_count == 3, "a new rule starts at its own count")
 	_check(lobby.set_shared(first.id, "rule_count", 99) and lobby.rule_count == Lobby.MOST_COUNTS["lives"], "the count stops at the most")
@@ -146,10 +183,45 @@ func _check_shared() -> void:
 	_check(lobby.set_shared(first.id, "bots", [9, -1]) and Array(lobby.bots) == [4, 0], "each bot's difficulty stays in the list of difficulties")
 	_check(Lobby.step_count("kills", 10, 1) == 15 and Lobby.step_count("kills", 50, 1) == 50, "the kills count steps up, and stops at the most")
 	_check(Lobby.step_count("lives", 3, -1) == 2 and Lobby.step_count("lives", 1, -1) == 1, "the lives count steps down, and stops at 1")
+	var away := LobbyPlayer.new()
+	away.on_this_machine = false
+	lobby.add_player(away)
+	_check(not lobby.can_change_shared(away.id) and not lobby.set_shared(away.id, "hazards", 4), "a player on another machine does not change them here")
 	lobby.online = "join:192.168.1.20"
-	_check(not lobby.can_change_shared(first.id), "a machine that joins does not change them: the host owns them")
+	_check(not lobby.can_change_shared(first.id) and not lobby.can_change_shared(second.id), "a machine that joins does not change them: the host owns them")
 	lobby.online = "host"
-	_check(lobby.can_change_shared(first.id), "the host's player 1 changes them")
+	_check(lobby.can_change_shared(first.id) and lobby.can_change_shared(third.id), "every player on the host's machine changes them")
+
+
+## A player who is ready and changes one of their own choices is not ready any more. Moving does not count, and nor
+## does the same value again, or another player's change.
+func _check_ready_rules() -> void:
+	Seat.all.clear()
+	var lobby := Lobby.new()
+	var first := lobby.join_here(-1, true)
+	var second := lobby.join_here(2)
+	_check(_unreadies(lobby, second, func() -> void: lobby.vote(second.id, posmod(second.level_vote + 1, Levels.ALL.size()))), "a new level vote makes a ready player not ready")
+	_check(_unreadies(lobby, second, func() -> void: lobby.set_choice(second.id, "ship_kind", ShipKinds.step(second.ship_kind, 1))), "a new ship makes a ready player not ready")
+	_check(_unreadies(lobby, second, func() -> void: lobby.set_choice(second.id, "hue", lobby.next_free_hue(second.hue, 1, second.id))), "a new colour makes a ready player not ready")
+	_check(_unreadies(lobby, second, func() -> void: lobby.set_choice(second.id, "handicap", second.handicap + 1)), "a new handicap makes a ready player not ready")
+	_check(_unreadies(lobby, second, func() -> void: lobby.set_choice(second.id, "layout", "No bumpers")), "a new layout makes a ready player not ready")
+	_check(_unreadies(lobby, first, func() -> void: lobby.set_choice(first.id, "input", "keyboard")), "a new way to play makes a ready player not ready")
+	var seat := lobby.seat_of(second.id)
+	var invert := func() -> void:
+		seat.pad.invert_y = not seat.pad.invert_y
+		lobby.set_choice(second.id, "controls", seat.controls())
+	_check(_unreadies(lobby, second, invert), "new controls from Customize make a ready player not ready")
+	_check(not _unreadies(lobby, second, func() -> void: lobby.set_choice(second.id, "controls", seat.controls())), "the same controls leave the player ready")
+	_check(not _unreadies(lobby, second, func() -> void: lobby.set_choice(second.id, "ship_kind", second.ship_kind)), "the same ship again leaves the player ready")
+	_check(not _unreadies(lobby, second, func() -> void: lobby.vote(second.id, second.level_vote)), "the same vote again leaves the player ready")
+	_check(not _unreadies(lobby, second, func() -> void: lobby.set_choice(first.id, "handicap", first.handicap + 1)), "another player's change leaves the player ready")
+
+
+## True when a change makes a player who is ready not ready.
+func _unreadies(lobby: Lobby, player: LobbyPlayer, change: Callable) -> bool:
+	lobby.set_ready(player.id, true)
+	change.call()
+	return not player.ready
 
 
 func _check_votes() -> void:
@@ -200,33 +272,56 @@ func _check_start_match() -> void:
 	_check(Setup.win_rule == &"none" and Setup.win_count >= 1, "No limit goes to Setup")
 
 
+## Every player goes through their own card, then the shared places in the order of the screen. No player goes into
+## another player's card.
 func _check_focus() -> void:
 	Seat.all.clear()
 	var lobby := Lobby.new()
-	var first := lobby.join_here(-1, true)
-	var second := lobby.join_here(1)
-	var expected := ["mode", "rule", "vote", "ship", "colour", "device", "layout", "customize", "handicap", "ready", "bot_0", "bots_add", "bots_remove", "hazards", "quit", "credits", "start"]
-	_check(Array(StartFocus.places(lobby, first.id)) == expected, "player 1 goes through the game mode and length, their card, the side cards, then Quit, Credits, and Start")
-	expected = ["vote", "ship", "colour", "layout", "customize", "handicap", "ready", "quit", "credits", "start"]
-	_check(Array(StartFocus.places(lobby, second.id)) == expected, "player 2 goes through their own card, then Quit, Credits, and Start")
-	lobby.set_shared(first.id, "rule", "kills")
-	var places := StartFocus.places(lobby, first.id)
-	_check(places.find("count") == places.find("rule") + 1, "with a count, the count comes after the rule")
-	_check(StartFocus.move(lobby, first.id, "start", 1) == "mode" and StartFocus.move(lobby, first.id, "mode", -1) == "quit", "up and down go round")
-	_check(StartFocus.move(lobby, first.id, "hazards", 1) == "quit" and StartFocus.move(lobby, second.id, "ready", 1) == "quit", "after the last row of the cards come Quit, Credits, and Start")
-	_check(StartFocus.move(lobby, first.id, "bots_remove", 1) == "hazards" and StartFocus.move(lobby, first.id, "bots_add", -1) == "bot_0", "+ and - are one row")
-	_check(StartFocus.along(lobby, first.id, "quit", 1) == "credits" and StartFocus.along(lobby, first.id, "start", 1) == "start", "left and right go along the bottom row, and stop at its ends")
-	lobby.set_shared(first.id, "rule", "none")
-	_check(StartFocus.fix(lobby, first.id, "count") == "rule", "when the count goes, its player goes to the rule")
-	lobby.set_shared(first.id, "bots", [])
-	_check(StartFocus.fix(lobby, first.id, "bot_0") == "bots_add", "when the last bot goes, its player goes to +")
+	var players: Array[LobbyPlayer] = [lobby.join_here(-1, true), lobby.join_here(1), lobby.join_here(2), lobby.join_here(3)]
+	var shared := ["join_here", "host", "join", "bot_0", "bots_add", "bots_remove", "hazards", "quit", "credits", "start", "mode", "rule"]
+	var expected := ["vote", "ship", "colour", "device", "layout", "customize", "handicap", "ready"] + shared
+	_check(Array(StartFocus.places(lobby, players[0].id)) == expected, "player 1 goes through their own card, the side cards, Quit, Credits, and Start, then the game mode and length")
+	expected = ["vote", "ship", "colour", "layout", "customize", "handicap", "drop_out", "ready"] + shared
+	for i in range(1, players.size()):
+		_check(Array(StartFocus.places(lobby, players[i].id)) == expected, "player %d goes through their own card, with Drop out, and then every shared place, but no other player's card" % (i + 1))
+	_check(shared.all(func(place: String) -> bool: return StartFocus.is_shared(place)) and not StartFocus.is_shared("vote"), "the places outside the cards are shared")
+	_check(StartFocus.move(lobby, players[1].id, "vote", -1) == "rule" and StartFocus.move(lobby, players[1].id, "rule", 1) == "vote", "up from the top of a card goes to the game length, and down from it comes back")
+	_check(StartFocus.move(lobby, players[2].id, "ready", 1) == "join_here" and StartFocus.move(lobby, players[2].id, "join", 1) == "bot_0", "down from Ready goes to the side cards, a column at a time")
+	_check(StartFocus.move(lobby, players[3].id, "hazards", 1) == "quit" and StartFocus.move(lobby, players[3].id, "start", 1) == "mode", "after the side cards come Quit, Credits, and Start, and then the top")
+	_check(StartFocus.move(lobby, players[0].id, "bots_remove", 1) == "hazards" and StartFocus.move(lobby, players[0].id, "bots_add", -1) == "bot_0", "+ and - are one row")
+	_check(StartFocus.along(lobby, players[0].id, "quit", 1) == "credits" and StartFocus.along(lobby, players[0].id, "start", 1) == "start", "left and right go along the bottom row, and stop at its ends")
+	lobby.set_shared(players[2].id, "rule", "kills")
+	var places := StartFocus.places(lobby, players[1].id)
+	_check(places.find("count") == places.find("rule") + 1 and StartFocus.move(lobby, players[1].id, "vote", -1) == "count", "with a count, the count comes after the rule, just above the cards")
+	lobby.set_shared(players[2].id, "rule", "none")
+	_check(StartFocus.fix(lobby, players[0].id, "count") == "rule", "when the count goes, its player goes to the rule")
+	lobby.set_shared(players[3].id, "bots", [])
+	_check(StartFocus.fix(lobby, players[1].id, "bot_0") == "bots_add", "when the last bot goes, its player goes to +")
 	var away := LobbyPlayer.new()
 	away.on_this_machine = false
+	lobby.remove_player(players[3].id)
 	lobby.add_player(away)
 	_check(StartFocus.rows(lobby, away.id).is_empty(), "a player on another machine has no places here")
 	lobby.online = "join:10.0.0.2"
-	places = StartFocus.places(lobby, first.id)
-	_check(not "mode" in places and not "hazards" in places and places[0] == "vote", "on a machine that joins, player 1 has only their own card and the bottom row")
+	places = StartFocus.places(lobby, players[1].id)
+	_check(not "mode" in places and not "hazards" in places and not "join_here" in places and places[0] == "vote" and "start" in places, "on a machine that joins, a player has only their own card and the bottom row")
+
+
+## Every player on a shared place has a mote, alone too. No player has a mote on their own card.
+func _check_motes() -> void:
+	Seat.all.clear()
+	var lobby := Lobby.new()
+	var players: Array[LobbyPlayer] = [lobby.join_here(-1, true), lobby.join_here(1), lobby.join_here(2), lobby.join_here(3)]
+	var board := StartBoard.new()
+	board.lobby = lobby
+	board.focus = {players[0].id: "hazards", players[1].id: "bot_0", players[2].id: "bot_0", players[3].id: "vote"}
+	_check(board.motes_on("hazards") == [players[0]], "a player alone on a shared place has a mote")
+	_check(board.motes_on("bot_0") == [players[1], players[2]], "two players on Bot 1 have a mote each")
+	board.focus[players[0].id] = "vote"
+	_check(board.motes_on("vote").is_empty() and board.players_on("vote").size() == 2, "players on their own cards have no motes, on the same row too")
+	_check(board.orbit_of(players[1].id) != board.orbit_of(players[2].id), "each player's mote has an orbit of its own")
+	_check(board.orbit_of(players[1].id) == board.orbit_of(players[1].id), "and keeps it")
+	board.free()
 
 
 func _check_layout() -> void:
@@ -258,10 +353,12 @@ func _apart(screen: Rect2, rects: Array[Rect2]) -> bool:
 
 
 func _check_join_hint() -> void:
-	_check(Intro.join_hint(4, 2, false).contains("full"), "a full game says so")
-	_check(Intro.join_hint(1, 0, true) == "Connect a controller to join.", "with no free controller, connect one")
-	_check(Intro.join_hint(1, 1, true).contains("first goes to player 1"), "while player 1 waits, the first controller goes to them")
-	_check(Intro.join_hint(2, 1, false) == "Press any button on a controller to join.", "with a free controller, press any button")
+	_check(Intro.join_hint(4, 2, 0, true).contains("full"), "a full game says so")
+	_check(Intro.join_hint(1, 0, 1, false) == "Connect a controller to join.", "with no free controller, connect one")
+	_check(Intro.join_hint(1, 1, 1, false).contains("first goes to player 1"), "while player 1 waits, the first controller goes to them")
+	_check(Intro.join_hint(2, 1, 2, false).contains("first goes to player 2"), "the keyboard player who waits can be player 2")
+	_check(Intro.join_hint(2, 1, 0, false) == "Press any button on a controller to join.", "with a free controller, press any button")
+	_check(Intro.join_hint(1, 1, 0, true).contains("Enter or Space") and Intro.join_hint(1, 0, 0, true).contains("Enter or Space"), "when no player has the keyboard, the card says how to join on it")
 
 
 ## A press of a button on a controller.
@@ -280,61 +377,88 @@ func _key(key: Key) -> void:
 	_intro._unhandled_input(press)
 
 
+## Player 1 takes controller 0 and gives the keyboard up. Then the keyboard joins as player 2, and controller 1 as player 3.
 func _check_joining() -> void:
 	var lobby := _intro.lobby
-	var first := lobby.players[0]
-	_check(first.keyboard and _intro.focus_of(first.id) == "vote", "player 1 has the keyboard, and starts on their card")
+	_first = lobby.players[0]
+	_check(_first.keyboard and _intro.focus_of(_first.id) == "vote", "player 1 has the keyboard, and starts on their card")
 	_press(0, JOY_BUTTON_X)
-	_check(lobby.players.size() == 1 and first.device == 0 and Seat.all[0].device == 0, "the first controller goes to player 1, who waits for one")
+	_check(lobby.players.size() == 1 and _first.device == 0 and Seat.all[0].device == 0, "the first controller goes to player 1, who waits for one")
+	for i in 3:
+		_key(KEY_DOWN)
+	_check(_intro.focus_of(_first.id) == "device", "player 1 goes down to their Controller row")
+	_key(KEY_RIGHT)
+	_check(not _first.keyboard and _first.device == 0 and not Seat.all[0].with_keyboard, "right on it makes player 1 play on the controller alone")
+	_check(_intro._board.join_hint.contains("Enter or Space"), "then the Join locally card says how to join on the keyboard")
+	_key(KEY_LEFT)
+	_check(lobby.players.size() == 1, "a key other than Enter or Space does not join")
+	_key(KEY_ENTER)
+	_typist = lobby.players[-1]
+	_check(lobby.players.size() == 2 and _typist.keyboard and lobby.number_of(_typist.id) == 2 and Seat.all[1].with_keyboard, "Enter joins a new player on the keyboard, as player 2")
+	_check(_intro.focus_of(_typist.id) == "vote" and _typist.level_vote == Levels.current, "the press that joins does nothing else")
+	_key(KEY_SPACE)
+	_check(lobby.players.size() == 2 and _typist.level_vote == posmod(Levels.current + 1, Levels.ALL.size()), "after that, the keys are player 2's: Space changes their vote, and no second keyboard player joins")
+	_check(_intro.focus_of(_first.id) == "layout", "player 1's Controller row goes, since the keyboard is player 2's, and player 1 goes to the next row")
 	_press(1, JOY_BUTTON_Y)
-	_check(lobby.players.size() == 2 and lobby.players[1].device == 1, "any button on another controller joins player 2")
-	var second := lobby.players[1]
-	_check(_intro.focus_of(second.id) == "vote" and second.level_vote == Levels.current, "the press that joins does nothing else")
+	_third = lobby.players[-1]
+	_check(lobby.players.size() == 3 and _third.device == 1 and not _third.keyboard, "any button on another controller joins player 3")
+	_check(_intro.focus_of(_third.id) == "vote" and _third.level_vote == Levels.current, "the press that joins does nothing else")
 	_press(1, JOY_BUTTON_A)
-	_check(second.level_vote == posmod(Levels.current + 1, Levels.ALL.size()), "after that, player 2's A changes their own vote")
+	_check(_third.level_vote == posmod(Levels.current + 1, Levels.ALL.size()), "after that, player 3's A changes their own vote")
 
 
+## Every player reaches the settings for everyone, and changes them.
 func _check_moving() -> void:
 	var lobby := _intro.lobby
-	var first := lobby.players[0]
-	_key(KEY_UP)
-	_check(_intro.focus_of(first.id) == "rule", "up from player 1's card goes to the game length")
-	_key(KEY_RIGHT)
-	_check(lobby.rule == "kills" and lobby.rule_count == 10, "right changes the rule to kills, from 10")
-	_key(KEY_DOWN)
-	_key(KEY_RIGHT)
-	_check(_intro.focus_of(first.id) == "count" and lobby.rule_count == 15, "the count comes next, and right steps it up")
-	var second := lobby.players[1]
 	_press(1, JOY_BUTTON_DPAD_UP)
-	_check(_intro.focus_of(second.id) == "quit", "up from player 2's first row goes round to the bottom row")
+	_check(_intro.focus_of(_third.id) == "rule", "up from the top of player 3's card goes to the game length")
 	_press(1, JOY_BUTTON_DPAD_RIGHT)
-	_check(_intro.focus_of(second.id) == "credits" and _intro.focus_of(first.id) == "count", "each player has a focus of their own")
+	_check(lobby.rule == "kills" and lobby.rule_count == 10, "player 3 changes the rule to kills, from 10")
 	_press(1, JOY_BUTTON_DPAD_DOWN)
-	_check(_intro.focus_of(second.id) == "vote", "down from the bottom row goes round to the card")
+	_press(1, JOY_BUTTON_DPAD_RIGHT)
+	_check(_intro.focus_of(_third.id) == "count" and lobby.rule_count == 15, "the count comes next, and right steps it up")
+	_press(1, JOY_BUTTON_DPAD_DOWN)
+	_check(_intro.focus_of(_third.id) == "vote", "down from the game length goes back to player 3's own card")
+	for i in 5:
+		_key(KEY_UP)
+	_check(_intro.focus_of(_typist.id) == "hazards", "player 2 goes up past the game length and the bottom row, to Hazards")
+	_key(KEY_LEFT)
+	_check(lobby.hazards == Lobby.NORMAL_HAZARDS - 1, "player 2, on the keyboard, changes the hazards")
+	_key(KEY_UP)
+	_key(KEY_ENTER)
+	_check(_intro.focus_of(_typist.id) == "bots_add" and lobby.bots.size() == 2, "player 2 adds a bot")
+	for i in 4:
+		_press(0, JOY_BUTTON_DPAD_UP)
+	_check(_intro.focus_of(_first.id) == "count", "player 1 has a focus of their own, and goes up to the game length")
+	_check(_intro._board.motes_on("bots_add") == [_typist] and _intro._board.motes_on("count") == [_first], "each player on a shared place has a mote")
+	_check(_intro._board.motes_on("vote").is_empty(), "a player on their own card has none")
+	_press(0, JOY_BUTTON_DPAD_DOWN)
 
 
 func _check_customize() -> void:
 	var lobby := _intro.lobby
-	var second := lobby.players[1]
-	var seat := lobby.seat_of(second.id)
+	var seat := lobby.seat_of(_third.id)
 	for i in 4:
 		_press(1, JOY_BUTTON_DPAD_DOWN)
-	_check(_intro.focus_of(second.id) == "customize", "player 2 goes down to Customize")
+	_check(_intro.focus_of(_third.id) == "customize", "player 3 goes down to Customize")
+	_intro.set_ready(_third.id, true)
 	_press(1, JOY_BUTTON_A)
-	var card := _intro.card_of(second.id)
-	_check(card.customizing, "A on Customize fills the card with the controls")
+	var card := _intro.card_of(_third.id)
+	_check(card.customizing and _third.ready, "A on Customize fills the card with the controls, and the player stays ready")
 	_press(1, JOY_BUTTON_DPAD_RIGHT)
 	_check(seat.pad.preset == "Stick moves", "the page changes the layout at once")
 	_press(1, JOY_BUTTON_B)
 	_check(card.customizing and card.customize_place() == "back", "B goes to Back first")
 	_press(1, JOY_BUTTON_B)
-	_check(not card.customizing and seat.pad.preset == "Default" and second.layout == "Default", "B on Back puts the controls back as they were")
+	_check(not card.customizing and seat.pad.preset == "Default" and _third.layout == "Default", "B on Back puts the controls back as they were")
+	_check(_third.ready, "so nothing changed, and the player is still ready")
 	_press(1, JOY_BUTTON_A)
 	_press(1, JOY_BUTTON_DPAD_RIGHT)
 	_press(1, JOY_BUTTON_START)
-	_check(not card.customizing and seat.pad.preset == "Stick moves" and second.layout == "Stick moves", "Start confirms, and the layout row shows the new layout")
+	_check(not card.customizing and seat.pad.preset == "Stick moves" and _third.layout == "Stick moves", "Start confirms, and the layout row shows the new layout")
+	_check(not _third.ready, "new controls make a ready player not ready")
 	_press(1, JOY_BUTTON_DPAD_UP)
-	_check(_intro.focus_of(second.id) == "layout", "after Customize, the player is still on their card")
+	_check(_intro.focus_of(_third.id) == "layout", "after Customize, the player is still on their card")
 
 
 func _check_remote_card() -> void:
@@ -349,7 +473,7 @@ func _check_remote_card() -> void:
 	_check(card != null and card.is_read_only(), "a player on another machine has a card, and no one here can change it")
 	_check(card != null and StartCard.ROWS.all(func(place: String) -> bool: return not card.is_changeable(place)), "none of its rows change")
 	_check(_intro.focus_of(away.id) == "" and card.focus == "", "it has no focus here")
-	_check(Seat.all.size() == 2, "it has no seat here")
+	_check(Seat.all.size() == 3 and not lobby.can_drop_out(away.id), "it has no seat here, and no one here can drop it out")
 	# The card draws in the next frame. A script error there fails the test.
 	card.slow = true
 	card.queue_redraw()
@@ -357,38 +481,105 @@ func _check_remote_card() -> void:
 
 func _check_cards_fit() -> void:
 	var lobby := _intro.lobby
-	var away := lobby.players[2]
-	lobby.remove_player(away.id)
-	lobby.join_here(2)
-	lobby.join_here(3)
+	lobby.remove_player(lobby.players[3].id)
+	var fourth := lobby.join_here(2)
 	_intro.refresh()
 	for player in lobby.players:
 		var card := _intro.card_of(player.id)
 		_check(card.fits() and card.font_size() >= 12, "player %d's card fits, with 4 players" % lobby.number_of(player.id))
 	var sizes := lobby.players.map(func(player: LobbyPlayer) -> int: return _intro.card_of(player.id).font_size())
 	_check(sizes.all(func(size: int) -> bool: return size == sizes[0]), "every card has the same size of words")
-	lobby.remove_player(lobby.players[3].id)
-	lobby.remove_player(lobby.players[2].id)
+	lobby.remove_player(fourth.id)
 	_intro.refresh()
 
 
+## Drop out is the last row of each card but player 1's. It takes two presses. B, Backspace, and Esc drop out a player
+## who is not ready at once. Then the player's controller or the keyboard can join again.
+func _check_drop_out() -> void:
+	var lobby := _intro.lobby
+	for i in 3:
+		_press(1, JOY_BUTTON_DPAD_DOWN)
+	_check(_intro.focus_of(_third.id) == "drop_out" and StartFocus.move(lobby, _third.id, "drop_out", 1) == "ready", "Drop out is the last row before the Ready bar")
+	_press(1, JOY_BUTTON_A)
+	_check(lobby.find(_third.id) != null and _intro.card_of(_third.id).drop_note != "", "one press of Drop out does not drop the player out, and the row asks for another")
+	_press(1, JOY_BUTTON_A)
+	_check(lobby.find(_third.id) == null and Seat.all.size() == 2 and lobby.players.size() == 2, "a second press within a few seconds drops the player out")
+	_check(_intro.card_of(_third.id) == null and _intro.card_of(_typist.id).get_rect() == StartLayout.of(_intro.size, 2)["cards"][1], "their card goes, and the other cards fill the room")
+	_press(1, JOY_BUTTON_Y)
+	_third = lobby.players[-1]
+	_check(lobby.players.size() == 3 and _third.device == 1, "the controller can join again")
+	_press(0, JOY_BUTTON_B)
+	_check(lobby.find(_first.id) != null and not "drop_out" in StartFocus.places(lobby, _first.id), "player 1 has no Drop out, and B does not drop them out")
+	_intro.set_ready(_typist.id, true)
+	_key(KEY_BACKSPACE)
+	_check(lobby.find(_typist.id) != null and not _typist.ready, "Backspace makes the keyboard player not ready first")
+	_key(KEY_ESCAPE)
+	_check(lobby.find(_typist.id) == null and lobby.keyboard_player() == null, "then Esc drops them out, at once, as B does")
+	_key(KEY_ENTER)
+	_typist = lobby.players[-1]
+	_check(lobby.players.size() == 3 and _typist.keyboard and lobby.number_of(_typist.id) == 3, "the keyboard can join again, now as player 3")
+
+
+## Ready takes one press. A change to a player's own choices makes them not ready, but moving does not.
 func _check_ready_and_start() -> void:
 	var lobby := _intro.lobby
-	var first := lobby.players[0]
 	var second := lobby.players[1]
+	_check(second == _third and second.device == 1, "player 2 is on controller 1 now")
 	_check(not _intro.can_start(), "Start does nothing while players are not ready")
-	_intro.act(first.id, "start", 0)
+	_intro.act(_first.id, "start", 0)
 	# Starting writes the game length into Setup, so Setup still has its own rule when nothing started.
-	_check(Setup.win_rule == &"none" and not first.ready, "A on Start before everyone is ready does nothing")
+	_check(Setup.win_rule == &"none" and not _first.ready, "A on Start before everyone is ready does nothing")
 	_press(1, JOY_BUTTON_START)
-	_check(second.ready and not _intro.can_start(), "Start on a controller says that its player is ready")
+	_check(second.ready and not _intro.can_start(), "one press of Start on a controller says that its player is ready")
+	_press(1, JOY_BUTTON_DPAD_DOWN)
+	_check(second.ready and _intro.focus_of(second.id) == "ship", "moving does not make the player not ready")
+	_press(1, JOY_BUTTON_DPAD_RIGHT)
+	_check(not second.ready, "a new ship makes them not ready at once")
+	_press(1, JOY_BUTTON_START)
 	_press(1, JOY_BUTTON_B)
 	_check(not second.ready and _intro.focus_of(second.id) == "ready", "B says that the player is not ready, on their Ready bar")
 	_press(1, JOY_BUTTON_A)
-	_check(second.ready, "A on the Ready bar says that the player is ready")
-	_intro.act(first.id, "ready", 0)
-	_check(_intro.can_start() and _intro.focus_of(first.id) == "start" and _intro.focus_of(second.id) == "start", "when every player is ready, everyone goes to Start")
+	_check(second.ready, "one press of A on the Ready bar says that the player is ready")
+	for i in 8:
+		_key(KEY_DOWN)
+	_check(_intro.focus_of(_typist.id) == "ready", "the keyboard player goes down to their Ready bar")
 	_key(KEY_ENTER)
+	_check(_typist.ready, "one press of Enter on the Ready bar says that the keyboard player is ready")
+	_press(0, JOY_BUTTON_START)
+	_check(_intro.can_start() and lobby.players.all(func(player: LobbyPlayer) -> bool: return _intro.focus_of(player.id) == "start"), "when every player is ready, everyone goes to Start")
+	_key(KEY_ENTER)
+
+
+## In the match, the keyboard flies the ship of the player who has it: player 3 here. Esc opens their menu.
+func _check_keyboard_in_the_match() -> void:
+	_check(current_scene is World, "one more press of Enter on Start starts the match")
+	var world := current_scene as World
+	if world == null:
+		return
+	_check(Seat.all.size() == 3 and Seat.all[2].with_keyboard and not Seat.all[0].with_keyboard, "the world gets the three seats, and player 3's has the keyboard")
+	_check(Setup.win_rule == &"kills" and Setup.win_count == 15, "the game length goes to Setup when the match starts")
+	_check(world.keyboard_player() == 2, "the keyboard is player 3's in the match")
+	_hold(KEY_W, true)
+	var forward: ShipCommand = world.game.players[2].pilot.read(world.game.players[2])
+	var still: ShipCommand = world.game.players[0].pilot.read(world.game.players[0])
+	_hold(KEY_W, false)
+	_check(forward.thrust.z < 0.0 and is_zero_approx(still.thrust.z), "W flies player 3's ship forward, and not player 1's")
+	var escape := InputEventKey.new()
+	escape.physical_keycode = KEY_ESCAPE
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	world._unhandled_input(escape)
+	_check(world.views[2].menu.is_open and not world.views[0].menu.is_open, "Esc opens player 3's menu, not player 1's")
+
+
+## Holds a key down, or lets it go, as Godot sees it.
+func _hold(key: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.keycode = key
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func _check(ok: bool, what: String) -> void:

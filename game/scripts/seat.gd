@@ -16,7 +16,7 @@ var device := -1:
 		if value != device and value >= 0:
 			pad = PadLayout.saved_for(controller_kind_of(value))
 		device = value
-## Player 1 also plays with the keyboard and mouse.
+## True when this player plays on the keyboard and mouse. At most one player has them: any player, not only player 1.
 var with_keyboard := false
 ## The index of the player's colour in Palette.COLOURS.
 var colour := 0
@@ -60,6 +60,39 @@ func save_pad() -> void:
 func save_keys() -> void:
 	if keys != null:
 		keys.save(maxi(all.find(self), 0) + 1)
+
+
+## Gives the keyboard and mouse to this player, or takes them away. A player who takes them gets the keys saved for
+## their player number, so call this once the seat has its place in all.
+func use_keyboard(on: bool) -> void:
+	with_keyboard = on
+	if on and keys == null:
+		keys = KeyLayout.saved_for(maxi(all.find(self), 0) + 1)
+
+
+## The player's controls, to compare or to put back later: their controller layout, and their keys.
+func controls() -> Dictionary:
+	var out := {"preset": pad.preset, "groups": pad.groups.duplicate(true), "invert_x": pad.invert_x, "invert_y": pad.invert_y}
+	if keys != null:
+		out["keys"] = keys.keys.duplicate(true)
+		out["axes"] = keys.axes.duplicate()
+	return out
+
+
+## Puts back controls that controls() gave, and saves them.
+func use_controls(saved: Dictionary) -> void:
+	if saved.is_empty():
+		return
+	pad.use_preset(saved["preset"])
+	for group: String in saved["groups"]:
+		pad.bind(group, saved["groups"][group].duplicate(true))
+	pad.invert_x = saved["invert_x"]
+	pad.invert_y = saved["invert_y"]
+	save_pad()
+	if keys != null and saved.has("keys"):
+		keys.keys = saved["keys"].duplicate(true)
+		keys.axes = saved["axes"].duplicate()
+		save_keys()
 
 
 func colour_value() -> Color:
@@ -109,7 +142,8 @@ static func reset_scores() -> void:
 		seat.drones = 0
 
 
-## Makes sure there is a player 1 on the keyboard, for a game that starts without the start screen.
+## Makes sure there is a player 1 on the keyboard, for a game that starts without the start screen. The start screen
+## starts this way too.
 static func ensure_first() -> void:
 	if all.is_empty():
 		join(-1, true)

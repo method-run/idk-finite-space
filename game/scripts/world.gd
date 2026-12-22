@@ -391,7 +391,7 @@ func _rebuild_views() -> void:
 	_arrange_screens()
 
 
-## The player whose controller is device, or -1. The keyboard and mouse belong to the first player.
+## The player whose controller is device, or -1.
 func player_of_device(device: int) -> int:
 	for i in views.size():
 		var pilot := _view_pilot(views[i])
@@ -400,20 +400,30 @@ func player_of_device(device: int) -> int:
 	return -1
 
 
-## The player that an input comes from: the owner of the controller, or the first player for the keyboard and mouse.
-## A controller that has no player yet goes to the first player, if they have none; or A makes it a new player.
-## Returns -1 when the input belongs to no player.
+## The player who has the keyboard and mouse: the one whose seat has them, any player. When no player has them,
+## player 1, so that Esc still opens a menu.
+func keyboard_player() -> int:
+	for i in views.size():
+		var pilot := _view_pilot(views[i])
+		if pilot != null and pilot.with_keyboard:
+			return i
+	return 0
+
+
+## The player that an input comes from: the owner of the controller, or the keyboard player for the keyboard and mouse.
+## A controller that has no player yet goes to the first player who has none; or A makes it a new player. Returns -1
+## when the input belongs to no player.
 func _player_of_event(event: InputEvent) -> int:
 	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
-		return 0
+		return keyboard_player()
 	var found := player_of_device(event.device)
 	if found >= 0:
 		return found
 	var pressed: bool = event is InputEventJoypadButton and event.pressed
 	var pushed: bool = event is InputEventJoypadMotion and absf(event.axis_value) > STICK_TO_TAKE
-	# A controller that no player has goes to the first player, when they have none. Online, a machine's players are
-	# set from the start, so it goes to the first of them who has none.
-	for i in views.size() if machine != null else mini(views.size(), 1):
+	# A controller that no player has goes to the first player who has none. Offline, only the keyboard player can have
+	# none, while they wait for one. Online, a machine's players are set from the start.
+	for i in views.size():
 		var pilot := _view_pilot(views[i])
 		if pilot != null and pilot.device < 0 and (pressed or pushed):
 			pilot.device = event.device
@@ -722,7 +732,7 @@ func _show_menu_items(view: PlayerView) -> void:
 	view.menu.set_seat(seat)
 
 
-## The controls of one player: their own controller's buttons, and the keyboard for player 1.
+## The controls of one player: their own controller's buttons, and the keyboard for the keyboard player.
 func _help_text(seat: Seat) -> String:
 	var lines: Array[String] = []
 	if seat.device >= 0:

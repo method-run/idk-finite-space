@@ -72,7 +72,7 @@ var bodies: Array[Body] = []
 var ships: Array[Ship] = []
 ## The players' ships, in player order.
 var players: Array[Ship] = []
-## The first player. The keyboard and mouse fly this ship.
+## The first player.
 var player: Ship:
 	get:
 		return players[0]

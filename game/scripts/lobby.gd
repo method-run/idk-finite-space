@@ -7,11 +7,16 @@ extends RefCounted
 ## data and back, so that online play can send it to other machines.
 ##
 ## A player on this machine has a seat: their controller, their keyboard, and their layouts. See Seat. The lobby keeps
-## each seat's colour, ship, handicap, controller, and starter layout the same as its player's choices, and Seat.all in
-## player order. local_seats() gives the seats to the world.
+## each seat's colour, ship, handicap, controller, keyboard, and starter layout the same as its player's choices, and
+## Seat.all in player order. local_seats() gives the seats to the world.
 ##
-## The settings for everyone are the mode, how a match ends, the bots, and the hazards. Offline, only this machine's
-## player 1 changes them: see can_change_shared(). When the match starts, start_match() writes them into Setup.
+## At most one player on this machine has the keyboard. Any player can be that player, not only player 1. The others
+## play on controllers.
+##
+## A player who is ready and changes one of their own choices is not ready any more: set_choice() and vote() see to it.
+##
+## The settings for everyone are the mode, how a match ends, the bots, and the hazards. Every player on this machine
+## can change them: see can_change_shared(). When the match starts, start_match() writes them into Setup.
 
 signal changed
 
@@ -39,6 +44,10 @@ const HAZARDS: Array[String] = ["None", "Few", "Normal", "Many", "Most"]
 const HAZARD_DRONES: Array[int] = [0, 3, -1, 20, 30]
 const NORMAL_HAZARDS := 2
 
+## The ways that a player can play, for the Controller row of their card: the keyboard alone, the keyboard with a
+## controller, or a controller alone. Left and right on the row go in this order.
+const INPUTS: Array[String] = ["keyboard", "both", "controller"]
+
 var players: Array[LobbyPlayer] = []
 var mode := "free_for_all"
 var rule := "none"
@@ -53,6 +62,9 @@ var online := ""
 var _next_id := 1
 ## The seat of each player on this machine, by player id. Seats stay on their machine, so to_dict() leaves them out.
 var _seats := {}
+## The controls of each player on this machine at their last change, by player id: see Seat.controls(). A change to
+## them is a change of the player's choices, as a new ship is.
+var _controls := {}
 
 
 ## The lobby of this machine. The first time, it has player 1 on the keyboard. Each time the start screen opens, the
@@ -95,6 +107,7 @@ func take_seats() -> void:
 		if seat.device >= 0 or player.device >= 0:
 			player.device = seat.device
 		player.layout = seat.pad.preset
+		_controls[player.id] = seat.controls()
 	_index_seats()
 	changed.emit()
 
@@ -141,7 +154,7 @@ static func hazards_of(drones: int) -> int:
 
 
 ## Adds a player on this machine, on a controller or on the keyboard, with the first free colour. Returns the player, or
-## null when the lobby is full.
+## null when the lobby is full, or when the player wants the keyboard and another player here has it.
 func join_here(device: int, keyboard := false) -> LobbyPlayer:
 	var player := LobbyPlayer.new()
 	player.device = device
@@ -153,9 +166,12 @@ func join_here(device: int, keyboard := false) -> LobbyPlayer:
 
 ## Adds a player, if there is room: up to Screens.MOST_PLAYERS on every machine. A player on this machine gets a seat:
 ## for_seat, or a new seat in Seat.all with their controller and keyboard. A new controller brings the layout saved for
-## its kind. A colour that another player has changes to a free one. Returns the player, or null when there is no room.
+## its kind. A colour that another player has changes to a free one. Returns the player, or null when there is no room,
+## or when the player wants the keyboard and another player on this machine has it.
 func add_player(player: LobbyPlayer, for_seat: Seat = null) -> LobbyPlayer:
 	if players.size() >= Screens.MOST_PLAYERS or player in players:
+		return null
+	if player.on_this_machine and player.keyboard and keyboard_player() != null:
 		return null
 	if player.id <= 0 or find(player.id) != null:
 		player.id = _next_id
@@ -166,7 +182,9 @@ func add_player(player: LobbyPlayer, for_seat: Seat = null) -> LobbyPlayer:
 	if player.on_this_machine:
 		var seat := for_seat
 		if seat == null:
-			seat = Seat.new(maxi(player.device, -1), player.keyboard, player.hue)
+			# The seat takes the keyboard in _put_in_seat(), once it has its place, so that it gets the keys saved for
+			# its player number.
+			seat = Seat.new(maxi(player.device, -1), false, player.hue)
 			Seat.all.append(seat)
 			player.layout = seat.pad.preset
 		_seats[player.id] = seat
@@ -176,7 +194,8 @@ func add_player(player: LobbyPlayer, for_seat: Seat = null) -> LobbyPlayer:
 	return player
 
 
-## Takes a player out. A player on this machine leaves their seat. Returns false when there is no such player.
+## Takes a player out. A player on this machine leaves their seat, so their controller or the keyboard is free to join
+## again. Returns false when there is no such player.
 func remove_player(id: int) -> bool:
 	var player := find(id)
 	if player == null:
@@ -185,18 +204,22 @@ func remove_player(id: int) -> bool:
 	if _seats.has(id):
 		Seat.all.erase(_seats[id])
 		_seats.erase(id)
+	_controls.erase(id)
 	_index_seats()
 	changed.emit()
 	return true
 
 
-## Changes one of a player's own choices: "ship_kind", "hue", "handicap", "device", or "layout". A choice that does not
-## fit is refused, such as a colour that another player has, or a controller that another player has. A player without
-## the keyboard keeps their controller. Returns true when the choice is taken.
+## Changes one of a player's own choices: "ship_kind", "hue", "handicap", "device", "input" (one of INPUTS), "layout",
+## or "controls" (their controller layout and keys, as Seat.controls() gives them). A choice that does not fit is
+## refused, such as a colour that another player has, or a controller that another player has. A player who is ready
+## and changes a choice is not ready any more. The same value again changes nothing. Returns true when the choice is
+## taken.
 func set_choice(id: int, key: String, value: Variant) -> bool:
 	var player := find(id)
 	if player == null:
 		return false
+	var before := _choices_of(player)
 	match key:
 		"ship_kind":
 			if not value in ShipKinds.ORDER:
@@ -213,21 +236,87 @@ func set_choice(id: int, key: String, value: Variant) -> bool:
 		"device":
 			if not _fits_device(player, value):
 				return false
-			player.device = value
-			var seat := seat_of(id)
-			if seat != null:
-				# A new controller brings the layout saved for its kind.
-				seat.device = maxi(value, -1)
-				player.layout = seat.pad.preset
+			_use_device(player, value)
+		"input":
+			if not value in inputs_of(id):
+				return false
+			player.keyboard = value != "controller"
+			if value == "keyboard":
+				_use_device(player, LobbyPlayer.KEYBOARD_ONLY)
+			elif player.device < 0:
+				# The keyboard with a controller, before the player has one: the next free controller goes to them.
+				_use_device(player, -1)
 		"layout":
 			if not value in PadLayout.PRESET_ORDER:
 				return false
 			player.layout = value
+		"controls":
+			# Customize changes the seat's controls as the player goes, so they are often the same already.
+			var seat := seat_of(id)
+			if not value is Dictionary or seat == null:
+				return false
+			if seat.controls() != value:
+				seat.use_controls(value)
+			# The controls bring their own starter layout.
+			player.layout = seat.pad.preset
 		_:
 			return false
 	_put_in_seat(player)
-	changed.emit()
+	if _choices_of(player) != before:
+		player.ready = false
+		changed.emit()
 	return true
+
+
+## Everything that a player chose for themselves, to see whether a choice changed it.
+func _choices_of(player: LobbyPlayer) -> Array:
+	return [player.ship_kind, player.hue, player.handicap, player.device, player.keyboard, player.layout, player.level_vote,
+			_controls.get(player.id, {})]
+
+
+## Gives a player a controller, or none: -1 for none yet, or KEYBOARD_ONLY. A new controller brings the layout saved
+## for its kind.
+func _use_device(player: LobbyPlayer, device: int) -> void:
+	player.device = device
+	var seat := seat_of(player.id)
+	if seat != null:
+		seat.device = maxi(device, -1)
+		player.layout = seat.pad.preset
+
+
+## The player on this machine who has the keyboard, or null.
+func keyboard_player() -> LobbyPlayer:
+	for player in local_players():
+		if player.keyboard:
+			return player
+	return null
+
+
+## The ways that a player on this machine can play now, in the order of INPUTS. The keyboard, alone or with a
+## controller, needs that no other player has it. A controller alone needs that the player has one. A player who plays
+## on another machine has none here.
+func inputs_of(id: int) -> Array[String]:
+	var out: Array[String] = []
+	var player := find(id)
+	if player == null or not player.on_this_machine:
+		return out
+	var typist := keyboard_player()
+	if typist == null or typist == player:
+		out.append("keyboard")
+		out.append("both")
+	if player.device >= 0:
+		out.append("controller")
+	return out
+
+
+## The way that a player plays now: one of INPUTS, or "" when there is no such player.
+func input_of(id: int) -> String:
+	var player := find(id)
+	if player == null:
+		return ""
+	if not player.keyboard:
+		return "controller"
+	return "keyboard" if player.device == LobbyPlayer.KEYBOARD_ONLY else "both"
 
 
 ## True when a player can have this device: a controller that no other player has, or for a keyboard player, no
@@ -243,13 +332,16 @@ func _fits_device(player: LobbyPlayer, value: Variant) -> bool:
 	return true
 
 
-## A player votes for the level that they want to play. Returns false for a level that does not exist.
+## A player votes for the level that they want to play. A player who is ready and changes their vote is not ready any
+## more. Returns false for a level that does not exist.
 func vote(id: int, level: int) -> bool:
 	var player := find(id)
 	if player == null or level < 0 or level >= Levels.ALL.size():
 		return false
-	player.level_vote = level
-	changed.emit()
+	if player.level_vote != level:
+		player.level_vote = level
+		player.ready = false
+		changed.emit()
 	return true
 
 
@@ -264,7 +356,7 @@ func set_ready(id: int, is_ready: bool) -> bool:
 
 ## Changes a setting for everyone: "mode", "rule", "rule_count", "bots" (each bot's difficulty, in a list), or
 ## "hazards". Only a player who can_change_shared() can. A mode that is coming soon is refused. A new rule starts at its
-## own count. Returns true when the setting is taken.
+## own count. Players who are ready stay ready. Returns true when the setting is taken.
 func set_shared(id: int, key: String, value: Variant) -> bool:
 	if not can_change_shared(id):
 		return false
@@ -302,13 +394,20 @@ func set_shared(id: int, key: String, value: Variant) -> bool:
 	return true
 
 
-## True when this player may change the settings for everyone: this machine's player 1, offline and on the host. A
-## machine that joins does not: the host owns the settings.
+## True when this player may change the settings for everyone: every player on this machine, offline and on the host.
+## A machine that joins does not: the host owns the settings. Online, the host's machine decides who can.
 func can_change_shared(id: int) -> bool:
 	if online.begins_with("join:"):
 		return false
-	var first := first_local()
-	return first != null and first.id == id
+	var player := find(id)
+	return player != null and player.on_this_machine
+
+
+## True when a player can drop out: every player on this machine but its player 1, so that the start screen always
+## has a player.
+func can_drop_out(id: int) -> bool:
+	var player := find(id)
+	return player != null and player.on_this_machine and player != first_local()
 
 
 ## The player with this id, or null.
@@ -479,8 +578,9 @@ static func from_dict(data: Dictionary) -> Lobby:
 	return lobby
 
 
-## Gives a player's choices to their seat, for the world: the colour, the ship, the handicap, and the starter layout.
-## A layout that the player already has stays as it is, with any buttons that they changed.
+## Gives a player's choices to their seat, for the world: the colour, the ship, the handicap, the keyboard, and the
+## starter layout. A layout that the player already has stays as it is, with any buttons that they changed. Then the
+## lobby notes the seat's controls, to see the next change.
 func _put_in_seat(player: LobbyPlayer) -> void:
 	var seat := seat_of(player.id)
 	if seat == null:
@@ -488,9 +588,12 @@ func _put_in_seat(player: LobbyPlayer) -> void:
 	seat.colour = player.hue
 	seat.ship_kind = player.ship_kind
 	seat.handicap = player.handicap
+	if seat.with_keyboard != player.keyboard:
+		seat.use_keyboard(player.keyboard)
 	if seat.pad.preset != player.layout:
 		seat.pad.use_preset(player.layout)
 		seat.save_pad()
+	_controls[player.id] = seat.controls()
 
 
 ## Gives each player on this machine their place in Seat.all.
