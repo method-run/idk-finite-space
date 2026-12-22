@@ -19,7 +19,7 @@ extends SceneTree
 ## was before the views and the ribbons' drawing moved to once a frame, too, so that one tool times both: it then times
 ## them in each step.
 ## With LOGFILE set, it writes one line for each frame: its time, its steps, the time of its steps, and the time of the
-## views, of the sounds, and of the GPU, in ms.
+## views, of the sounds, and of the GPU, in ms, then the views' draw calls and triangles.
 
 ## Seconds that the ships fly before the timing starts.
 const WARM_UP := 6.0
@@ -47,6 +47,9 @@ var _times := PackedFloat64Array()
 var _steps := PackedInt32Array()
 var _physics := PackedFloat64Array()
 var _gpu := PackedFloat64Array()
+## The draw calls and the triangles of the views in each frame.
+var _draws := PackedFloat64Array()
+var _primitives := PackedFloat64Array()
 var _parts: Array[Dictionary] = []
 ## Each part of a step: its total time and its most in one step, over the steps after the warm-up, and its time in
 ## this step.
@@ -201,14 +204,25 @@ func _watch() -> void:
 
 func _log(frame_ms: float, steps: int) -> void:
 	var gpu := 0.0
+	var draws := 0
+	var primitives := 0
+	var viewports: Array[RID] = []
 	for view: PlayerView in _world.views:
-		gpu += RenderingServer.viewport_get_measured_render_time_gpu(view._viewport.get_viewport_rid())
+		viewports.append(view._viewport.get_viewport_rid())
 	if _world._top_down != null:
-		gpu += RenderingServer.viewport_get_measured_render_time_gpu(_world._top_down._viewport.get_viewport_rid())
+		viewports.append(_world._top_down._viewport.get_viewport_rid())
+	for viewport in viewports:
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(viewport)
+		draws += RenderingServer.viewport_get_render_info(viewport, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
+				RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		primitives += RenderingServer.viewport_get_render_info(viewport, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
+				RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
 	_times.append(frame_ms)
 	_steps.append(steps)
 	_physics.append(_frame_physics / 1000.0)
 	_gpu.append(gpu)
+	_draws.append(draws)
+	_primitives.append(primitives)
 	_parts.append(_frame_parts.duplicate())
 	_done = _times.size() >= _frames
 
@@ -383,6 +397,7 @@ func _report() -> void:
 			n, times[n / 2], times[int(n * 0.95)], times[int(n * 0.99)], times[n - 1], over_16, over_33, float(steps) / n])
 	print("PHYSICS a frame: median %.2f ms, p95 %.2f, worst %.2f; GPU of the 4 views: median %.2f ms, p95 %.2f" % [
 			physics[n / 2], physics[int(n * 0.95)], physics[n - 1], gpu[n / 2], gpu[int(n * 0.95)]])
+	print("DRAWN in the views a frame: median %d draw calls, %d triangles" % [_sorted(_draws)[n / 2], _sorted(_primitives)[n / 2]])
 	# Each part's mean time in a frame, and its most in one frame.
 	var totals := {}
 	var most := {}
@@ -415,8 +430,8 @@ func _report() -> void:
 		var views := 0
 		for part: String in VIEW_PARTS:
 			views += _parts[i].get(part, 0)
-		lines.append("%.3f %d %.3f %.3f %.3f %.3f" % [_times[i], _steps[i], _physics[i], views / 1000.0,
-				_parts[i].get("sounds", 0) / 1000.0, _gpu[i]])
+		lines.append("%.3f %d %.3f %.3f %.3f %.3f %d %d" % [_times[i], _steps[i], _physics[i], views / 1000.0,
+				_parts[i].get("sounds", 0) / 1000.0, _gpu[i], _draws[i], _primitives[i]])
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string("\n".join(lines) + "\n")
 	file.close()
