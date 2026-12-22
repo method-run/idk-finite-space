@@ -61,6 +61,11 @@ var _winner_shown := false
 var _end_shown := false
 ## Online, on the host: the place of each drone in the game, while the views draw it at now.
 var _true_drone_places: Array[Transform3D] = []
+## Online, on the host: asks the router to open the port. See PortOpener.
+var _port_opener: PortOpener
+## Online, on the host: where other players can join, until one does.
+var _host_note := Label.new()
+
 ## Online: what the screen says while this machine joins, or why it can not.
 var _online_note := Label.new()
 ## Offline: the time that the game stepped since the views last showed it, in seconds. See _show_steps().
@@ -69,6 +74,8 @@ var _unshown_time := 0.0
 
 func _exit_tree() -> void:
 	Sounds.stop_engines()
+	if _port_opener != null:
+		_port_opener.close()
 	if machine != null:
 		machine.leave()
 		machine.connection.close()
@@ -110,11 +117,52 @@ func _start_online() -> void:
 		pilot.append(PlayerPilot.new(seat))
 	if Online.hosting(words):
 		machine = Machine.host(self, link, pilot, _now_msec(), Online.thrust_delay(words), _hear)
+		_show_host_addresses(words)
 	else:
 		machine = Machine.join(self, link, pilot, _hear)
 		_online_note.text = "Joining %s on port %d, with build %s ..." % [Online.address(words), Online.port(words), machine.build]
 	# The player sees their hit at once, on their own screen. The target's health follows from the host's game.
 	machine.hit_claimed.connect(_on_hit_claimed)
+
+
+## Online, on the host: shows the addresses that other players join, on the same network and over the internet. It asks
+## the router to open the port, unless the words say not to.
+func _show_host_addresses(words: PackedStringArray) -> void:
+	_host_note.add_theme_font_size_override("font_size", 16)
+	_host_note.add_theme_color_override("font_outline_color", Color.BLACK)
+	_host_note.add_theme_constant_override("outline_size", 4)
+	_host_note.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 24)
+	_host_note.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_host_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	layer.add_child(_host_note)
+	add_child(layer)
+	if Online.upnp_wanted(words):
+		_port_opener = PortOpener.new(Online.port(words))
+		_port_opener.start()
+	_update_host_note()
+
+
+## Online, on the host: the addresses to join, while no other machine has joined.
+func _update_host_note() -> void:
+	if machine == null or not machine.is_host():
+		return
+	if machine.joiners_count() > 0:
+		_host_note.visible = false
+		return
+	_host_note.visible = true
+	var lines: Array[String] = []
+	var port := Online.port(online_words)
+	var addresses := Online.local_addresses()
+	var on_port := "" if port == EnetConnection.PORT else " port=%d" % port
+	if not addresses.is_empty():
+		lines.append("On this network: join=%s%s" % [addresses[0], on_port])
+	if _port_opener != null:
+		_port_opener.poll()
+		lines.append(_port_opener.text())
+	lines.append("Build %s. Every player needs the same build." % machine.build)
+	_host_note.text = "\n".join(lines)
 
 
 ## What the screen says when the online game ends, by Machine.Ended.
@@ -178,6 +226,7 @@ func _process(delta: float) -> void:
 	if game != null:
 		game.paused = false
 	machine.tick(_now_msec())
+	_update_host_note()
 	if machine.ended != Machine.Ended.NONE:
 		_show_end()
 		return

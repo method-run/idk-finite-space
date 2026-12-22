@@ -468,6 +468,11 @@ func players_playing() -> int:
 	return _playing
 
 
+## On the host: how many other machines play in its game.
+func joiners_count() -> int:
+	return _players_of_machine.size()
+
+
 ## True while the game stands still at the step of a pause. The world shows the pause then.
 func is_paused() -> bool:
 	return pause_step >= 0 and step_now >= pause_step and _host_now < resume_at_msec

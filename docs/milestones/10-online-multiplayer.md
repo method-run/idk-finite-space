@@ -47,7 +47,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [ ] Set up the game's Steam page and app ID (the user does this)
 - [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays
 - [ ] Over Steam, link joiners to each other directly, so that their lags do not add
-- [ ] Join over the internet by address, with UPnP to open the host's port
+- [x] Join over the internet by address, with UPnP to open the host's port
 - [ ] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
 - [ ] Play it over the internet, and tune it
 
@@ -692,6 +692,17 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The welcome carries every player's seat, and every picture carries each ship's seat: 3 bytes for each ship. So a joiner builds each ship as the host's game has it, and a lost message changes nothing.
 - A ship can not change its kind. So a new player who takes the place of one who left gets a new ship, of their own kind, on every machine.
 - A player's kills and drones belong to their seat, so a new player in a left player's place starts from 0.
+
+### Joining over the internet, as built
+
+- A host asks its router to open the game's port, UDP 41960, with UPnP. Many home routers do it.
+- Until a player joins, the bottom of the host's screen shows where to join: the address on the same network, the address on the internet once the router answers, and the build.
+- When the router does not open the port, the host's screen says to forward UDP port 41960 to this computer by hand.
+- The router can take seconds to answer, so the host asks it on another thread, and the game goes on.
+- When the game ends, the host closes the port again.
+- `upnp=off` asks no router. A host on this computer alone, as in the tests, asks none either.
+- The tests use fake routers. No test has asked a real router yet. The internet play test does.
+- A joiner behind its own router needs nothing: it links out to the host.
 
 ### The prototype
 
