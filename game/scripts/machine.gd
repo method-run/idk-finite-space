@@ -72,15 +72,18 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 16
+const VERSION := 17
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
-## - HELLO: the version, the joiner's time, then how many players it brings, then its build as UTF-8. See Build.
+## - HELLO: the version, the joiner's time, then how many players it brings, then the seat that each asks for, then
+##   its build as UTF-8. See Build, and _seat_bytes() for a seat.
+## - A seat is 3 bytes: the colour's index in Palette.COLOURS (255 in a hello: any free colour), the ship's kind as
+##   its index in ShipKinds.ALL, and the handicap. The host gives each player a colour that no other player has.
 ## - WRONG_BUILD: the host's build as UTF-8. The host refuses a joiner of another build. Its kind and layout never
 ##   change, so that a joiner of any build can read it.
 ## - WELCOME: the level, how many players the joiner brings, 4 bytes for their numbers (255 for none), how many
 ##   players there are, and the thrust delay, then the joiner's time from its hello, and the host's time, then the
-##   pause as in PAUSE. A player's number is free again when their machine leaves, and the next machine takes it.
+##   pause as in PAUSE, then each player's seat. A player's number is free again when their machine leaves, and the next machine takes it.
 ## - LEAVE: nothing more. A machine that quits says so, and the host drops it at once. A host that quits says so too.
 ## - DROPPED: why the host dropped this machine. See Ended.
 ## - WHAT_TIME: the joiner's time, then the longest time there and back that it measured, as a 32-bit float.
@@ -101,7 +104,7 @@ const VERSION := 16
 ##   laid, and its hue. See Ribbons.take_strand().
 ## - PICTURE: the step number as 4 bytes, how many ships follow, and then each player's ship in order: its state, its
 ##   health, the seconds until it comes back, its flags (1: it fired at this step, 2: its player left the game, 4: its
-##   player's connection is slow), and
+##   player's connection is slow), its seat, and
 ##   its player's kills and drones as 2 bytes each. See ShipState.pack_into().
 ## - HIT: the shooter's player number, the step at which it fired the bolt as 4 bytes, the player number of the ship
 ##   that the bolt hit, and the step of the hit as 4 bytes.
@@ -139,7 +142,7 @@ const SLOW := 4
 const COMMANDS_HEAD := 7
 ## The size of a PICTURE message before its ships, and the size of each ship in it.
 const PICTURE_HEAD := 6
-const PICTURE_SHIP_SIZE := ShipState.PACKED_SIZE + 13
+const PICTURE_SHIP_SIZE := ShipState.PACKED_SIZE + 13 + SEAT_SIZE
 ## The size of a DRONES message before its drones: the kind, the step, the first drone's number, how many drones the
 ## message has, and how many drones the game has.
 const DRONES_HEAD := 8
@@ -241,6 +244,8 @@ var _menus := {}
 
 ## This machine's build. Every machine must run the host's build. See Build.
 var build := Build.id()
+## The seat that each player's ship has, by player number, on every machine. See _seat_bytes().
+var _seats: Array[PackedByteArray] = []
 ## On a joiner that the host refused for its build: the host's build.
 var host_build := ""
 ## Why this machine's online game ended: see Ended. A machine that ended stops: it reads and sends nothing more.
@@ -348,9 +353,11 @@ static func host(parent: Node, link: Connection, pilot: Variant, now_msec: float
 	machine._made = made
 	machine.thrust_delay = clampi(delay, 0, MOST_THRUST_DELAY)
 	var numbers := PackedInt32Array()
+	var seats: Array[PackedByteArray] = []
 	for i in machine._pilots.size():
 		numbers.append(i)
-	machine._start(Levels.current, machine._pilots.size(), numbers, now_msec)
+		seats.append(machine._settled_seat(machine._own_seat_bytes(i), i, seats))
+	machine._start(Levels.current, seats, numbers, now_msec)
 	machine.game.add_drones()
 	machine.behind = HOST_EXTRA_STEPS
 	return machine
@@ -594,6 +601,8 @@ func _ask_to_join(now_msec: float) -> void:
 	hello.resize(HELLO_SIZE)
 	hello.encode_double(2, now_msec)
 	hello[10] = _pilots.size()
+	for index in _pilots.size():
+		hello.append_array(_own_seat_bytes(index))
 	hello.append_array(build.to_utf8_buffer())
 	connection.send(Connection.HOST, hello)
 	_asked_msec = now_msec
@@ -754,7 +763,7 @@ func _send_picture() -> void:
 		message.encode_float(at + ShipState.PACKED_SIZE, each.health)
 		message.encode_float(at + ShipState.PACKED_SIZE + 4, each.respawn_in())
 		message[at + ShipState.PACKED_SIZE + 8] = (FIRED if fired.has(each) else 0) | (LEFT if each.gone else 0) \
-				| (SLOW if is_slow(game.players.find(each)) else 0)
+				| (SLOW if is_slow(i) else 0)
 		if each.gone:
 			# A ship whose player left never comes back by itself: it waits for a new player.
 			message.encode_float(at + ShipState.PACKED_SIZE + 4, 0.0)
@@ -762,6 +771,8 @@ func _send_picture() -> void:
 		var seat := game.seat_of(each)
 		message.encode_s16(at + ShipState.PACKED_SIZE + 9, clampi(seat.kills, -32768, 32767))
 		message.encode_u16(at + ShipState.PACKED_SIZE + 11, clampi(seat.drones, 0, 65535))
+		for k in SEAT_SIZE:
+			message[at + ShipState.PACKED_SIZE + 13 + k] = _seats[i][k]
 	for machine in _players_of_machine:
 		connection.send(machine, message)
 
@@ -1112,13 +1123,17 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 	for i in count:
 		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
 		if not _state.unpack_from(bytes, at) or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE)) \
-				or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE + 4)) or bytes[at + ShipState.PACKED_SIZE + 8] > FIRED | LEFT | SLOW:
+				or not is_finite(bytes.decode_float(at + ShipState.PACKED_SIZE + 4)) or bytes[at + ShipState.PACKED_SIZE + 8] > FIRED | LEFT | SLOW \
+				or not _is_seat(bytes.slice(at + ShipState.PACKED_SIZE + 13, at + PICTURE_SHIP_SIZE)):
 			return
 	# A player who joined after this machine: the host's picture has their ship, so this machine adds them, in order.
-	while game.players.size() < count:
-		commands.append(KnownCommands.new())
-		game.add_player(_seat(game.players.size()), ReplayPilot.new(commands.back(), self))
-		_now_dirty = true
+	# A player whose seat changed, as a new player in the place of one who left, gets it. A player who left keeps
+	# their old ship, which _take_health() hides.
+	for i in count:
+		var at := PICTURE_HEAD + i * PICTURE_SHIP_SIZE
+		if i < game.players.size() and bytes[at + ShipState.PACKED_SIZE + 8] & LEFT:
+			continue
+		_set_seat(i, bytes.slice(at + ShipState.PACKED_SIZE + 13, at + PICTURE_SHIP_SIZE))
 	var known := count
 	while picture.size() < known:
 		picture.append(ShipState.new())
@@ -1170,34 +1185,33 @@ func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 		return
 	# A joiner of another build hears why the host does not let it in. The build alone decides, so the version of the
 	# messages must match too.
-	if bytes[1] != VERSION or bytes.size() < HELLO_SIZE \
-			or bytes.slice(HELLO_SIZE).get_string_from_utf8() != build:
+	var count := int(bytes[10]) if bytes.size() > 10 else 0
+	var seats_end := HELLO_SIZE + SEAT_SIZE * count
+	if bytes[1] != VERSION or bytes.size() < seats_end or bytes.slice(seats_end).get_string_from_utf8() != build:
 		var refusal := PackedByteArray([Kind.WRONG_BUILD])
 		refusal.append_array(build.to_utf8_buffer())
 		connection.send(from, refusal)
 		return
 	var asked_at := bytes.decode_double(2)
-	var count := int(bytes[10])
-	if not is_finite(asked_at) or count < 1:
+	if not is_finite(asked_at) or count < 1 or count > Screens.MOST_PLAYERS:
 		return
 	if not _players_of_machine.has(from):
 		if game.players.size() - _free_players.size() + count > Screens.MOST_PLAYERS:
 			return
 		var numbers := PackedInt32Array()
 		for i in count:
+			var asked := bytes.slice(HELLO_SIZE + SEAT_SIZE * i, HELLO_SIZE + SEAT_SIZE * (i + 1))
 			if not _free_players.is_empty():
-				# A new player takes the place of one who left: their number, their ship, and a clean slate.
+				# A new player takes the place of one who left: their number, a new ship in their own seat, and a
+				# clean slate.
 				var number := _free_players[0]
 				_free_players.remove_at(0)
 				commands[number].clear()
-				game.seat_of(game.players[number]).kills = 0
-				game.seat_of(game.players[number]).drones = 0
-				game.players[number].come_back()
+				_set_seat(number, _settled_seat(asked, number))
 				numbers.append(number)
 				continue
 			numbers.append(game.players.size())
-			commands.append(KnownCommands.new())
-			game.add_player(_seat(game.players.size()), ReplayPilot.new(commands.back(), self))
+			_set_seat(game.players.size(), _settled_seat(asked, game.players.size()))
 		_players_of_machine[from] = numbers
 		_heard_msec[from] = now_msec
 		_welcomed_msec[from] = now_msec
@@ -1216,6 +1230,8 @@ func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	welcome.encode_double(39, resume_at_msec if resume_at_msec != INF else -1.0)
 	welcome[47] = _open_menus
 	welcome[48] = _playing
+	for seat in _seats:
+		welcome.append_array(seat)
 	connection.send(from, welcome)
 
 
@@ -1330,7 +1346,8 @@ static func _is_answer(asked_at: float, host_now: float, now_msec: float) -> boo
 ## The joiner sets its clock, and starts its game at the host's step. It ignores a welcome that does not come from the
 ## host, or that does not make sense.
 func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
-	if is_playing() or is_host() or from != Connection.HOST or bytes.size() != WELCOME_SIZE:
+	if is_playing() or is_host() or from != Connection.HOST or bytes.size() < WELCOME_SIZE \
+			or bytes.size() != WELCOME_SIZE + SEAT_SIZE * bytes[7]:
 		return
 	var level := int(bytes[1])
 	var own := int(bytes[2])
@@ -1340,6 +1357,12 @@ func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	var host_now := bytes.decode_double(17)
 	if level >= Levels.ALL.size() or count > Screens.MOST_PLAYERS or own != _pilots.size() or delay > MOST_THRUST_DELAY:
 		return
+	var seats: Array[PackedByteArray] = []
+	for each in count:
+		var seat := bytes.slice(WELCOME_SIZE + SEAT_SIZE * each, WELCOME_SIZE + SEAT_SIZE * (each + 1))
+		if not _is_seat(seat):
+			return
+		seats.append(seat)
 	var numbers := PackedInt32Array()
 	for i in own:
 		var number := int(bytes[3 + i])
@@ -1361,14 +1384,14 @@ func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	_open_menus = mini(bytes[47], Screens.MOST_PLAYERS)
 	_playing = mini(bytes[48], Screens.MOST_PLAYERS)
 	_heard_host_msec = now_msec
-	_start(level, count, numbers, now_msec)
+	_start(level, seats, numbers, now_msec)
 	_host_now = clock.host_time(now_msec)
 	step_now = _due(_host_now)
 	game.start_at(step_now, STEP_MSEC / 1000.0)
 
 
-## Starts this machine's game in a level, with count players. This machine's players have the numbers given.
-func _start(level: int, count: int, numbers: PackedInt32Array, now_msec: float) -> void:
+## Starts this machine's game in a level, with a player in each seat. This machine's players have the numbers given.
+func _start(level: int, seats: Array[PackedByteArray], numbers: PackedInt32Array, now_msec: float) -> void:
 	Levels.current = level
 	game = Game.new()
 	game.online = true
@@ -1381,9 +1404,8 @@ func _start(level: int, count: int, numbers: PackedInt32Array, now_msec: float) 
 	# Each player's pilot reads its controls in the game's tree, but no ship of the game flies with it.
 	for pilot in _pilots:
 		game.add_child(pilot)
-	for each in count:
-		commands.append(KnownCommands.new())
-		game.add_player(_seat(each), ReplayPilot.new(commands[each], self))
+	for each in seats.size():
+		_set_seat(each, seats[each])
 	for number in numbers:
 		players.append(number)
 		ships.append(game.players[number])
@@ -1393,6 +1415,92 @@ func _start(level: int, count: int, numbers: PackedInt32Array, now_msec: float) 
 	step_now = 0
 
 
-## The seat of a player: its colour and handicap. Each player number has its own colour on every machine.
-static func _seat(number: int) -> Seat:
-	return Seat.new(-1, false, number % Palette.COLOURS.size())
+const SEAT_SIZE := 3
+## In a hello: the player takes any colour that is free.
+const ANY_COLOUR := 255
+
+
+## A seat as bytes: the colour, the ship's kind, and the handicap.
+static func _seat_bytes(seat: Seat) -> PackedByteArray:
+	return PackedByteArray([seat.colour, _kind_index(seat.ship_kind), seat.handicap])
+
+
+## A ship's kind as a number: its place in ShipKinds.ALL. Every machine runs the same build, so has the same list.
+static func _kind_index(kind: String) -> int:
+	var index := ShipKinds.ALL.keys().find(kind)
+	return index if index >= 0 else ShipKinds.ALL.keys().find(ShipKinds.DEFAULT)
+
+
+static func _is_seat(bytes: PackedByteArray) -> bool:
+	return bytes.size() == SEAT_SIZE and bytes[0] < Palette.COLOURS.size() and bytes[1] < ShipKinds.ALL.size() \
+			and bytes[2] <= ShipStats.MOST_HANDICAP
+
+
+## A seat from its bytes.
+static func _seat_of(bytes: PackedByteArray) -> Seat:
+	var seat := Seat.new(-1, false, bytes[0])
+	seat.ship_kind = ShipKinds.ALL.keys()[bytes[1]]
+	seat.handicap = bytes[2]
+	return seat
+
+
+## The seat that one of this machine's players asks for: its own player's seat, from the start screen. A pilot with no
+## seat, as in a test, takes any free colour.
+func _own_seat_bytes(index: int) -> PackedByteArray:
+	var seat: Variant = _pilots[index].get("seat")
+	if seat is Seat:
+		return _seat_bytes(seat)
+	return PackedByteArray([ANY_COLOUR, _kind_index(ShipKinds.DEFAULT), 0])
+
+
+## On the host: the seat that player number gets for the seat it asks for. A colour that another player has, or a bad
+## one, becomes the next free colour, from the player's own number on. A bad kind is the usual ship, and the handicap
+## stays in its range. taken lists seats that are not in the game yet.
+func _settled_seat(asked: PackedByteArray, number: int, taken: Array[PackedByteArray] = []) -> PackedByteArray:
+	var used := []
+	for each in taken:
+		used.append(each[0])
+	for other in _seats.size():
+		if other != number and game != null and other < game.players.size() and not game.players[other].gone:
+			used.append(_seats[other][0])
+	var count := Palette.COLOURS.size()
+	var colour := int(asked[0]) if asked.size() == SEAT_SIZE and asked[0] < count else number % count
+	for step in count:
+		if not posmod(colour + step, count) in used:
+			colour = posmod(colour + step, count)
+			break
+	var kind := int(asked[1]) if asked.size() == SEAT_SIZE and asked[1] < ShipKinds.ALL.size() \
+			else _kind_index(ShipKinds.DEFAULT)
+	var handicap := mini(int(asked[2]), ShipStats.MOST_HANDICAP) if asked.size() == SEAT_SIZE else 0
+	return PackedByteArray([colour, kind, handicap])
+
+
+## Puts player number in a seat. A new number gets a new player. A player whose seat changes gets a new ship when the
+## kind changes, since a ship can not change its kind, and a new colour and handicap otherwise.
+func _set_seat(number: int, seat: PackedByteArray) -> void:
+	var made: Ship
+	if number >= game.players.size():
+		commands.append(KnownCommands.new())
+		made = game.add_player(_seat_of(seat), ReplayPilot.new(commands[number], self))
+		_seats.append(seat)
+	elif _seats[number] == seat and not game.players[number].gone:
+		return
+	elif _seats[number][1] != seat[1] or game.players[number].gone:
+		var own := ships.find(game.players[number])
+		made = game.replace_player(number, _seat_of(seat), ReplayPilot.new(commands[number], self))
+		_seats[number] = seat
+		if own >= 0:
+			ships[own] = made
+			if own == 0:
+				ship = made
+	else:
+		var ship_now := game.players[number]
+		game.paint(ship_now, _seat_of(seat).colour_value())
+		game.set_handicap(ship_now, seat[2])
+		_seats[number] = seat
+		game.seat_of(ship_now).colour = seat[0]
+		return
+	# The seat keeps the player's kills and drones, from 0.
+	made.set_meta(&"seat", _seat_of(seat))
+	_now_dirty = true
+

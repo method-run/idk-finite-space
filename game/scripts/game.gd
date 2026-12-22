@@ -49,6 +49,8 @@ signal ship_made(ship: Ship)
 signal body_added(body: Body)
 ## A player's ship leaves the game, because the player drops out.
 signal player_removed(ship: Ship)
+## Online: a new player took the place of a player who left, with a new ship. See replace_player().
+signal player_replaced(old: Ship, ship: Ship)
 ## A bot's ship leaves the game.
 signal bot_removed(bot: Ship)
 ## A ship fires a bolt.
@@ -179,7 +181,29 @@ func keep_drones(count: int) -> void:
 func add_player(seat: Seat, pilot: Pilot) -> Ship:
 	if players.size() >= Screens.MOST_PLAYERS:
 		return null
-	var number := players.size()
+	var ship := _add_player_ship(players.size(), seat, pilot)
+	players.append(ship)
+	retire_drones()
+	return ship
+
+
+## Online: a new player takes the place of player number, who left, with a new ship in its seat. The ship can not
+## change its kind, so it is a new ship, at the player's start.
+func replace_player(number: int, seat: Seat, pilot: Pilot) -> Ship:
+	var old := players[number]
+	ships.erase(old)
+	bodies.erase(old)
+	bolts.forget(old)
+	ribbons.forget(old)
+	var ship := _add_player_ship(number, seat, pilot)
+	players[number] = ship
+	player_replaced.emit(old, ship)
+	old.queue_free()
+	return ship
+
+
+## Makes the ship of player number, at that player's start.
+func _add_player_ship(number: int, seat: Seat, pilot: Pilot) -> Ship:
 	var start := Vector3(0.0, number * START_SPACING, 0.0)
 	var facing := Basis.IDENTITY
 	if interior != null:
@@ -199,8 +223,6 @@ func add_player(seat: Seat, pilot: Pilot) -> Ship:
 		ship.basis = Basis.looking_at(-start, Vector3.UP)
 	elif interior != null:
 		ship.basis = facing
-	players.append(ship)
-	retire_drones()
 	return ship
 
 

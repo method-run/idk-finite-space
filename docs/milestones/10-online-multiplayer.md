@@ -633,8 +633,8 @@ The game warns every player about a slow connection, and keeps out a connection 
   - Bots, their difficulty, and whether they fight: bots online come later.
   - Win: online play keeps no match yet, because the host's game would have to send it.
   - Next level: every machine would need to start the new level together.
-  - Colour and handicap: each is the player's own, but the host's game must know them. Host and Join on the start screen can carry them.
-- So the task "Make the menu, the settings, the scores, and the pause work across machines" stays open for the match, the next level, colour, and handicap.
+  - Colour and handicap: each player keeps the colour and handicap that they chose on the start screen. A change during play would need a new ship on every machine, so the menu does not change them online.
+- So the task "Make the menu, the settings, the scores, and the pause work across machines" stays open for the match and the next level.
 
 ### Builds, as built
 
@@ -644,6 +644,14 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Each joiner's hello carries its build. The host refuses a joiner of another build, or of another message version. Its answer has a fixed kind and layout that never change, so a joiner of any build can read it.
 - The joiner's screen shows both builds: "The host runs build 0.2.0 3f9c2a1. This game runs build 0.2.0 8e1d004. To play together, both need the same build." The joining note shows this game's build too.
 - Over Steam, every player gets the same build from Steam, so a refusal is rare. It matters most for LAN play and for builds from the project.
+
+### Seats, as built
+
+- Each player flies the ship, colour, and handicap that they chose on the start screen, on every machine. These three are the player's seat.
+- A joiner's hello carries the seat that each of its players asks for. The host gives each player a colour that no other player has: a player who asks for a colour that another player has gets the next free one. The host's own players choose first.
+- The welcome carries every player's seat, and every picture carries each ship's seat: 3 bytes for each ship. So a joiner builds each ship as the host's game has it, and a lost message changes nothing.
+- A ship can not change its kind. So a new player who takes the place of one who left gets a new ship, of their own kind, on every machine.
+- A player's kills and drones belong to their seat, so a new player in a left player's place starts from 0.
 
 ### The prototype
 
