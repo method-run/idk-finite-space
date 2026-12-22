@@ -62,6 +62,8 @@ const LONGEST_RUN_ON := 40.0
 const FAINTEST := 0.05
 ## Points are checked in groups of this many: a group far from a body is skipped.
 const GROUP := 8
+## How far past the ball around a whole strand a body is still near it, in metres. See _near_strand().
+const NEAR_MARGIN := 1.0
 
 
 class Strand:
@@ -116,6 +118,9 @@ var drawn_by_caller := false
 ## Online, the strand that a joiner keeps for each of the host's strands, by its serial.
 var _by_serial := {}
 var _next_serial := 0
+## Each strand's _group_bounds(), by strand. Every body and every bolt tests the same groups of points, so step()
+## finds them once, after the strands change. See _bounds_of().
+var _bounds := {}
 ## How long after a strand stops the host still sends it, in seconds, so that a lost message does not lose its end.
 const SEND_AFTER_STOP := 1.0
 ## How many of a strand's newest points each message carries. A message goes each LAY_EVERY, so a lost message does
@@ -138,6 +143,10 @@ func step(delta: float, ships: Array[Ship], bodies: Array[Body]) -> void:
 			_lay(ship, delta)
 	_fade()
 	cube_tails.sync()
+	_bounds.clear()
+	for strand in strands:
+		if not cube_tails.owns(strand):
+			_bounds[strand] = _group_bounds(strand)
 	if not follows_host:
 		for body in bodies:
 			if body.alive:
@@ -168,6 +177,7 @@ func strands_to_send() -> Array[Strand]:
 ## them.
 func take_strand(ship: Ship, serial: int, started: float, stopped: float, blades: Array[float], reach: float,
 		points: Array) -> void:
+	_bounds.clear()
 	var strand: Strand = _by_serial.get(serial)
 	if strand == null:
 		if stopped != INF and time - stopped > FADE_TIME + SEND_AFTER_STOP:
@@ -211,6 +221,7 @@ func cut(ship: Ship) -> void:
 func forget(ship: Ship) -> void:
 	strands = strands.filter(func(strand: Strand) -> bool: return strand.ship != ship)
 	_laying.erase(ship)
+	_bounds.clear()
 
 
 ## How bright a point of a strand is now, from 0 to 1.
@@ -250,8 +261,11 @@ func first_hit(origin: Vector3, direction: Vector3, max_range: float, passed: Ar
 	for strand in strands:
 		if strand in passed or cube_tails.owns(strand):
 			continue
+		var bounds := _bounds_of(strand)
+		if not _near_strand(bounds, origin, max_range):
+			continue
 		for start in range(0, strand.points.size() - 1, GROUP):
-			if not _near_group(strand, start, origin, max_range):
+			if not _near_group(bounds, start, origin, max_range):
 				continue
 			for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
 				if (brightness(strand, i) + brightness(strand, i + 1)) / 2.0 < FAINTEST:
@@ -335,18 +349,56 @@ func _corners(strand: Strand, i: int, from: Vector3, blade: int) -> Array[Vector
 	return [near, near + near_edge, far, far + far_edge]
 
 
-## True when a group of points of a strand may be within reach of a point.
-func _near_group(strand: Strand, start: int, point: Vector3, reach: float) -> bool:
-	var last := mini(start + GROUP, strand.points.size() - 1)
-	var middle := strand.points[(start + last) / 2]
-	var spread := 0.0
-	for i in range(start, last + 1):
-		spread = maxf(spread, (strand.points[i] - middle).length())
+## A strand's _group_bounds(): the ones found last, while the strand has as many points as then and its ship has the
+## same size, or new ones. The points change only in step(), which finds the bounds again after it changes them, and
+## in take_strand() and forget(), which drop them.
+func _bounds_of(strand: Strand) -> Array:
+	var bounds: Array = _bounds.get(strand, [])
+	if bounds.is_empty() or bounds[4] != strand.points.size() or bounds[5] != strand.ship.size:
+		bounds = _group_bounds(strand)
+		_bounds[strand] = bounds
+	return bounds
+
+
+## A ball around each group of points of a strand, with its blades: the middle point of each group, and how far the
+## group reaches from it. A group whose ball is out of reach of a point is skipped. See _near_group().
+## Then a ball around the whole strand: its middle group's middle, and how far the strand reaches from there. See
+## _near_strand(). Last, the strand's count of points and its ship's size, which _bounds_of() checks.
+func _group_bounds(strand: Strand) -> Array:
+	var middles := PackedVector3Array()
+	var reaches := PackedFloat64Array()
 	var farthest_origin := 0.0
 	for origin in strand.origins:
 		farthest_origin = maxf(farthest_origin, origin.length())
 	var widest := (2.0 * strand.reach + farthest_origin) * strand.ship.size
-	return Space.offset(middle, point).length() <= spread + widest + reach
+	for start in range(0, strand.points.size() - 1, GROUP):
+		var last := mini(start + GROUP, strand.points.size() - 1)
+		var middle := strand.points[(start + last) / 2]
+		var spread := 0.0
+		for i in range(start, last + 1):
+			spread = maxf(spread, (strand.points[i] - middle).length())
+		middles.append(middle)
+		reaches.append(spread + widest)
+	var centre := middles[middles.size() / 2] if not middles.is_empty() else Vector3.ZERO
+	var strand_reach := 0.0
+	for group in middles.size():
+		strand_reach = maxf(strand_reach, (middles[group] - centre).length() + reaches[group])
+	# The margin covers rounding: _near_strand() never skips a group that _near_group() keeps.
+	return [middles, reaches, centre, strand_reach + NEAR_MARGIN, strand.points.size(), strand.ship.size]
+
+
+## True when the group of points that starts at start may be within reach of a point. bounds are the strand's, from
+## _group_bounds().
+static func _near_group(bounds: Array, start: int, point: Vector3, reach: float) -> bool:
+	var group := start / GROUP
+	return Space.offset(bounds[0][group], point).length() <= bounds[1][group] + reach
+
+
+## False when no group of a strand is within reach of a point, so that the strand is skipped at once. bounds are the
+## strand's, from _group_bounds(). In a looping space, the nearest copy of the point to the strand's middle is at
+## most as far from it as the group's nearest copy, plus the way from the group to the middle.
+static func _near_strand(bounds: Array, point: Vector3, reach: float) -> bool:
+	return Space.offset(bounds[2], point).length() <= bounds[3] + reach
 
 
 ## Crashes a body into each ribbon it touches, at the nearest point of that ribbon.
@@ -375,12 +427,15 @@ func hold_back(state: ShipState, ship: Ship, delta: float) -> void:
 func _touch(strand: Strand, centre: Vector3, radius: float, own: bool) -> Array:
 	if cube_tails.owns(strand):
 		return cube_tails.touch(strand, centre, radius, own)
+	var bounds := _bounds_of(strand)
+	if not _near_strand(bounds, centre, radius):
+		return []
 	var nearest := Vector3.INF
 	var facing := Vector3.ZERO
 	var nearest_bright := 0.0
 	var nearest_hue := 0.0
 	for start in range(0, strand.points.size() - 1, GROUP):
-		if not _near_group(strand, start, centre, radius):
+		if not _near_group(bounds, start, centre, radius):
 			continue
 		for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
 			if own and minf(time, strand.stopped) - strand.laid[i] < OWN_SAFE_TIME:
