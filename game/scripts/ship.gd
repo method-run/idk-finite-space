@@ -82,6 +82,10 @@ var laser_share := 0.0
 var _shield_shape := MeshInstance3D.new()
 var _shield_mesh := ArrayMesh.new()
 var _shield_material: ShaderMaterial
+## The values that the shield's shader has now, by name, and the front edge, back edge and reach of the mesh's box.
+## See _show_shield().
+var _shield_shown := {}
+var _shield_boxed := Vector3(NAN, NAN, NAN)
 ## How fast the shield's leading edge and its following edge move when it flows, in radians a second: toward
 ## the back, more slowly, as the afterburner spools up, and toward the front.
 const SHIELD_AFT_LEAD_SPEED := PI / 0.3
@@ -235,13 +239,12 @@ func full_laser_in_flight() -> float:
 	return fire_rate * shot_range / shot_speed
 
 
-## Works out the shield's charge: the power less what the bolts in flight borrow, and draws it.
-## Holding fire takes it to nothing at any power, as the laser reaches only as far as the power allows.
+## Works out the shield's charge: the power less what the bolts in flight borrow. The ship draws it each frame: see
+## _show_shield(). Holding fire takes it to nothing at any power, as the laser reaches only as far as the power allows.
 ## The shield flows between the front and the back as the ship steps.
 func update_shield() -> void:
 	laser_share = clampf(bolts_in_flight / full_laser_in_flight(), 0.0, 1.0)
 	shield = clampf(power - laser_share, 0.0, 1.0) if alive else 0.0
-	_draw_shield()
 
 
 ## The shield's reach now, from the nose or the tail, in radians.
@@ -270,43 +273,73 @@ func _flow_bands(delta: float) -> void:
 	_shield_flow += flow * SHIELD_FLOW_SPEED * delta
 
 
-## Builds the shield's shell again, each step, as it flows. The mesh is shared with the ship's copies, so they
-## all change with it. The rim of the field is bright, its middle faint, and bands of light flow across it.
-func _draw_shield() -> void:
-	_shield_mesh.clear_surfaces()
-	var width := shield_back - shield_front
-	if width < 0.02 or not alive:
+## Each frame, the ship shows its shield as its values are then. Online, the world puts each player's ship at now
+## before the frame is drawn, with the values of now. So the shield follows the values, whatever sets them.
+func _process(_delta: float) -> void:
+	_show_shield()
+
+
+## Shows the shield's shell: its edges, its reach, and its bands of light. The shader shapes the shell from these few
+## values, so the mesh never changes, and each value goes to the shader only when it changes. See noodle_glow.gdshader.
+func _show_shield() -> void:
+	if _shield_material == null:
 		return
+	var shown := alive and shield_back - shield_front >= 0.02
+	var reach := SHIELD_RADIUS * size if shown else 0.0
+	_show_shield_value(&"shield_front", shield_front)
+	_show_shield_value(&"shield_back", shield_back)
+	_show_shield_value(&"shield_reach", reach)
+	# The bands repeat each turn, so their phase stays small, and exact in the shader.
+	_show_shield_value(&"shield_flow", fposmod(_shield_flow, TAU))
+	# The bands show strongly while the field pours into the laser or the ribbon, and faintly at rest.
+	_show_shield_value(&"shield_bands", 0.3 if boosting or spooling or command.fire else 0.08)
+	var boxed := Vector3(shield_front, shield_back, reach)
+	if boxed != _shield_boxed:
+		_shield_boxed = boxed
+		_shield_mesh.custom_aabb = _shield_box(shield_front, shield_back, reach)
+
+
+## A value that the shader does not have yet is NAN here, which is unlike every value.
+func _show_shield_value(value_name: StringName, value: float) -> void:
+	if _shield_shown.get(value_name, NAN) != value:
+		_shield_shown[value_name] = value
+		_shield_material.set_shader_parameter(value_name, value)
+
+
+## The box around the part of the shell that shows, from its front edge to its back edge, in the ship's own space.
+## Godot draws the shell and the hulls, which can fade, in order of their boxes, from far to near. So the mesh gets
+## this box, not the box of the whole shell. Then a shell at the back of the ship shows over the hull, seen from behind.
+static func _shield_box(front: float, back: float, reach: float) -> AABB:
+	var across := 1.0 if front < PI / 2.0 and back > PI / 2.0 else maxf(sin(front), sin(back))
+	var near := -cos(front)
+	var far := -cos(back)
+	return AABB(Vector3(-across, -across, near) * reach, Vector3(across * 2.0, across * 2.0, far - near) * reach)
+
+
+## The shield's shell, as a fixed grid of SHIELD_RINGS + 1 rings of SHIELD_SEGMENTS points: the shader shapes it. UV
+## is each point's way around the ship's long axis, and UV2.x how far its ring is from the front edge to the back
+## edge, from 0 to 1. The points themselves make the whole shell. _show_shield() gives the mesh the box of the part
+## that shows.
+func _make_shield_mesh() -> void:
 	if _shield_corners.is_empty():
 		_make_shield_tables()
 	var points := PackedVector3Array()
-	var shades := PackedColorArray()
-	points.resize((SHIELD_RINGS + 1) * SHIELD_SEGMENTS)
-	shades.resize(points.size())
-	# The bands show strongly while the field pours into the laser or the ribbon, and faintly at rest.
-	var flowing := 0.3 if boosting or spooling or command.fire else 0.08
+	var ways := PackedVector2Array()
+	var rings := PackedVector2Array()
 	var reach := SHIELD_RADIUS * size
-	var at := 0
 	for ring in SHIELD_RINGS + 1:
 		var along := float(ring) / SHIELD_RINGS
-		var theta := shield_front + width * along
-		# An edge at the nose or the tail is no edge: the field closes there.
-		var front_rim := 0.0 if shield_front < 0.02 else pow(1.0 - along, 4.0)
-		var back_rim := 0.0 if shield_back > PI - 0.02 else pow(along, 4.0)
-		var band := 0.5 + 0.5 * sin(theta * SHIELD_BANDS * TAU - _shield_flow)
-		var shade := clampf(0.02 + 0.98 * maxf(front_rim, back_rim) + flowing * band, 0.0, 1.0)
-		var colour := Color(shade, shade, shade)
-		var across := sin(theta) * reach
-		var back := -cos(theta) * reach
+		var theta := PI * along
 		for segment in SHIELD_SEGMENTS:
-			var round_point := _shield_round[segment]
-			points[at] = Vector3(round_point.x * across, round_point.y * across, back)
-			shades[at] = colour
-			at += 1
+			var way := _shield_round[segment]
+			points.append(Vector3(way.x * sin(theta), way.y * sin(theta), -cos(theta)) * reach)
+			ways.append(way)
+			rings.append(Vector2(along, 0.0))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_COLOR] = shades
+	arrays[Mesh.ARRAY_TEX_UV] = ways
+	arrays[Mesh.ARRAY_TEX_UV2] = rings
 	arrays[Mesh.ARRAY_INDEX] = _shield_corners
 	_shield_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
@@ -461,9 +494,11 @@ func _build_glows() -> void:
 	sputter_shape.material_override = _sputter_material
 	add_child(sputter_shape)
 
-	# The shield's shell. Its mesh is built by _draw_shield(), in the ship's own space.
+	# The shield's shell. The mesh is shared with the ship's copies, and the shader shapes it: see _show_shield().
+	_make_shield_mesh()
 	_shield_shape.mesh = _shield_mesh
 	_shield_material = Looks.glow(shot_colour, 0.3)
+	_shield_material.set_shader_parameter("is_shield", true)
 	_shield_shape.material_override = _shield_material
 	add_child(_shield_shape)
-	_draw_shield()
+	_show_shield()
