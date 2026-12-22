@@ -9,11 +9,15 @@ const KEYBOARD_ONLY := -2
 
 ## Lobby gives each player a number of their own. It stays the same while the player is in the lobby.
 var id := 0
-## The player's place in Seat.all on this machine, or -1 for a player on another machine.
+## The player's place in Seat.all on their own machine. On the host, a player from another machine keeps the place
+## that their machine gave. On a machine that joins, a player on another machine has -1.
 var seat := -1
 var on_this_machine := true
 ## The name of the player's machine. It shows on the card of a player on another machine.
 var machine := ""
+## The number of the player's machine, as the connection gives it: the host is 0, and so is a game offline. A lobby
+## that the host sends says which players are on this machine by it. See Lobby.apply_dict().
+var machine_number := 0
 ## The kind of ship. See ShipKinds.
 var ship_kind := ShipKinds.PLAYER_DEFAULT
 ## The player's colour, as its place in Palette.COLOURS. Each colour has a hue of its own.
@@ -34,7 +38,8 @@ var ready := false
 
 func to_dict() -> Dictionary:
 	return {
-		"id": id, "seat": seat, "on_this_machine": on_this_machine, "machine": machine, "ship_kind": ship_kind,
+		"id": id, "seat": seat, "on_this_machine": on_this_machine, "machine": machine, "machine_number": machine_number,
+		"ship_kind": ship_kind,
 		"hue": hue, "handicap": handicap, "device": device, "keyboard": keyboard, "layout": layout,
 		"level_vote": level_vote, "ready": ready,
 	}

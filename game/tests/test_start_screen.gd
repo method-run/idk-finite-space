@@ -26,6 +26,7 @@ func _init() -> void:
 	_check_lobby()
 	_check_keyboard()
 	_check_plain_data()
+	_check_online_lobby()
 	_check_shared()
 	_check_ready_rules()
 	_check_votes()
@@ -220,6 +221,51 @@ func _check_plain_data() -> void:
 	var copy := Lobby.from_dict(data)
 	_check(copy.find(away.id).machine == "Den" and not copy.find(away.id).on_this_machine, "the player on another machine stays on it")
 	_check(Seat.all.size() == 1 and away.seat == -1, "a player on another machine has no seat here")
+
+
+## The pieces that online play uses: the host applies a change from another machine, a joiner takes the host's lobby
+## in place and keeps its seats, a joiner changes no settings for everyone, and a machine that leaves takes its
+## players with it.
+func _check_online_lobby() -> void:
+	Seat.all.clear()
+	var host := Lobby.new()
+	var host_player := host.join_here(-1, true)
+	host_player.machine = "Host"
+	var away := LobbyPlayer.new()
+	away.id = 7
+	away.on_this_machine = false
+	away.machine = "Den"
+	away.machine_number = 2
+	away.seat = 0
+	_check(host.add_player(away) != null and away.id == 7, "the host adds a player from another machine with the id it gives them")
+	_check(host.apply_remote(7, "choice", "ship_kind", ShipKinds.CUBES) and away.ship_kind == ShipKinds.CUBES, "the host applies their choice of ship")
+	_check(not host.apply_remote(7, "choice", "hue", host_player.hue), "but not a colour that another player has")
+	_check(host.apply_remote(7, "vote", "", 1) and away.level_vote == 1, "the host applies their vote")
+	_check(host.apply_remote(7, "ready", "", true) and away.ready, "and their Ready")
+	_check(not host.apply_remote(7, "shared", "hazards", 0), "a setting for everyone never comes from another machine")
+	var data: Dictionary = JSON.parse_string(JSON.stringify(host.to_dict()))
+	# The joiner: its own player 7, with a seat, and the host's lobby coming in.
+	Seat.all.clear()
+	var joiner := Lobby.new()
+	joiner.shared_by_host = true
+	var mine := LobbyPlayer.new()
+	mine.machine_number = 2
+	joiner.add_player(mine)
+	_check(mine.id != 7, "before the host answers, the joiner's player has an id of its own")
+	var seat := Seat.all[0]
+	var signals := [0]
+	joiner.changed.connect(func() -> void: signals[0] += 1)
+	joiner.apply_dict(data, 2)
+	_check(signals[0] == 1, "the joiner takes the host's lobby with one change signal")
+	_check(joiner.players.size() == 2 and joiner.find(7) == mine, "the joiner keeps its own player object, with the host's id, and gets the host's player")
+	_check(mine.on_this_machine and mine.ship_kind == ShipKinds.CUBES and mine.ready and Seat.all[0] == seat and seat.ship_kind == ShipKinds.CUBES, "its player stays on this machine, in their seat, with the host's copy of their choices")
+	_check(host.find(7).seat == 0, "the host keeps the seat that the player's machine gave them")
+	_check(not joiner.find(host_player.id).on_this_machine and joiner.find(host_player.id).seat == -1, "the host's player is on another machine here")
+	_check(not joiner.can_change_shared(mine.id), "on a joiner, no player changes the settings for everyone")
+	data["players"] = data["players"].filter(func(entry: Dictionary) -> bool: return entry["id"] != 7)
+	joiner.apply_dict(data, 2)
+	_check(joiner.players.size() == 1 and Seat.all.is_empty(), "when the host drops this machine's player, their seat goes too")
+	_check(host.remove_machine(2) == 1 and host.find(7) == null and host.players.size() == 1, "when a machine leaves, the host takes its players out")
 
 
 func _check_shared() -> void:
