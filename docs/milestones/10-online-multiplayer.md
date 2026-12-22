@@ -574,6 +574,24 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The Mac numbers come from the editor's Godot, which is slower than an exported game. So the Deck is not truly faster than the M1.
 - Still to measure: the Deck's frame rate as a host with the picture on screen, and the traffic. That is the task "Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships".
 
+### The traffic, measured
+
+- `game/tools/traffic.gd` runs 4 machines with 4 ships, 10 drones, and firing, at 50 ms of lag, for 20 s, and counts every message. It adds about 39 bytes to each message for IPv4, UDP, and ENet.
+- Each second:
+
+| | Messages | KB of messages | KB with UDP and ENet | Most of it |
+|---|---|---|---|---|
+| Host sends | 790 | 182 | 213 | Pictures: 121 KB to the 3 joiners |
+| Host receives | 208 | 13 | 21 | Commands |
+| A joiner sends | 69 | 4.4 | 7.1 | Commands |
+| A joiner receives | 263 | 61 | 71 | Pictures: 40 KB |
+
+- So the host needs about 1.7 Mbit/s of upload for 3 joiners, and a joiner about 0.6 Mbit/s of download. Most home internet has that, but a slow upload or poor Wi-Fi can not.
+- A picture is about 670 bytes for 4 ships, and the host sends one each step, 60 a second, to each joiner. Each ship's state is 153 bytes of it.
+- Ways to send less, if the internet play test shows a need: a picture every 2 or 3 steps, since the commands already let each machine draw at now; ship states in fewer bytes; or each joiner's own commands to the other joiners only from the host's picture.
+- The run laid no ribbons, so it does not count them. Ribbons add a message each time that a ribbon lays a point, while a ship boosts.
+- Not yet: the frame rate of a Steam Deck that hosts 4 ships. That needs the Deck.
+
 ### More than one player on a machine, as built
 
 - `players=N` on the command line gives a machine N players, with split screen. Player 1 plays on the keyboard and mouse, or takes the first controller that is pressed. Each other player takes the next controller that is pressed. Later, the start screen sets the players.
