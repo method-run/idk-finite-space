@@ -59,7 +59,7 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle o
 | `space.gd` | The shape of space: the edges of looping axes, distances, and beam hits. |
 | `levels.gd` | The levels, and the size of each looping axis. |
 | `match.gd` | How a game is won: first to a number of kills, or lives with the last ship standing. |
-| `images.gd` | Draws copies of each thing in the neighbour copies of the noodle. A copy of a ship far from the camera shows the ship's far model, which costs less to draw. |
+| `images.gd` | Draws copies of each thing in the neighbour copies of the noodle. A copy of a ship far from the camera shows the ship's far model, which costs less to draw. A part that shows nothing, such as a flame that does not burn, is hidden in every copy. |
 | `looks.gd` | The materials. Every visible thing uses one, so that it bends with the noodle. |
 | `../shaders/` | The bend: it draws the long axis of a noodle as a hoop. |
 | `bolts.gd` | The shots in flight: each bolt flies, crosses edges, gets weaker, and hits. |

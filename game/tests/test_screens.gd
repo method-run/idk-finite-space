@@ -31,6 +31,7 @@ func _run() -> void:
 	_test_dust_draws_fewer_copies()
 	_test_far_copies_of_a_multimesh_stay_in_their_noodles()
 	_test_far_copies_show_the_far_model()
+	_test_copies_of_a_hidden_part_are_not_drawn()
 	_test_the_switch_measures_in_the_bent_picture()
 	_test_the_switch_distance_follows_the_view()
 	_test_shots_reach_as_far_in_every_noodle()
@@ -255,6 +256,47 @@ func _test_far_copies_show_the_far_model() -> void:
 	_check(full_copies.visible and full_copies.multimesh.visible_instance_count == 1 and far_copies.multimesh.visible_instance_count == 23,
 		"in a bigger view, one far copy is near enough to show the full model, and the others show the far model")
 	_check(entry.far_copies_far[entry.steps.find(Vector3(-80.0, 0.0, 0.0))] == 0, "the far copy that shows the full model is the one a step back across x")
+	source.free()
+	images.free()
+	Space.size = Vector3.ZERO
+
+
+## A part that can hide, such as a ship's flame, has copies that show only while the part shows. They follow it at
+## once, before the views update their copies, so they are right in the same frame. They still switch between the full
+## and the far model, so that they show the right one when the part shows again.
+func _test_copies_of_a_hidden_part_are_not_drawn() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var source := _two_model_source()
+	for part in source.get_children():
+		part.set_meta(Images.HIDES_META, true)
+	var body := MeshInstance3D.new()
+	body.mesh = BoxMesh.new()
+	source.add_child(body)
+	var images := Images.new(0)
+	root.add_child(images)
+	images.eyes = [Vector3.ZERO]
+	images.far_from = 30.0
+	var entry := images.add(source)
+	var full: GeometryInstance3D = entry.full_model.nearest[0]
+	var far: GeometryInstance3D = entry.far_model.nearest[0]
+	var far_copies: MultiMeshInstance3D = entry.far_model.far[0]
+	var body_copy: GeometryInstance3D = entry.nearest.get_child(entry.nearest.get_child_count() - 1)
+	source.position = Vector3(0.0, 20.0, 0.0)
+	images.update(Vector3.ZERO)
+	_check(full.is_visible_in_tree() and far_copies.is_visible_in_tree(), "while the parts show, their copies show")
+	for part: Node3D in [source.get_child(0), source.get_child(1)]:
+		part.visible = false
+	_check(not full.is_visible_in_tree() and not far.is_visible_in_tree() and not far_copies.is_visible_in_tree(),
+		"as soon as the parts hide, none of their copies is drawn")
+	images.update(Vector3.ZERO)
+	_check(body_copy.is_visible_in_tree(), "the copies of a part that does not hide still show")
+	source.position = Vector3(0.0, 40.0, 0.0)
+	images.update(Vector3.ZERO)
+	_check(not far.is_visible_in_tree(), "the copies of hidden parts stay hidden when the views update them")
+	for part: Node3D in [source.get_child(0), source.get_child(1)]:
+		part.visible = true
+	_check(far.is_visible_in_tree() and not full.is_visible_in_tree(),
+		"a part that shows again past the switch distance shows the far model at once")
 	source.free()
 	images.free()
 	Space.size = Vector3.ZERO

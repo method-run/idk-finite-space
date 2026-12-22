@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_players_have_different_colours()
 	_test_players_choose_their_ship()
 	_test_far_models_cost_little_and_fit()
+	_test_glows_have_far_meshes_and_hide()
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
 	await _test_the_menu_sets_bots_and_drones()
@@ -623,6 +624,40 @@ func _test_far_models_cost_little_and_fit() -> void:
 		_check(models_ok and image_models.has(Images.FULL) and image_models.has(Images.FAR),
 			"%s's copies know each part's model, and so do the copies of its image after a fall" % kind)
 		image.free()
+		ship.free()
+
+
+## Each glow of a ship, its flame, its sputter, and its shield, has a full mesh and a far mesh with at most half the
+## faces, for the copies far from the camera. A glow that shows nothing is hidden, so that no copy draws it.
+func _test_glows_have_far_meshes_and_hide() -> void:
+	for kind: String in ShipKinds.ALL:
+		var ship := Ship.new()
+		ship.kind = kind
+		root.add_child(ship)
+		for glow: Array[MeshInstance3D] in [ship._flame_parts, ship._sputter_parts, ship._shield_parts]:
+			var models_ok: bool = glow.size() == 2 and glow[0].get_meta(Images.MODEL_META, 0) == Images.FULL \
+					and glow[1].get_meta(Images.MODEL_META, 0) == Images.FAR
+			var hides: bool = glow.all(func(part: MeshInstance3D) -> bool: return part.get_meta(Images.HIDES_META, false))
+			_check(models_ok and hides and _triangles(glow[1].mesh) * 2 <= _triangles(glow[0].mesh),
+				"%s: each glow has a full mesh and a far mesh with at most half its faces, and both can hide" % kind)
+		_check(_triangles(ship._far_shield_mesh) * 2 == _triangles(ship._shield_mesh),
+			"%s: the far shield has as many rings as the full one, with half the points round each" % kind)
+		ship.flame = 0.0
+		ship.sputter = 0.0
+		ship._process(0.0)
+		var glows_off: bool = ship._flame_parts.all(func(part: MeshInstance3D) -> bool: return not part.visible) \
+				and ship._sputter_parts.all(func(part: MeshInstance3D) -> bool: return not part.visible)
+		ship.flame = 0.4
+		ship.sputter = 0.2
+		ship._process(0.0)
+		var glows_on: bool = ship._flame_parts.all(func(part: MeshInstance3D) -> bool: return part.visible) \
+				and ship._sputter_parts.all(func(part: MeshInstance3D) -> bool: return part.visible)
+		_check(glows_off and glows_on, "%s: the flame and the sputter hide while they have no strength, and show while they have some" % kind)
+		var shield_on: bool = ship._shield_parts.all(func(part: MeshInstance3D) -> bool: return part.visible)
+		ship.shield_back = ship.shield_front
+		ship._process(0.0)
+		var shield_off: bool = ship._shield_parts.all(func(part: MeshInstance3D) -> bool: return not part.visible)
+		_check(shield_on and shield_off, "%s: the shield shows while it covers part of the ship, and hides while it covers none" % kind)
 		ship.free()
 
 
