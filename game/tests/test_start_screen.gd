@@ -27,6 +27,7 @@ func _init() -> void:
 	_check_keyboard()
 	_check_plain_data()
 	_check_online_lobby()
+	_check_two_players_join()
 	_check_shared()
 	_check_ready_rules()
 	_check_votes()
@@ -268,6 +269,24 @@ func _check_online_lobby() -> void:
 	joiner.apply_dict(data, 2)
 	_check(joiner.players.size() == 1 and Seat.all.is_empty(), "when the host drops this machine's player, their seat goes too")
 	_check(host.remove_machine(2) == 1 and host.find(7) == null and host.players.size() == 1, "when a machine leaves, the host takes its players out")
+
+
+## A joiner with two players. The host gives them ids that the joiner's own players had, in another order, so the
+## joiner must find each player by their seat, not by their id.
+func _check_two_players_join() -> void:
+	Seat.all.clear()
+	var joiner := Lobby.new()
+	var first := joiner.join_here(-1, true)
+	var second := joiner.join_here(2)
+	var data := {"players": [
+		{"id": 1, "seat": 0, "machine_number": 0, "machine": "Host", "hue": 5},
+		{"id": 2, "seat": 0, "machine_number": 1, "hue": first.hue},
+		{"id": 3, "seat": 1, "machine_number": 1, "hue": second.hue},
+	]}
+	joiner.apply_dict(data, 1)
+	_check(joiner.players.size() == 3, "a joiner with two players keeps both, and gets the host's player (%d players)" % joiner.players.size())
+	_check(first.id == 2 and second.id == 3 and joiner.seat_of(2) == Seat.all[0] and joiner.seat_of(3) == Seat.all[1], "each player here takes the host's id, and keeps their seat")
+	_check(not joiner.find(1).on_this_machine and joiner.find(1).seat == -1, "the host's player is on another machine here")
 
 
 func _check_shared() -> void:
