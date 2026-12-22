@@ -188,14 +188,16 @@ func _test_controller_kinds() -> void:
 	_check(Controls.controller_kind("8BitDo Ultimate") == "xbox", "an unknown controller gets Xbox names")
 
 
+## The help names each input by its icon, as a name in braces that IconText draws, since the letters of buttons differ
+## from controller to controller. A paddle has no icon, so it keeps its name on each kind of controller.
 func _test_help_uses_the_names_of_the_controller() -> void:
 	var pad := PadLayout.new("Default")
 	var help := pad.help("playstation")
-	_check(help.contains("Forward / back: R2 / L2") and help.contains("Fire: R1, L1"), "the help uses PlayStation names for a PlayStation controller")
-	_check(help.contains("Roll left / right: Square / Circle"), "the help names the PlayStation face buttons that roll")
-	help = pad.help("xbox")
-	_check(help.contains("RT / LT") and help.contains("Change view: D-pad up"), "the help uses Xbox names for an Xbox controller")
-	_check(PadLayout.new("Stick moves").help("xbox").contains("Forward / back: left stick up / left stick down"), "the help names stick directions")
+	_check(help.contains("Forward / back: {rt} / {lt}") and help.contains("Fire: {rb}, {lb}"), "the help names the triggers and the bumpers by their icons")
+	_check(help.contains("Roll left / right: {left} / {right}") and help.contains("Change view: {dpad_up}"), "the help names the face buttons and the D-pad by their icons")
+	_check(PadLayout.new("Stick moves").help("xbox").contains("Forward / back: {ls_up} / {ls_down}"), "the help names stick directions by their icons")
+	_check(help.contains("back button 1") and pad.help("steam_deck").contains("back grip 1"), "a paddle has no icon, so the help names it for the kind of controller")
+	_check(not help.contains("R2") and not help.contains("Square") and not pad.help("xbox").contains("RT"), "the help names no button by its letters")
 
 
 func _test_every_bound_action_is_registered() -> void:

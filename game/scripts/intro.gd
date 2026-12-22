@@ -10,10 +10,17 @@ extends Control
 ## credits. Every player also changes the settings for everyone: the game mode, the game length, the bots, and the
 ## hazards.
 ##
-## Joining: at first, player 1 has the keyboard. Any button on a controller that no one has joins a new player. While
-## the keyboard player waits for a controller ("Keyboard + any controller"), the first controller goes to them. When no
-## player has the keyboard, Enter or Space joins a new player on the keyboard. The press that joins does nothing else.
-## At most one player has the keyboard. The Controller row moves the keyboard from player to player.
+## Devices: each player plays on one device, the keyboard and mouse or one controller. At first, player 1 has no
+## device, and their first press decides it. After that, a press on a device that no player has joins a new player: any
+## button, any key, a click, a stick pushed far, or a trigger pulled far. A press goes first to a player who waits for a
+## device: see next_seat(). The press that joins does nothing else. See DevicePresses for what counts as a press, and
+## for the ghost devices of Steam Input.
+##
+## Change device: a player chooses it on their card, and then the next press on a free device becomes theirs. Their old
+## device is free then. Until that press comes, nothing changes. Any press on their own device cancels.
+##
+## A player whose controller disconnects keeps their place, and is not ready. Their card says so. The next press on a
+## free device takes their place, so it does not join a new player.
 ##
 ## Dropping out: every player but player 1 has Drop out on their card. It takes two presses within a few seconds, as
 ## Quit does.
@@ -48,6 +55,10 @@ var _notes := {}
 var _quit_until := -1.0
 ## Until these times, by player id, a press of Drop out drops that player out.
 var _drop_until := {}
+## The presses on devices that no player has, and the ghosts of Steam Input. See DevicePresses.
+var _presses := DevicePresses.new()
+## The players who wait in Change device, by id, in the order that they started to wait.
+var _changing: Array[int] = []
 var _random := RandomNumberGenerator.new()
 var _dirty := true
 
@@ -74,6 +85,7 @@ func _ready() -> void:
 	add_child(_board)
 	add_child(_credits)
 	resized.connect(_on_lobby_changed)
+	Input.joy_connection_changed.connect(_on_controller_connection)
 	refresh()
 
 
@@ -94,6 +106,7 @@ func _process(delta: float) -> void:
 		if _notes[place][1] < now:
 			_notes.erase(place)
 			_dirty = true
+	take_presses()
 	steer_cursors(delta)
 	if _dirty:
 		refresh()
@@ -130,29 +143,33 @@ func _unhandled_input(event: InputEvent) -> void:
 	refresh()
 
 
-## The player on this machine that an input belongs to. The keyboard and the mouse are the keyboard player's. When no
-## player has them, Enter or Space joins a new player on the keyboard: see join_keyboard(). A controller is its
-## player's. A button on a controller that no one has joins it: see join_controller(). Returns null when the input is
-## no one's, or when it only joined.
+## The player on this machine that an input belongs to: the player who has its device. The keyboard and the mouse are
+## one device. A press on a device that no player has goes to a player who waits for one, or joins a new player: see
+## _free_press(). A press on the device of a player who waits in Change device cancels it. Returns null when the input
+## is no one's, or when it only joined or cancelled.
 func _player_of_event(event: InputEvent) -> LobbyPlayer:
-	if event is InputEventKey or event is InputEventMouseButton:
-		if not event.is_pressed():
-			return null
-		var typist := keyboard_player()
-		if typist == null and not _credits.visible and event is InputEventKey and event.is_action_pressed("menu_accept"):
-			join_keyboard()
-		return typist
+	var device := DevicePresses.device_of(event)
+	var press := _presses.press_of(event)
+	var owner := lobby.player_of_device(device)
+	if owner == null:
+		if press != "":
+			get_viewport().set_input_as_handled()
+			if device == LobbyPlayer.KEYBOARD:
+				# The keyboard has no ghosts, so a key counts at once.
+				_free_press(device)
+			elif device >= 0:
+				_presses.hold(device, press)
+		return null
+	if press != "" and device >= 0:
+		_presses.note(device, press)
+	if press != "" and owner.id in _changing:
+		get_viewport().set_input_as_handled()
+		cancel_change_device(owner.id)
+		return null
 	if event is InputEventJoypadMotion:
 		# A stick or a trigger counts only for a player who is choosing a new button.
-		var picking := player_of_device(event.device)
-		return picking if picking != null and _cards.has(picking.id) and _cards[picking.id].is_picking() else null
-	if not event is InputEventJoypadButton or not event.pressed:
-		return null
-	var owner := player_of_device(event.device)
-	if owner != null:
-		return owner
-	join_controller(event.device)
-	return null
+		return owner if _cards.has(owner.id) and _cards[owner.id].is_picking() else null
+	return owner if event.is_pressed() else null
 
 
 ## The player on this machine who has the keyboard, or null.
@@ -160,34 +177,104 @@ func keyboard_player() -> LobbyPlayer:
 	return lobby.keyboard_player()
 
 
-## The player on this machine who has a controller, or null.
+## The player on this machine who has a device, a controller or LobbyPlayer.KEYBOARD, or null.
 func player_of_device(device: int) -> LobbyPlayer:
+	return lobby.player_of_device(device)
+
+
+## Once a frame: each press on a free controller that waited for its ghosts, and is no ghost's, counts. See
+## DevicePresses.
+func take_presses() -> void:
+	for device in _presses.step():
+		if lobby.player_of_device(device) == null:
+			_free_press(device)
+
+
+## A press on a device that no player has. It goes to next_seat(), or else it joins a new player. The press does
+## nothing else. A stick that is still pushed does not move the player's cursor: it waits for the stick to come back.
+func _free_press(device: int) -> void:
+	var player := next_seat()
+	if player == null:
+		var joined := lobby.join_here(device)
+		if joined == null:
+			return
+		_focus[joined.id] = StartFocus.first(lobby, joined.id)
+		player = joined
+	else:
+		_changing.erase(player.id)
+		lobby.set_choice(player.id, "device", device)
+	Sounds.play("join")
+	_keep_cursors()
+	var cursor := cursor_of(player.id)
+	if cursor != null:
+		cursor.wait_for_centre()
+	refresh()
+
+
+## The player who gets the next press on a free device, or null when that press joins a new player. First a player with
+## no device yet, such as player 1 at first. Then the first player who waits in Change device. Then a player whose
+## controller disconnected.
+func next_seat() -> LobbyPlayer:
 	for player in lobby.local_players():
-		if player.device == device and device >= 0:
+		if player.device == -1:
+			return player
+	for id in _changing:
+		var waiting := lobby.find(id)
+		if waiting != null:
+			return waiting
+	for player in lobby.local_players():
+		if is_disconnected(player.id):
 			return player
 	return null
 
 
-## A controller that no one has: it goes to the keyboard player if they wait for one, or else it joins a new player.
-func join_controller(device: int) -> void:
-	var typist := keyboard_player()
-	if typist != null and typist.device == -1:
-		lobby.set_choice(typist.id, "device", device)
-		Sounds.play("join")
+## True when a player's controller disconnected, so their place waits for a press on a free device.
+func is_disconnected(id: int) -> bool:
+	var player := lobby.find(id)
+	var seat := lobby.seat_of(id)
+	return player != null and player.device >= 0 and seat != null and seat.disconnected
+
+
+## Change device: the player waits for a press on a free device, as they wait for a new button in Customize. Nothing
+## changes until it comes. Their cursor waits too.
+func start_change_device(id: int) -> void:
+	if not id in _changing:
+		_changing.append(id)
+	var cursor := cursor_of(id)
+	if cursor != null:
+		cursor.wait_for_centre()
+	refresh()
+
+
+## Stops a player's wait for a new device. They keep their device. Any press on their own device cancels the wait: the
+## new device is another device, so a press on this one can only mean no. And a player who does not know their
+## controller's buttons can still cancel.
+func cancel_change_device(id: int) -> void:
+	if id in _changing:
+		_changing.erase(id)
+		Sounds.play("click")
+		refresh()
+
+
+## True while a player waits in Change device.
+func is_changing_device(id: int) -> bool:
+	return id in _changing
+
+
+## A controller connects or disconnects. A player whose controller disconnects is not ready, since they can not play.
+## Their card says so: see StartCard.
+func _on_controller_connection(device: int, connected: bool) -> void:
+	if lobby == null:
 		return
-	var joined := lobby.join_here(device)
-	if joined != null:
-		Sounds.play("join")
-		_focus[joined.id] = StartFocus.first(lobby, joined.id)
-
-
-## Enter or Space, when no player has the keyboard: a new player joins on the keyboard alone. So the next controller
-## that someone presses joins another player. The Controller row can add a controller.
-func join_keyboard() -> void:
-	var joined := lobby.join_here(LobbyPlayer.KEYBOARD_ONLY, true)
-	if joined != null:
-		Sounds.play("join")
-		_focus[joined.id] = StartFocus.first(lobby, joined.id)
+	var player := lobby.player_of_device(device)
+	if player != null:
+		# The seat hears this signal too, but maybe later. The card shows the seat's state now.
+		var seat := lobby.seat_of(player.id)
+		if seat != null:
+			seat.disconnected = not connected
+		if not connected and player.ready:
+			lobby.set_ready(player.id, false)
+	refresh()
 
 
 ## Handles one input of a player on the main screen: moving, changing values, and choosing. Select, or Tab on the
@@ -233,8 +320,10 @@ func act(id: int, at: String, direction: int) -> void:
 			used = lobby.set_choice(id, "ship_kind", ShipKinds.step(player.ship_kind, step))
 		"colour":
 			used = lobby.set_choice(id, "hue", lobby.next_free_hue(player.hue, step, id))
-		"device":
-			used = _change_input(id, direction)
+		"change_device":
+			used = direction == 0
+			if used:
+				start_change_device(id)
 		"layout":
 			var presets := PadLayout.PRESET_ORDER
 			used = lobby.set_choice(id, "layout", presets[posmod(presets.find(player.layout) + step, presets.size())])
@@ -314,17 +403,6 @@ func _change_bot(id: int, bot: int, direction: int) -> bool:
 	return lobby.set_shared(id, "bots", bots)
 
 
-## Changes how a player plays: the keyboard alone, the keyboard with a controller, or a controller alone. Left and right
-## stop at the ends, and A goes round. Only the ways that the player can take now are there: see Lobby.inputs_of().
-func _change_input(id: int, direction: int) -> bool:
-	var ways := lobby.inputs_of(id)
-	if ways.size() < 2:
-		return false
-	var at := ways.find(lobby.input_of(id))
-	var next := posmod(at + 1, ways.size()) if direction == 0 else at + direction
-	return next >= 0 and next < ways.size() and next != at and lobby.set_choice(id, "input", ways[next])
-
-
 ## Drop out takes two presses within a few seconds, as Quit does, so that one press by mistake does not drop a player
 ## out.
 func _press_drop_out(id: int) -> void:
@@ -336,13 +414,14 @@ func _press_drop_out(id: int) -> void:
 	Sounds.play("click")
 
 
-## Takes a player out of the game. Their card goes, and the other cards fill the room. Their controller, or the
-## keyboard, is free to join again.
+## Takes a player out of the game. Their card goes, and the other cards fill the room. Their device is free to join
+## again.
 func drop_out(id: int) -> void:
 	if not lobby.can_drop_out(id) or not lobby.remove_player(id):
 		return
 	_focus.erase(id)
 	_drop_until.erase(id)
+	_changing.erase(id)
 	_notes.erase(_drop_note_place(id))
 	Sounds.play("click")
 
@@ -444,6 +523,8 @@ func _keep_cursors() -> void:
 			var cursor := MenuCursor.new()
 			add_child(cursor)
 			_cursors[player.id] = cursor
+			# A stick push can join a player. The stick moves their cursor only after it comes back to the middle.
+			cursor.wait_for_centre()
 
 
 ## What a player's cursor can point at: their own card, and the shared places that they can use. While they
@@ -475,7 +556,8 @@ func _place_of(id: int) -> String:
 
 
 ## Once a frame: each player's left stick moves their cursor, and each player goes to the place under their cursor.
-## While a player customizes, their cursor stays on their card. While they choose a new button, it waits.
+## While a player customizes, their cursor stays on their card. While they choose a new button or wait for a new
+## device, it waits.
 func steer_cursors(delta: float) -> void:
 	for player in lobby.local_players():
 		var cursor := cursor_of(player.id)
@@ -484,7 +566,7 @@ func steer_cursors(delta: float) -> void:
 			continue
 		cursor.colour = card.colour()
 		cursor.area = card.get_global_rect() if card.customizing and not _credits.visible else Rect2()
-		if card.is_picking():
+		if card.is_picking() or player.id in _changing:
 			cursor.wait_for_centre()
 			continue
 		var id := player.id
@@ -584,6 +666,7 @@ func refresh() -> void:
 			_cards[id].queue_free()
 			_cards.erase(id)
 			_focus.erase(id)
+	_changing = _changing.filter(func(id: int) -> bool: return lobby.find(id) != null)
 	for player in lobby.players:
 		if not _cards.has(player.id):
 			var card := StartCard.new()
@@ -609,6 +692,8 @@ func refresh() -> void:
 			card.number = i + 1
 			card.focus = _focus.get(player.id, "")
 			card.drop_note = _notes.get(_drop_note_place(player.id), [""])[0]
+			card.waiting = player.id in _changing
+			card.disconnected = is_disconnected(player.id)
 			card.compact = StartLayout.is_strip(rects[i])
 			card.font_limit = 20 if pass_number == 0 else font
 			card.position = rects[i].position
@@ -622,35 +707,34 @@ func refresh() -> void:
 	for place: String in _notes:
 		shown[place] = _notes[place][0]
 	_board.notes = shown
-	var typist := keyboard_player()
-	var waiting := lobby.number_of(typist.id) if typist != null and typist.device == -1 else 0
-	_board.join_hint = join_hint(lobby.players.size(), _free_controllers().size(), waiting, typist == null)
+	var seat := next_seat()
+	var taker := lobby.number_of(seat.id) if seat != null else 0
+	_board.join_hint = join_hint(lobby.players.size(), _free_controllers().size(), keyboard_player() == null, taker)
 	_board.queue_redraw()
 
 
-## The controllers that are connected and that no player on this machine has.
+## The controllers that are connected, that no player on this machine has, and that are no ghosts of Steam Input.
 func _free_controllers() -> Array[int]:
 	var out: Array[int] = []
 	for device in Input.get_connected_joypads():
-		if player_of_device(device) == null:
+		if player_of_device(device) == null and not _presses.ghosts.has(device):
 			out.append(device)
 	return out
 
 
-## What the Join locally card says: how to join, for the controllers that are free, and with the keyboard when no
-## player has it. waiting is the number of the keyboard player who waits for a controller, or 0.
-static func join_hint(players: int, free_controllers: int, waiting: int, keyboard_free: bool) -> String:
-	if players >= Screens.MOST_PLAYERS:
+## What the Join locally card says: what a press on a free device does, and on which devices. taker is the number of the
+## player who gets the next press, or 0 when it joins a new player. Any button works, so the words name no button.
+static func join_hint(players: int, free_controllers: int, keyboard_free: bool, taker: int) -> String:
+	if players >= Screens.MOST_PLAYERS and taker == 0:
 		return "4 players: the game is full."
-	if keyboard_free:
-		if free_controllers == 0:
-			return "Connect a controller to join, or press Enter or Space on the keyboard."
-		return "Press any button on a controller to join, or Enter or Space on the keyboard."
+	var goal := "to play as player %d" % taker if taker > 0 else "to join"
+	if free_controllers == 0 and not keyboard_free:
+		return "Connect a controller %s." % goal
 	if free_controllers == 0:
-		return "Connect a controller to join."
-	if waiting > 0:
-		return "Press any button on a controller. The first goes to player %d. The next ones join." % waiting
-	return "Press any button on a controller to join."
+		return "Press any key %s, or connect a controller." % goal
+	if keyboard_free:
+		return "Press any button on a controller, or any key, %s." % goal
+	return "Press any button on a controller %s." % goal
 
 
 ## The credits: who made the game, its licences, Godot's licence notice, and the licences of the libraries inside

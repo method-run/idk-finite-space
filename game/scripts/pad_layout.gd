@@ -414,12 +414,19 @@ func save(kind: String) -> void:
 	config.save(file)
 
 
-## The controls, one group a line, with the button names of a kind of controller.
+## The controls, one group a line. Each input is a word of word_of().
 func help(kind: String) -> String:
 	var lines: Array[String] = ["Layout: %s" % preset]
 	for group: String in GROUPS:
 		var names: Array[String] = []
 		for binding: Array in groups.get(group, []):
-			names.append(" / ".join(binding.map(func(input: String) -> String: return Controls.input_name(input, kind))))
+			names.append(" / ".join(binding.map(func(input: String) -> String: return word_of(input, kind))))
 		lines.append("  %s: %s" % [GROUPS[group]["name"], ", ".join(names)])
 	return "\n".join(lines)
+
+
+## An input in words on the screen: its name in braces, such as {rb}, which IconText shows as the input's icon. The
+## letters of buttons differ from controller to controller, so the words never use them. A paddle has no icon, so it
+## has its name on a kind of controller, such as "back paddle 1".
+static func word_of(input: String, kind: String) -> String:
+	return "{%s}" % input if PadDiagram.is_drawn(input) else Controls.input_name(input, kind)

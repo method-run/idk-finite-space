@@ -43,7 +43,8 @@ var _note := ""
 
 var _title := Label.new()
 var _diagram := PadDiagram.new()
-var _help := Label.new()
+## What to press. It names a controller's buttons with their icons: see IconText.
+var _help := IconText.new()
 
 
 func _init() -> void:
@@ -53,11 +54,10 @@ func _init() -> void:
 	add_child(_title)
 	_diagram.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_diagram)
-	_help.add_theme_font_size_override("font_size", 13)
-	_help.add_theme_color_override("font_color", NOT_SELECTED)
+	_help.add_theme_font_size_override("normal_font_size", 13)
+	_help.add_theme_color_override("default_color", NOT_SELECTED)
 	# The help does not wrap: a wrapping label in a box with no width yet asks for a huge height.
-	_help.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_help.clip_text = true
+	_help.clip = true
 	add_child(_help)
 
 
@@ -278,7 +278,7 @@ func show_layout() -> void:
 	_diagram.pressed = _first
 	_diagram.queue_redraw()
 	_title.text = "Controller layout:  <  %s%s  >" % [pad.preset, " (changed)" if pad.is_changed() else ""]
-	_help.text = _help_text()
+	_help.show_words(_help_text())
 
 
 func _help_text() -> String:
@@ -289,16 +289,21 @@ func _help_text() -> String:
 	if _picking:
 		var way: PadLayout.Way = PadLayout.GROUPS[at]["way"]
 		if way == PadLayout.Way.SINGLE:
-			lines.append("Press the new button for %s.   Back cancels." % name)
+			lines.append("Press the new button for %s.   {back_button} cancels." % name)
 		elif _first != "":
-			lines.append("Now press one of the ringed buttons to finish the pair.   Back cancels.")
+			lines.append("Now press one of the ringed buttons to finish the pair.   {back_button} cancels.")
 		elif way == PadLayout.Way.ANY:
-			lines.append("Press the new button for %s.   Back cancels." % name.get_slice(" / ", 0))
+			lines.append("Press the new button for %s.   {back_button} cancels." % name.get_slice(" / ", 0))
 		else:
-			lines.append("Press either button of the new pair for %s.   Back cancels." % name)
+			lines.append("Press either button of the new pair for %s.   {back_button} cancels." % name)
 	else:
-		var what := "A changes %s.   " % name if name != "" else "A chooses.   "
+		var what := "{bottom} changes %s.   " % name if name != "" else "{bottom} chooses.   "
 		if at == "invert_y" or at == "invert_x":
-			what = "A turns inverted look %s %s.   " % ["up / down" if at == "invert_y" else "left / right", "off" if (seat.pad.invert_y if at == "invert_y" else seat.pad.invert_x) else "on"]
-		lines.append("%sUp, down, or Select: next.   < > changes the starter layout." % what)
+			what = "{bottom} turns inverted look %s %s.   " % ["up / down" if at == "invert_y" else "left / right", "off" if (seat.pad.invert_y if at == "invert_y" else seat.pad.invert_x) else "on"]
+		lines.append("%sUp, down, or {back_button}: next.   < > changes the starter layout." % what)
 	return "\n".join(lines)
+
+
+## The words of the help, with each icon as its name in braces. See IconText.
+func help_words() -> String:
+	return _help.words

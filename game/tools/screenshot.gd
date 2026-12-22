@@ -47,7 +47,7 @@ extends SceneTree
 ## 44 is like 40, with one more player who plays on another machine, on a slow connection.
 ## 45 is like 40, with the players on shared places: player 1 on Hazards, players 2 and 3 on Bot 1, and player 4 on
 ## Start. So each has a mote, and two motes circle Bot 1.
-## 46 is like 40, with player 1 on a controller only, and player 2 on the keyboard, on their Controller row.
+## 46 is like 40, with player 1 on a controller, and player 2 on the keyboard, on their Change device row.
 ## 47, on the start screen, shows the players' cursors. The seventh argument is how many players there are, from 1 to
 ## 4, and 2 when it is not given. Player 1's cursor is on the right arrow of their Ship row, and player 2's on + on the
 ## Bots card. Player 3 is on + too, in cycling mode, so their mote circles it, and their cursor is dim over player 1's
@@ -56,6 +56,15 @@ extends SceneTree
 ## is how many players there are, as for 47.
 ## 49 opens every player's menu, with each player's cursor on an item: player 1's on the < of Bots, player 2's on
 ## Resume, player 3's on the > of Colour, and player 4's on Handicap.
+## 57 is like 40, with player 2 waiting in Change device for a press on a new device. Player 3 is not ready, and on
+## Ready. Player 4 is on Drop out. So their hints show the icon of the button that chooses.
+## 58 is like 40, with player 2's controller disconnected, so that their card waits for a press on a free device.
+## 59 is the start screen as the game opens: player 1 has no device yet, and their card asks for a press.
+## On the start screen, player 1 plays on the keyboard and mouse, but in 46 and 59. The players who join play on
+## controllers that are not there.
+## 60, in a game, has player 1 on the keyboard and mouse, and the other players on controllers that are not there.
+## Player 2's menu is open. So player 1's corner and player 2's menu show how each device names its buttons. With 2
+## players, the menu shows all of its help. With 3, player 3's corner shows the icon of Start too.
 ## 35 shows the first player in the tracking view, from just behind their ship. The seventh argument: 0 sits still,
 ## 1 fires, and 2 burns the afterburner. The eighth argument, when given, is the ship's kind: its place in
 ## ShipKinds.ORDER.
@@ -183,6 +192,12 @@ func _init() -> void:
 		# The first player flies the kind that the eighth argument gives.
 		Seat.ensure_first()
 		Seat.all[0].ship_kind = _kind(args[7])
+	if _view_option == 60:
+		# The world gives every seat a player as it starts.
+		Seat.ensure_first()
+		Seat.all[0].use_device(LobbyPlayer.KEYBOARD)
+		while Seat.all.size() < _players:
+			Seat.join(9 + Seat.all.size())
 	_world = load("res://world.tscn").instantiate()
 	root.add_child(_world)
 
@@ -257,6 +272,8 @@ func _process(_delta: float) -> bool:
 				view.menu._editor._show_tab(false)
 		if _view_option == 49:
 			_point_menu_cursors()
+		if _view_option == 60 and _world.views.size() > 1 and not _world.views[1].menu.is_open:
+			_world._open_menu(_world.views[1])
 		if _view_option == 10:
 			# The bot sits close beside the first player, to the right, and the aura's blobs are printed.
 			var first: Ship = _world.game.players[0]
@@ -400,17 +417,17 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-## The start screen options: 3, 32, 33, 34, 37, and 40 to 48.
+## The start screen options: 3, 32, 33, 34, 37, 40 to 48, and 57 to 59.
 func _set_up_intro() -> void:
 	var args := OS.get_cmdline_user_args()
 	var lobby := _intro.lobby
 	var count := clampi(_burst_frame if args.size() > 6 else 2, 1, Screens.MOST_PLAYERS)
 	if _view_option == 46:
-		# Player 1 takes a controller, and gives the keyboard up. Then the keyboard joins as player 2.
-		var first := lobby.players[0]
-		lobby.set_choice(first.id, "device", 0)
-		lobby.set_choice(first.id, "input", "controller")
-		_intro.join_keyboard()
+		# Player 1 plays on a controller. Then the keyboard joins as player 2.
+		lobby.set_choice(lobby.players[0].id, "device", 0)
+		lobby.join_here(LobbyPlayer.KEYBOARD)
+	elif _view_option != 59:
+		lobby.set_choice(lobby.players[0].id, "device", LobbyPlayer.KEYBOARD)
 	if _view_option == 3:
 		_intro.open_credits()
 	if _view_option == 32:
@@ -435,7 +452,7 @@ func _set_up_intro() -> void:
 		page.show_layout()
 	if _view_option == 37:
 		lobby.set_choice(lobby.players[0].id, "ship_kind", ShipKinds.ORDER[-1])
-	if _view_option >= 40 and _view_option <= 46:
+	if (_view_option >= 40 and _view_option <= 46) or _view_option == 57 or _view_option == 58:
 		_join_players(count)
 		var rows: Array[String] = ["ship", "colour", "handicap", "vote"]
 		for i in lobby.players.size():
@@ -474,7 +491,17 @@ func _set_up_intro() -> void:
 		for i in lobby.players.size():
 			_intro._focus[lobby.players[i].id] = places[i]
 	if _view_option == 46:
-		_intro._focus[lobby.players[1].id] = "device"
+		_intro._focus[lobby.players[1].id] = "change_device"
+	if _view_option == 57:
+		_intro._focus[lobby.players[1].id] = "change_device"
+		_intro.start_change_device(lobby.players[1].id)
+		if lobby.players.size() > 2:
+			_intro.set_ready(lobby.players[2].id, false)
+			_intro._focus[lobby.players[2].id] = "ready"
+		if lobby.players.size() > 3:
+			_intro._focus[lobby.players[3].id] = "drop_out"
+	if _view_option == 58:
+		Input.joy_connection_changed.emit(lobby.players[1].device, false)
 	if _view_option == 47 or _view_option == 48:
 		_join_players(count)
 		for i in lobby.players.size():
@@ -530,7 +557,7 @@ func _point_menu_cursors() -> void:
 ## Players join the start screen, each on a controller that is not there, up to count.
 func _join_players(count: int) -> void:
 	while _intro.lobby.players.size() < count:
-		_intro.lobby.join_here(-1)
+		_intro.lobby.join_here(10 + _intro.lobby.players.size())
 	_intro.refresh()
 
 

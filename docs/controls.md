@@ -13,13 +13,33 @@ code:
   - game/scripts/key_editor.gd
   - game/scripts/controls_page.gd
   - game/scripts/menu_cursor.gd
+  - game/scripts/device_presses.gd
+  - game/scripts/icon_text.gd
 tags: [system/game/controls]
 ---
 # Controls
 
-Each player has their own controller layout. There are three starter layouts. Press View (Xbox), Create (PlayStation), or Minus (Nintendo) to go to the next one, or change it in your menu. On the keyboard, press F1. Your menu shows your layout, with the button names of your controller.
+Each player has their own controller layout. There are three starter layouts. Press View (Xbox), Create (PlayStation), or Minus (Nintendo) to go to the next one, or change it in your menu. On the keyboard, press F1. Your menu shows your layout, with an icon for each button of your controller.
 
 The game saves each player's layout for their kind of controller. The next time a controller of that kind joins, it starts with that layout.
+
+## Your device
+
+Each player plays on one device: the keyboard and mouse, or one controller. The mouse goes with the keyboard.
+
+- On the start screen, player 1 has no device at first. Their first press decides it: a key, a click, or any button on a controller. On a Steam Deck, that is the Deck's own controls.
+- Any button on a controller that no player has joins a new player. So does any key or click while no player has the keyboard, Esc too. A stick counts only when you push it far, and a trigger only when you pull it far. So a stick that drifts, or a trigger that rests half pressed, joins no one. Moving the mouse joins no one either.
+- Change device, under the device row on your card, moves you to another device. Press any button on the new device. Any press on your own device cancels.
+- When your controller disconnects, your card keeps your place. Connect it again, or press any button on another free device.
+- In a game, you keep your device. A keyboard player never takes a controller. A controller that no player has goes to a player who has no device yet, or whose controller disconnected. A key or a click does the same, while no player has the keyboard. Offline, the bottom face button on another controller joins a new player.
+
+See [Game setup](./milestones/11-game-setup.md "game-setup") for how the start screen does this.
+
+## Buttons on the screen
+
+The words on the screen never name a controller's button by its letter, such as A or Cross, since each kind of controller letters its buttons differently. Where the words mean one button, they show its icon from the picture of the controller: for a face button, a triangle in a circle that points to the button's place. Your menu's help says "(icon) chooses", and the keyboard player's corner says "More players: press (icon) on another controller". Where any button works, the words say "any button". Keys keep their names, such as Enter and Esc, since each key has its name on it.
+
+![Player 1 plays on the keyboard, so their corner names Esc, and shows the icon of the button that joins on another controller. Player 2's menu help shows an icon for each button.](media/menu-icons.png)
 
 ## See and change your layout
 
@@ -127,7 +147,7 @@ On the keyboard, the mouse moves the cursor of the player who has the keyboard. 
 
 ## Keyboard and mouse
 
-One player at a time plays on the keyboard and mouse. It can be any player, not only player 1. On the start screen, when no player has the keyboard, Enter or Space joins a new player on it. See [Game setup](./milestones/11-game-setup.md "game-setup").
+One player at a time plays on the keyboard and mouse. It can be any player, not only player 1. That player has no controller. On the start screen, when no player has the keyboard, any key or click joins a new player on it. See [Your device](#your-device).
 
 The default keys:
 
@@ -150,7 +170,7 @@ Click in the window to turn with the mouse. Press Esc to free the mouse.
 
 ![The Keyboard and mouse tab, choosing a new key for fire](media/keyboard-tab.png)
 
-The controls page in your menu, and on the start screen, has a Keyboard and mouse tab for the player who plays on the keyboard. Tab, or LB or RB on a controller, switches between it and the Controller tab. A player with no controller starts on the Keyboard tab.
+The controls page in your menu, and on the start screen, has a Keyboard and mouse tab for the player who plays on the keyboard. Tab switches between it and the Controller tab. The keyboard player has no controller, so they start on the Keyboard tab.
 
 - The list gives each action with its keys and mouse buttons. Up and down move in it.
 - Enter on an action starts a change: press the new key or mouse button. Esc cancels. Esc, F1, and F2 are fixed, so you cannot choose them.

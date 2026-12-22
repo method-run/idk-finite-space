@@ -25,7 +25,8 @@ var reticle := Reticle.new()
 var _health_back := ColorRect.new()
 var _health_fill := ColorRect.new()
 var _counts := Label.new()
-var _status := Label.new()
+## The status, and how to open the menu. It names a controller's buttons with their icons: see IconText.
+var _status := IconText.new()
 ## Online: a mark in the corner while this player's connection is slow. See show_slow().
 var _slow := Label.new()
 ## The bodies that this player hit lately, and the seconds left to show each one's bar.
@@ -56,8 +57,8 @@ func _ready() -> void:
 	_corner.add_child(_health_back)
 	_counts.add_theme_font_size_override("font_size", 18)
 	_corner.add_child(_counts)
-	_status.add_theme_font_size_override("font_size", 13)
-	_status.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
+	_status.add_theme_font_size_override("normal_font_size", 13)
+	_status.add_theme_color_override("default_color", Color(0.75, 0.78, 0.85))
 	_corner.add_child(_status)
 	_slow.text = "▲ Slow connection"
 	_slow.add_theme_font_size_override("font_size", 16)
@@ -80,7 +81,7 @@ func set_corner(corner: Control.LayoutPreset) -> void:
 	_corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
 	_corner.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
 	_corner.alignment = BoxContainer.ALIGNMENT_END if bottom else BoxContainer.ALIGNMENT_BEGIN
-	for label: Label in [_counts, _status, _slow]:
+	for label in [_counts, _status, _slow]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
 	_health_back.size_flags_horizontal = Control.SIZE_SHRINK_END if right else Control.SIZE_SHRINK_BEGIN
 	# The health bar is nearest the corner: at the top in a top corner, at the bottom in a bottom corner.
@@ -121,13 +122,13 @@ func show_status(player: Ship, seat: Seat, where: String, rule_text := "") -> vo
 		lines.append("Out of lives" if player.respawn_in() == INF else "Destroyed. Back in %d" % ceili(player.respawn_in()))
 	lines.append(where)
 	if seat.with_keyboard:
-		lines.append("Esc or Start: menu and controls")
-		if seat.device < 0:
-			lines.append("Press any button on a controller to fly with it")
-		lines.append("More players: press A on another controller")
+		lines.append("Esc: menu and controls")
+		lines.append("More players: press {bottom} on another controller")
+	elif seat.device >= 0:
+		lines.append("{start_button} menu and controls")
 	else:
-		lines.append("Start: menu and controls")
-	_status.text = "\n".join(lines)
+		lines.append("Press any button or key to fly")
+	_status.show_words("\n".join(lines))
 	_red_flash.color.a = player.hit_glow * 0.25
 
 

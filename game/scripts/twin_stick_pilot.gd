@@ -73,7 +73,7 @@ func read(ship: Ship) -> ShipCommand:
 static func help(seat: Seat) -> String:
 	var lines: Array[String] = []
 	if seat.device >= 0:
-		lines.append("Controller: left stick moves. Right stick aims, and fires when pushed far. Fire: RT, %s. Afterburner: LT, %s. Colour: %s." % [
+		lines.append("Controller: left stick moves. Right stick aims, and fires when pushed far. Fire: {rt}, %s. Afterburner: {lt}, %s. Colour: %s." % [
 				_pad_names(seat, "fire"), _pad_names(seat, "afterburner"), _pad_names(seat, "hue")])
 	if seat.with_keyboard and seat.keys != null:
 		lines.append("Keyboard: WASD moves. The mouse aims. Fire: left button, %s. Afterburner: Shift, Space, %s. Colour: %s / %s." % [
@@ -82,11 +82,12 @@ static func help(seat: Seat) -> String:
 	return "\n".join(lines)
 
 
-## The names of the inputs of a group in the player's controller layout, such as "RB, LB".
+## The inputs of a group in the player's controller layout, as words with icons, such as "{rb}, {lb}". See
+## PadLayout.word_of().
 static func _pad_names(seat: Seat, group: String) -> String:
 	var names: Array[String] = []
 	for binding: Array in seat.pad.groups.get(group, []):
-		names.append(" / ".join(binding.map(func(input: String) -> String: return Controls.input_name(input, seat.controller_kind()))))
+		names.append(" / ".join(binding.map(func(input: String) -> String: return PadLayout.word_of(input, seat.controller_kind()))))
 	return ", ".join(names) if not names.is_empty() else "none"
 
 

@@ -10,17 +10,20 @@ static var all: Array[Seat] = []
 ## 2 players are side by side when this is true, and stacked when it is false.
 static var side_by_side := true
 
-## The player's controller, or -1 when they have none. A new controller brings the layout saved for its kind.
+## The player's controller, or -1 when they have none. A new controller brings the layout saved for its kind. Each
+## player plays on one device: a controller, or the keyboard and mouse. See use_device().
 var device := -1:
 	set(value):
 		if value != device and value >= 0:
 			pad = PadLayout.saved_for(controller_kind_of(value))
+		if value != device:
+			disconnected = false
 		device = value
 ## True when this player plays on the keyboard and mouse. At most one player has them: any player, not only player 1.
 var with_keyboard := false
-## True when the player chose the keyboard alone, "Keyboard only" on the start screen. Then a controller that no one
-## has does not go to them during a match.
-var keyboard_only := false
+## True when the player's controller disconnected. Their place stays: the start screen gives them the next press on a
+## device that no one has. Their controller is theirs again when it connects again.
+var disconnected := false
 ## The index of the player's colour in Palette.COLOURS.
 var colour := 0
 ## The kind of ship the player flies. See ShipKinds.
@@ -43,6 +46,12 @@ func _init(for_device := -1, keyboard := false, colour_index := 0) -> void:
 	colour = colour_index
 	if keyboard:
 		keys = KeyLayout.saved_for(1)
+	Input.joy_connection_changed.connect(_on_controller_connection)
+
+
+func _on_controller_connection(for_device: int, connected: bool) -> void:
+	if for_device == device and device >= 0:
+		disconnected = not connected
 
 
 ## The kind of the player's controller, for its button names and its saved layout: see Controls.BUTTON_NAMES.
@@ -71,6 +80,18 @@ func use_keyboard(on: bool) -> void:
 	with_keyboard = on
 	if on and keys == null:
 		keys = KeyLayout.saved_for(maxi(all.find(self), 0) + 1)
+
+
+## Gives the player one device: a controller, LobbyPlayer.KEYBOARD for the keyboard and mouse, or -1 for none yet.
+## Their other device is free then.
+func use_device(value: int) -> void:
+	use_keyboard(value == LobbyPlayer.KEYBOARD)
+	device = maxi(value, -1)
+
+
+## The player's device, as use_device() takes it: a controller, LobbyPlayer.KEYBOARD, or -1 for none yet.
+func device_value() -> int:
+	return LobbyPlayer.KEYBOARD if with_keyboard else device
 
 
 ## The player's controls, to compare or to put back later: their controller layout, and their keys.
@@ -145,8 +166,9 @@ static func reset_scores() -> void:
 		seat.drones = 0
 
 
-## Makes sure there is a player 1 on the keyboard, for a game that starts without the start screen. The start screen
-## starts this way too.
+## Makes sure there is a player 1. They have no device until their first press, on the start screen or in a game that
+## starts without it. That press decides: a controller, or the keyboard and mouse. See Intro and
+## World._player_of_event().
 static func ensure_first() -> void:
 	if all.is_empty():
-		join(-1, true)
+		join(-1)

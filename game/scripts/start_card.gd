@@ -3,11 +3,17 @@ extends Control
 ## One player's card on the start screen. Its border, its tint, and all of its words are the player's colour. The row
 ## that the player is on is gold. See Intro.
 ##
-## Its rows, top to bottom: the level that the player votes for, their ship, their colour, their controller, their
-## controller layout with Customize under it, their handicap, and Drop out. Player 1 has no Drop out, so the start
-## screen always has a player. Ready is a bar across the bottom of the card: it fills the card's width, a straight line
-## splits it from the rows, and the card's round corners frame it. When the card has room, a picture of the player's
-## ship turns in its right half, or under the rows.
+## Its rows, top to bottom: the level that the player votes for, their ship, their colour, their device with Change
+## device under it, their controller layout with Customize under it, their handicap, and Drop out. The device row only
+## names the player's device: the keyboard and mouse, or their controller. Player 1 has no Drop out, so the start screen
+## always has a player. Ready is a bar across the bottom of the card: it fills the card's width, a straight line splits
+## it from the rows, and the card's round corners frame it. When the card has room, a picture of the player's ship turns
+## in its right half, or under the rows.
+##
+## In place of the rows, the card says what to press while the player has no device yet, while they wait in Change
+## device, and while their controller is disconnected. See message().
+##
+## A hint that names a button draws its icon, for a player on a controller: see StartDraw.icon_text().
 ##
 ## A card of a player on another machine shows the same rows, but no one here can change them: it has no arrows and no
 ## focus, and it has a small screen in its top corner, with the machine's name.
@@ -20,13 +26,13 @@ extends Control
 ## compact while the other card in its column customizes, in a grid of 3 or 4 players. See StartLayout.cards().
 
 ## The rows, top to bottom. Ready is the bar under them.
-const ROWS: Array[String] = ["vote", "ship", "colour", "device", "layout", "customize", "handicap", "drop_out"]
+const ROWS: Array[String] = ["vote", "ship", "colour", "device", "change_device", "layout", "customize", "handicap", "drop_out"]
 const LABELS := {
-	"vote": "LEVEL", "ship": "SHIP", "colour": "COLOUR", "device": "CONTROLLER", "layout": "LAYOUT",
-	"customize": "Customize", "handicap": "HANDICAP", "drop_out": "Drop out",
+	"vote": "LEVEL", "ship": "SHIP", "colour": "COLOUR", "device": "DEVICE", "change_device": "Change device",
+	"layout": "LAYOUT", "customize": "Customize", "handicap": "HANDICAP", "drop_out": "Drop out",
 }
 ## The rows that do something when the player presses A or Enter on them, and have no value.
-const ACTIONS: Array[String] = ["customize", "drop_out"]
+const ACTIONS: Array[String] = ["change_device", "customize", "drop_out"]
 ## A card at least this wide has the ship in its right half.
 const WIDE := 560.0
 ## A narrow card shows the ship under its rows when that leaves at least this much height.
@@ -40,7 +46,7 @@ const ROUND := 12.0
 ## The value that sets the size of the words in the rows: about as long as a value gets. So the size depends only on
 ## the card's room, and not on what the rows say, and a change of a value never changes it. A longer value, such as
 ## the full name of a controller, is cut short with an ellipsis.
-const SIZING_VALUE := "Keyboard + any controller"
+const SIZING_VALUE := "Xbox Wireless Controller"
 
 var lobby: Lobby
 var player: LobbyPlayer
@@ -59,6 +65,10 @@ var compact := false
 var font_limit := 20
 ## What the Drop out row says after one press, for a few seconds, or "".
 var drop_note := ""
+## True while the player waits in Change device for a press on a new device. See Intro.start_change_device().
+var waiting := false
+## True while the player's controller is disconnected. See Intro.is_disconnected().
+var disconnected := false
 
 var _preview := ShipPreview.new()
 var _page := ControlsPage.new()
@@ -139,7 +149,7 @@ func _arrange() -> void:
 	_rows.clear()
 	for i in ROWS.size():
 		_rows[ROWS[i]] = Rect2(column.position.x, column.position.y + i * row_height, column.size.x, row_height)
-	_font = clampi(int(row_height * 0.5), 11, font_limit)
+	_font = clampi(int(row_height * 0.53), 11, font_limit)
 	while _font > 11 and not _fits(column.size.x):
 		_font -= 1
 	var rows_height := row_height * ROWS.size()
@@ -196,28 +206,35 @@ func value_text(place: String) -> String:
 	return ""
 
 
-## What the player plays with: their controller, the keyboard, or both.
+## The player's one device: the keyboard and mouse, or the name of their controller. Only Change device changes it.
 func device_text() -> String:
-	if is_read_only():
-		return "Keyboard" if player.keyboard else "Controller"
-	var pad := ""
-	if player.device >= 0:
-		pad = Input.get_joy_name(player.device)
-		if pad == "":
-			pad = "Controller"
-	if not player.keyboard:
-		return pad if pad != "" else "Controller"
-	if player.device == LobbyPlayer.KEYBOARD_ONLY:
-		return "Keyboard only"
-	return "Keyboard + " + (pad if pad != "" else "any controller")
+	if player.keyboard or player.device == LobbyPlayer.KEYBOARD:
+		return "Keyboard and mouse"
+	if player.device < 0:
+		return "None yet"
+	var pad := Input.get_joy_name(player.device) if not is_read_only() else ""
+	return pad if pad != "" else "Controller"
 
 
-## True when left and right change this row's value. The Controller row changes only when the player has more than
-## one way to play: see Lobby.inputs_of().
+## True when left and right change this row's value. The device row only names the player's device.
 func is_changeable(place: String) -> bool:
-	if is_read_only() or place in ACTIONS:
-		return false
-	return place != "device" or (lobby != null and lobby.inputs_of(player.id).size() > 1)
+	return not (is_read_only() or place in ACTIONS or place == "device")
+
+
+## What the card says in place of its rows, as [what to press, and a second line], or [] when it shows its rows: while
+## the player has no device yet, while they wait in Change device, and while their controller is disconnected.
+func message() -> Array[String]:
+	if player == null or is_read_only():
+		return []
+	if waiting:
+		var cancel := "To cancel, press any key." if player.keyboard else "To cancel, press any button on your controller."
+		return ["Press any button on the new device", cancel]
+	var keyboard_free := lobby == null or lobby.keyboard_player() == null
+	if disconnected:
+		return ["Controller disconnected", "Connect it again, or press any button on another controller%s." % (", or any key" if keyboard_free else "")]
+	if player.device == -1:
+		return ["Press any button to play", "on the %s that you want to play with." % ("controller or keyboard" if keyboard_free else "controller")]
+	return []
 
 
 func _draw() -> void:
@@ -234,6 +251,9 @@ func _draw() -> void:
 	StartDraw.outline(self, edge, hue, 2.0, ROUND)
 	_draw_header(hue)
 	if compact or customizing:
+		return
+	if not message().is_empty():
+		_draw_message(hue)
 		return
 	for place in ROWS:
 		_draw_row(place, _rows[place], hue)
@@ -319,6 +339,24 @@ func _compact_value(right: float, middle: float, small: int) -> Array:
 	return [Vector2(right - width, middle), width, size]
 
 
+## The card's message, in place of its rows: what to press in gold, on one line, and under it more words in the
+## player's colour.
+func _draw_message(hue: Color) -> void:
+	var lines := message()
+	var first: Rect2 = _rows[ROWS[0]]
+	var last: Rect2 = _rows[ROWS[-1]]
+	var room := Rect2(first.position, Vector2(first.size.x, last.end.y - first.position.y))
+	var font := StartDraw.font(self)
+	var big := clampi(_font + 4, 14, 24)
+	while big > _font and StartDraw.text_width(self, lines[0], big) > room.size.x - 16.0:
+		big -= 1
+	var band := Rect2(room.position.x, room.get_center().y - big * 2.2, room.size.x, big * 2.0)
+	StartDraw.fill(self, band, Color(StartDraw.GOLD, 0.1), 8.0)
+	StartDraw.centred(self, band.get_center(), lines[0], big, StartDraw.GOLD)
+	var below := Vector2(room.position.x + 8.0, band.end.y + 8.0 + font.get_ascent(_font))
+	draw_multiline_string(font, below, lines[1], HORIZONTAL_ALIGNMENT_CENTER, room.size.x - 16.0, _font, 3, hue)
+
+
 func _draw_row(place: String, rect: Rect2, hue: Color) -> void:
 	# Player 1 cannot drop out, and no one here can drop out a player on another machine, or open their controls.
 	if (place == "drop_out" and (lobby == null or not lobby.can_drop_out(player.id))) or (place in ACTIONS and is_read_only()):
@@ -331,7 +369,7 @@ func _draw_row(place: String, rect: Rect2, hue: Color) -> void:
 	if place in ACTIONS:
 		var indent := _font * 1.2
 		StartDraw.text(self, Vector2(rect.position.x + indent, middle), "›", _font, colour)
-		StartDraw.text(self, Vector2(rect.position.x + indent + _font * 0.8, middle), _action_words(place, on), _font - 1, colour)
+		StartDraw.icon_text(self, Vector2(rect.position.x + indent + _font * 0.8, middle), _action_words(place, on), _font - 1, colour)
 		return
 	StartDraw.text(self, Vector2(rect.position.x + 6.0, middle), LABELS[place], _font, colour)
 	StartDraw.choice(self, _value_at(place), _value_words(place), _font, colour, is_changeable(place))
@@ -349,13 +387,18 @@ func _value_words(place: String) -> String:
 	return _fit(value_text(place), rect.end.x - _value_at(place).x, is_changeable(place))
 
 
-## What an action row says: its name, and when the player is on it, what to press.
+## What an action row says: its name, and when the player is on it, what to press. A button shows as its icon.
 func _action_words(place: String, on: bool) -> String:
 	if place == "drop_out" and drop_note != "":
 		return drop_note
 	if not on:
 		return LABELS[place]
-	return LABELS[place] + ("   A or Enter opens it" if place == "customize" else "   A or Enter, twice")
+	return LABELS[place] + "   " + _choose_words() + (" twice" if place == "drop_out" else "")
+
+
+## The press that chooses, for the player's device: Enter, or the icon of the controller's bottom face button.
+func _choose_words() -> String:
+	return "Enter" if player.keyboard else "{bottom}"
 
 
 ## The text, cut short with an ellipsis when it does not fit in a width with its arrows.
@@ -385,9 +428,10 @@ func _draw_ready(hue: Color) -> void:
 		words = "READY"
 		colour = StartDraw.BACKGROUND
 	elif on and not is_read_only():
-		words = "READY?   A or Enter"
+		words = "READY?   " + _choose_words()
 		colour = StartDraw.GOLD
-	StartDraw.centred(self, _bar_rect.get_center(), words, words_size, colour)
+	var width := StartDraw.icon_text_width(self, words, words_size)
+	StartDraw.icon_text(self, _bar_rect.get_center() - Vector2(width / 2.0, 0.0), words, words_size, colour)
 
 
 ## Back and Confirm, while the player customizes: one bar along the bottom of the card, split in two, where the Ready
@@ -496,7 +540,7 @@ func customize_place() -> String:
 ## customize_targets() instead. A card that no one here can change has none.
 func targets() -> Array:
 	var out: Array = []
-	if player == null or is_read_only() or customizing:
+	if player == null or is_read_only() or customizing or not message().is_empty():
 		return out
 	var to_canvas := get_global_transform()
 	if compact:

@@ -16,9 +16,11 @@ var _frame := 0
 var _screen: SubViewport
 var _intro: Intro
 var _world: World
-## The players of the start screen: player 1 on the keyboard and controller 4, and player 2 on controller 5.
+## The players of the start screen: player 1 on controller 4, player 2 on controller 5, and player 3 on the keyboard
+## and mouse.
 var _one: LobbyPlayer
 var _two: LobbyPlayer
+var _typist: LobbyPlayer
 ## How far player 2's cursor moved in a window of 1280 by 720: see _check_window_size().
 var _moved_720 := 0.0
 
@@ -64,7 +66,7 @@ func _process(_delta: float) -> bool:
 		6:
 			_check_customize()
 		8:
-			_click(_rect(_one.id, "credits", 0).get_center())
+			_click(_rect(_typist.id, "credits", 0).get_center())
 			_check(_intro._credits.visible, "a click on Credits & licences opens the page")
 		10:
 			_check_credits()
@@ -183,14 +185,19 @@ func _check_arrow_targets() -> void:
 	item.free()
 
 
-## Player 1 has the keyboard, and takes controller 4. Controller 5 joins player 2.
+## Player 1's first press takes controller 4. Controller 5 joins player 2, and the keyboard player 3. A press on a
+## controller that no player has counts a few frames later: see DevicePresses.
 func _join() -> void:
 	var lobby := _intro.lobby
 	_one = lobby.players[0]
 	_press(4, JOY_BUTTON_X)
 	_press(5, JOY_BUTTON_Y)
-	_two = lobby.players[-1]
-	_check(lobby.players.size() == 2 and _one.device == 4 and _one.keyboard and _two.device == 5, "player 1 has the keyboard and controller 4, and player 2 joins on controller 5")
+	for i in DevicePresses.GHOST_FRAMES + 1:
+		_intro.take_presses()
+	_key(KEY_ENTER)
+	_two = lobby.players[1] if lobby.players.size() > 1 else _one
+	_typist = lobby.players[-1]
+	_check(lobby.players.size() == 3 and _one.device == 4 and not _one.keyboard and _two.device == 5 and _typist.keyboard, "player 1 takes controller 4 with their first press, player 2 joins on controller 5, and player 3 on the keyboard")
 	_intro.refresh()
 
 
@@ -301,7 +308,9 @@ func _check_two_cursors() -> void:
 	var two_from := two.point
 	_hold(4, Vector2(0.0, 0.7), 12)
 	_check(one.point.y > one_from.y and two.point == two_from, "player 1's stick moves only player 1's cursor")
-	_check(_intro.focus_of(_one.id) == _target_under(_one.id) and _intro.focus_of(_two.id) == "vote", "and only player 1's focus follows it")
+	# Over a row that only names something, such as the device row, the focus stays on the row that it passed.
+	var under := _target_under(_one.id)
+	_check(_intro.focus_of(_one.id) != "vote" and (under == "" or _intro.focus_of(_one.id) == under) and _intro.focus_of(_two.id) == "vote", "and only player 1's focus follows it")
 	one_from = one.point
 	_stick(4, Vector2(0.8, 0.0))
 	_stick(5, Vector2(-0.8, 0.0))
@@ -354,23 +363,23 @@ func _check_shared_places() -> void:
 ## The mouse moves the keyboard player's cursor, and a click acts as A does. The keys keep their roles.
 func _check_the_mouse() -> void:
 	var lobby := _intro.lobby
-	var cursor := _intro.cursor_of(_one.id)
+	var cursor := _intro.cursor_of(_typist.id)
 	var motion := InputEventMouseMotion.new()
-	motion.position = _spot(_intro.targets_of(_one.id), "colour", 0)
+	motion.position = _spot(_intro.targets_of(_typist.id), "colour", 0)
 	_intro._unhandled_input(motion)
 	_intro.steer_cursors(FRAME)
-	_check(cursor.shown and cursor.point == motion.position and _intro.focus_of(_one.id) == "colour", "the mouse moves the keyboard player's cursor, and the row under it is their focus")
-	var hue := lobby.next_free_hue(_one.hue, -1, _one.id)
-	_click(_rect(_one.id, "colour", -1).get_center())
-	_check(_one.hue == hue, "a click on the left arrow steps the colour back")
-	hue = lobby.next_free_hue(_one.hue, 1, _one.id)
+	_check(cursor.shown and cursor.point == motion.position and _intro.focus_of(_typist.id) == "colour", "the mouse moves the keyboard player's cursor, and the row under it is their focus")
+	var hue := lobby.next_free_hue(_typist.hue, -1, _typist.id)
+	_click(_rect(_typist.id, "colour", -1).get_center())
+	_check(_typist.hue == hue, "a click on the left arrow steps the colour back")
+	hue = lobby.next_free_hue(_typist.hue, 1, _typist.id)
 	_key(KEY_ENTER)
-	_check(_one.hue == hue and cursor.shown, "Enter keeps its role: it chooses the focus, and the cursor stays")
+	_check(_typist.hue == hue and cursor.shown, "Enter keeps its role: it chooses the focus, and the cursor stays")
 	_key(KEY_DOWN)
-	_check(not cursor.shown and _intro.focus_of(_one.id) == StartFocus.move(lobby, _one.id, "colour", 1), "an arrow key hides the cursor, and moves on from there")
-	_point(_one.id, "vote", 0)
+	_check(not cursor.shown and _intro.focus_of(_typist.id) == StartFocus.move(lobby, _typist.id, "colour", 1), "an arrow key hides the cursor, and moves on from there")
+	_point(_typist.id, "vote", 0)
 	_key(KEY_TAB)
-	_check(not cursor.shown and _intro.focus_of(_one.id) == "ship", "Tab hides it too")
+	_check(not cursor.shown and _intro.focus_of(_typist.id) == "ship", "Tab hides it too")
 
 
 func _open_customize() -> void:

@@ -4,8 +4,8 @@ extends RefCounted
 ##
 ## Change a player only through the functions of Lobby, so that the start screen and the seats see each change.
 
-## The player uses the keyboard alone: a controller that they press joins as a new player. See device.
-const KEYBOARD_ONLY := -2
+## The device of a player who plays on the keyboard and mouse. See device.
+const KEYBOARD := -2
 
 ## Lobby gives each player a number of their own. It stays the same while the player is in the lobby.
 var id := 0
@@ -24,10 +24,10 @@ var ship_kind := ShipKinds.PLAYER_DEFAULT
 var hue := 0
 ## How many steps of handicap the player takes. See ShipStats.
 var handicap := 0
-## The player's controller: its device number, or -1 when they have none yet. For a keyboard player, KEYBOARD_ONLY
-## means that they want no controller.
+## The player's one device: a controller's number, KEYBOARD for the keyboard and mouse, or -1 until their first press.
+## Each player plays on one device. A player on the keyboard has no controller, also in the match.
 var device := -1
-## True when the player plays on the keyboard and mouse.
+## True when the player plays on the keyboard and mouse: device is KEYBOARD. A card on another machine shows it.
 var keyboard := false
 ## The name of the player's starter controller layout. See PadLayout.PRESET_ORDER.
 var layout := "Default"
