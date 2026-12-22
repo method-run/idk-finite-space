@@ -13,6 +13,13 @@ extends Node3D
 ## Each player has their own Images, because each player's picture bends around their own ship.
 ## The copies are on that player's own layers, so only that player's cameras see them,
 ## and they tell the shader which player they are for. See game/shaders/noodle_bend.gdshaderinc.
+##
+## A source can have two models: its full model, and a far model with less detail, which costs less to draw. Each
+## copy near the camera shows the full model, and each copy past the switch distance shows the far model. The
+## distance is the copy's distance from the camera in the picture that the player sees: after the bend, in the
+## curved view. Godot's own visibility ranges and mesh LODs measure from the box around each mesh. That box does not
+## know the bend, and the far copies of a mesh share one box, so they would change model all together. See
+## choose_models().
 
 ## The layer of things that every view shows, before they are moved to a player's own layer.
 const SHARED_LAYER := 1
@@ -20,11 +27,31 @@ const SHARED_LAYER := 1
 const OUTSIDE_ONLY_LAYER := 2
 ## Where the source's own layers are kept, after the first Images sets them to 0.
 const LAYERS_META := &"noodle_layers"
+## The model that a part of a source is part of: FULL or FAR. A part without it shows in every copy.
+const MODEL_META := &"noodle_model"
+const FULL := 1
+const FAR := 2
+## A copy shows the far model where detail of FAR_DETAIL metres is less than FAR_PIXELS pixels tall on screen: about
+## 30 m away in a quarter of a 1280 by 720 screen. See far_from_for().
+const FAR_DETAIL := 0.5
+const FAR_PIXELS := 3.0
+## A copy changes model only when it is this share past the switch distance, nearer or further. So a copy near the
+## switch distance does not flicker between the models.
+const FAR_MARGIN := 0.1
 
 ## How many copies of the noodle to draw on each side, along each short axis.
 var reach := 2
 ## Draw only the copy of each thing that is nearest to the player. The outside view uses this to show one noodle.
 var only_nearest := false
+## Where the cameras that draw these copies are: the view's camera, and the cameras of a wormhole's picture while they
+## draw. A copy shows the full model when it is near any of them. The view sets them each frame. With none, copies
+## measure from the player.
+var eyes: Array[Vector3] = []
+## The curve of the view: 1 for the curved view, 0 for the flat view.
+var curve := 0.0
+## The switch distance, in metres: copies further than this from every camera show the far model. INF shows the full
+## model in every copy. The view sets it each frame: see far_from_for().
+var far_from := INF
 
 var _entries: Array[Entry] = []
 ## The player that these copies are for, from 0 to 3.
@@ -51,6 +78,23 @@ static func outside_layer_of(viewer: int) -> int:
 	return 1 << (viewer * 2 + 1)
 
 
+## The copies of one model of a source: the nearest copy of each of its parts, and the far copies of each part.
+class ModelCopies:
+	var nearest: Array[GeometryInstance3D] = []
+	var far: Array[MultiMeshInstance3D] = []
+
+	## Shows the nearest copy of each part, or hides it. Shows the far copies of each part at these steps only, in
+	## their order: the shader moves each instance by its step.
+	func show_copies(nearest_shown: bool, steps: Array[Vector3]) -> void:
+		for copy in nearest:
+			copy.visible = nearest_shown
+		for copies in far:
+			copies.visible = not steps.is_empty()
+			for i in steps.size():
+				copies.multimesh.set_instance_custom_data(i, Color(steps[i].x, steps[i].y, steps[i].z, 1.0))
+			copies.multimesh.visible_instance_count = steps.size()
+
+
 class Entry:
 	var source: Node3D
 	## Do not draw the copy that is nearest to the player. The player's own ship uses this in the cockpit.
@@ -65,19 +109,36 @@ class Entry:
 	var far := Node3D.new()
 	## The steps from the nearest copy to each far copy, in the order of the far copies.
 	var steps: Array[Vector3] = []
-	## The longest step.
+	## The longest step, and the longest step across x.
 	var far_reach := 0.0
+	var far_reach_x := 0.0
 	## A mesh that is already a MultiMesh can not go in another MultiMesh. So each far copy of it is a node of its own,
 	## and these are those nodes, in the order of steps, with the transform of each mesh in the source.
 	var step_copies: Array[Node3D] = []
 	var step_parts: Array[Transform3D] = []
+	## The copies of the source's full model and of its far model. A source with only one of them shows it in every
+	## copy.
+	var full_model := ModelCopies.new()
+	var far_model := ModelCopies.new()
+	## True while the nearest copy shows the far model.
+	var nearest_is_far := false
+	## For each far copy, in the order of steps: 1 while it shows the far model, 0 while it shows the full model, and 2
+	## before the first choice.
+	var far_copies_far := PackedByteArray()
+	## True while every far copy shows the far model.
+	var all_far_copies_far := false
 	## Where the holder was put last, and how it was turned. They start as no transform at all, so that the first
 	## update places every copy.
 	var _last_transform := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 	var _last_basis := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 
-	## Draws the copies where the source is now, around the player.
-	func update(player_position: Vector3, only_nearest: bool) -> void:
+	## True when the source has both models, so that its copies change model with their distance.
+	func has_far_model() -> bool:
+		return not full_model.nearest.is_empty() and not far_model.nearest.is_empty()
+
+	## Draws the copies where the source is now, around the player, each with the model that its distance from the
+	## cameras gives. See Images.eyes, Images.curve, and Images.far_from.
+	func update(player_position: Vector3, only_nearest: bool, eyes: Array[Vector3] = [], curve := 0.0, far_from := INF) -> void:
 		var source_transform := source.global_transform
 		var near_origin := player_position + Space.offset(player_position, source_transform.origin)
 		var source_is_visible := source.is_visible_in_tree()
@@ -85,6 +146,8 @@ class Entry:
 		far.visible = source_is_visible and not only_nearest and not steps.is_empty()
 		if far.visible and draw_distance > 0.0:
 			far.visible = near_origin.distance_to(player_position) - far_reach <= draw_distance
+		if has_far_model() and source_is_visible:
+			choose_models(near_origin - player_position, player_position, eyes, curve, far_from)
 		var placed := Transform3D(source_transform.basis, near_origin)
 		if placed == _last_transform:
 			return
@@ -98,6 +161,87 @@ class Entry:
 			step_copies[i].transform = Transform3D(Basis.IDENTITY, back * steps[i % steps.size()]) * step_parts[i]
 		_last_basis = placed.basis
 
+	## Shows the full model or the far model in each copy: the nearest copy is the way offset from the player, and each
+	## far copy a step further. A copy shows the far model when its middle, where the player sees it, is past far_from
+	## from every camera. Where the player sees it is after the bend, so the switch is right in the curved view, the flat
+	## view, and the tracking view, for every copy.
+	func choose_models(offset: Vector3, player_position: Vector3, eyes: Array[Vector3], curve: float, far_from: float) -> void:
+		var nearest_far := Images.shows_far(Images.seen_distance(offset, player_position, eyes, curve), far_from, nearest_is_far)
+		var changed := nearest_far != nearest_is_far
+		nearest_is_far = nearest_far
+		if far.visible and _choose_far_copies(offset, player_position, eyes, curve, far_from):
+			changed = true
+		if not changed:
+			return
+		var full_steps: Array[Vector3] = []
+		var far_steps: Array[Vector3] = []
+		for i in far_copies_far.size():
+			if far_copies_far[i] == 1:
+				far_steps.append(steps[i])
+			else:
+				full_steps.append(steps[i])
+		full_model.show_copies(not nearest_is_far, full_steps)
+		far_model.show_copies(nearest_is_far, far_steps)
+
+	## Chooses the model of each far copy, as choose_models() does. Returns true when a far copy changes model.
+	func _choose_far_copies(offset: Vector3, player_position: Vector3, eyes: Array[Vector3], curve: float, far_from: float) -> bool:
+		if far_copies_far.size() != steps.size():
+			far_copies_far.resize(steps.size())
+			far_copies_far.fill(2)
+		# The bend never brings a copy nearer to the player than it is across the noodle, unless the copy is more than
+		# the hoop's radius behind the player. So a far copy that is far enough across, from the camera furthest from
+		# the player, shows the far model without more sums.
+		var eye_reach := 0.0
+		for eye in eyes:
+			eye_reach = maxf(eye_reach, eye.distance_to(player_position))
+		var surely_far := far_from * (1.0 + FAR_MARGIN) + eye_reach
+		var radius := Space.size.y / (TAU * curve) if curve >= 0.001 and Space.size.y > 0.0 else INF
+		# Each far copy is at least a step across from the nearest copy. In four views, all of them are far, every frame.
+		var least_across := INF
+		for axis in [0, 2]:
+			if Space.loops(axis):
+				least_across = minf(least_across, Space.size[axis] - absf(offset[axis]))
+		if all_far_copies_far and offset.x - far_reach_x > -radius and least_across > surely_far:
+			return false
+		var changed := false
+		var all_far := true
+		for i in steps.size():
+			var way := offset + steps[i]
+			var is_far := way.x > -radius and Vector2(way.x, way.z).length() > surely_far
+			if not is_far:
+				is_far = Images.shows_far(Images.seen_distance(way, player_position, eyes, curve), far_from, far_copies_far[i] == 1)
+			all_far = all_far and is_far
+			if int(is_far) != far_copies_far[i]:
+				far_copies_far[i] = int(is_far)
+				changed = true
+		all_far_copies_far = all_far
+		return changed
+
+
+## True when a copy at this distance from the cameras shows the far model. A copy keeps the model that it shows until it
+## is FAR_MARGIN past the switch distance, so that it does not flicker between the models.
+static func shows_far(distance: float, switch_distance: float, was_far: bool) -> bool:
+	return distance > switch_distance * (1.0 - FAR_MARGIN if was_far else 1.0 + FAR_MARGIN)
+
+
+## How far a point the way offset from the player is from the nearest camera, as the player sees it: after the bend.
+## With no cameras, it is how far the point is from the player.
+static func seen_distance(offset: Vector3, player_position: Vector3, eyes: Array[Vector3], curve: float) -> float:
+	var seen := Space.bend_way(offset, player_position, curve)
+	if eyes.is_empty():
+		return seen.distance_to(player_position)
+	var nearest := INF
+	for eye in eyes:
+		nearest = minf(nearest, seen.distance_to(eye))
+	return nearest
+
+
+## The switch distance for a view that is this many pixels tall, with a camera of this field of view, in degrees, from
+## top to bottom. Past it, detail of FAR_DETAIL metres is less than FAR_PIXELS pixels tall.
+static func far_from_for(view_height: float, fov: float) -> float:
+	var pixels_a_metre_at_1m := view_height / (2.0 * tan(deg_to_rad(fov) / 2.0))
+	return FAR_DETAIL * pixels_a_metre_at_1m / FAR_PIXELS
+
 
 ## Starts to draw copies of the meshes of source and its children.
 ## copy_reach is how many copies of the noodle to draw on each side; -1 uses reach.
@@ -110,12 +254,15 @@ func add(source: Node3D, hide_nearest := false, draw_distance := 0.0, copy_reach
 		if step != Vector3.ZERO:
 			entry.steps.append(step)
 			entry.far_reach = maxf(entry.far_reach, step.length())
+			entry.far_reach_x = maxf(entry.far_reach_x, absf(step.x))
 	add_child(entry.holder)
 	entry.holder.add_child(entry.nearest)
 	entry.holder.add_child(entry.far)
 	for geometry in _geometries(source):
 		var part := source.global_transform.affine_inverse() * geometry.global_transform
-		entry.nearest.add_child(_copy_of(geometry, part))
+		var nearest_copy := _copy_of(geometry, part)
+		entry.nearest.add_child(nearest_copy)
+		var far_copies: MultiMeshInstance3D = null
 		if entry.steps.is_empty():
 			pass
 		elif geometry is MultiMeshInstance3D:
@@ -125,10 +272,21 @@ func add(source: Node3D, hide_nearest := false, draw_distance := 0.0, copy_reach
 				entry.step_copies.append(copy)
 				entry.step_parts.append(part)
 		else:
-			entry.far.add_child(_far_copies_of(geometry, part, entry.steps))
+			far_copies = _far_copies_of(geometry, part, entry.steps)
+			entry.far.add_child(far_copies)
+		# A MultiMesh, such as the bolts, has no far model.
+		var model: int = geometry.get_meta(MODEL_META, 0) if not geometry is MultiMeshInstance3D else 0
+		if model == FULL or model == FAR:
+			var copies := entry.full_model if model == FULL else entry.far_model
+			copies.nearest.append(nearest_copy)
+			if far_copies != null:
+				copies.far.append(far_copies)
 		geometry.set_meta(LAYERS_META, _source_layers(geometry))
 		geometry.layers = 0  # the source does not draw itself
-	entry.update(Vector3.ZERO, only_nearest)
+	if entry.has_far_model():
+		# Until the first choice, the nearest copy and the far copies show the full model.
+		entry.far_model.show_copies(false, [])
+	entry.update(Vector3.ZERO, only_nearest, eyes, curve, far_from)
 	_entries.append(entry)
 	return entry
 
@@ -143,7 +301,7 @@ func forget(source: Node3D) -> void:
 
 func update(player_position: Vector3) -> void:
 	for entry in _entries:
-		entry.update(player_position, only_nearest)
+		entry.update(player_position, only_nearest, eyes, curve, far_from)
 
 
 ## The steps to each copy of the noodle, from the furthest to the nearest. The far copies are drawn in this order,

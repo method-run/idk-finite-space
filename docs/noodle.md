@@ -50,6 +50,8 @@ The outside of the hoop is the +x direction. A copy of the noodle further out al
 
 The long axis needs no copies, because the hoop closes on itself. For the two short axes, `game/scripts/images.gd` draws each thing again in the neighbour copies, two copies out on each side. It puts the copies around the player every frame. The shaders fade each point by its sideways distance from the player, so the fade is smooth and nothing jumps when a copy changes noodle.
 
+The tri-hump ship and the cubes ship each have a far model: the same shape with far fewer triangles. A copy of the ship shows the far model where the full model's detail is less than 3 pixels tall on the screen. In a quarter of a 1280 by 720 screen, that is past 30 m. A taller view moves the switch further out, and the wider view of the afterburner brings it nearer. The distance is from the camera to the copy as the player sees it, after the bend. A copy changes model only when it is a tenth past the switch distance, so a copy at the switch distance does not flicker between the models.
+
 Each player's view has its own bend and its own choice of curved or flat view.
 
 <details>
@@ -70,5 +72,9 @@ Each player's view has its own bend and its own choice of curved or flat view.
 **The bend follows the player.** The bend is centred on the player, so you are always on the middle hoop. When you fly through a wall, the hoop that was outside you becomes your hoop. This is the warp that you see as you cross a wall.
 
 **Long levels cost drawing work.** The copies use a lot of it: the fat noodle draws 25 copies of everything. A wider level needs fewer copies, or simpler far copies.
+
+**Far models save most of the drawing work of detailed ships.** In four views on an Apple M1, 12 cubes ships took 42 ms of GPU time a frame with the full model in every copy. With far models, they take 17 ms. 12 tri-hump ships took 161 ms, and now take 20 ms. 12 wedges take 15 ms. `game/tools/frame_timing.gd` times them.
+
+**The game chooses each copy's model itself.** Godot can change a mesh's detail by distance, with its visibility ranges and mesh LODs. But they measure from the box around a mesh, and that box does not know the bend. Also, the 24 far copies of a mesh share one box, so they would all change model together. So `images.gd` measures each copy where the player sees it, and the switch is right in the curved view and in the flat view.
 
 </details>

@@ -30,6 +30,9 @@ func _run() -> void:
 	_test_far_copies_are_not_drawn()
 	_test_dust_draws_fewer_copies()
 	_test_far_copies_of_a_multimesh_stay_in_their_noodles()
+	_test_far_copies_show_the_far_model()
+	_test_the_switch_measures_in_the_bent_picture()
+	_test_the_switch_distance_follows_the_view()
 	_test_shots_reach_as_far_in_every_noodle()
 	_test_health_bars_go_in_the_outer_corners()
 	_test_the_bend_matches_the_shader()
@@ -203,6 +206,89 @@ func _test_far_copies_of_a_multimesh_stay_in_their_noodles() -> void:
 	source.free()
 	images.free()
 	Space.size = Vector3.ZERO
+
+
+## A source with a full model and a far model, each a box, for the tests of the switch between them.
+func _two_model_source() -> Node3D:
+	var source := Node3D.new()
+	for model in [Images.FULL, Images.FAR]:
+		var part := MeshInstance3D.new()
+		part.mesh = BoxMesh.new()
+		part.set_meta(Images.MODEL_META, model)
+		source.add_child(part)
+	root.add_child(source)
+	return source
+
+
+func _test_far_copies_show_the_far_model() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var source := _two_model_source()
+	var images := Images.new(0)
+	root.add_child(images)
+	images.eyes = [Vector3.ZERO]
+	images.far_from = 30.0
+	var entry := images.add(source)
+	_check(entry.has_far_model() and entry.full_model.nearest.size() == 1 and entry.far_model.far.size() == 1,
+		"each copy of a source with two models has both models")
+	var full: GeometryInstance3D = entry.full_model.nearest[0]
+	var far: GeometryInstance3D = entry.far_model.nearest[0]
+	source.position = Vector3(0.0, 20.0, 0.0)
+	images.update(Vector3.ZERO)
+	_check(full.visible and not far.visible, "before the switch distance, the nearest copy shows the full model")
+	source.position = Vector3(0.0, 40.0, 0.0)
+	images.update(Vector3.ZERO)
+	_check(far.visible and not full.visible, "past the switch distance, the nearest copy shows the far model")
+	source.position = Vector3(0.0, 29.0, 0.0)
+	images.update(Vector3.ZERO)
+	_check(far.visible, "a copy a little nearer than the switch distance keeps the far model, so that it does not flicker")
+	source.position = Vector3(0.0, 26.0, 0.0)
+	images.update(Vector3.ZERO)
+	_check(full.visible and not far.visible, "a copy well before the switch distance shows the full model again")
+	var full_copies: MultiMeshInstance3D = entry.full_model.far[0]
+	var far_copies: MultiMeshInstance3D = entry.far_model.far[0]
+	_check(far_copies.multimesh.visible_instance_count == 24 and not full_copies.visible,
+		"in a quarter of the screen, every far copy is past the switch distance, so it shows the far model")
+	# A bigger view: the copy one step back across x is 42 m away, and the others are more than 80 m away.
+	images.far_from = 50.0
+	source.position = Vector3(38.0, 5.0, 0.0)
+	images.update(Vector3.ZERO)
+	_check(full_copies.visible and full_copies.multimesh.visible_instance_count == 1 and far_copies.multimesh.visible_instance_count == 23,
+		"in a bigger view, one far copy is near enough to show the full model, and the others show the far model")
+	_check(entry.far_copies_far[entry.steps.find(Vector3(-80.0, 0.0, 0.0))] == 0, "the far copy that shows the full model is the one a step back across x")
+	source.free()
+	images.free()
+	Space.size = Vector3.ZERO
+
+
+## The bend brings a copy far along the noodle nearer to the player. The switch measures where the player sees it.
+func _test_the_switch_measures_in_the_bent_picture() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var source := _two_model_source()
+	source.position = Vector3(0.0, 300.0, 0.0)
+	var flat := Images.new(0)
+	var curved := Images.new(1)
+	for images: Images in [flat, curved]:
+		root.add_child(images)
+		images.eyes = [Vector3.ZERO]
+		images.far_from = 260.0
+	curved.curve = 1.0
+	var flat_entry := flat.add(source)
+	var curved_entry := curved.add(source)
+	flat.update(Vector3.ZERO)
+	curved.update(Vector3.ZERO)
+	_check(flat_entry.far_model.nearest[0].visible, "in the flat view, a copy 300 m ahead is past a switch distance of 260 m")
+	_check(is_equal_approx(snappedf(Space.bend(source.position, Vector3.ZERO, 1.0).length(), 1.0), 281.0) and curved_entry.full_model.nearest[0].visible,
+		"in the curved view, the bend brings the same copy to 281 m, which is near enough to show the full model")
+	source.free()
+	flat.free()
+	curved.free()
+	Space.size = Vector3.ZERO
+
+
+func _test_the_switch_distance_follows_the_view() -> void:
+	_check(is_equal_approx(Images.far_from_for(360.0, 90.0), 30.0), "in a quarter of a 1280 by 720 screen, the switch is at 30 m")
+	_check(is_equal_approx(Images.far_from_for(720.0, 90.0), 60.0), "in a view twice as tall, the switch is twice as far")
+	_check(Images.far_from_for(360.0, 114.0) < 30.0, "while the afterburner widens the view, the switch comes nearer")
 
 
 func _test_shots_reach_as_far_in_every_noodle() -> void:

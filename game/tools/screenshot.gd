@@ -52,10 +52,12 @@ extends SceneTree
 ## 1 fires, and 2 burns the afterburner. The eighth argument, when given, is the ship's kind: its place in
 ## ShipKinds.ORDER.
 ## 36 draws the minimap over the whole screen, on black.
-## 37 holds a second ship still 5 m in front of the first player, so the first player sees its model up close. The
+## 37 holds a second ship still in front of the first player, so the first player sees its model up close. The
 ## seventh argument turns it, in degrees: 0 shows its nose, 180 its tail. The eighth argument is its kind's place in
-## ShipKinds.ORDER, or a kind's own name, such as "tetra" or "wedge", the last kind if it is not given. Use 2 players. On the start screen (0 players), 37 shows player
-## 1's card with the last kind.
+## ShipKinds.ORDER, or a kind's own name, such as "tetra" or "wedge", the last kind if it is not given. The ninth
+## argument is how far in front the ship is, in metres: 5 if it is not given. Past the switch distance, about 30 m in a
+## quarter of the screen, the first player sees the ship's far model: see Images. Use 2 players, or 4 for quarters.
+## On the start screen (0 players), 37 shows player 1's card with the last kind.
 ## 38 shows cube tails: cubes ships fly along the noodle and burn the afterburner, and each player watches the first
 ## of them. The seventh argument is where the first player watches from: 0 from the side, 20 m off, in the flat view;
 ## 1 from behind and above the ship, in the flat view; 2 from the side, 60 m off, in the curved view; 3 from behind,
@@ -434,8 +436,11 @@ func _join_players(count: int) -> void:
 
 
 ## Option 37: the second player's ship sits still in front of the first player, in sunlight. The seventh argument
-## turns it, and it tips a little toward the first player, so that its top shows too.
+## turns it, and it tips a little toward the first player, so that its top shows too. The ninth argument is how far
+## in front it is.
 func _show_model() -> void:
+	var args := OS.get_cmdline_user_args()
+	var distance := float(args[8]) if args.size() > 8 else 5.0
 	var first: Ship = _world.game.players[0]
 	var model: Ship = _world.game.players[1]
 	# The first player looks the way the sunlight goes, a little from the side, so the sun lights the faces it sees.
@@ -444,7 +449,7 @@ func _show_model() -> void:
 	first.velocity = Vector3.ZERO
 	model.velocity = Vector3.ZERO
 	model.fall = Vector3.ZERO
-	model.position = first.position + first.forward() * 5.0
+	model.position = first.position + first.forward() * distance
 	# The shield's shell hides the model.
 	model._shield_material.set_shader_parameter("strength", 0.0)
 	var turn := Basis(Vector3.UP, deg_to_rad(180.0 + _burst_frame))

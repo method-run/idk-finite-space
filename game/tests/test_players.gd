@@ -34,6 +34,7 @@ func _run() -> void:
 	_test_the_bot_aims_at_the_nearest_player()
 	_test_players_have_different_colours()
 	_test_players_choose_their_ship()
+	_test_far_models_cost_little_and_fit()
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
 	await _test_the_menu_sets_bots_and_drones()
@@ -582,3 +583,53 @@ func _test_players_choose_their_ship() -> void:
 	wedge.free()
 	tri.free()
 	cubes.free()
+
+
+## The most triangles each kind's far model may have. The far model is for ships far away, and costs little to draw.
+const FAR_TRIANGLES := {ShipKinds.TRI_HUMP: 1200, ShipKinds.CUBES: 300}
+
+
+func _test_far_models_cost_little_and_fit() -> void:
+	_check(ShipKinds.far_parts(ShipKinds.WEDGE).is_empty(), "the wedge has no far model: it costs little as it is")
+	for kind: String in FAR_TRIANGLES:
+		var ship := Ship.new()
+		ship.kind = kind
+		root.add_child(ship)
+		var full_triangles := 0
+		var full_box := AABB()
+		for part in ship.body_parts:
+			full_triangles += _triangles(part.mesh)
+			full_box = full_box.merge(part.transform * part.mesh.get_aabb()) if full_box.has_volume() else part.transform * part.mesh.get_aabb()
+		var far_triangles := 0
+		var far_box := AABB()
+		for part in ship.far_parts:
+			far_triangles += _triangles(part.mesh)
+			far_box = far_box.merge(part.transform * part.mesh.get_aabb()) if far_box.has_volume() else part.transform * part.mesh.get_aabb()
+		_check(ship.far_parts.size() == 2, "%s's far model is one mesh for its body and one for its glow" % kind)
+		_check(far_triangles <= FAR_TRIANGLES[kind] and far_triangles * 20 < full_triangles,
+			"%s's far model has at most %d triangles, and fewer than a twentieth of the full model's: it has %d of %d" % [kind, FAR_TRIANGLES[kind], far_triangles, full_triangles])
+		var ball_box := AABB(-Vector3.ONE * ship.radius, Vector3.ONE * 2.0 * ship.radius)
+		_check(ball_box.encloses(far_box) and full_box.grow(0.01).encloses(far_box),
+			"%s's far model fits in the box around its ball, and in the box around its full model" % kind)
+		var models_ok := true
+		for part in ship.body_parts:
+			models_ok = models_ok and part.get_meta(Images.MODEL_META, 0) == Images.FULL
+		for part in ship.far_parts:
+			models_ok = models_ok and part.get_meta(Images.MODEL_META, 0) == Images.FAR
+		var image := FallImage.new(ship)
+		var image_models := {}
+		for part in image.get_children():
+			image_models[part.get_meta(Images.MODEL_META, 0)] = true
+		_check(models_ok and image_models.has(Images.FULL) and image_models.has(Images.FAR),
+			"%s's copies know each part's model, and so do the copies of its image after a fall" % kind)
+		image.free()
+		ship.free()
+
+
+func _triangles(mesh: Mesh) -> int:
+	var count := 0
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var corners: Variant = arrays[Mesh.ARRAY_INDEX]
+		count += (corners as PackedInt32Array).size() / 3 if corners != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return count
