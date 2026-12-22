@@ -14,6 +14,8 @@ var _started := 0
 var _phase := 0
 var _frames := 0
 var _bots_before := 0
+var _level_before := 0
+var _loads := 0
 
 
 ## Flies forward and turns, so that the host's game, which runs behind now, has each ship in another place than now.
@@ -43,8 +45,28 @@ func _init() -> void:
 func _world(words: Array) -> World:
 	var world: World = load("res://world.tscn").instantiate()
 	world.online_words = PackedStringArray(words)
+	world.load_again = _load_again.bind(world)
 	root.add_child(world)
 	return world
+
+
+## Loads a world again with the same words, as the scene tree does for the next level.
+func _load_again(world: World) -> void:
+	var again := _world(Array(world.online_words))
+	if world == _host:
+		_host = again
+	elif world == _joiner:
+		_joiner = again
+	_loads += 1
+	world.queue_free()
+
+
+func _check_next_level() -> void:
+	var next := (_level_before + 1) % Levels.ALL.size()
+	_check(_loads == 2, "the host's world and the joiner's world each load the next level (%d)" % _loads)
+	_check(Levels.current == next and _host.machine.is_host() and not _joiner.machine.is_host(), "both worlds play the next level, and the host still hosts")
+	_check(_joiner.machine.connection.machine() == 1, "the joiner keeps its connection")
+	_check(_host.game.seat_of(_host.game.players[1]).kills == 4, "the joiner's player keeps their kills")
 
 
 func _free_port() -> int:
@@ -77,6 +99,20 @@ func _process(_delta: float) -> bool:
 			# Some frames of play, so that pictures and commands flow both ways.
 			if _frames >= 30:
 				_check_playing()
+				# The host's player chooses the next level. Every world loads it, over the same connections.
+				_level_before = Levels.current
+				_host.game.seat_of(_host.game.players[1]).kills = 4
+				_host._next_level()
+				_phase = 7
+				_frames = 0
+		7:
+			if _host.machine != null and _joiner.machine != null and _host._online_ready and _joiner._online_ready \
+					and _host.game.players.size() == 2 and _joiner.machine.is_playing() and _frames >= 30:
+				_check_next_level()
+				_phase = 2
+				_frames = 0
+			elif _frames > 600:
+				_check(false, "both worlds go to the next level")
 				_phase = 2
 				_frames = 0
 		2:

@@ -183,6 +183,7 @@ func _process(_delta: float) -> bool:
 	_test_every_machine_shows_the_host_match()
 	_test_the_lives_rule_online()
 	_test_a_player_changes_colour_and_handicap_in_the_menu()
+	_test_every_machine_goes_to_the_next_level()
 	_rock_machines = _play(2, 0.0, 0.0, 0.0, 1000.0)
 	_waited_since = Time.get_ticks_msec()
 	return false
@@ -2073,6 +2074,67 @@ func _run_on(machines: Array[Machine], until_msec: float, links: Array[Lag] = []
 			machine.tick(_now)
 		for link in links:
 			link.receive()
+
+
+## The host goes to the next level. Each joiner hears it, and joins the host's next machine over the same connection,
+## as a world does when it loads the next level. One joiner loses the first message: the host sends it again, because
+## that joiner still sends commands of the level before. Each joiner's players keep their kills and drones.
+func _test_every_machine_goes_to_the_next_level() -> void:
+	_now = 0.0
+	var start := _level_named("Mine")
+	Levels.current = start
+	var network := LocalNetwork.new()
+	var host := Machine.host(root, network.join(), CalmWanderPilot.new(0.0), 0.0)
+	var links: Array[Lag] = [_lagged(network, 50.0, 7), _lagged(network, 50.0, 8)]
+	var joiners: Array[Machine] = [Machine.join(root, links[0], CalmWanderPilot.new(10.0)), Machine.join(root, links[1], CalmWanderPilot.new(20.0))]
+	_run_on([host, joiners[0], joiners[1]] as Array[Machine], 2000.0)
+	_check(joiners.all(func(joiner: Machine) -> bool: return joiner.is_playing()), "both joiners play the first level")
+	for i in 2:
+		var seat := host.game.seat_of(host.game.players[joiners[i].player_number])
+		seat.kills = 3 + i
+		seat.drones = 5 + i
+	var heard := [0, 0]
+	for i in 2:
+		joiners[i].next_level_asked.connect(func(level: int) -> void: heard[i] = level + 1 if heard[i] == 0 or i == 0 else heard[i] + 100)
+	var next := (start + 1) % Levels.ALL.size()
+	var carried := host.next_level(next)
+	_check(carried.get("joiners", {}).size() == 2, "the host carries both joiners to its next machine")
+	# The host's world frees its game and makes a new machine on the same connection. It sends no leave.
+	host.ended = Machine.Ended.LEFT
+	host.leave()
+	Levels.current = next
+	var next_host := Machine.host(root, host.connection, CalmWanderPilot.new(0.0), _now)
+	next_host.took_over(carried)
+	var machines: Array[Machine] = [next_host, joiners[0], joiners[1]]
+	var moved := [false, false]
+	var until := _now + 4000.0
+	while _now < until:
+		_now += 1.0
+		for machine in machines:
+			machine.tick(_now)
+		for link in links:
+			link.receive()
+		for i in 2:
+			# The second joiner does as if it lost the first message: it goes only when it hears it again.
+			var goes: bool = heard[0] != 0 if i == 0 else heard[1] > 100
+			if goes and not moved[i]:
+				moved[i] = true
+				joiners[i].ended = Machine.Ended.LEFT
+				joiners[i].leave()
+				joiners[i] = Machine.join(root, links[i], CalmWanderPilot.new(10.0 + 10.0 * i))
+				machines[1 + i] = joiners[i]
+	_check(heard[0] == next + 1, "the first joiner hears the next level (%d)" % (heard[0] - 1))
+	_check(moved[1], "the host asks again a joiner that lost the message, while it sends commands of the level before")
+	_check(next_host.game.players.size() == 3 and joiners.all(func(joiner: Machine) -> bool: return joiner.is_playing()), "both joiners join the host's next level (%d players)" % next_host.game.players.size())
+	_check(Levels.current == next, "every machine plays the next level")
+	for i in 2:
+		var number := joiners[i].player_number
+		var on_host := next_host.game.seat_of(next_host.game.players[number])
+		var on_joiner := joiners[i].game.seat_of(joiners[i].game.players[number])
+		_check(on_host.kills == 3 + i and on_host.drones == 5 + i, "the host's next level keeps joiner %d's kills and drones (%d, %d)" % [i + 1, on_host.kills, on_host.drones])
+		_check(on_joiner.kills == 3 + i and on_joiner.drones == 5 + i, "joiner %d shows its own kills and drones from the host (%d, %d)" % [i + 1, on_joiner.kills, on_joiner.drones])
+	_leave([next_host, joiners[0], joiners[1]])
+	Levels.current = start
 
 
 ## A joiner at 200 ms of lag is slow, and every machine knows it. The host and a joiner at 50 ms are not. When the
