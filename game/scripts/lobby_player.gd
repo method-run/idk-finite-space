@@ -15,7 +15,7 @@ var on_this_machine := true
 ## The name of the player's machine. It shows on the card of a player on another machine.
 var machine := ""
 ## The kind of ship. See ShipKinds.
-var ship_kind := ShipKinds.DEFAULT
+var ship_kind := ShipKinds.PLAYER_DEFAULT
 ## The player's colour, as its place in Palette.COLOURS. Each colour has a hue of its own.
 var hue := 0
 ## How many steps of handicap the player takes. See ShipStats.

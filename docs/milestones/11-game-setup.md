@@ -74,6 +74,12 @@ Players can set up a game before it starts, and change it while they play. This 
 - On the command line, `win=kills:10` or `win=lives:3` sets it, after `--`.
 - Online play keeps no count yet. The host's game would have to send it.
 
+### Kinds of ship
+
+- Players choose the tri-hump ship or the cubes ship. The tri-hump ship is the default.
+- Every bot flies a plain four-sided shape, like a four-sided die, with one point forward. So bots look apart from players at a glance.
+- The first ship, the wedge, stays in the code as a placeholder, for tests and for when another kind has a problem. Nobody chooses it. The screenshot tool can still show it by name.
+
 ### Ship stats and handicaps
 
 - Each ship has a set of stats: size, top speed, turn rate, damage, and toughness. Damage to a ship is divided by its toughness. A player's ship, a bot at each difficulty, and a handicap are each a set. Later, more stats join the set, and new kinds of ship are new sets.

@@ -24,7 +24,7 @@ var keyboard_only := false
 ## The index of the player's colour in Palette.COLOURS.
 var colour := 0
 ## The kind of ship the player flies. See ShipKinds.
-var ship_kind := ShipKinds.DEFAULT
+var ship_kind := ShipKinds.PLAYER_DEFAULT
 ## The player's controller layout.
 var pad := PadLayout.new()
 ## The player's keyboard and mouse layout, when they play on the keyboard.

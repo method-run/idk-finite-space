@@ -454,7 +454,7 @@ func _add_bot() -> void:
 		stats.max_speed = player.max_speed
 		stats.max_turn_rate = player.max_turn_rate
 	var start := Vector3(0.0, NOODLE_START.y + 90.0, 10.0) if Levels.is_noodle() else Vector3(30.0, 10.0, -80.0)
-	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, stats.size)
+	var bot := _add_ship(start, Palette.BOT, Palette.BOT_HUE, pilot, stats.size, ShipKinds.BOT)
 	stats.apply(bot)
 	if not bots.is_empty() or interior != null:
 		bot.position = respawn_place(bot)

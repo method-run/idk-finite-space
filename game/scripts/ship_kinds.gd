@@ -11,9 +11,15 @@ class_name ShipKinds
 const WEDGE := "wedge"
 const TRI_HUMP := "tri_hump"
 const CUBES := "cubes"
-## The kinds, in the order that the start screen goes through them.
-const ORDER: Array[String] = [WEDGE, TRI_HUMP, CUBES]
-## The kind that a new player has, and every bot.
+const TETRA := "tetra"
+## The kinds that players choose from, in the order that the start screen goes through them. The wedge is not one:
+## it stays in the code as a plain placeholder, for tests and for when another kind has a problem.
+const ORDER: Array[String] = [TRI_HUMP, CUBES]
+## The kind that a new player has.
+const PLAYER_DEFAULT := TRI_HUMP
+## The kind that every bot flies: a plain four-sided shape, like a four-sided die, so that bots look apart from players.
+const BOT := TETRA
+## The kind of a ship that nobody chose, such as a ship that a test makes: the wedge.
 const DEFAULT := WEDGE
 
 const ALL := {
@@ -27,6 +33,12 @@ const ALL := {
 		# One blade along each hump.
 		"ribbon_blades": ShipModel.HUMP_ANGLES,
 		"ribbon_reach": ShipModel.HUMP_REACH,
+	},
+	TETRA: {
+		"name": "Tetra",
+		# One blade to each corner of the back face.
+		"ribbon_blades": [90.0, 210.0, 330.0],
+		"ribbon_reach": TETRA_EDGE / sqrt(3.0),
 	},
 	CUBES: {
 		"name": "Cubes",
@@ -57,7 +69,47 @@ static func parts(kind: String, size := 1.0) -> Array:
 			return ShipModel.parts(size)
 		CUBES:
 			return CubesModel.parts(size)
+		TETRA:
+			return tetra_parts(size)
 	return wedge_parts(size)
+
+
+## The length of each edge of the bots' four-sided shape, at size 1.
+const TETRA_EDGE := 2.6
+
+
+## The bots' shape: a regular four-sided shape, with one point forward and a flat triangle at the back. Its middle is
+## the ship's centre. Each face is flat.
+static func tetra_parts(size: float) -> Array:
+	var height := TETRA_EDGE * sqrt(2.0 / 3.0) * size
+	var across := TETRA_EDGE / sqrt(3.0) * size
+	# Forward is -z. The middle of the shape is a quarter of its height above the back face.
+	var tip := Vector3(0.0, 0.0, -height * 0.75)
+	var corners: Array[Vector3] = []
+	for angle: float in [90.0, 210.0, 330.0]:
+		corners.append(Vector3(cos(deg_to_rad(angle)) * across, sin(deg_to_rad(angle)) * across, height * 0.25))
+	var faces := [[tip, corners[0], corners[1]], [tip, corners[1], corners[2]], [tip, corners[2], corners[0]], [corners[0], corners[2], corners[1]]]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for face: Array in faces:
+		var a: Vector3 = face[0]
+		var b: Vector3 = face[1]
+		var c: Vector3 = face[2]
+		var normal := (b - a).cross(c - a).normalized()
+		# Each face looks out, away from the middle: its corners go clockwise, seen from outside.
+		if normal.dot(a + b + c) > 0.0:
+			var swap := b
+			b = c
+			c = swap
+		else:
+			normal = -normal
+		# The ships' shader has no lighting, so each face gets its own shade, lighter where it faces up and forward.
+		var shade := 0.45 + 0.55 * clampf(normal.dot(Vector3(0.35, 0.8, -0.5).normalized()) * 0.5 + 0.5, 0.0, 1.0)
+		for point in [a, c, b]:
+			tool.set_color(Color(shade, shade, shade))
+			tool.set_normal(normal)
+			tool.add_vertex(point)
+	return [[tool.commit(), Transform3D.IDENTITY, false]]
 
 
 ## The wedge: a hull with its tip forward, and a flat wing.
