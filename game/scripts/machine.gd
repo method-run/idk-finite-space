@@ -72,7 +72,7 @@ const MOST_THRUST_DELAY := 3
 ## machine draws the ship at now from guesses, so it can be a little off.
 const HIT_MARGIN := 1.0
 ## The version of the messages. A host ignores a joiner with another version.
-const VERSION := 19
+const VERSION := 20
 
 ## The kind of each message, in its first byte. After it, each kind has its own fixed size:
 ## - HELLO: the version, the joiner's time, then how many players it brings, then the seat that each asks for, then
@@ -90,6 +90,8 @@ const VERSION := 19
 ## - DROPPED: why the host dropped this machine. See Ended.
 ## - SEAT: a joiner's player number and the seat they now ask for, as in a hello. A player changes their colour or
 ##   handicap in the menu. The host settles the seat, and its pictures carry it to every machine.
+## - NEXT_LEVEL: the level, as its place in Levels.ALL. The host sends it to each joiner when it goes to the next level,
+##   and again while a joiner still sends commands of the level before.
 ## - WHAT_TIME: the joiner's time, then the longest time there and back that it measured, as a 32-bit float.
 ## - TIME: the joiner's time from its question, then the host's time.
 ## - COMMANDS: a player number, the newest step number as 4 bytes, how many commands follow, and then the commands,
@@ -114,7 +116,7 @@ const VERSION := 19
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
 enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8, RIBBONS = 9,
-		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13, MATCH = 14, SEAT = 16, WRONG_BUILD = 200 }
+		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13, MATCH = 14, NEXT_LEVEL = 15, SEAT = 16, WRONG_BUILD = 200 }
 const HELLO_SIZE := 11
 const WELCOME_SIZE := 49
 const WHAT_TIME_SIZE := 13
@@ -219,6 +221,8 @@ signal hit_counted(shooter: int, fired: int, target: int)
 ## One of this machine's players, shooter, hits a player's ship, on this machine's screen. The host checks the hit
 ## later.
 signal hit_claimed(shooter: int, target: int)
+## On a joiner: the host goes to the next level. The world keeps the connection, loads the level, and joins again.
+signal next_level_asked(level: int)
 ## On the host: the farthest that a bolt of a counted hit passed outside the ship, in metres. 0 when every counted
 ## bolt passed through the ship.
 var widest_hit := 0.0
@@ -261,6 +265,11 @@ var _heard_msec := {}
 var _asked_seats := {}
 var _seat_asks := {}
 var _seat_asked_msec := {}
+## On the host, after the next level: each joiner of the level before that has not joined again yet, with its players'
+## kills and drones, so that they keep them. See next_level() and took_over().
+var _moving := {}
+## When the host last asked each moving joiner to go to the next level, in milliseconds.
+var _moving_asked_msec := {}
 var _welcomed_msec := {}
 ## On the host: since when each machine has been too slow, by machine number.
 var _slow_since_msec := {}
@@ -596,6 +605,46 @@ func host_time(now_msec: float) -> float:
 
 
 ## Takes this machine's game away. The machine can not play again.
+## On the host: every machine goes to level. The host sends the message to each joiner, and returns what the host's
+## next machine needs: give it to took_over(). The world then keeps the connection and loads the level.
+func next_level(level: int) -> Dictionary:
+	var joiners := {}
+	for machine: int in _players_of_machine:
+		var scores: Array = []
+		for number in _players_of_machine[machine]:
+			var seat := game.seat_of(game.players[number])
+			scores.append([seat.kills, seat.drones])
+		joiners[machine] = scores
+		var message := PackedByteArray([Kind.NEXT_LEVEL, level])
+		connection.send(machine, message)
+	return {"joiners": joiners, "level": level}
+
+
+## On the host: this machine takes over from the host's machine of the level before. Each joiner of that level joins
+## again, and keeps its scores.
+func took_over(from_before: Dictionary) -> void:
+	var joiners: Dictionary = from_before.get("joiners", {})
+	for machine: int in joiners:
+		_moving[machine] = joiners[machine]
+
+
+## On the host: asks a joiner of the level before to go to this level, at most every PAUSE_AGAIN_MSEC.
+func _ask_to_move(machine: int, now_msec: float) -> void:
+	if now_msec - _moving_asked_msec.get(machine, -INF) < PAUSE_AGAIN_MSEC:
+		return
+	_moving_asked_msec[machine] = now_msec
+	connection.send(machine, PackedByteArray([Kind.NEXT_LEVEL, Levels.current]))
+
+
+## On a joiner: the host goes to the next level.
+func _on_next_level(from: int, bytes: PackedByteArray) -> void:
+	if is_host() or from != Connection.HOST or bytes.size() != 2 or not is_playing():
+		return
+	if int(bytes[1]) >= Levels.ALL.size():
+		return
+	next_level_asked.emit(int(bytes[1]))
+
+
 func leave() -> void:
 	# The others hear at once that this machine left, and do not wait for it to go quiet.
 	if is_playing() and ended == Ended.NONE:
@@ -655,7 +704,7 @@ func _read_messages(now_msec: float) -> void:
 			Kind.TIME:
 				_on_time(message.from, bytes, now_msec)
 			Kind.COMMANDS:
-				_on_commands(message.from, bytes)
+				_on_commands(message.from, bytes, now_msec)
 			Kind.PICTURE:
 				_on_picture(message.from, bytes)
 			Kind.HIT:
@@ -672,6 +721,8 @@ func _read_messages(now_msec: float) -> void:
 				_on_leave(message.from)
 			Kind.MATCH:
 				_on_match(message.from, bytes)
+			Kind.NEXT_LEVEL:
+				_on_next_level(message.from, bytes)
 			Kind.WRONG_BUILD:
 				_on_wrong_build(message.from, bytes)
 			Kind.DROPPED:
@@ -721,7 +772,11 @@ func _send_commands() -> void:
 ## A machine sends its player's commands. This machine keeps them. The host also passes them on to every other joiner
 ## at once. A machine ignores a message that is broken, that does not come from that player's machine, or that has
 ## steps far after its own now. A joiner ignores a player who joined after it until the host's picture has their ship.
-func _on_commands(from: int, bytes: PackedByteArray) -> void:
+func _on_commands(from: int, bytes: PackedByteArray, now_msec := 0.0) -> void:
+	if is_host() and _moving.has(from) and not _players_of_machine.has(from):
+		# A joiner that still plays the level before. It lost the message, so the host sends it again.
+		_ask_to_move(from, now_msec)
+		return
 	if not is_playing() or bytes.size() < COMMANDS_HEAD:
 		return
 	var player := int(bytes[1])
@@ -1237,6 +1292,15 @@ func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 			_set_seat(game.players.size(), _settled_seat(asked, game.players.size()))
 		_players_of_machine[from] = numbers
 		_heard_msec[from] = now_msec
+		if _moving.has(from):
+			# A joiner of the level before keeps its players' kills and drones, in the order of its players.
+			var scores: Array = _moving[from]
+			for i in mini(numbers.size(), scores.size()):
+				var seat := game.seat_of(game.players[numbers[i]])
+				seat.kills = scores[i][0]
+				seat.drones = scores[i][1]
+			_moving.erase(from)
+			_moving_asked_msec.erase(from)
 		_welcomed_msec[from] = now_msec
 	var numbers: PackedInt32Array = _players_of_machine[from]
 	var welcome := PackedByteArray([Kind.WELCOME, Levels.current, numbers.size(), 255, 255, 255, 255,

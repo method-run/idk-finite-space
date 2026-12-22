@@ -64,6 +64,13 @@ var lobby_link: LobbyLink
 var _from_lobby := false
 ## Online: true once the screen says why the game ended.
 var _end_shown := false
+## Online: what the next level's world takes over from this one: the connection, and whether it hosts. The world sets
+## it just before it loads the next level, and the next world takes it. See _carry_to_next_level().
+static var _carried := {}
+## Online: true while this world loads the next level. It keeps the connection open for the next world.
+var _carrying := false
+## Loads the next level. A test sets its own, because its scene tree has no current scene to load again.
+var load_again := func() -> void: get_tree().reload_current_scene()
 ## Online, on the host: the place of each drone in the game, while the views draw it at now.
 var _true_drone_places: Array[Transform3D] = []
 ## Online, on the host: asks the router to open the port. See PortOpener.
@@ -81,7 +88,7 @@ func _exit_tree() -> void:
 	Sounds.stop_engines()
 	if _port_opener != null:
 		_port_opener.close()
-	if machine != null:
+	if machine != null and not _carrying:
 		machine.leave()
 		machine.connection.close()
 		# The lobby's link ends with its match. The start screen links again to play again online.
@@ -93,7 +100,7 @@ func _ready() -> void:
 	Controls.register()
 	if lobby_link == null:
 		lobby_link = LobbyLink.current
-	if Online.wanted(online_words) or _lobby_started():
+	if Online.wanted(online_words) or _lobby_started() or not _carried.is_empty():
 		_start_online()
 		return
 	add_child(game)
@@ -110,11 +117,23 @@ func _start_online() -> void:
 	_online_note.add_theme_font_size_override("font_size", 28)
 	add_child(_online_note)
 	var words := online_words
-	# A match that the start screen's lobby started online takes the lobby's connection. See LobbyLink.
+	# The next level keeps the connection of the level before. See _carry_to_next_level(). A match that the start
+	# screen's lobby started online takes the lobby's connection. See LobbyLink.
+	var carried := _carried
+	_carried = {}
 	var from_lobby := _lobby_started()
 	_from_lobby = from_lobby
-	var hosting := lobby_link.is_host if from_lobby else Online.hosting(words)
-	var link: Connection = lobby_link.connection if from_lobby else Online.link(words)
+	var hosting: bool
+	var link: Connection
+	if not carried.is_empty():
+		hosting = carried["hosting"]
+		link = carried["connection"]
+	elif from_lobby:
+		hosting = lobby_link.is_host
+		link = lobby_link.connection
+	else:
+		hosting = Online.hosting(words)
+		link = Online.link(words)
 	if link == null:
 		_online_note.text = Online.failure_text(words)
 		return
@@ -131,19 +150,26 @@ func _start_online() -> void:
 	for seat in Seat.all.slice(0, count):
 		pilot.append(PlayerPilot.new(seat))
 	if hosting:
-		machine = Machine.host(self, link, pilot, _now_msec(), Online.thrust_delay(words), _hear)
-		_show_host_addresses(words)
+		machine = Machine.host(self, link, pilot, _now_msec(), carried.get("thrust_delay", Online.thrust_delay(words)), _hear)
+		machine.took_over(carried.get("host", {}))
+		_show_host_addresses(words, carried.get("port_opener"))
 	else:
 		machine = Machine.join(self, link, pilot, _hear)
-		_online_note.text = "Joining the host's game, with build %s ..." % machine.build if from_lobby \
-				else "Joining %s on port %d, with build %s ..." % [Online.address(words), Online.port(words), machine.build]
+		if not carried.is_empty():
+			_online_note.text = "Joining the next level ..."
+		elif from_lobby:
+			_online_note.text = "Joining the host's game, with build %s ..." % machine.build
+		else:
+			_online_note.text = "Joining %s on port %d, with build %s ..." % [Online.address(words), Online.port(words), machine.build]
+		machine.next_level_asked.connect(_follow_next_level)
 	# The player sees their hit at once, on their own screen. The target's health follows from the host's game.
 	machine.hit_claimed.connect(_on_hit_claimed)
 
 
 ## Online, on the host: shows the addresses that other players join, on the same network and over the internet. It asks
 ## the router to open the port, unless the words say not to.
-func _show_host_addresses(words: PackedStringArray) -> void:
+## The next level's world takes the port opener of the level before, so that the port stays open.
+func _show_host_addresses(words: PackedStringArray, carried_opener: PortOpener = null) -> void:
 	_host_note.add_theme_font_size_override("font_size", 16)
 	_host_note.add_theme_color_override("font_outline_color", Color.BLACK)
 	_host_note.add_theme_constant_override("outline_size", 4)
@@ -154,7 +180,9 @@ func _show_host_addresses(words: PackedStringArray) -> void:
 	layer.layer = 5
 	layer.add_child(_host_note)
 	add_child(layer)
-	if Online.upnp_wanted(words):
+	if carried_opener != null:
+		_port_opener = carried_opener
+	elif Online.upnp_wanted(words):
 		_port_opener = PortOpener.new(Online.port(words))
 		_port_opener.start()
 	_update_host_note()
@@ -888,7 +916,7 @@ func _help_text(seat: Seat) -> String:
 const _NOT_ONLINE := ["bots", "difficulty", "bots_fight", "drones", "win", "next_level"]
 ## Online, the host may use these anyway: the host's game decides them, and the joiners follow it. The settings are the
 ## host's alone.
-const _HOST_ONLINE := ["drones", "win"]
+const _HOST_ONLINE := ["drones", "win", "next_level"]
 
 
 func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
@@ -980,8 +1008,37 @@ func _show_all_menu_items() -> void:
 
 
 func _next_level() -> void:
-	Levels.next()
-	get_tree().reload_current_scene()
+	if machine != null:
+		# Online, only the host's players choose the next level, and every machine goes with it.
+		if not machine.is_host():
+			return
+		var level := (Levels.current + 1) % Levels.ALL.size()
+		_carry_to_next_level({"hosting": true, "host": machine.next_level(level), "thrust_delay": machine.thrust_delay})
+		Levels.current = level
+	else:
+		Levels.next()
+	load_again.call()
+
+
+## On a joiner: the host goes to the next level. This world goes too, and the next world joins the host again. The
+## host's welcome sets the level.
+func _follow_next_level(level: int) -> void:
+	if _carrying:
+		return
+	_carry_to_next_level({"hosting": false})
+	Levels.current = level
+	# After the machine's tick, which calls this.
+	load_again.call_deferred()
+
+
+## Online: keeps the connection open for the next level's world.
+func _carry_to_next_level(what: Dictionary) -> void:
+	_carrying = true
+	what["connection"] = machine.connection
+	# The router keeps the host's port open for the next level.
+	what["port_opener"] = _port_opener
+	_port_opener = null
+	_carried = what
 
 
 ## Gives a ship a new colour: its body, its shots, and its beacon.

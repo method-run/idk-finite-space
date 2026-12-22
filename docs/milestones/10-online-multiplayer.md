@@ -38,7 +38,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Predict your own ship against ribbons and hue walls
 - [x] Let a machine that plays online have more than one player, with split screen, and send each player's commands
 - [x] Fly 3 and 4 machines, with the host passing commands between joiners
-- [ ] Make the menu, the settings, the scores, and the pause work across machines
+- [x] Make the menu, the settings, the scores, and the pause work across machines
 - [ ] Add Host and Join to the start screen, with the start screen rework of milestone 11
 - [ ] Show a slow connection: a flag on the player's panel on the start screen, and an icon in the corner of their screen (the icon is done; the flag comes with Host and Join)
 - [x] Refuse a joiner whose lag is too high, and drop a player whose connection stays too bad for too long
@@ -646,16 +646,15 @@ The game warns every player about a slow connection, and keeps out a connection 
 ### The menu and the settings online, as built
 
 - Each player's own items work as on one machine: Resume, the controls, the layout, the inverted sticks, split screen, Colour, Handicap, and Quit.
-- The settings are the host's alone, as decided. The host's Drones and Win items work online: the host's game makes and retires the drones, and keeps the match, and every joiner's game follows it.
+- The settings are the host's alone, as decided. The host's Drones, Win, and Next level items work online: the host's game makes and retires the drones, and keeps the match, and every joiner's game follows it.
 - Online, these items do nothing yet, on every machine:
   - Bots, their difficulty, and whether they fight: bots online come later.
-  - Next level: every machine would need to start the new level together.
 - Colour and handicap online:
   - The menu offers the next colour that no player in the game has, on any machine.
   - The host's game settles the change, as for a player who joins: a colour that another player took meanwhile becomes the next free one. The host's pictures carry each player's seat, so every machine paints the ship and sets its handicap. The player's own seat follows what the host settled, so their menu shows it.
   - A joiner sends its change to the host every 250 ms until the host's pictures show it, at most 8 times. So a lost message only makes the change come later.
   - A joiner sees its own change after one trip there and back, because it waits for the host's picture.
-- So the task "Make the menu, the settings, the scores, and the pause work across machines" stays open for the next level.
+- So the task "Make the menu, the settings, the scores, and the pause work across machines" is done. Only the bots wait, for bots online.
 
 ### The match online, as built
 
@@ -693,6 +692,14 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The desktop builds have GodotSteam's library, Steam's own library, and GodotSteam's licence. The iPad build leaves GodotSteam out: it has no Steam.
 - On macOS, Godot gives its signed app the right to load these libraries.
 - Not yet: a game over Steam between two computers with Steam. That needs two Steam accounts, one on each computer. Then Host and Join over Steam on the start screen.
+
+### The next level online, as built
+
+- Only the host's players can choose Next level. The host's game goes to the next level, and every machine goes with it.
+- Each world loads the level again, as on one machine, but it keeps the connection open for the next world. The host's next machine starts the level. Each joiner's next machine joins it again, as it joined the first time. So the joining, the clock, and the welcome are the same code, which the tests already check.
+- The host sends the next level to each joiner once. A joiner that lost it still sends commands of the level before. The host answers those with the next level again, at most every 250 ms.
+- Each level starts a new match, as on one machine. Each player keeps their kills and drones: the host carries its joiners' counts to its next machine, and gives them back when each joiner joins again.
+- A joiner can get a new player number in the next level, because the joiners join again in the order that they arrive.
 
 ### Builds, as built
 
