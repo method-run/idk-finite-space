@@ -65,6 +65,7 @@ extends SceneTree
 ## ShipKinds.ORDER, or a kind's own name, such as "tetra" or "wedge", the last kind if it is not given. The ninth
 ## argument is how far in front the ship is, in metres: 5 if it is not given. Past the switch distance, about 30 m in a
 ## quarter of the screen, the first player sees the ship's far model: see Images. Use 2 players, or 4 for quarters.
+## The tenth argument, 1, shows the ship's glows: its flame burns, and its shield shows. Else the shield is hidden.
 ## On the start screen (0 players), 37 shows player 1's card with the last kind.
 ## 38 shows cube tails: cubes ships fly along the noodle and burn the afterburner, and each player watches the first
 ## of them. The seventh argument is where the first player watches from: 0 from the side, 20 m off, in the flat view;
@@ -593,7 +594,7 @@ func _keep_bots_away(ship: Ship) -> void:
 
 ## Option 37: the second player's ship sits still in front of the first player, in sunlight. The seventh argument
 ## turns it, and it tips a little toward the first player, so that its top shows too. The ninth argument is how far
-## in front it is.
+## in front it is. The tenth argument, 1, shows its flame and its shield.
 func _show_model() -> void:
 	var args := OS.get_cmdline_user_args()
 	var distance := float(args[8]) if args.size() > 8 else 5.0
@@ -606,8 +607,13 @@ func _show_model() -> void:
 	model.velocity = Vector3.ZERO
 	model.fall = Vector3.ZERO
 	model.position = first.position + first.forward() * distance
-	# The shield's shell hides the model.
-	model._shield_material.set_shader_parameter("strength", 0.0)
+	if args.size() > 9 and args[9] == "1":
+		# The glows: the flame burns at a fixed strength, and the shield shows.
+		model.flame = 1.0
+		model._flame_material.set_shader_parameter("strength", 1.5)
+	else:
+		# The shield's shell hides the model.
+		model._shield_material.set_shader_parameter("strength", 0.0)
 	var turn := Basis(Vector3.UP, deg_to_rad(180.0 + _burst_frame))
 	model.basis = first.basis * Basis(Vector3.RIGHT, deg_to_rad(20.0)) * turn
 
