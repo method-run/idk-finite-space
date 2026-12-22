@@ -31,6 +31,7 @@ const GROUPS := {
 	"roll": {"name": "Roll left / right", "actions": ["roll_left", "roll_right"], "way": Way.ACROSS},
 	"hue": {"name": "Colour left / right", "actions": ["hue_left", "hue_right"], "way": Way.ANY},
 	"fire": {"name": "Fire", "actions": ["fire"], "way": Way.SINGLE},
+	"lock": {"name": "Lock on", "actions": ["lock"], "way": Way.SINGLE},
 	"afterburner": {"name": "Afterburner", "actions": ["afterburner"], "way": Way.SINGLE},
 	"view": {"name": "Change view", "actions": ["next_view"], "way": Way.SINGLE},
 }
@@ -79,6 +80,7 @@ const PRESETS := {
 		# The left bumper is for a second weapon. Until there is one, it fires the first. So do the back paddles.
 		"fire": [["rb"], ["lb"], ["paddle1"], ["paddle2"]],
 		"afterburner": [["l3"]],
+		"lock": [["r3"]],
 		"view": [["dpad_up"]],
 	},
 	"Stick moves": {
@@ -91,6 +93,7 @@ const PRESETS := {
 		"hue": [["dpad_left", "dpad_right"]],
 		"fire": [["rb"], ["lb"], ["paddle1"], ["paddle2"]],
 		"afterburner": [["l3"]],
+		"lock": [["r3"]],
 		"view": [["dpad_up"]],
 	},
 	"No bumpers": {
@@ -103,6 +106,7 @@ const PRESETS := {
 		"hue": [["dpad_left", "dpad_right"]],
 		"fire": [["rt"], ["lt"], ["paddle1"], ["paddle2"]],
 		"afterburner": [["l3"]],
+		"lock": [["r3"]],
 		"view": [["dpad_up"]],
 	},
 }

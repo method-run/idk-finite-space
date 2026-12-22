@@ -20,6 +20,8 @@ var pad: PadLayout:
 		return seat.pad
 ## While the player's menu is open, the ship stops and does not fire.
 var menu_open := false
+## The player's lock on a target. See LockOn.
+var lock := LockOn.new()
 ## How far one pixel of mouse movement pushes the turn command.
 var mouse_sensitivity := 0.08
 
@@ -70,6 +72,11 @@ func read(ship: Ship) -> ShipCommand:
 		return minf(Controls.strength(action, pad, device, keys) + mouse.get(action, 0.0), 1.0), pad.invert_y, pad.invert_x)
 	if ship != null and ship.mirrored:
 		mirror(command)
+	# The lock turns the nose in the game's own directions, so it comes after the mirror.
+	lock.press(Controls.strength("lock", pad, device, keys) > 0.0, ship)
+	if ship != null:
+		lock.check(ship)
+		lock.steer(ship, command)
 	return command
 
 

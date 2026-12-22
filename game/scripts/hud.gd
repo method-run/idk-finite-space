@@ -22,6 +22,8 @@ var _red_flash := ColorRect.new()
 var _corner := VBoxContainer.new()
 ## The power ring, the further rings, and the dot where a shot ends.
 var reticle := Reticle.new()
+## The mark around the target that the player locks on. See show_lock().
+var lock_marker := LockMarker.new()
 var _health_back := ColorRect.new()
 var _health_fill := ColorRect.new()
 var _counts := Label.new()
@@ -45,6 +47,7 @@ func _ready() -> void:
 	add_child(_red_flash)
 
 	add_child(reticle)
+	add_child(lock_marker)
 	# show_aim() moves the power ring onto the line that shots fly, every frame.
 	_place_reticle(_screen_middle())
 
@@ -161,6 +164,30 @@ func show_hit_bars(delta: float, camera: Camera3D, centre: Vector3, curve: float
 		bar.visible = true
 	for i in range(shown, _hit_bars.size()):
 		_hit_bars[i].visible = false
+
+
+## Puts the lock mark around target, where it shows on screen, bent like everything else around the player's ship
+## at centre. Returns false when the target is behind the camera or off the screen, so that the lock ends. With no
+## target, it hides the mark and returns true.
+func show_lock(camera: Camera3D, centre: Vector3, curve: float, target: Body, colour: Color) -> bool:
+	if target == null or camera == null:
+		lock_marker.visible = false
+		return true
+	var at := Space.bend(target.position, centre, curve)
+	if camera.is_position_behind(at):
+		lock_marker.visible = false
+		return false
+	var middle := _on_screen(camera, at)
+	if not get_viewport().get_visible_rect().has_point(middle):
+		lock_marker.visible = false
+		return false
+	var edge := _on_screen(camera, at + camera.global_basis.x * target.radius)
+	lock_marker.radius = clampf(middle.distance_to(edge) * LockMarker.AROUND, LockMarker.LEAST_RADIUS, LockMarker.MOST_RADIUS)
+	lock_marker.position = middle
+	lock_marker.colour = colour
+	lock_marker.visible = true
+	lock_marker.queue_redraw()
+	return true
 
 
 ## Shows the dot where a shot at full range ends. In the curved view, it puts the power ring on the line that shots
