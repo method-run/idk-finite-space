@@ -23,12 +23,17 @@ if [ -z "$team" ]; then
 	exit 1
 fi
 
-restore() { sed -i '' 's/^application\/app_store_team_id=".*"$/application\/app_store_team_id=""/' "$presets"; }
+restore() {
+	sed -i '' 's/^application\/app_store_team_id=".*"$/application\/app_store_team_id=""/' "$presets"
+	rm -f "$root/game/scripts/build_id.gd" "$root/game/scripts/build_id.gd.uid"
+}
 trap restore EXIT
 sed -i '' "s/^application\/app_store_team_id=\"\"$/application\/app_store_team_id=\"$team\"/" "$presets"
 
 rm -rf "$out"
 mkdir -p "$out"
+# The game knows its build, so that online play can check that every machine runs the host's build.
+sh "$here/build-id.sh"
 sh "$here/godot.sh" --headless --path "$root/game" --import >/dev/null 2>&1 || true
 sh "$here/godot.sh" --headless --path "$root/game" --export-release iPad "$out/finite-space.ipa" 2>&1 \
 	| grep -E "ERROR|error" || true

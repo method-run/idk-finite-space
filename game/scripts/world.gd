@@ -110,7 +110,7 @@ func _start_online() -> void:
 		machine = Machine.host(self, link, pilot, _now_msec(), Online.thrust_delay(words), _hear)
 	else:
 		machine = Machine.join(self, link, pilot, _hear)
-		_online_note.text = "Joining %s on port %d ..." % [Online.address(words), Online.port(words)]
+		_online_note.text = "Joining %s on port %d, with build %s ..." % [Online.address(words), Online.port(words), machine.build]
 	# The player sees their hit at once, on their own screen. The target's health follows from the host's game.
 	machine.hit_claimed.connect(_on_hit_claimed)
 
@@ -121,6 +121,7 @@ const END_TEXT := {
 	Machine.Ended.TOO_SLOW: "The connection stayed too slow. The host dropped this game.",
 	Machine.Ended.REFUSED: "The connection is too slow to join.",
 	Machine.Ended.HOST_LEFT: "The host left the game.",
+	Machine.Ended.WRONG_BUILD: "",
 }
 
 
@@ -132,6 +133,11 @@ func _show_end() -> void:
 	Sounds.stop_engines()
 	var label := Label.new()
 	label.text = END_TEXT[machine.ended]
+	if machine.ended == Machine.Ended.WRONG_BUILD:
+		label.text = "The host runs build %s.\nThis game runs build %s.\nTo play together, both need the same build." \
+				% [machine.host_build, machine.build]
+	if is_instance_valid(_online_note):
+		_online_note.visible = false
 	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

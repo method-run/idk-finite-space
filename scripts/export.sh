@@ -17,6 +17,9 @@ export_preset() {
 	[ -e "$2" ] || { echo "The $1 export made no file at $2." >&2; exit 1; }
 }
 
+# The game knows its build, so that online play can check that every machine runs the host's build.
+sh "$here/build-id.sh"
+trap 'rm -f "$root/game/scripts/build_id.gd" "$root/game/scripts/build_id.gd.uid"' EXIT
 sh "$here/godot.sh" --headless --path "$root/game" --import >/dev/null 2>&1 || true
 export_preset Linux "$build/linux/finite-space.x86_64"
 export_preset Windows "$build/windows/finite-space.exe"

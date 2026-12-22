@@ -43,6 +43,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [ ] Show a slow connection: a flag on the player's panel on the start screen, and an icon in the corner of their screen (the icon is done; the flag comes with Host and Join)
 - [x] Refuse a joiner whose lag is too high, and drop a player whose connection stays too bad for too long
 - [x] Handle players who leave, lose their connection, or join during play
+- [x] Let only the host's build join: refuse another build, and tell the player both builds
 - [ ] Set up the game's Steam page and app ID (the user does this)
 - [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays
 - [ ] Over Steam, link joiners to each other directly, so that their lags do not add
@@ -634,6 +635,15 @@ The game warns every player about a slow connection, and keeps out a connection 
   - Next level: every machine would need to start the new level together.
   - Colour and handicap: each is the player's own, but the host's game must know them. Host and Join on the start screen can carry them.
 - So the task "Make the menu, the settings, the scores, and the pause work across machines" stays open for the match, the next level, colour, and handicap.
+
+### Builds, as built
+
+- Two builds can step the same game in different ways, and then their games drift apart. So every machine must run the host's build, exactly. A layer that lets close builds play together can come later.
+- A build is the game's version and its commit, such as "0.2.0 3f9c2a1". It ends in "+changes" when the game's files have changes that are not in a commit.
+- The export scripts write the commit into the game just before they export, and delete it after. A game that runs from the project asks git. A game that Godot's editor exports, without the scripts, is "unknown".
+- Each joiner's hello carries its build. The host refuses a joiner of another build, or of another message version. Its answer has a fixed kind and layout that never change, so a joiner of any build can read it.
+- The joiner's screen shows both builds: "The host runs build 0.2.0 3f9c2a1. This game runs build 0.2.0 8e1d004. To play together, both need the same build." The joining note shows this game's build too.
+- Over Steam, every player gets the same build from Steam, so a refusal is rare. It matters most for LAN play and for builds from the project.
 
 ### The prototype
 
