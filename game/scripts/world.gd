@@ -565,22 +565,21 @@ func keyboard_player() -> int:
 
 
 ## The player that an input comes from: the owner of the controller, or the keyboard player for the keyboard and mouse.
-## A controller that has no player yet goes to the first player who waits for one; or A makes it a new player. Returns
-## -1 when the input belongs to no player.
+## Each player plays on one device. A controller that has no player yet goes to the first player who waits for a
+## device: see _waits_for_device(). A keyboard player never takes a controller. Offline, A on another controller makes
+## it a new player. Returns -1 when the input belongs to no player.
 func _player_of_event(event: InputEvent) -> int:
 	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		_take_keyboard(event)
 		return keyboard_player()
 	var found := player_of_device(event.device)
 	if found >= 0:
 		return found
 	var pressed: bool = event is InputEventJoypadButton and event.pressed
 	var pushed: bool = event is InputEventJoypadMotion and absf(event.axis_value) > STICK_TO_TAKE
-	# A controller that no player has goes to the first player who has none and waits for one. Offline, that is the
-	# keyboard player on "Keyboard + any controller". A player on "Keyboard only" keeps to the keyboard. Online, a
-	# machine's players are set from the start.
 	for i in views.size():
 		var pilot := _view_pilot(views[i])
-		if pilot != null and pilot.device < 0 and not pilot.seat.keyboard_only and (pressed or pushed):
+		if pilot != null and _waits_for_device(pilot) and (pressed or pushed):
 			pilot.device = event.device
 			return i
 	# Online, no player joins during play yet.
@@ -592,6 +591,28 @@ func _player_of_event(event: InputEvent) -> int:
 			get_viewport().set_input_as_handled()  # the A that joins does not also do something in the game
 		return -1
 	return -1
+
+
+## True when a player waits for a device: they have none yet, as player 1 of a game that starts without the start
+## screen, or their controller disconnected. A keyboard player does not wait.
+func _waits_for_device(pilot: PlayerPilot) -> bool:
+	return not pilot.with_keyboard and (pilot.device < 0 or pilot.seat.disconnected)
+
+
+## A key or a click, when no player has the keyboard: the first player who waits for a device takes the keyboard and
+## mouse. So they play on the first device that they press, as on the start screen.
+func _take_keyboard(event: InputEvent) -> void:
+	if not DevicePresses.is_key_press(event):
+		return
+	var waiting: PlayerPilot = null
+	for view in views:
+		var pilot := _view_pilot(view)
+		if pilot != null and pilot.with_keyboard:
+			return
+		if waiting == null and pilot != null and _waits_for_device(pilot):
+			waiting = pilot
+	if waiting != null:
+		waiting.seat.use_device(LobbyPlayer.KEYBOARD)
 
 
 ## The interior's rock is baked after the level opens, so it is drawn, and put on the map, then.
@@ -929,7 +950,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"resume": "Resume for everyone" if view.viewer == 0 and views.size() > 1 else "Resume",
 		"split": "Two players: %s" % ("side by side" if side_by_side else "stacked"),
 		"colour": "Colour: %s" % Palette.NAMES[seat.colour],
-		"layout": "Controller layout: %s   (A to see it)" % seat.pad.preset,
+		"layout": "Controller layout: %s   (choose to see it)" % seat.pad.preset,
 		"invert_y": "Invert look up / down: %s" % ("on" if seat.pad.invert_y else "off"),
 		"invert_x": "Invert look left / right: %s" % ("on" if seat.pad.invert_x else "off"),
 		"handicap": _handicap_text(seat.handicap),
@@ -954,7 +975,7 @@ func _help_text(seat: Seat) -> String:
 		lines.append(seat.pad.help(seat.controller_kind()))
 	if seat.with_keyboard and not Levels.is_top_down():
 		lines.append(seat.keys.help() if seat.keys != null else "")
-	lines.append("In this menu: D-pad or arrows to move and change, left stick or mouse to point, A or Enter to choose, B or Esc to close.")
+	lines.append(PlayerMenu.help_line(seat))
 	return "\n".join(lines)
 
 

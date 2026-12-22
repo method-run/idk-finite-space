@@ -28,6 +28,7 @@ Players can set up a game before it starts, and change it while they play. This 
 - [x] Win a game: first to a number of kills, or a number of lives with the last ship standing
 - [x] Rework the start screen, so that every player joins, leaves, and sets up the same way
 - [x] Give each player a cursor in the menus, on their left stick, and on the mouse for the keyboard player
+- [x] Give each player one device, the keyboard and mouse or one controller, which their first press picks, and name buttons by their icons
 - [ ] Play it, and tune it
 
 ## How it works
@@ -96,7 +97,8 @@ Players can set up a game before it starts, and change it while they play. This 
 
 #### The diagram
 
-- A diagram of an idealised controller shows each group's name, with a line to its button or buttons. Under the name, the label gives the buttons in the same order, by the names of the player's kind of controller.
+- A diagram of an idealised controller shows each group's name, with a line to its button or buttons. Under the name, small icons give the buttons in the same order.
+- Words on the screen name a controller's buttons by these icons too, never by letters such as A or Cross, since each kind of controller letters its buttons differently. Where any button works, the words say "any button". This holds for each player's corner, the menu's help, the help under the diagram, and the hints on the start screen. Keys keep their names, such as Enter and Esc.
 - On the start screen, Customize on a player's card opens the diagram in that card. During a game, any player opens it from the controller layout item of their menu. Left and right change the starter layout on the diagram.
 
 #### Changing buttons on the diagram
@@ -110,8 +112,8 @@ Players can set up a game before it starts, and change it while they play. This 
 #### Keyboard
 
 - The Keyboard tab lists each action with its keys and mouse buttons, then mouse movement and the mouse wheel, each of which drives an action pair. The player can change each one. Esc, F1, and F2 are fixed.
-- One player at a time plays on the keyboard and mouse. It can be any player, not only player 1. In a match, the keyboard flies that player's ship, and Esc opens their menu. Their keys are saved by their player number.
-- Tab, or LB and RB, switch between the Controller and Keyboard tabs. Only a keyboard player has the Keyboard tab.
+- One player at a time plays on the keyboard and mouse. It can be any player, not only player 1. That player has no controller. In a match, the keyboard flies that player's ship, and Esc opens their menu. Their keys are saved by their player number.
+- Tab switches between the Controller and Keyboard tabs. Only a keyboard player has the Keyboard tab, and they start on it.
 - The menu keys stay fixed: arrows and W A S D move, Enter and Space choose, Backspace goes back, and Esc closes. On the start screen, Tab moves down, as Select does, except in Customize, where it switches the tabs.
 
 ### Start screen
@@ -120,7 +122,7 @@ Players can set up a game before it starts, and change it while they play. This 
 
 - Each player who has joined has a card. One player has one big card. Two players have two cards side by side. Three or four players have a grid of 2 by 2. The side cards stay in their two columns on the right, so they do not move as players join. Everything fits at 1280 by 720, and at 1280 by 800 on the Steam Deck.
 - Every size on the start screen is in layout units: 1280 by 720, or wider or taller to match the window's shape. The game's stretch scales the units to the window, as it does for the HUD. So every word and line grows and shrinks with the window, and stays that size. A window of another shape gets a layout of its own: the cards and side cards fill its room. No size depends on what the words say: the rows of every card have one size of words, set by the room in the cards, and a longer value, such as the full name of a controller, is cut short with "…". So a press never changes a size.
-- A card's border, tint, and words are the player's colour. Its rows, top to bottom: the level that the player votes for, their ship, their colour, their controller, their controller layout with Customize under it, their handicap, and Drop out. Player 1 has no Drop out. Ready is a bar along the bottom of the card, under one straight line, and the card's round corners frame it. When the card has room, a picture of the player's ship turns in its right half, or under its rows, in the player's kind of ship and colour.
+- A card's border, tint, and words are the player's colour. Its rows, top to bottom: the level that the player votes for, their ship, their colour, their device with Change device under it, their controller layout with Customize under it, their handicap, and Drop out. Player 1 has no Drop out. Ready is a bar along the bottom of the card, under one straight line, and the card's round corners frame it. When the card has room, a picture of the player's ship turns in its right half, or under its rows, in the player's kind of ship and colour.
 - Each player has their own focus: the place that they are on. Up and down go through their places, and round. Select on a controller, or Tab on the keyboard, moves down too. Left and right change a value. A chooses, and so do Start, Enter, and Space. B, Backspace, and Esc do nothing here: they go back only in Customize and in the credits.
 - Every player goes through the same places, in the order of the screen:
   1. Their own card, top to bottom. No player goes into another player's card.
@@ -144,23 +146,34 @@ Players can set up a game before it starts, and change it while they play. This 
 
 #### Joining and leaving
 
-- At first, player 1 has the keyboard. Any button on a controller that no one has joins a new player, with the first free colour. The press that joins does nothing else.
-- The keyboard can be any player's, but only one player's at a time. A player's Controller row offers the ways to play that make sense: "Keyboard only", the keyboard with a controller ("Keyboard + any controller" while they wait for one), and their controller alone. The keyboard ways show only while no other player has the keyboard. A player with only one way to play has no Controller row.
-- While the keyboard player waits for a controller, the first controller goes to them. With Keyboard only, the next controller joins a new player.
-- Keyboard only lasts through the match. In the match, a controller that no one has goes only to a player on "Keyboard + any controller" who has none yet. It never goes to a player on Keyboard only. Later, a pause or overlay screen may offer a way to give a controller to a player on Keyboard only.
-- When no player has the keyboard, Enter or Space joins a new player on it, with Keyboard only. So player 1 can play on a controller alone, and the keyboard player can be player 2, 3, or 4. The press that joins does nothing else.
-- The Join locally card says what to do: connect a controller, press any button on one, or that the game is full. While no player has the keyboard, it also says to press Enter or Space.
+- Each player plays on one device: the keyboard and mouse, or one controller. The mouse goes with the keyboard. A player on the keyboard has no controller, in the match too.
+- At first, player 1 has no device, and their card says "Press any button to play". Their first press decides their device: a key, a click, or any button on a controller. On a Steam Deck with no keyboard, that is the Deck's own controls. The press does nothing else.
+- A press on a device that no player has joins a new player, with the first free colour: any button on a controller, or any key or click while no player has the keyboard. A key that the start screen uses, such as Esc, joins too. The press that joins does nothing else. A new player's cursor waits until their stick comes back to the middle, so the push that joins does not move it.
+- Small moves do not count. A stick counts only when pushed past 0.6 of its travel, and a trigger only past 0.8, since some triggers rest half pressed. Moving the mouse, the wheel, a key that repeats while held, and Shift, Ctrl, Alt, and the other keys that only change keys do not count either.
+- Steam Input can show one controller as two devices, so one press comes from both. So a press on a free controller waits 4 frames before it counts. When the same button comes from another device in that time, it counts once, for the device that sent it first. When a player's own controller sent the same button in that time, it does not count. So the ghost device never joins a player. The Join locally card does not count it as a free controller.
+- The card's device row names the player's device: "Keyboard and mouse", or the controller's name. Left and right do not change it. Change device, under it, does.
+- Change device waits, as a change of a button in Customize waits. The card says "Press any button on the new device". The next press on a device that no player has makes it the player's, and their old device is free. Nothing changes until then. Any press on the player's own device cancels, B and Esc too. The new device has to be another device, so a press on this one can only mean no. And a player who does not know their controller's buttons can still cancel. A new device makes a ready player not ready, as any change to their own card does.
+- When a player's controller disconnects, they keep their place, and they are not ready. Their card says "Controller disconnected". When the controller connects again, it is theirs again. Or the next press on a free device takes their place, and no new player joins.
+- The next press on a free device goes, in this order: to a player with no device, to the first player who waits in Change device, to a player whose controller disconnected, and else to a new player. The Join locally card says which, such as "Press any button on a controller, or any key, to play as player 1", or "to join". It also says when the game is full, or when no device is free: "Connect a controller to join."
+- So no player can strand themselves: no row of the card frees their device, and Change device frees it only after a press on another device. Before, a player on a Steam Deck could give their controller up from their card, with no keyboard to get it back.
+- In the match, each player keeps their one device. A controller that no player has goes only to a player who waits for one: a player with no device, as player 1 of a game that starts without the start screen, or a player whose controller disconnected. It never goes to a keyboard player. Offline, the bottom face button on another controller joins a new player, as before. While no player has the keyboard, a key or a click gives it to the first player who waits for a device. A way to add a controller to a player during a match can come later.
 - Drop out is the last row of every card but player 1's, just above the Ready bar. It takes two presses within 3 seconds, as Quit does, so that one press by mistake does not drop a player out. After the first press, the row says "Press again to drop out". Player 1 has no Drop out, so the screen always has a player.
 - Nothing else drops a player out. B, Backspace, and Esc do nothing on the start screen.
 - When a player drops out, their card goes, and the other cards fill the room. Their controller, or the keyboard, can join again.
-- Later, two players can share one keyboard. Then the Controller row could offer "Left keyboard" and "Right keyboard". See the task above.
+- Later, two players can share one keyboard: see the task above. Then the left and the right half of the keyboard would be two devices.
 
-![Player 1 plays on a controller alone. Player 2 joined on the keyboard, and is on their Controller row.](../media/start-screen-keyboard.png)
+![Player 1 has no device yet. Their card asks for a press, and the Join locally card says that any button or key plays as player 1.](../media/start-screen-first-press.png)
+
+![Player 1 plays on a controller. Player 2 joined on the keyboard, and is on Change device.](../media/start-screen-keyboard.png)
+
+![Player 2 waits in Change device. Player 3's Ready bar and player 4's Drop out show the icon of the button that chooses.](../media/start-screen-change-device.png)
+
+![Player 2's controller disconnected. Their card keeps their place, and the Join locally card says that the next press plays as player 2.](../media/start-screen-disconnected.png)
 
 #### Ready and Start
 
 - Only the Ready bar says that a player is ready, or not. One press on it says that they are ready, and the bar fills with their colour. One more press says that they are not ready, at once, with no question. A, Start, Enter, or Space presses it.
-- A player who is ready and changes a choice on their own card is not ready any more, at once. Their choices are their level vote, ship, colour, controller, layout, handicap, and their controls from Customize. Moving does not count, and the same value again does not count. The lobby does this in set_choice() and vote(), so it works the same online.
+- A player who is ready and changes a choice on their own card is not ready any more, at once. Their choices are their level vote, ship, colour, device, layout, handicap, and their controls from Customize. Moving does not count, and the same value again does not count. The lobby does this in set_choice() and vote(), so it works the same online.
 - A change to a setting for everyone, such as the game length, the bots, or the hazards, leaves the players who are ready ready.
 - When every player is ready, every player's focus goes to Start, and one more press starts the match.
 - Until every player is ready, Start is dim and does nothing. A press on it says that Start waits until every player is ready. When every player is ready, Start fills with the rainbow, and its word is cut out of the fill, so the screen behind shows through the letters.

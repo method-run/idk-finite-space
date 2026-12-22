@@ -7,8 +7,9 @@ extends RefCounted
 ## Quit, Credits, and Start. On a row with one place, left and right change its value.
 ##
 ## Every player goes through the same places, in the same order. The order follows the screen:
-## 1. Their own card, top to bottom: level vote, ship, colour, controller, layout, Customize, handicap, Drop out, and
-##    Ready. No player goes into another player's card.
+## 1. Their own card, top to bottom: level vote, ship, colour, Change device, layout, Customize, handicap, Drop out,
+##    and Ready. No player goes into another player's card. The line that names their device is no place: only Change
+##    device changes it.
 ## 2. The side cards, one column at a time, left to right, each top to bottom: Join locally, Host online, and Join
 ##    online, then Bots (each bot, then + and −) and Hazards.
 ## 3. Quit, Credits, and Start, at the bottom.
@@ -22,7 +23,7 @@ extends RefCounted
 ## is_select() and is_start().
 
 ## The rows of a player's card, top to bottom.
-const CARD: Array[String] = ["vote", "ship", "colour", "device", "layout", "customize", "handicap", "drop_out", "ready"]
+const CARD: Array[String] = ["vote", "ship", "colour", "change_device", "layout", "customize", "handicap", "drop_out", "ready"]
 ## The side cards that only show what to do, or what is coming.
 const SIDE: Array[String] = ["join_here", "host", "join"]
 const BOTTOM: Array[String] = ["quit", "credits", "start"]
@@ -49,9 +50,7 @@ static func rows(lobby: Lobby, id: int) -> Array:
 	if player == null or not player.on_this_machine:
 		return out
 	for place in CARD:
-		# The Controller row is there only when the player has more than one way to play. Player 1 cannot drop out.
-		if place == "device" and lobby.inputs_of(id).size() < 2:
-			continue
+		# Player 1 cannot drop out.
 		if place == "drop_out" and not lobby.can_drop_out(id):
 			continue
 		out.append([place])
@@ -112,8 +111,7 @@ static func is_in_wide_row(at: String) -> bool:
 
 
 ## A place that the player can be on now. A place can go away under a player: the count when the rule becomes No
-## limit, a bot's row when the bot goes, or the Controller row when another player takes the keyboard. Then the player
-## goes to the nearest place that is still there.
+## limit, or a bot's row when the bot goes. Then the player goes to the nearest place that is still there.
 static func fix(lobby: Lobby, id: int, at: String) -> String:
 	var all := places(lobby, id)
 	if all.is_empty() or at in all:
@@ -123,8 +121,6 @@ static func fix(lobby: Lobby, id: int, at: String) -> String:
 	if at.begins_with("bot_") and "bots_add" in all:
 		var last := lobby.bots.size() - 1
 		return "bot_%d" % last if last >= 0 else "bots_add"
-	if at == "device" and "layout" in all:
-		return "layout"
 	if at == "drop_out" and "ready" in all:
 		return "ready"
 	# A player who can no longer change the settings for everyone starts on their own card.

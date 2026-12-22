@@ -73,11 +73,18 @@ func _pilot(number: int) -> PlayerPilot:
 	return _world.game.players[number].pilot as PlayerPilot
 
 
+## A game that starts without the start screen has player 1 with no device. Their first press decides it, as on the
+## start screen: here, a controller.
 func _test_the_first_player_takes_the_first_controller() -> void:
-	_check(_world.game.players.size() == 1 and _pilot(0).with_keyboard and _pilot(0).device == -1,
-		"the game starts with one player, on the keyboard, with no controller yet")
+	_check(_world.game.players.size() == 1 and not _pilot(0).with_keyboard and _pilot(0).device == -1,
+		"the game starts with one player, with no device yet")
 	_press(5, JOY_BUTTON_X)
 	_check(_world.game.players.size() == 1 and _pilot(0).device == 5, "the first controller that is used goes to the first player")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_W
+	key.pressed = true
+	_world._unhandled_input(key)
+	_check(not _pilot(0).with_keyboard and _pilot(0).device == 5, "then a key does not give them the keyboard too: each player plays on one device")
 
 
 func _test_a_to_join() -> void:

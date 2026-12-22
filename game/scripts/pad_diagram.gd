@@ -1088,37 +1088,64 @@ static func _icon_width(input: String) -> float:
 ## controller. A stick direction is a circle with L or R and a triangle at its edge, and a stick click a circle with L
 ## or R in two rings.
 func draw_icon(input: String, centre: Vector2, size_px: float, colour: Color) -> void:
+	draw_icon_on(get_canvas_item(), input, centre, size_px, colour, get_theme_default_font())
+
+
+## Draws an input's icon, as draw_icon() does, on any canvas item: words name a controller's buttons with these icons,
+## and not with letters, since the letters differ from controller to controller. "back_button" and "start_button" are
+## the bullets of Back and Start. A paddle has no icon. See IconText.
+static func draw_icon_on(item: RID, input: String, centre: Vector2, size_px: float, colour: Color, font: Font) -> void:
 	var r := size_px / 2.0
+	if input == "back_button" or input == "start_button":
+		_outline_on(item, _bullet(centre, Vector2(size_px * 0.6, size_px * 0.36), -1.0 if input == "back_button" else 1.0), colour)
+		return
+	if not PadLayout.INPUTS.has(input) or not is_drawn(input):
+		return
 	var cluster: String = PadLayout.INPUTS[input]["cluster"]
 	var at: Vector2 = PadLayout.INPUTS[input]["at"]
 	var side := "L" if at.x < 0.0 else "R"
 	var way := way_in_cluster(input)
 	match cluster:
 		"dpad":
-			_outline(_rounded_rect(Rect2(centre - Vector2(r, r) * 0.85, Vector2(r, r) * 1.7), r * 0.35), colour)
-			_fill(_triangle(centre, way, r * 0.34), colour)
+			_outline_on(item, _rounded_rect(Rect2(centre - Vector2(r, r) * 0.85, Vector2(r, r) * 1.7), r * 0.35), colour)
+			_fill_on(item, _triangle(centre, way, r * 0.34), colour)
 		"face":
-			draw_arc(centre, r * 0.88, 0.0, TAU, 24, colour, 1.3, true)
-			_fill(_triangle(centre, way, r * 0.34), colour)
+			_ring_on(item, centre, r * 0.88, colour, 1.3)
+			_fill_on(item, _triangle(centre, way, r * 0.34), colour)
 		"shoulders":
 			var shape := bumper_shape(at.x < 0.0) if input.ends_with("b") else trigger_shape(at.x < 0.0)
-			_outline(_fit_into(Array(shape), Rect2(centre - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8)), colour)
+			_outline_on(item, _fit_into(Array(shape), Rect2(centre - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8)), colour)
 		"left_stick", "right_stick":
 			if way == Vector2.ZERO:
 				for ring in 2:
-					draw_arc(centre, r * (0.62 + 0.26 * ring), 0.0, TAU, 24, colour, 1.0, true)
-				_letter(side, centre, r, colour)
+					_ring_on(item, centre, r * (0.62 + 0.26 * ring), colour, 1.0)
+				_letter_on(item, font, side, centre, r, colour)
 			else:
-				draw_arc(centre, r * 0.62, 0.0, TAU, 24, colour, 1.3, true)
-				_letter(side, centre, r, colour)
-				_fill(_triangle(centre + way * r * 0.82, way, r * 0.16), colour)
+				_ring_on(item, centre, r * 0.62, colour, 1.3)
+				_letter_on(item, font, side, centre, r, colour)
+				_fill_on(item, _triangle(centre + way * r * 0.82, way, r * 0.16), colour)
 
 
-func _letter(letter: String, centre: Vector2, r: float, colour: Color) -> void:
-	var font := get_theme_default_font()
+## How wide an input's icon is, for its height: see draw_icon_on().
+static func icon_width(input: String) -> float:
+	if input == "back_button" or input == "start_button":
+		return 1.3
+	return _icon_width(input)
+
+
+static func _letter_on(item: RID, font: Font, letter: String, centre: Vector2, r: float, colour: Color) -> void:
 	var px := maxi(roundi(r * 0.95), 7)
 	var width := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	draw_string(font, centre + Vector2(-width / 2.0, px * 0.36), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, px, colour)
+	font.draw_string(item, centre + Vector2(-width / 2.0, px * 0.36), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, px, colour)
+
+
+## A circle's outline, as CanvasItem.draw_arc() draws it.
+static func _ring_on(item: RID, centre: Vector2, radius: float, colour: Color, width: float) -> void:
+	var points := PackedVector2Array()
+	for i in 24:
+		var angle := TAU * i / 23.0
+		points.append(centre + Vector2(cos(angle), sin(angle)) * radius)
+	RenderingServer.canvas_item_add_polyline(item, points, PackedColorArray([colour]), width, true)
 
 
 ## The controller in outline: the body, the triggers and bumpers, the D-pad, the face buttons, the sticks, Back and
@@ -1153,7 +1180,7 @@ func _draw_controller() -> void:
 
 ## A small picture of Back or Start, for the menu buttons: a bullet that points left for Back and right for Start.
 func _draw_pill_icon(button: String, centre: Vector2, size_px: float, colour: Color) -> void:
-	_outline(_bullet(centre, Vector2(size_px * 0.6, size_px * 0.36), -1.0 if button == "back_button" else 1.0), colour)
+	draw_icon_on(get_canvas_item(), button, centre, size_px, colour, get_theme_default_font())
 
 
 ## Fills an input of the lit group, in see-through rainbow.
@@ -1262,12 +1289,20 @@ static func _spline(points: PackedVector2Array, closed: bool, steps := 8) -> Pac
 
 ## Draws a filled shape, with a thin edge so that small shapes keep smooth sides.
 func _fill(points: PackedVector2Array, colour: Color) -> void:
-	draw_colored_polygon(points, colour)
-	_outline(points.duplicate(), colour)
+	_fill_on(get_canvas_item(), points, colour)
 
 
 ## Draws a shape's outline. A closed shape joins its last point to its first.
 func _outline(points: PackedVector2Array, colour: Color, closed := true) -> void:
+	_outline_on(get_canvas_item(), points, colour, closed)
+
+
+static func _fill_on(item: RID, points: PackedVector2Array, colour: Color) -> void:
+	RenderingServer.canvas_item_add_polygon(item, points, PackedColorArray([colour]))
+	_outline_on(item, points.duplicate(), colour)
+
+
+static func _outline_on(item: RID, points: PackedVector2Array, colour: Color, closed := true) -> void:
 	if closed and points.size() > 0:
 		points.append(points[0])
-	draw_polyline(points, colour, 1.6, true)
+	RenderingServer.canvas_item_add_polyline(item, points, PackedColorArray([colour]), 1.6, true)

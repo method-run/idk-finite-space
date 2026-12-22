@@ -3,7 +3,8 @@ extends CanvasLayer
 ## One player's menu, over their own part of the screen. The game pauses while half or more of the players, or player 1, have it open.
 ##
 ## The D-pad or arrow keys move up and down, and left and right change a setting.
-## A or Enter chooses. B, Backspace, Start, or Esc closes the menu. The world does what the player chooses.
+## A or Enter chooses. B, Backspace, Start, or Esc closes the menu. The world does what the player chooses. The words on
+## the screen name a controller's buttons with their icons, not with these letters: see help_line() and IconText.
 ##
 ## A on the controller layout opens the page where the player sees and changes their controls: see ControlsPage.
 ## B goes back to the list.
@@ -37,7 +38,8 @@ var _title := Label.new()
 var _labels: Array[Label] = []
 ## The words of each item, without the mark of the item that the player is on.
 var _texts: Array[String] = []
-var _help := Label.new()
+## The controls help. It names a controller's buttons with their icons: see IconText.
+var _help := IconText.new()
 var _cursor := MenuCursor.new()
 ## True when the item that the player is on shows < and > for the cursor: see _show_selection().
 var _arrows := false
@@ -76,9 +78,10 @@ func _init() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 10.0
 	column.add_child(gap)
-	_help.add_theme_font_size_override("font_size", 13)
-	_help.add_theme_color_override("font_color", NOT_SELECTED)
+	_help.add_theme_font_size_override("normal_font_size", 13)
+	_help.add_theme_color_override("default_color", NOT_SELECTED)
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(_help)
 	_build_layout_page()
 	# The cursor fills the menu's part of the screen, and stays in it.
@@ -132,13 +135,27 @@ func close() -> void:
 	_cursor.disappear()
 
 
-## Sets the title, the text of each item (keyed by the names in ITEMS), and the controls help.
+## Sets the title, the text of each item (keyed by the names in ITEMS), and the controls help. The help names a
+## controller's buttons as names in braces, such as {bottom}: see IconText.
 func show_items(title: String, texts: Dictionary, help: String) -> void:
 	_title.text = title
 	for i in ITEMS.size():
 		_texts[i] = texts.get(ITEMS[i], ITEMS[i])
-	_help.text = help
+	_help.show_words(help)
 	_show_selection()
+
+
+## The words of the controls help, with each icon as its name in braces.
+func help_words() -> String:
+	return _help.words
+
+
+## How to use the menu, for a player's own device: the keyboard and mouse, or a controller, with the icons of its
+## buttons.
+static func help_line(seat: Seat) -> String:
+	if seat.with_keyboard:
+		return "In this menu: the arrow keys move and change, the mouse points, Enter chooses, and Esc closes."
+	return "In this menu: the D-pad moves and changes, the left stick points, {bottom} chooses, and {right} closes."
 
 
 ## The player's cursor. See MenuCursor.

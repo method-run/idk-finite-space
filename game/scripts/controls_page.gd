@@ -1,8 +1,8 @@
 class_name ControlsPage
 extends VBoxContainer
 ## A player's controls page, in their menu and on the start screen: the Controller tab (PadEditor), and for a
-## keyboard player, the Keyboard tab (KeyEditor). Tab, or LB and RB, switch tabs. A player with no controller yet
-## starts on the Keyboard tab.
+## keyboard player, the Keyboard tab (KeyEditor). Tab switches tabs. A keyboard player has no controller, so they start
+## on the Keyboard tab.
 ##
 ## The player's cursor points at the names of the tabs, and at the places of the tab that shows: see targets() and
 ## MenuCursor. A press on a tab's name opens that tab.
@@ -129,6 +129,6 @@ func show_layout() -> void:
 	if _has_keys():
 		var pad_tab := "[ Controller ]" if not _on_keys() else "Controller"
 		var keys_tab := "[ Keyboard and mouse ]" if _on_keys() else "Keyboard and mouse"
-		_tabs.text = "%s      %s      (Tab, LB, or RB switches)" % [pad_tab, keys_tab]
+		_tabs.text = "%s      %s      (Tab switches)" % [pad_tab, keys_tab]
 	_pad.show_layout()
 	_keys.show_layout()

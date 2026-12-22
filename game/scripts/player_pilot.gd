@@ -1,16 +1,17 @@
 class_name PlayerPilot
 extends Pilot
-## Reads one player's controller, and for the keyboard player the keyboard and mouse too. See PadLayout and KeyLayout.
+## Reads one player's device: their controller, or the keyboard and mouse. See PadLayout and KeyLayout.
 
 ## The player: their controller, keyboard, colour, and layout.
 var seat: Seat
-## The player's controller, or -1 when they have none yet.
+## The player's controller, or -1 when they have none: a keyboard player, or a player who waits for their first press.
 var device: int:
 	get:
 		return seat.device
 	set(value):
 		seat.device = value
-## True when this player flies with the keyboard and mouse too. Any player can, but only one at a time.
+## True when this player flies with the keyboard and mouse. Any player can, but only one at a time, and then they have
+## no controller.
 var with_keyboard: bool:
 	get:
 		return seat.with_keyboard

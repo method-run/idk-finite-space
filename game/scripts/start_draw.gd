@@ -108,6 +108,34 @@ static func text(item: CanvasItem, at: Vector2, words: String, size: int, colour
 	item.draw_string(f, Vector2(at.x, at.y + middle), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
 
 
+## Draws words with icons of a controller's buttons in them, such as "{bottom} twice", with their left end at x and
+## their middle at y. Each name in braces shows as its icon: see IconText. Returns their width.
+static func icon_text(item: CanvasItem, at: Vector2, words: String, size: int, colour: Color) -> float:
+	var x := at.x
+	for part in IconText.parts(words):
+		if IconText.is_icon(part):
+			var input := part.substr(1, part.length() - 2)
+			var height := size + 4.0
+			var width := height * PadDiagram.icon_width(input)
+			PadDiagram.draw_icon_on(item.get_canvas_item(), input, Vector2(x + width / 2.0, at.y), height, colour, font(item))
+			x += width
+		else:
+			text(item, Vector2(x, at.y), part, size, colour)
+			x += text_width(item, part, size)
+	return x - at.x
+
+
+## How wide words with icons are: see icon_text().
+static func icon_text_width(item: CanvasItem, words: String, size: int) -> float:
+	var width := 0.0
+	for part in IconText.parts(words):
+		if IconText.is_icon(part):
+			width += (size + 4.0) * PadDiagram.icon_width(part.substr(1, part.length() - 2))
+		else:
+			width += text_width(item, part, size)
+	return width
+
+
 ## Draws text with its middle at a point.
 static func centred(item: CanvasItem, at: Vector2, words: String, size: int, colour: Color) -> void:
 	text(item, Vector2(at.x - text_width(item, words, size) / 2.0, at.y), words, size, colour)
