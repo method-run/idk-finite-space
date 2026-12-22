@@ -8,11 +8,17 @@ extends RefCounted
 ## halfway between the hue walls, on opposite sides of the ring.
 ## A level with "crash_damage" false lets ships hit structures without harm.
 ## A level with an "interior" is rooms and tunnels inside solid rock, from that scene. See Interior.
+## A level with "top_down" true is one flat plane, which every player sees from straight above, on one shared screen.
+## Its x and z loop at the edges of the screen. It is local only: online play refuses it. See TopDown.
+##
+## A new level goes at the end of the list. Online, a joiner finds the host's level by its number in the list, so the
+## levels before it must keep their numbers.
 
 const ALL := [
 	{"name": "Noodleverse", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "rocks_between_walls": 10.0},
 	{"name": "Mine", "size": Vector3.ZERO, "drones": 6, "interior": "res://levels/mine.tscn", "crash_damage": false},
 	{"name": "Black hole", "size": Vector3.ZERO, "drones": 5, "black_hole": true, "ball_radius": 250.0, "orbiters": true},
+	{"name": "Arena", "size": Vector3(160.0, 0.0, 90.0), "drones": 6, "top_down": true},
 ]
 
 static var current := 0
@@ -44,6 +50,11 @@ static func interior() -> String:
 ## True when a ship that hits a structure hard takes damage. Inside rock, ships touch walls all the time.
 static func crash_damage() -> bool:
 	return level().get("crash_damage", true)
+
+
+## True in a level that every player sees from straight above, on one flat plane. See TopDown.
+static func is_top_down() -> bool:
+	return level().get("top_down", false)
 
 
 static func is_noodle() -> bool:

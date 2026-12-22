@@ -74,6 +74,14 @@ extends SceneTree
 ## ships burn before the screenshot, in seconds: 2.5 if it is not given. Their power does not run out. The ninth
 ## argument is how many ships burn, 1 if it is not given. They fly side by side, each in another colour. The tenth is
 ## their kind, as its place in ShipKinds.ORDER, to compare a cube tail with a ribbon: the cubes ship if it is not given.
+## 52 to 56 are for a top-down level, such as the Arena, level 3. Each player flies with scripted sticks, through their
+## TwinStickPilot. 52: every player moves in a slow circle and aims at the nearest other ship, with the right stick
+## pushed far, so that they fire. 53: player 1 burns the afterburner across the level. 54: player 1 starts near the
+## right edge and burns the afterburner to the right while firing, so that the shots and the ribbon cross the edge.
+## 55: four bots at the hardest difficulty fight everyone, other bots too. 56: a drone near the right edge bursts, 8
+## frames before the screenshot, or as many as the seventh argument gives, so that its shards cross the edge.
+## "top-down-perspective", anywhere on the command line, draws a top-down level with a perspective camera. See
+## TopDownView.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
 ## It also prints the frame rate over the last second, with vsync off, so that the number is not held at the screen's rate.
 
@@ -99,6 +107,21 @@ var _last_second: Array[int] = []
 ## Option 38: the cubes ships that burn, and the game's time when they started.
 var _burners: Array[Ship] = []
 var _burn_started := 0.0
+
+
+## A player's two sticks in a top-down level, scripted: the screenshot sets where they push. See TwinStickPilot.
+class StickPilot:
+	extends TwinStickPilot
+
+	var move := Vector3.ZERO
+	var aim := Vector3.ZERO
+	var boost := false
+
+	func _stick(x_axis: JoyAxis, _y_axis: JoyAxis) -> Vector3:
+		return move if x_axis == JOY_AXIS_LEFT_X else aim
+
+	func _strength(action: String, _keys: KeyLayout) -> float:
+		return 1.0 if action == "afterburner" and boost else 0.0
 
 
 ## Flies forward at full speed.
@@ -151,6 +174,11 @@ func _init() -> void:
 		screen.add_child(_intro)
 		_capture = screen
 		return
+	if _view_option == 55:
+		# Four bots at the hardest difficulty, which fight everyone.
+		Setup.bots = 4
+		Setup.bots_fight = true
+		Setup.difficulty = Setup.DIFFICULTIES.size() - 1
 	if _view_option == 35 and args.size() > 7:
 		# The first player flies the kind that the eighth argument gives.
 		Seat.ensure_first()
@@ -181,10 +209,17 @@ func _process(_delta: float) -> bool:
 			if _view_option == 37 and _world.game.players.size() == 1:
 				seat.ship_kind = _kind(args[7]) if args.size() > 7 else ShipKinds.ORDER[-1]
 			# For option 49, each player has a pilot of their own, so that their menu shows their seat and colour. Their
-			# open menus stop their ships.
-			_world.add_player(seat, PlayerPilot.new(seat) if _view_option == 49 else Pilot.new())
+			# open menus stop their ships. In a top-down level, each player has scripted sticks.
+			var pilot: Pilot = Pilot.new()
+			if _view_option == 49:
+				pilot = PlayerPilot.new(seat)
+			elif _is_arena_option():
+				pilot = StickPilot.new(seat)
+			_world.add_player(seat, pilot)
 		if _view_option == 37 and _world.game.players.size() > 1:
 			_show_model()
+		if _is_arena_option():
+			_arena_scene()
 		if _view_option == 38:
 			_watch_cube_tails()
 		if _view_option == 35 and not _world.views[0].tracking:
@@ -497,6 +532,63 @@ func _join_players(count: int) -> void:
 	while _intro.lobby.players.size() < count:
 		_intro.lobby.join_here(-1)
 	_intro.refresh()
+
+
+func _is_arena_option() -> bool:
+	return _view_option >= 52 and _view_option <= 56
+
+
+## Options 52 to 56, in a top-down level: see the top of this file.
+func _arena_scene() -> void:
+	var players := _world.game.players
+	for ship in players:
+		if not ship.pilot is StickPilot:
+			# Player 1 joins as the world starts, with their own sticks. The screenshot scripts them.
+			var seat: Seat = _world.game.seat_of(ship)
+			ship.pilot.queue_free()
+			ship.pilot = StickPilot.new(seat)
+			ship.add_child(ship.pilot)
+	var first: Ship = players[0]
+	var sticks: StickPilot = first.pilot
+	match _view_option:
+		52:
+			for i in players.size():
+				var pilot: StickPilot = players[i].pilot
+				var turn := _elapsed / 60.0 * 0.8 + i * PI / 2.0
+				pilot.move = Vector3(cos(turn), 0.0, sin(turn)) * 0.7
+				var nearest := INF
+				for other: Ship in _world.game.ships:
+					var way := Space.offset(players[i].position, other.position)
+					if other != players[i] and other.alive and way.length() < nearest:
+						nearest = way.length()
+						pilot.aim = way.normalized()
+		53:
+			sticks.move = Vector3(1.0, 0.0, -0.35).normalized()
+			sticks.boost = true
+			_keep_bots_away(first)
+		54:
+			if _elapsed == 0:
+				first.position = Vector3(Space.size.x * 0.2, 0.0, Space.size.z * 0.15)
+				first.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
+			sticks.move = Vector3.RIGHT
+			sticks.aim = Vector3.RIGHT
+			sticks.boost = true
+			_keep_bots_away(first)
+		56:
+			var drone: Drone = _world.game._drones[0]
+			if _frames > _burst_frame:
+				drone.wander = 0.0
+				drone.home = Vector3(Space.size.x / 2.0 - 3.0, 0.0, -Space.size.z * 0.1)
+				drone.position = drone.home
+			elif _frames == _burst_frame:
+				drone.take_damage(INF)
+
+
+## Keeps the bots on the far side of the level from a ship, so that the screenshot shows the ship's own ribbon.
+func _keep_bots_away(ship: Ship) -> void:
+	for bot: Ship in _world.game.bots:
+		bot.position = Space.wrap(ship.position + Vector3(0.0, 0.0, Space.size.z / 2.0))
+		bot.velocity = Vector3.ZERO
 
 
 ## Option 37: the second player's ship sits still in front of the first player, in sunlight. The seventh argument

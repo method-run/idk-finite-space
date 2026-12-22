@@ -258,6 +258,8 @@ func first_hit(origin: Vector3, direction: Vector3, max_range: float, passed: Ar
 	var hit := cube_tails.first_hit(origin, direction, max_range, passed)
 	var nearest: float = hit.get("distance", INF)
 	var end := direction * max_range
+	# In a top-down level, a ribbon is a band on the plane. See _meets_band().
+	var on_plane := Space.planar
 	for strand in strands:
 		if strand in passed or cube_tails.owns(strand):
 			continue
@@ -269,6 +271,13 @@ func first_hit(origin: Vector3, direction: Vector3, max_range: float, passed: Ar
 				continue
 			for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
 				if (brightness(strand, i) + brightness(strand, i + 1)) / 2.0 < FAINTEST:
+					continue
+				if on_plane:
+					var meets := _meets_band(strand, i, origin, direction, max_range)
+					if meets < nearest:
+						nearest = meets
+						hit = {"distance": nearest, "strand": strand, "hue": strand.hues[i],
+								"brightness": (brightness(strand, i) + brightness(strand, i + 1)) / 2.0}
 					continue
 				for blade in strand.blades.size():
 					var corners := _corners(strand, i, origin, blade)
@@ -427,6 +436,8 @@ func hold_back(state: ShipState, ship: Ship, delta: float) -> void:
 func _touch(strand: Strand, centre: Vector3, radius: float, own: bool) -> Array:
 	if cube_tails.owns(strand):
 		return cube_tails.touch(strand, centre, radius, own)
+	if Space.planar:
+		return _touch_on_plane(strand, centre, radius, own)
 	var bounds := _bounds_of(strand)
 	if not _near_strand(bounds, centre, radius):
 		return []
@@ -455,6 +466,86 @@ func _touch(strand: Strand, centre: Vector3, radius: float, own: bool) -> Array:
 	if nearest == Vector3.INF:
 		return []
 	return [nearest, facing, nearest_bright, nearest_hue]
+
+
+## In a top-down level, where a ball touches a strand, as _touch() gives it. The ball and the ribbon are on one plane,
+## so seen from above, a strand is a band along its spine, as wide as its blades reach across. The ball touches it when
+## its edge reaches the band. The way out is along the plane, away from the spine, so that a ribbon that is a wall
+## stops a ship that flies into it, from either side.
+func _touch_on_plane(strand: Strand, centre: Vector3, radius: float, own: bool) -> Array:
+	var bounds := _bounds_of(strand)
+	if not _near_strand(bounds, centre, radius):
+		return []
+	var nearest_gap := INF
+	var out := Vector3.ZERO
+	var nearest_bright := 0.0
+	var nearest_hue := 0.0
+	for start in range(0, strand.points.size() - 1, GROUP):
+		if not _near_group(bounds, start, centre, radius):
+			continue
+		for i in range(start, mini(start + GROUP, strand.points.size() - 1)):
+			if own and minf(time, strand.stopped) - strand.laid[i] < OWN_SAFE_TIME:
+				continue
+			var bright := (brightness(strand, i) + brightness(strand, i + 1)) / 2.0
+			if bright < FAINTEST:
+				continue
+			# The spine from point i to i + 1, from the ball's centre, and the point of it nearest to the centre.
+			var near := TopDown.flat(Space.offset(centre, strand.points[i]))
+			var spine := TopDown.flat(strand.points[i + 1] - strand.points[i])
+			var share := clampf(-near.dot(spine) / spine.length_squared(), 0.0, 1.0) if spine.length_squared() > 0.000001 else 0.0
+			var to_spine := near + spine * share
+			var gap := to_spine.length() - lerpf(_band_width(strand, i), _band_width(strand, i + 1), share)
+			if gap >= radius or gap >= nearest_gap:
+				continue
+			nearest_gap = gap
+			if to_spine.length() > 0.001:
+				out = -to_spine.normalized()
+			else:
+				out = spine.cross(Vector3.UP).normalized() if spine.length() > 0.001 else Vector3.RIGHT
+			nearest_bright = bright
+			nearest_hue = strand.hues[i]
+	if nearest_gap == INF:
+		return []
+	return [-out * maxf(nearest_gap, 0.001), out, nearest_bright, nearest_hue]
+
+
+## In a top-down level, how far along a line it meets the band of a strand from point i to i + 1, seen from above: 0
+## when the line starts in the band, and INF when it misses. The line and the band are on one plane.
+func _meets_band(strand: Strand, i: int, origin: Vector3, direction: Vector3, max_range: float) -> float:
+	var near := Space.offset(origin, strand.points[i])
+	var far := near + (strand.points[i + 1] - strand.points[i])
+	var near_side := _across(strand, i) * _band_width(strand, i)
+	var far_side := _across(strand, i + 1) * _band_width(strand, i + 1)
+	var corners := PackedVector2Array()
+	for corner: Vector3 in [near - near_side, near + near_side, far + far_side, far - far_side]:
+		corners.append(Vector2(corner.x, corner.z))
+	if Geometry2D.is_point_in_polygon(Vector2.ZERO, corners):
+		return 0.0
+	var end := Vector2(direction.x, direction.z) * max_range
+	var meets := INF
+	for k in corners.size():
+		var crossing: Variant = Geometry2D.segment_intersects_segment(Vector2.ZERO, end, corners[k], corners[(k + 1) % corners.size()])
+		if crossing != null:
+			meets = minf(meets, (crossing as Vector2).length())
+	return meets
+
+
+## How far a strand reaches each side of its spine at a point, seen from above: the furthest that any blade reaches
+## across, from where it starts.
+func _band_width(strand: Strand, index: int) -> float:
+	var reach := half_width(strand, index)
+	var widest := 0.0
+	for blade in strand.blades.size():
+		var start := strand.origins[blade].x * strand.ship.size if blade < strand.origins.size() else 0.0
+		var end := start + cos(deg_to_rad(strand.blades[blade])) * reach
+		widest = maxf(widest, maxf(absf(start), absf(end)))
+	return widest
+
+
+## The way across a strand at a point, along the plane: the ship's right when it laid the point.
+static func _across(strand: Strand, index: int) -> Vector3:
+	var across := TopDown.flat(strand.sides[index])
+	return across.normalized() if across.length() > 0.001 else Vector3.RIGHT
 
 
 ## The way out of a ribbon, from a ball that touches it: away from the ribbon's face, on the ball's side.

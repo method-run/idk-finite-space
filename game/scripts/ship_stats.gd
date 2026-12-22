@@ -80,3 +80,5 @@ func apply(ship: Ship) -> void:
 	ship.max_turn_rate = max_turn_rate
 	ship.damage_per_second = damage_per_second
 	ship.toughness = toughness
+	if Levels.is_top_down():
+		TopDown.fit_turns(ship)

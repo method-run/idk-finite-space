@@ -30,7 +30,7 @@ These ideas come after the looping sandbox. They have no order and no design yet
 
 ## Levels
 
-- [>] Small top-down 2D levels that mix snake and twin-stick shooting, in space that loops
+- [x] Small top-down 2D levels that mix snake and twin-stick shooting, in space that loops. Moved to milestone 12, which starts with the Arena.
 
 ## Weapons and ships
 

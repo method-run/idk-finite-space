@@ -32,6 +32,8 @@ var _slow := Label.new()
 var _hits := {}
 var _hit_bars: Array[ColorRect] = []
 var _corner_preset := Control.PRESET_TOP_LEFT
+## True on a screen that every player shares. See share_screen().
+var _shared := false
 
 
 func _ready() -> void:
@@ -86,6 +88,16 @@ func set_corner(corner: Control.LayoutPreset) -> void:
 	_corner.move_child(_status, 0 if bottom else _corner.get_child_count() - 1)
 
 
+## On a screen that every player shares, in a top-down level, the HUD shows only its corner: the health bar, the counts,
+## and the status. The power ring is around the ship in the shared view: see TopDownView. A red flash or a sound's blob
+## over one part of the shared screen would cover other players' ships, so they do not show.
+func share_screen() -> void:
+	_shared = true
+	aura.visible = false
+	reticle.visible = false
+	_red_flash.visible = false
+
+
 ## Online: shows the slow connection mark while the player's connection is slow, so that they see when it gets bad and
 ## when it gets better.
 func show_slow(slow: bool) -> void:
@@ -99,7 +111,7 @@ func show_status(player: Ship, seat: Seat, where: String, rule_text := "") -> vo
 	_health_fill.color = colour
 	_health_fill.size = Vector2(HEALTH_SIZE.x * clampf(player.health, 0.0, 1.0) if player.alive else 0.0, HEALTH_SIZE.y)
 	reticle.show_ship(player)
-	reticle.visible = player.alive
+	reticle.visible = player.alive and not _shared
 	_counts.add_theme_color_override("font_color", colour)
 	_counts.text = "Kills %d    Drones %d" % [seat.kills, seat.drones]
 	if rule_text != "":

@@ -1,12 +1,15 @@
 extends SceneTree
 ## Times the frames of 4 views with many ships, and each part of the work in them. It runs windowed, with vsync off,
 ## so that the times are of the work itself and not held at the screen's rate. Run from the repository root:
-##   sh scripts/godot.sh --path game -s tools/frame_timing.gd -- [kind] [burn] [frames] [ships]
+##   sh scripts/godot.sh --path game -s tools/frame_timing.gd -- [kind] [burn] [frames] [ships] [level]
 ## - kind: the ships' kind, by its name in ShipKinds, such as wedge or cubes, or by its place in ShipKinds.ORDER: the
 ##   first kind in ShipKinds.ORDER if not given.
 ## - burn: 1 if the ships burn the afterburner, 0 if not: 1 if not given. Their power runs out and comes back, as in play.
 ## - frames: how many frames to time: 900 if not given.
 ## - ships: how many ships fly: 12 if not given.
+## - level: the level's number in Levels.ALL: 0 if not given, the Noodleverse. In a top-down level, such as the Arena,
+##   the 4 players fly in circles and burn the afterburner, 4 bots at the hardest difficulty fight everyone, and 6 drones
+##   float. No other ships fly there, and the one shared view shows it all. See TopDownView.
 ## The ships fly side by side along the noodle. The 4 players watch the first ship: from its side, 20 m off, in the
 ## flat view; from behind and above, in the flat view; from its side, 60 m off, in the curved view; and from behind, in
 ## the curved view. The players fly the wedge, which costs little to draw, so that the kind of the ships alone changes
@@ -60,11 +63,14 @@ class ForwardPilot:
 	extends Pilot
 
 	var boost := false
+	## How hard the pilot turns left, from 0 to 1.
+	var turn := 0.0
 
 	func read(_ship: Ship) -> ShipCommand:
 		var command := ShipCommand.new()
 		command.thrust.z = -1.0
 		command.boost = boost
+		command.turn.y = turn
 		return command
 
 
@@ -77,7 +83,12 @@ func _init() -> void:
 	_count = int(args[3]) if args.size() > 3 else 12
 	root.size = Vector2i(1280, 720)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Levels.current = 0
+	Levels.current = int(args[4]) if args.size() > 4 else 0
+	if Levels.is_top_down():
+		Setup.bots = 4
+		Setup.bots_fight = true
+		Setup.difficulty = Setup.DIFFICULTIES.size() - 1
+		Setup.drones = 6
 	# The world makes the first player's seat. It flies the wedge, as the other players do.
 	Seat.ensure_first()
 	Seat.all[0].ship_kind = ShipKinds.WEDGE
@@ -122,6 +133,9 @@ func _start() -> void:
 		_world.set_process(false)
 	for view: PlayerView in _world.views:
 		RenderingServer.viewport_set_measure_render_time(view._viewport.get_viewport_rid(), true)
+	if _world._top_down != null:
+		_start_top_down()
+		return
 	# Rows of 3 ships, spread evenly over the noodle's width and depth.
 	var width := Space.size.x
 	var rows := maxi(ceili(_count / 3.0), 3)
@@ -142,8 +156,28 @@ func _start() -> void:
 			_frames, "once a frame" if _once_a_frame else "in each step"])
 
 
+## In a top-down level: each player flies in a circle of their own and burns the afterburner. The bots and the drones
+## are the level's own.
+func _start_top_down() -> void:
+	RenderingServer.viewport_set_measure_render_time(_world._top_down._viewport.get_viewport_rid(), true)
+	for i in _world.game.players.size():
+		var ship: Ship = _world.game.players[i]
+		var pilot := ForwardPilot.new()
+		pilot.boost = _burn
+		pilot.turn = 0.25 + 0.1 * i
+		ship.pilot.queue_free()
+		ship.pilot = pilot
+		ship.add_child(pilot)
+		_ships.append(ship)
+	_started_at = _world.game.ribbons.time
+	print("Frame timing: the top-down level, 4 players %s, %d bots, %d drones, %d frames" % [
+			"burning" if _burn else "with no afterburner", _world.game.bots.size(), _world.game.drones().size(), _frames])
+
+
 ## Holds each player still at their place to watch the first ship.
 func _watch() -> void:
+	if _world._top_down != null:
+		return
 	var first := _ships[0]
 	var along := first.forward()
 	var side := first.basis.x
@@ -169,6 +203,8 @@ func _log(frame_ms: float, steps: int) -> void:
 	var gpu := 0.0
 	for view: PlayerView in _world.views:
 		gpu += RenderingServer.viewport_get_measured_render_time_gpu(view._viewport.get_viewport_rid())
+	if _world._top_down != null:
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(_world._top_down._viewport.get_viewport_rid())
 	_times.append(frame_ms)
 	_steps.append(steps)
 	_physics.append(_frame_physics / 1000.0)
@@ -237,6 +273,8 @@ func _step_timed(game: Game, delta: float) -> void:
 		var before := body.position
 		body.step(delta)
 		body.position = Space.wrap(body.position)
+		if Space.planar and body is Ship:
+			TopDown.hold_on_plane(body)
 		game._crash(body, game.structures.hold_out(body, before))
 		Game.hold_in_ball(body)
 		game._pass_through_hole(body)
@@ -290,6 +328,10 @@ func _show_steps_timed() -> void:
 ## The views' work, with a timer on each part: World._draw_views(), and before it was apart, World._show_views().
 func _views_timed(game: Game, delta: float, in_step: bool) -> int:
 	var t := Time.get_ticks_usec()
+	if _world._top_down != null:
+		# One shared view, and each player's HUD: World._draw_views() as it is.
+		_world._draw_views(delta)
+		return _add(VIEW_PARTS[0], t, in_step)
 	var open_menus := _world.menus_open()
 	for view in _world.views:
 		if in_step:
