@@ -5,6 +5,9 @@ extends SceneTree
 ## machine's own seats while that machine works, as if each had its own memory.
 ## Run from the repository root: npm test
 
+## The fake Steam of the Steam connection's test.
+const SteamTest := preload("res://tests/test_steam_connection.gd")
+
 var _failures := 0
 var _now := 0.0
 ## Each machine's own seats, by link.
@@ -17,6 +20,7 @@ func _init() -> void:
 	_test_the_host_starts_every_machine()
 	_test_a_joiner_that_leaves_and_a_host_that_leaves()
 	_test_another_build_and_a_slow_joiner()
+	_test_start_screens_link_over_steam()
 	Seat.all.clear()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
@@ -182,6 +186,50 @@ func _test_another_build_and_a_slow_joiner() -> void:
 	var mine := links[1].lobby.players.filter(func(player: LobbyPlayer) -> bool: return player.on_this_machine)
 	_check(links[1].state == LobbyLink.State.IN_LOBBY and not mine.is_empty() and links[1].slow(mine[0].id) and links[0].slow(mine[0].id) and not links[0].slow(links[0].lobby.players[0].id), "a joiner at 180 ms stays, and every machine marks it slow")
 	_close(links)
+
+
+## A host makes a Steam lobby. A joiner joins it by its number, and the two start screens link as over ENet: the joiner
+## sees the host's player, and the host starts both. A joiner of a lobby that does not exist ends, and says why.
+func _test_start_screens_link_over_steam() -> void:
+	_now = 0.0
+	var world := SteamTest.FakeSteamWorld.new()
+	var host_steam := SteamTest.FakeSteam.new(world, 76561198000000001)
+	var joiner_steam := SteamTest.FakeSteam.new(world, 76561198000000008)
+	var host_side := _lobby(1)
+	var host := LobbyLink.host_steam(host_side[0], host_steam)
+	_seats[host] = host_side[1]
+	host.clock = func() -> float: return _now
+	_check(host.steam_lobby() == 0, "a Steam host has no lobby number until Steam makes the lobby")
+	_run([host] as Array[LobbyLink], 200.0)
+	_check(host.steam_lobby() != 0 and host.state == LobbyLink.State.IN_LOBBY, "then the Steam host has the lobby's number")
+	var joiner_side := _lobby(1)
+	var joiner := LobbyLink.join_steam(joiner_side[0], host.steam_lobby(), joiner_steam)
+	_seats[joiner] = joiner_side[1]
+	joiner.clock = func() -> float: return _now
+	var links: Array[LobbyLink] = [host, joiner]
+	_run(links, 1500.0)
+	_check(joiner.state == LobbyLink.State.IN_LOBBY and host.lobby.players.size() == 2 and joiner.lobby.players.size() == 2,
+			"a joiner over Steam joins the host's lobby (%s, %d, %d)" % [joiner.state, host.lobby.players.size(), joiner.lobby.players.size()])
+	var level: int = _as(host, func() -> int: return host.start(RandomNumberGenerator.new()))
+	_run(links, _now + 600.0)
+	_check(host.state == LobbyLink.State.STARTED and joiner.state == LobbyLink.State.STARTED and level >= 0,
+			"the Steam host starts the joiner too")
+	_check(joiner.connection.machine() == 1 and joiner.connection.links_every_machine(), "the match takes a Steam link, with the joiner as machine 1")
+	Levels.current = 0
+	_close(links)
+	var lost_side := _lobby(1)
+	var lost := LobbyLink.join_steam(lost_side[0], 12345, joiner_steam)
+	_seats[lost] = lost_side[1]
+	lost.clock = func() -> float: return _now
+	_run([lost] as Array[LobbyLink], _now + 300.0)
+	_check(lost.state == LobbyLink.State.ENDED and lost.error_text.contains("Steam"), "a joiner of a Steam lobby that does not exist ends, and says why (%s)" % lost.error_text)
+	_check(lost.lobby.players.size() == 1 and lost.lobby.online == "", "then its own player stays, as on one machine")
+	_close([lost] as Array[LobbyLink])
+	_check(LobbyLink.host_steam(_lobby(1)[0], null) == null and LobbyLink.join_steam(_lobby(1)[0], 1, null) == null,
+			"with no Steam, a Steam host or joiner does not start")
+	LobbyLink.current = null
+	host_steam.free()
+	joiner_steam.free()
 
 
 func _close(links: Array[LobbyLink]) -> void:
