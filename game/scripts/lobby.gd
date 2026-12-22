@@ -58,6 +58,10 @@ var hazards := NORMAL_HAZARDS
 ## "" for a game on this machine, "host" while it hosts, or "join:ADDRESS" while it joins. Nothing sets it yet.
 var online := ""
 
+## What a player on this machine keeps when the host's lobby comes: their own controller, keyboard and layout. The
+## host keeps a copy only as plain data.
+const OWN_HARDWARE := ["device", "keyboard", "layout"]
+
 ## True on a machine that joins: the host owns the settings for everyone, so no player here changes them. The online
 ## link sets it. See can_change_shared().
 var shared_by_host := false
@@ -564,7 +568,8 @@ func apply_remote(id: int, action: String, key: String, value: Variant) -> bool:
 
 
 ## Online, on a machine that joins: takes the lobby that the host sent, in place, so the start screen keeps its lobby.
-## A player whose machine_number is this_machine is on this machine. The host gives the ids, so a player here is found by
+## A player whose machine_number is this_machine is on this machine. They keep their own controller, keyboard and
+## layout: see OWN_HARDWARE. The host gives the ids, so a player here is found by
 ## their seat, the place in Seat.all that the host keeps for them, and takes the host's id. Players here keep their
 ## seats, and take the host's copy of their choices. Players that the host no longer has leave. Then changed() comes
 ## once.
@@ -583,7 +588,8 @@ func apply_dict(data: Dictionary, this_machine: int) -> void:
 			player = LobbyPlayer.new()
 		var old_id := player.id
 		for key: String in incoming.to_dict():
-			player.set(key, incoming.get(key))
+			if not (incoming.on_this_machine and key in OWN_HARDWARE):
+				player.set(key, incoming.get(key))
 		if player.on_this_machine:
 			seats[player.id] = _seats[old_id]
 		else:

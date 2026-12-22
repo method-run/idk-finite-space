@@ -252,6 +252,7 @@ func _check_online_lobby() -> void:
 	mine.machine_number = 2
 	joiner.add_player(mine)
 	_check(mine.id != 7, "before the host answers, the joiner's player has an id of its own")
+	joiner.set_choice(mine.id, "device", 4)
 	var seat := Seat.all[0]
 	var signals := [0]
 	joiner.changed.connect(func() -> void: signals[0] += 1)
@@ -260,6 +261,7 @@ func _check_online_lobby() -> void:
 	_check(joiner.players.size() == 2 and joiner.find(7) == mine, "the joiner keeps its own player object, with the host's id, and gets the host's player")
 	_check(mine.on_this_machine and mine.ship_kind == ShipKinds.CUBES and mine.ready and Seat.all[0] == seat and seat.ship_kind == ShipKinds.CUBES, "its player stays on this machine, in their seat, with the host's copy of their choices")
 	_check(host.find(7).seat == 0, "the host keeps the seat that the player's machine gave them")
+	_check(mine.device == 4 and seat.device == 4 and mine.keyboard == false, "its player keeps their own controller, not the host's copy")
 	_check(not joiner.find(host_player.id).on_this_machine and joiner.find(host_player.id).seat == -1, "the host's player is on another machine here")
 	_check(not joiner.can_change_shared(mine.id), "on a joiner, no player changes the settings for everyone")
 	data["players"] = data["players"].filter(func(entry: Dictionary) -> bool: return entry["id"] != 7)
