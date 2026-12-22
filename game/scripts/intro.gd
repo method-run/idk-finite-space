@@ -685,6 +685,11 @@ static func credits_text() -> String:
 		"Godot Engine includes these libraries, under these licenses:",
 		"",
 	]
+	if SteamApp.in_build():
+		# The desktop builds play over Steam with GodotSteam, under the MIT licence.
+		lines.append_array(["This game uses GodotSteam, available under the following license:", "",
+				FileAccess.get_file_as_string("res://addons/godotsteam/license.md"),
+				"GodotSteam brings the Steamworks SDK's library, under Valve's Steamworks SDK license.", ""])
 	for component: Dictionary in Engine.get_copyright_info():
 		for part: Dictionary in component["parts"]:
 			lines.append("%s: %s. %s" % [component["name"], part["license"], " ".join(part["copyright"])])

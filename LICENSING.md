@@ -52,4 +52,5 @@ This is an additional permission under section 7 of the GNU AGPL version 3.
 ## Others' work in Finite Space
 
 - **Godot Engine** is under the MIT licence. A build of the game includes the engine, so it must include Godot's copyright and licence notice. See [Godot's licence page](https://godotengine.org/license/). Every build has `licenses/godot-license.txt` and `licenses/godot-third-party.txt`, for Godot and the libraries inside it. The game also shows them under **Credits and licences** on its first screen.
+- **GodotSteam** is under the MIT licence. The desktop builds use it to play over Steam, so each one has `licenses/godotsteam-license.txt`. It brings the Steamworks SDK's library, which is closed, under Valve's own licence: the extra permission above allows it. The source has neither: `scripts/godotsteam.sh` downloads them.
 - **idk-plans**, which builds the plan site, is under the MIT licence. It is a tool for the docs, and it is not part of the game.

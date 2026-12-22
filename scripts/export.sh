@@ -17,6 +17,8 @@ export_preset() {
 	[ -e "$2" ] || { echo "The $1 export made no file at $2." >&2; exit 1; }
 }
 
+# The desktop builds play over Steam. The iPad build has no Steam: its preset leaves GodotSteam out.
+sh "$here/godotsteam.sh"
 # The game knows its build, so that online play can check that every machine runs the host's build.
 sh "$here/build-id.sh"
 trap 'rm -f "$root/game/scripts/build_id.gd" "$root/game/scripts/build_id.gd.uid"' EXIT
