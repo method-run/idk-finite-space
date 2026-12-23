@@ -99,11 +99,17 @@ func _exit_tree() -> void:
 ## level shows the copies past its edges.
 func place(rect: Rect2) -> void:
 	Screens.place_sharp(self, _viewport, rect)
-	var wider := rect.size.y <= 0.0 or rect.size.x / rect.size.y >= Space.size.x / Space.size.z
+	var shown := _shown_size()
+	var wider := rect.size.y <= 0.0 or rect.size.x / rect.size.y >= shown.x / shown.y
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT if wider else Camera3D.KEEP_WIDTH
-	var span := Space.size.z if wider else Space.size.x
+	var span := shown.y if wider else shown.x
 	camera.size = span
 	camera.fov = rad_to_deg(2.0 * atan(span / 2.0 / HEIGHT))
+
+
+## How wide and how deep the part of the plane that the view must show is, in metres: the whole level.
+func _shown_size() -> Vector2:
+	return Vector2(Space.size.x, Space.size.z)
 
 
 ## Lets this view's camera hear 3D sound, with one player. The camera faces down, with +x on its right, so a sound on

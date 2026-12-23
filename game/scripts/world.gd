@@ -409,7 +409,12 @@ func _set_up() -> void:
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	_add_screens()
 	if Levels.is_top_down():
-		_top_down = StripView.new(game.ribbons.drawing) if Strip.active() else TopDownView.new(game.ribbons.drawing)
+		if Strip.active():
+			_top_down = StripView.new(game.ribbons.drawing)
+		elif GravityWell.active():
+			_top_down = WellView.new(game)
+		else:
+			_top_down = TopDownView.new(game.ribbons.drawing)
 		_screens.add_child(_top_down)
 	if machine != null:
 		# Online, every machine draws the bolts at now, not the bolts of its own game. See Machine.
@@ -434,12 +439,13 @@ func _set_up() -> void:
 	if game.portals != null:
 		_draw(game.portals, 0.0, 1)
 	_add_light()
-	# A top-down level has its own floor, with specks far below the plane. See TopDownView.
+	# A top-down level has its own floor, with specks far below the plane, and a disc draws its own wall and hole. See
+	# TopDownView and WellView.
 	if _top_down == null:
 		_add_dust()
 	if Levels.is_noodle():
 		_add_grid()
-	elif Space.ball_radius > 0.0:
+	elif Space.ball_radius > 0.0 and _top_down == null:
 		_add_ball_wall()
 	elif game.interior == null and _top_down == null:
 		_add_markers()
@@ -447,9 +453,10 @@ func _set_up() -> void:
 	# The benchmark can leave the hole's picture out, to compare. See Benchmark. Gravity stays.
 	# For play tests, flat-hole draws a black sphere with a faint rim and no bent light, so that bent bolts are easy to see.
 	var args := OS.get_cmdline_user_args()
-	if Levels.has_black_hole() and "flat-hole" in args:
+	var hole_in_3d := Levels.has_black_hole() and _top_down == null
+	if hole_in_3d and "flat-hole" in args:
 		_add_flat_hole()
-	elif Levels.has_black_hole() and not "no-hole" in args:
+	elif hole_in_3d and not "no-hole" in args:
 		_black_hole = BlackHole.new()
 		_black_hole.ships = game.ships
 		add_child(_black_hole)

@@ -14,6 +14,8 @@ extends RefCounted
 ## Asteroids.place_on_plane().
 ## A top-down level with "strip" true is one long, narrow strip, which the screen shows as diagonal bands, with portals.
 ## Its size along x is Strip.length(), which the game sets. See Strip.
+## A top-down level with a ball radius is a disc with a wall, and does not loop. With "black_hole" true, it is the
+## Black hole level on one plane. See GravityWell.
 ##
 ## A new level goes at the end of the list. Online, a joiner finds the host's level by its number in the list, so the
 ## levels before it must keep their numbers.
@@ -33,6 +35,9 @@ const ALL := [
 	{"name": "Strip", "size": Vector3(276.9567, 0.0, 49.0), "drones": 6, "top_down": true, "strip": true, "rocks": [
 		[Vector3(-121.169, 0.0, 24.5), 4.5], [Vector3(-51.930, 0.0, 24.5), 5.0], [Vector3(17.310, 0.0, 24.5), 4.0],
 		[Vector3(86.549, 0.0, 24.5), 5.0]]},
+	# The hole is the Black hole level's own, so the disc is big enough for its accretion disk, a way around it, and
+	# room to fight. It has no rocks that orbit the hole.
+	{"name": "Gravity well", "size": Vector3.ZERO, "drones": 5, "top_down": true, "black_hole": true, "ball_radius": 90.0},
 ]
 
 static var current := 0

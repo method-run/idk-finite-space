@@ -452,7 +452,8 @@ func respawn_place(ship: Ship) -> Vector3:
 
 
 ## A random point in the noodle. In open space, a random point in a box that reaches open_reach each way.
-## In a ball level, a random point in the ball, within open_reach of the centre and at least clear from it.
+## In a ball level, a random point in the ball, within open_reach of the centre and at least clear from it. In a disc,
+## such as the Gravity well, a random point on its plane, clear of the hole's accretion disk too.
 ## The game's own random numbers give it, so that the drones and the dust are in the same places each time.
 ## It is never inside a structure: it keeps STRUCTURE_CLEARANCE from them.
 func random_point(open_reach: float, clear := BALL_CLEAR_CENTRE) -> Vector3:
@@ -468,6 +469,9 @@ func _random_point(open_reach: float, clear: float) -> Vector3:
 		return interior.random_point(_random)
 	if Space.ball_radius > 0.0:
 		var reach := minf(open_reach, Space.ball_radius - 5.0)
+		if Space.planar:
+			# A disc. Its points keep clear of the hole's accretion disk too, which burns all of the plane there.
+			return GravityWell.random_point(_random, maxf(clear, GravityWell.CLEAR), reach)
 		while true:
 			var inside := Vector3(_random.randf_range(-reach, reach), _random.randf_range(-reach, reach), _random.randf_range(-reach, reach))
 			if inside.length() <= reach and inside.length() >= clear:
@@ -485,7 +489,7 @@ func _add_drone() -> void:
 	var drone := Drone.new()
 	if online:
 		drone.pick_with(_random)
-	drone.position = _random_drone_position()
+	drone.position = _random_drone_position(drone)
 	drone.burst.connect(_on_drone_burst)
 	_add_body(drone)
 	_drones.append(drone)
@@ -493,9 +497,10 @@ func _add_drone() -> void:
 
 ## Adds a bot, with its own difficulty: see Setup.difficulty_of(). The first starts at a fixed place, and the others
 ## at random places, away from other ships.
-## For tests of the black hole, "divers" makes bots dive into the hole again and again. See DiverPilot.
+## For tests of the black hole, "divers" makes bots dive into the hole again and again. See DiverPilot. A diver flies
+## in 3D, so a top-down level has none.
 func _add_bot() -> void:
-	var diving := Levels.has_black_hole() and "divers" in OS.get_cmdline_user_args()
+	var diving := Levels.has_black_hole() and not Levels.is_top_down() and "divers" in OS.get_cmdline_user_args()
 	var pilot := DiverPilot.new() if diving else (PlanarBotPilot.new() if Levels.is_top_down() else BotPilot.new())
 	pilot.targets = ships if Setup.bots_fight else players
 	pilot.interior = interior
@@ -760,7 +765,7 @@ func _add_ship(at: Vector3, colour: Color, hue: float, pilot: Pilot, size := 1.0
 		# Face along the noodle, with the middle of the hoop above.
 		ship.basis = Basis.looking_at(Vector3.UP, Vector3.LEFT)
 	elif Levels.is_top_down():
-		ship.shot_range = TopDown.SHOT_RANGE
+		ship.shot_range = TopDown.shot_range()
 	ship.add_child(pilot)
 	ship.respawn_place = respawn_place.bind(ship)
 	ship_made.emit(ship)
@@ -782,7 +787,17 @@ func _add_body(body: Body) -> void:
 	body_added.emit(body)
 
 
-func _random_drone_position() -> Vector3:
+func _random_drone_position(drone: Drone) -> Vector3:
+	if GravityWell.active():
+		# Clear of the wall, of the hole's disk, and of where players start, by as far as the drone sways, and its
+		# radius.
+		var keep := drone.wander + drone.radius
+		var point := Vector3.ZERO
+		for i in 20:
+			point = random_point(Space.ball_radius - keep - 2.0, GravityWell.CLEAR + keep)
+			if GravityWell.clear_of_starts(point, GravityWell.START_CLEAR + keep):
+				break
+		return point
 	if Levels.is_noodle() or interior != null or Levels.is_top_down():
 		return random_point(0.0)
 	return _random_direction() * _random.randf_range(30.0, 120.0)

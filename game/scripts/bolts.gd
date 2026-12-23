@@ -358,17 +358,26 @@ func step_against(delta: float, places: PackedVector3Array, radii: PackedFloat32
 
 ## The black hole bends a bolt's path toward it, by the bend in PULL and the ring. The bolt keeps its speed.
 func _fall(bolt: Bolt, delta: float) -> void:
+	bolt.direction = bent(bolt.position, bolt.direction, bolt.speed * delta)
+
+
+## The way of a shot at a point after the black hole bends it over length metres. The bend is the same at every
+## speed, as for light. A top-down view follows it too, to show where a shot ends. See WellView.
+static func bent(at: Vector3, direction: Vector3, length: float) -> Vector3:
 	if Space.hole_strength <= 0.0:
-		return
-	var distance := bolt.position.length()
+		return direction
+	var distance := at.length()
 	if distance < 0.001:
-		return
-	var inward := -bolt.position / distance
-	var across := inward - bolt.direction * inward.dot(bolt.direction)
-	var ring := (distance - RING_RADIUS) / RING_WIDTH
-	var bend := PULL * Space.pull(bolt.position).length() / (Ship.SHOT_SPEED * Ship.SHOT_SPEED) \
-		+ RING_BEND * exp(-ring * ring)
-	bolt.direction = (bolt.direction + across * bend * bolt.speed * delta).normalized()
+		return direction
+	var inward := -at / distance
+	var across := inward - direction * inward.dot(direction)
+	return (direction + across * bend_at(at) * length).normalized()
+
+
+## How much the black hole bends a shot at a point, in radians a metre: the bend in PULL and the ring.
+static func bend_at(at: Vector3) -> float:
+	var ring := (at.length() - RING_RADIUS) / RING_WIDTH
+	return PULL * Space.pull(at).length() / (Ship.SHOT_SPEED * Ship.SHOT_SPEED) + RING_BEND * exp(-ring * ring)
 
 
 ## A bolt that reaches the ball's wall or the black sphere is gone: bolts do not pass through the hole.

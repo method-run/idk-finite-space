@@ -2,7 +2,8 @@ class_name TopDown
 extends RefCounted
 ## The rules of a top-down level, such as the Arena. The level is one flat plane, and every player sees all of it from
 ## straight above, on one shared screen: see TopDownView. Its two axes loop at the edges of the screen, as in Asteroids:
-## a ship, a shot, a shard, or a ribbon that leaves one edge comes back at the opposite edge.
+## a ship, a shot, a shard, or a ribbon that leaves one edge comes back at the opposite edge. A disc, such as the
+## Gravity well, does not loop: a wall stops everything at its edge. See GravityWell.
 ##
 ## Everything stays on the plane. Space.wrap() puts every point on it, and hold_on_plane() keeps each ship level, with
 ## its top toward the camera. Ships turn only left and right. A player flies with two sticks: see TwinStickPilot. Bots
@@ -34,10 +35,18 @@ static func fit_turns(ship: Ship) -> void:
 	ship.turn_acceleration = ship.max_turn_rate * TURN_PICKUP
 
 
-## Where player number starts.
+## Where player number starts. In a disc, around the hole: see GravityWell.
 static func start_of(number: int) -> Vector3:
+	if Space.ball_radius > 0.0:
+		return GravityWell.start_of(number)
 	var part := STARTS[number % STARTS.size()]
 	return Vector3(part.x * Space.size.x, 0.0, part.y * Space.size.z)
+
+
+## How far a shot flies, in metres: SHOT_RANGE, or in a disc, a little more than the disc is wide. So in each, a shot
+## reaches every other ship.
+static func shot_range() -> float:
+	return GravityWell.shot_range() if Space.ball_radius > 0.0 else SHOT_RANGE
 
 
 ## A way without its height: along the plane. Zero for a way straight up or down.
