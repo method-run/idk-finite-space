@@ -13,12 +13,12 @@ These ideas come after the looping sandbox. They have no order and no design yet
 
 ## Views
 
-- [x] A third-person view from just above and behind the ship, to see its orientation better. Done in milestone 7 as the tracking view.
+- Moved to milestone 7, which built it as the tracking view: a third-person view from just above and behind the ship, to see its orientation better.
 
 ## Colour
 
-- [x] Weapons that fire light of different colours. Done in milestone 7 as energy colours.
-- [x] Shields that block some colours and let others through. Done in milestone 7 as energy colours.
+- Moved to milestone 7, which built it as energy colours: weapons that fire light of different colours.
+- Moved to milestone 7, which built it as energy colours: shields that block some colours and let others through.
 
 ## One player
 
@@ -30,7 +30,7 @@ These ideas come after the looping sandbox. They have no order and no design yet
 
 ## Levels
 
-- [x] Small top-down 2D levels that mix snake and twin-stick shooting, in space that loops. Moved to milestone 12, which starts with the Arena.
+- Moved to milestone 12, which builds it: small top-down 2D levels that mix snake and twin-stick shooting, in space that loops.
 
 ## Weapons and ships
 
