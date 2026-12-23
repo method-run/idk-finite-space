@@ -31,7 +31,7 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - [x] Show each ship's shield clearly from above, in place of the power ring
 - [x] Add the Strip: one long, narrow strip, shown as diagonal bands, with portals
 - [x] Add asteroids to the Strip, clear of the portals
-- [ ] Add more top-down levels, of other sizes and shapes
+- [x] Add more top-down levels, of other sizes and shapes
 - [x] Add the Gravity well: the Black hole level on one plane, a disc with the hole at its middle and a wall at its edge
 - [ ] Play it, and tune it: the size of the level, the turn rate, the brake, and how far the right stick is pushed to fire
 
