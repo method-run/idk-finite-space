@@ -238,11 +238,12 @@ func _lobby_started() -> bool:
 	return lobby_link != null and lobby_link.state == LobbyLink.State.STARTED
 
 
-## Why the level that Levels.current gives can not be played online, or "" when it can. A top-down level is local
-## only: its players share one screen. A command-line host starts in Levels.current, so the world checks it here, and
-## not only the start screen.
-static func online_refusal() -> String:
-	return "This level is local only" if Levels.is_top_down() else ""
+## Why a level can not be played online, or "" when it can: the level in play, or another level, by its place in
+## Levels.ALL. A top-down level is local only: its players share one screen. A command-line host starts in
+## Levels.current, so the world checks it here, and not only the start screen. The menu's Level skips such a level
+## online: see step_level().
+static func online_refusal(level := Levels.current) -> String:
+	return "This level is local only" if Levels.ALL[level].get("top_down", false) else ""
 
 
 ## What the screen says when the online game ends, by Machine.Ended.
@@ -995,7 +996,7 @@ func _show_menu_items(view: PlayerView) -> void:
 		"bots_fight": "Everyone" if Setup.bots_fight else "Players",
 		"drones": Setup.drones_text(),
 		"win": Setup.win_text(),
-		"next_level": "Next level",
+		"level": Levels.ALL[_picked_level(view)]["name"],
 	}
 	# The keys have a page of their own, for the keyboard player.
 	if seat.with_keyboard and seat.keys != null:
@@ -1022,10 +1023,10 @@ func _help_text(seat: Seat) -> String:
 
 ## Online, these menu items do nothing: each would change only this machine's game. Bots online come later. A match,
 ## a new level, and each player's colour and handicap need the host to send them.
-const _NOT_ONLINE := ["bots", "difficulty", "bots_fight", "drones", "win", "next_level"]
+const _NOT_ONLINE := ["bots", "difficulty", "bots_fight", "drones", "win", "level"]
 ## Online, the host may use these anyway: the host's game decides them, and the joiners follow it. The settings are the
 ## host's alone.
-const _HOST_ONLINE := ["drones", "win", "next_level"]
+const _HOST_ONLINE := ["drones", "win", "level"]
 
 
 func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
@@ -1091,8 +1092,15 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 			for ship in game.ships:
 				ship.may_come_back()
 			_show_all_menu_items()
-		"next_level":
-			_next_level.call_deferred()  # after the button press is fully handled, as for "quit"
+		"level":
+			# Left and right pick a level, and A goes to the level that the player picked, as F2 goes to the next level.
+			# A on the level in play picks the next one, so A alone never starts the level in play again.
+			var picked := _picked_level(view)
+			if direction != 0 or picked == Levels.current:
+				view.menu.picked_level = step_level(picked, direction if direction != 0 else 1, machine != null)
+				_show_menu_items(view)
+			else:
+				_go_to_level.call_deferred(picked)  # after the button press is fully handled, as for "quit"
 		"quit":
 			# Wait until the button press is fully handled: ending the match frees the world, and dropping out frees
 			# this menu, which are both still in use. Doing it at once crashed the game on the Steam Deck.
@@ -1116,17 +1124,38 @@ func _show_all_menu_items() -> void:
 			_show_menu_items(view)
 
 
+## Goes to the next level: F2. See _go_to_level().
 func _next_level() -> void:
+	_go_to_level((Levels.current + 1) % Levels.ALL.size())
+
+
+## Goes to a level, by its place in Levels.ALL: the world loads again in it, and the players stay. F2 and the menu's
+## Level both come here. Online, only the host's players choose the level, and every machine goes with it.
+func _go_to_level(level: int) -> void:
 	if machine != null:
-		# Online, only the host's players choose the next level, and every machine goes with it.
 		if not machine.is_host():
 			return
-		var level := (Levels.current + 1) % Levels.ALL.size()
 		_carry_to_next_level({"hosting": true, "host": machine.next_level(level), "thrust_delay": machine.thrust_delay})
-		Levels.current = level
-	else:
-		Levels.next()
+	Levels.current = level
 	load_again.call()
+
+
+## The level that a player picked on their menu's Level, by its place in Levels.ALL: the level in play until they
+## pick another.
+func _picked_level(view: PlayerView) -> int:
+	var picked := view.menu.picked_level
+	return picked if picked >= 0 and picked < Levels.ALL.size() else Levels.current
+
+
+## The level after another, one way (-1 or 1), in the order of Levels.ALL, round from the last to the first. Online,
+## it skips the levels that online play refuses: see online_refusal().
+static func step_level(level: int, direction: int, online: bool) -> int:
+	var count := Levels.ALL.size()
+	for i in count:
+		level = posmod(level + direction, count)
+		if not online or online_refusal(level) == "":
+			return level
+	return level
 
 
 ## On a joiner: the host goes to the next level. This world goes too, and the next world joins the host again. The

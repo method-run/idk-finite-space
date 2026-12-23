@@ -66,10 +66,11 @@ Players can set up a game before it starts, and change it while they play. This 
 
 ### The menu in a game
 
-![Two players have their menus open. Each menu is a card in the player's colour, with the settings for everyone in a rainbow frame under it.](../media/pause-cards-2-players.png)
+![Two players have their menus open. Each menu is a card in the player's colour, with the settings for everyone in a rainbow frame under it. Player 2 picked Black hole on Level.](../media/pause-cards-2-players.png)
 
 - Each player's menu is a card in their own part of the screen, in the style of their card on the start screen: their colour, their number, the same labels and values, and the row that they are on in gold. Resume is the bar along the bottom, where Ready is on the start screen.
-- The settings for everyone are in a frame of their own, with a rainbow border, as on the start screen's side cards: Bots, Difficulty, Bots attack, Drones, Game length, Screens, and Next level. Screens shows only with two players.
+- The settings for everyone are in a frame of their own, with a rainbow border, as on the start screen's side cards: Bots, Difficulty, Bots attack, Drones, Game length, Screens, and Level. Screens shows only with two players.
+- Level picks a level by its name, from the level in play. Left and right pick, and nothing happens yet. Then A goes to the level that the player picked, by the same way that F2 goes to the next level: the world loads again in it, and the players stay. A on the level in play picks the next one, so A alone never starts the level in play again. Online, only the host picks, and Level skips the levels that are local only, such as the Arena.
 - Each player's menu has its own frame, under the card, or beside it in a wide part of the screen. So each player reaches it with their own cursor, and a menu that is open while the game goes on covers only its own player's part of the screen.
 
   ![Four players have their menus open. Each frame for everyone is beside its card, over or under the minimap.](../media/pause-cards-4-players.png)

@@ -66,8 +66,8 @@ extends SceneTree
 ## 60, in a game, has player 1 on the keyboard and mouse, and the other players on controllers that are not there.
 ## Player 2's menu is open. So player 1's corner and player 2's menu show how each device names its buttons. With 3
 ## players, player 3's corner shows the icon of Start too.
-## 63 is like 60, with every player's menu open. Player 2 is on Bots, player 3 on Customize controller, and player 4
-## on Next level, so their rows are gold.
+## 63 is like 60, with every player's menu open. Player 2 is on Level, with Black hole picked, player 3 on Customize
+## controller, and player 4 on Bots, so their rows are gold.
 ## 64 is like 63, with each player's page open: the keyboard page for player 1, and the controller page for the
 ## others. Player 1 is on Fire. The seventh argument, 1, has player 1 choose a new key for it.
 ## 35 shows the first player in the tracking view, from just behind their ship. The seventh argument: 0 sits still,
@@ -241,6 +241,14 @@ func _init() -> void:
 ## choose, such as the bots' shape and the wedge.
 static func _kind(arg: String) -> String:
 	return ShipKinds.ORDER[int(arg)] if arg.is_valid_int() else arg
+
+
+## A level's place in Levels.ALL, by its name.
+static func _level_named(level_name: String) -> int:
+	for i in Levels.ALL.size():
+		if Levels.ALL[i]["name"] == level_name:
+			return i
+	return 0
 
 
 func _process(_delta: float) -> bool:
@@ -577,11 +585,15 @@ func _point_cursor(id: int, place: String, way: int) -> void:
 
 ## Options 63 and 64: every player's menu is open, each on another item, or on a page. See the options at the top.
 func _open_every_menu() -> void:
-	var items := ["resume", "bots", "controller", "next_level"]
+	var items := ["resume", "level", "controller", "bots"]
 	for i in _world.views.size():
 		var view: PlayerView = _world.views[i]
 		_world._open_menu(view)
 		view.menu.selected = PlayerMenu.ITEMS.find(items[i])
+		if items[i] == "level":
+			# Black hole is picked, so the row says what to press to go there.
+			view.menu.picked_level = _level_named("Black hole")
+			_world._show_menu_items(view)
 		view.menu._show_focus()
 		if _view_option != 64:
 			continue
