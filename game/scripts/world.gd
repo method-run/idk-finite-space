@@ -210,8 +210,12 @@ func _update_host_note() -> void:
 			SteamConnection.State.STARTING:
 				lines.append("Making a Steam lobby ...")
 			SteamConnection.State.LINKED:
-				lines.append("Hosting on Steam. Friends join from the Steam friends list: Join game.")
-				lines.append("Or they run the game with join=steam:%d" % steam.lobby)
+				# With Steam's test app, the friends list's Join game would start Steam's test game, not this one.
+				if SteamApp.APP_ID == SteamApp.TEST_APP_ID:
+					lines.append("Hosting on Steam. Friends join with join=steam:%d" % steam.lobby)
+				else:
+					lines.append("Hosting on Steam. Friends join from the Steam friends list: Join game.")
+					lines.append("Or they run the game with join=steam:%d" % steam.lobby)
 			_:
 				lines.append("Steam could not make a lobby.")
 		lines.append("Build %s. Every player needs the same build." % machine.build)
