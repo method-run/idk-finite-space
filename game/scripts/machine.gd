@@ -274,6 +274,8 @@ var _seat_asked_msec := {}
 var _moving := {}
 ## When the host last asked each moving joiner to go to the next level, in milliseconds.
 var _moving_asked_msec := {}
+## On the host: when it last answered each machine's hello, by machine number. A joiner asks until it starts, so its
+## join check starts when it starts.
 var _welcomed_msec := {}
 ## On the host: since when each machine has been too slow, by machine number.
 var _slow_since_msec := {}
@@ -281,6 +283,8 @@ var _slow_since_msec := {}
 var _free_players := PackedInt32Array()
 ## On a joiner: when it last heard from the host, by its own clock.
 var _heard_host_msec := -INF
+## On a joiner: when it first skipped a slow welcome, by its own clock.
+var _slow_welcome_msec := INF
 
 var _parent: Node
 ## The pilot of each of this machine's players, in the order of players. Each reads its own player's controls.
@@ -1325,7 +1329,7 @@ func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 				seat.drones = scores[i][1]
 			_moving.erase(from)
 			_moving_asked_msec.erase(from)
-		_welcomed_msec[from] = now_msec
+	_welcomed_msec[from] = now_msec
 	var numbers: PackedInt32Array = _players_of_machine[from]
 	var welcome := PackedByteArray([Kind.WELCOME, Levels.current, numbers.size(), 255, 255, 255, 255,
 			game.players.size(), thrust_delay])
@@ -1545,6 +1549,13 @@ func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 		numbers.append(number)
 	if not _is_answer(asked_at, host_now, now_msec):
 		return
+	# Steam holds the first messages until its link works, so the first welcomes answer old hellos. The joiner waits
+	# for the welcome of a newer hello, which comes soon after. A joiner that stays slow starts anyway, and the host
+	# refuses it.
+	if now_msec - asked_at >= SLOW_TRIP_MSEC:
+		_slow_welcome_msec = minf(_slow_welcome_msec, now_msec)
+		if now_msec - _slow_welcome_msec < JOIN_CHECK_MSEC:
+			return
 	var paused_msec := bytes.decode_double(31)
 	var resume_at := bytes.decode_double(39)
 	if not is_finite(paused_msec) or not is_finite(resume_at) or bytes.decode_s32(27) < -1:

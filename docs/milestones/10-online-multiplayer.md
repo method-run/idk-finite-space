@@ -690,6 +690,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - When a member leaves the lobby, every machine hears that its link closed. When the host leaves, every link closes. A new joiner takes the lowest free number.
 - The lobby shows the host's build, so a joiner can see it before it joins.
 - Messages are not sent again, as over ENet. Steam starts a broken link again by itself.
+- Steam holds a machine's first messages until its link works, for about 1 s. So the first welcomes answer old hellos, and their time there and back looks too slow. The first play test between two Macs found this: the host refused every joiner. Now a joiner skips a welcome that took 250 ms or more, and waits for the welcome of a newer hello. A joiner that stays slow for 2 s starts anyway, and the host refuses it. The host's join check starts again at each hello, so it starts when the joiner starts.
 - A test checks it against a fake Steam that keeps each machine's callbacks until it asks for them, as Steam does. A host and two joiners play over it. The fake has GodotSteam's names, read from its documents, but no test has run it against the real GodotSteam yet.
 - Joiners link directly: see "Joiners linked directly, as built".
 
