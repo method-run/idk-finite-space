@@ -9,8 +9,8 @@ extends RefCounted
 ## - bind=ADDRESS: on the host, listen only on the network of this address, such as 127.0.0.1 for tests on one
 ##   computer.
 ## - delay=N: on the host, the thrust delay in steps, from 0 to Machine.MOST_THRUST_DELAY.
-## - players=N: this machine has N players, from 1 to 4, with split screen. Player 1 plays on the keyboard and mouse,
-##   or the first controller that they press. Each other player takes the next controller that is pressed.
+## - players=N: this machine has N players, from 1 to 4, with split screen. Each player takes the next device that is
+##   pressed, in order: a controller, or the keyboard and mouse.
 ## - lag=, shake=, and lost=: add lag to this machine's messages. See Lag.
 ## - upnp=off: on the host, do not ask the router to open the port. See PortOpener.
 ## With host or join, the game skips the start screen and starts the world at once.

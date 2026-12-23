@@ -146,8 +146,8 @@ func _start_online() -> void:
 	# The machine makes its own game.
 	game.free()
 	game = null
-	# A machine with more than one player shows split screen. Each player after the first takes a controller when they
-	# press it. See _player_of_event().
+	# A machine with more than one player shows split screen. Each player takes the next device that is pressed: a
+	# controller, or the keyboard and mouse. See _player_of_event().
 	# From the lobby, Seat.all has this machine's players, in order. See Lobby.start_match().
 	var count := Seat.all.size() if from_lobby else Online.players(words)
 	while Seat.all.size() < count:
