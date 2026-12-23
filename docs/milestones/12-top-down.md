@@ -117,5 +117,5 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 
 ### Tools
 
-- The screenshot tool has options 52 to 58 for a top-down level, with scripted sticks: players who circle and fire, the afterburner's tail, shots and a tail that cross an edge, bots that fight, a drone that bursts near an edge, the shields of players who rest, fire, and burn, and shots on a cube tail. See the top of game/tools/screenshot.gd.
+- The screenshot tool has options 52 to 56, 61, and 62 for a top-down level, with scripted sticks: players who circle and fire, the afterburner's tail, shots and a tail that cross an edge, bots that fight, a drone that bursts near an edge, the shields of players who rest, fire, and burn, and shots on a cube tail. See the top of game/tools/screenshot.gd.
 - The frame timing tool takes the level as its fifth argument. In the Arena, it times 4 players who circle and burn the afterburner, 4 bots at the hardest difficulty, and 6 drones.
