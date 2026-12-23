@@ -406,7 +406,7 @@ func _test_a_tri_ribbon_has_a_blade_along_each_hump() -> void:
 ## A body or a bolt skips the groups of points that are out of its reach, whole strands, and the pieces out of its
 ## reach in a group that it does not skip. It finds the same touch and the same hit, bit for bit, as when it tests
 ## every point: in open space, in the noodle, in a noodle so thin that a strand is longer than the loop, and on the
-## plane of a top-down level.
+## plane of a top-down level. On the plane, some of the strands are cube tails, which are bands there too.
 func _test_skipping_far_points_finds_the_same_touches_and_hits() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 31
@@ -423,6 +423,8 @@ func _test_skipping_far_points_finds_the_same_touches_and_hits() -> void:
 		for s in 10:
 			var ship := Ship.new()
 			ship.size = random.randf_range(0.5, 2.0)
+			if Space.planar and s % 3 == 1:
+				ship.kind = ShipKinds.CUBES
 			ships.append(ship)
 			ribbons.strands.append(_random_strand(random, ship, s, ribbons.time))
 		for n in 400:
@@ -490,7 +492,8 @@ func _random_strand(random: RandomNumberGenerator, ship: Ship, number: int, now:
 	var strand := Ribbons.Strand.new()
 	strand.ship = ship
 	strand.blades.assign(Ribbons.FLAT if number % 2 == 0 else ShipModel.HUMP_ANGLES)
-	strand.reach = random.randf_range(0.5, 2.0)
+	# A cube tail's blades reach much less far across than its cubes, so that the test covers the bounds of its band.
+	strand.reach = random.randf_range(0.5, 2.0) * (0.25 if CubeTail.lays_cubes(ship) else 1.0)
 	if number % 3 == 0:
 		for blade in strand.blades.size():
 			strand.origins.append(Vector2(random.randf_range(-1.5, 1.5), random.randf_range(-1.5, 1.5)))

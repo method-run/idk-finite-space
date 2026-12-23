@@ -13,6 +13,9 @@ extends Node3D
 ##   Bolts that pass between the cubes go on whole.
 ## - Cubes push drones aside. A faded cube does all of this less. A ship does not crash into the cubes that it has
 ##   just laid.
+## In a top-down level, a cube tail is a band on the plane, as a ribbon is there, as wide as the box that its cubes fill
+## (see reach_across()). So it stops ships and shots by the same rules as a ribbon, and nothing gets through its gaps.
+## Ribbons finds those touches and hits itself, from the strand. See Ribbons._touch_on_plane().
 ##
 ## Each piece of the strand, from one point to the next, gets its own cubes. They fill a box around the ship's way,
 ## the big block's shape made bigger (see FILL_MIN): each cube is in the box as it was at one moment of the piece, and
@@ -195,6 +198,12 @@ func _init(ribbons: Ribbons) -> void:
 ## True when a ship lays a cube tail, and not a ribbon.
 static func lays_cubes(ship: Ship) -> bool:
 	return ShipKinds.ALL.get(ship.kind, {}).get("tail", "") == KIND
+
+
+## How far the cubes of a ship of this size reach each side of the ship's way, in metres: to the side of the box that
+## they fill. Seen from above, a cube tail is a band this far each side of its spine.
+static func reach_across(size: float) -> float:
+	return FILL_MAX.x * size
 
 
 ## True when a strand is a cube tail. Ribbons does not draw it, and asks this for its hits.

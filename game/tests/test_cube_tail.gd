@@ -34,6 +34,9 @@ func _init() -> void:
 	_test_a_joiner_lays_the_same_cubes()
 	_test_a_piece_comes_over_steps()
 	_test_cubes_work_across_the_edge()
+	_test_on_the_plane_a_cube_tail_is_a_band()
+	_test_on_the_plane_a_cube_tail_stops_bolts_by_colour()
+	_test_on_the_plane_a_cube_tail_holds_ships_as_a_ribbon_does()
 	_test_the_shader_fades_each_tail()
 	_test_more_tails_than_numbers()
 	Space.size = Vector3.ZERO
@@ -695,6 +698,142 @@ func _test_cubes_work_across_the_edge() -> void:
 	ship.free()
 	ribbons.free()
 	Space.size = Vector3.ZERO
+
+
+## Makes the space of a top-down level, such as the Arena: one plane that loops, 160 m by 90 m. Then a cubes ship lays
+## a tail along x, on the plane, as _wall() does. The tail stays bright.
+func _wall_on_plane(ribbons: Ribbons) -> Ship:
+	Space.size = Vector3(160.0, 0.0, 90.0)
+	Space.planar = true
+	var layer := _wall(ribbons)
+	ribbons.strands[0].stopped = INF
+	return layer
+
+
+func _leave_the_plane() -> void:
+	Space.size = Vector3.ZERO
+	Space.planar = false
+
+
+## Lines along -z, at y = 0, from z = 20, that cross the tail of _wall_on_plane(), from x = -20 to x = 0 each 0.05 m.
+## In 3D, a line meets only the cubes that cross the plane. Returns the places across x of the lines that meet no cube.
+func _gaps_in_3d(ribbons: Ribbons) -> Array[float]:
+	Space.planar = false
+	var gaps: Array[float] = []
+	for i in 400:
+		var x := -20.0 + i * 0.05
+		if ribbons.first_hit(Vector3(x, 0.0, 20.0), Vector3.FORWARD, 40.0).is_empty():
+			gaps.append(x)
+	Space.planar = true
+	return gaps
+
+
+## In a top-down level, a cube tail is a band on the plane, as a ribbon is there. Its band is as wide as the box that
+## its cubes fill. A ball anywhere over the band touches it, between the cubes too, and the way out is along the plane,
+## away from the tail's middle. A line across the tail meets the band's edge, also where it would pass between the
+## cubes in 3D.
+func _test_on_the_plane_a_cube_tail_is_a_band() -> void:
+	var ribbons := Ribbons.new()
+	var layer := _wall_on_plane(ribbons)
+	var strand: Ribbons.Strand = ribbons.strands[0]
+	var reach := CubeTail.reach_across(1.0)
+	var balls := 0
+	var balls_in := 0
+	var out_along_plane := 0
+	var between_cubes := 0
+	var lines := 0
+	var lines_at_edge := 0
+	# At each point in the tail's middle part, and halfway to the next.
+	for i in range(2, strand.points.size() - 2):
+		var across := TopDown.flat(strand.sides[i]).normalized()
+		for along: float in [0.0, 0.5]:
+			var middle := strand.points[i].lerp(strand.points[i + 1], along)
+			for share: float in [-0.9, -0.45, 0.45, 0.9]:
+				var centre := middle + across * reach * share
+				var touch := ribbons._touch(strand, centre, 0.25, false)
+				balls += 1
+				if touch.is_empty():
+					continue
+				balls_in += 1
+				if absf(touch[1].y) < 0.001 and touch[1].dot(across * signf(share)) > 0.99:
+					out_along_plane += 1
+				# In 3D, the ball would have to touch a cube.
+				if ribbons.cube_tails.touch(strand, centre, 0.25, false).is_empty():
+					between_cubes += 1
+			var hit := ribbons.first_hit(middle + across * 10.0, -across, 20.0)
+			lines += 1
+			if hit.has("distance") and absf(hit["distance"] - (10.0 - reach)) < 0.01 and hit["strand"] == strand:
+				lines_at_edge += 1
+	var outside := ribbons._touch(strand, strand.points[strand.points.size() / 2] + Vector3.BACK * (reach + 0.3), 0.25, false)
+	_check(balls >= 40 and balls_in == balls, "on the plane, a ball anywhere over a cube tail touches it: %d of %d" % [balls_in, balls])
+	_check(between_cubes > 0, "the test covers balls between the cubes, which touch no cube in 3D: %d" % between_cubes)
+	_check(out_along_plane == balls_in, "the way out of a cube tail on the plane is along the plane, away from its middle: %d of %d" % [out_along_plane, balls_in])
+	_check(outside.is_empty(), "a ball beside the band of a cube tail does not touch it")
+	_check(lines >= 10 and lines_at_edge == lines, "a line across a cube tail on the plane meets its band's edge, %.2f m from its middle: %d of %d" % [reach, lines_at_edge, lines])
+	_check(not _gaps_in_3d(ribbons).is_empty(), "in 3D, some lines pass between the cubes of the same tail")
+	layer.free()
+	ribbons.free()
+	_leave_the_plane()
+
+
+## On the plane, a bolt across a cube tail loses the share that the tail's colour blocks, as at a ribbon: a bolt of
+## the tail's colour stops, also on a line that passes between the cubes in 3D. One of the opposite colour goes on whole.
+func _test_on_the_plane_a_cube_tail_stops_bolts_by_colour() -> void:
+	var damage := {}
+	for apart: float in [0.0, 0.25, 0.5]:
+		var ribbons := Ribbons.new()
+		var layer := _wall_on_plane(ribbons)
+		var gaps := _gaps_in_3d(ribbons)
+		var x: float = gaps[gaps.size() / 2] if not gaps.is_empty() else -10.0
+		var target := Ship.new()
+		target.position = Vector3(x, 0.0, -20.0)
+		_unshielded(target)
+		var shooter := Ship.new()
+		shooter.position = Vector3(x, 0.0, 20.0)
+		shooter.basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)
+		shooter.set_hue(layer.hue + apart)
+		var bolts := Bolts.new()
+		bolts.fire(shooter, shooter.position)
+		var bodies: Array[Body] = [target]
+		for i in 30:
+			bolts.step(STEP, bodies, [ribbons])
+		damage[apart] = 1.0 - target.health
+		for each in [layer, target, shooter]:
+			each.free()
+		bolts.free()
+		ribbons.free()
+	_leave_the_plane()
+	_check(damage[0.0] == 0.0, "on the plane, a cube tail stops a bolt of its own colour, also where the bolt would pass between its cubes in 3D")
+	_check(damage[0.25] > 0.0 and damage[0.25] < damage[0.5], "on the plane, a cube tail blocks part of a bolt of a near colour")
+	_check(damage[0.5] > 0.09, "on the plane, a bolt of the opposite colour goes through a cube tail whole")
+
+
+## On the plane, a ship that flies into a cube tail meets its band, as at a ribbon there. A shield of the tail's colour
+## meets a wall: the ship stays out, along the plane, and takes no damage. A hull with no shield goes through, and
+## takes a ribbon's crash damage once.
+func _test_on_the_plane_a_cube_tail_holds_ships_as_a_ribbon_does() -> void:
+	var results := {}
+	for shielded: bool in [true, false]:
+		var ribbons := Ribbons.new()
+		var layer := _wall_on_plane(ribbons)
+		var gaps := _gaps_in_3d(ribbons)
+		var ship := _flier(gaps[gaps.size() / 2] if not gaps.is_empty() else -10.0)
+		if shielded:
+			ship.set_hue(layer.hue)
+			ship.update_shield()
+		else:
+			_unshielded(ship)
+		_fly(ribbons, ship, 60)
+		results[shielded] = [ship.position, ship.health]
+		layer.free()
+		ship.free()
+		ribbons.free()
+	_leave_the_plane()
+	var held: Array = results[true]
+	var through: Array = results[false]
+	var edge := CubeTail.reach_across(1.0) + 2.0
+	_check(held[0].z > edge - 0.1 and absf(held[0].y) < 0.001 and held[1] == 1.0, "on the plane, a shield of a cube tail's colour stays out of its band, and is not hurt: z %.2f, health %.2f" % [held[0].z, held[1]])
+	_check(through[0].z < -5.0 and is_equal_approx(through[1], 1.0 - Ribbons.CRASH_DAMAGE), "on the plane, a hull goes through a cube tail, and takes a ribbon's crash damage once: health %.2f" % through[1])
 
 
 ## The shader works out how bright each cube is from its tail's fade time, and from when the cube was laid. That gives

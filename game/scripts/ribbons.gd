@@ -15,7 +15,8 @@ extends Node3D
 ## - A ribbon blocks the share of a bolt that its colour blocks. The rest of the bolt goes on.
 ## - A faded ribbon does all of this less. Ribbons push drones aside.
 ## A kind of ship can leave a cube tail in place of a ribbon: a trail of glowing cubes. The cubes ship does. Its strand
-## is laid as any other, and follows the same rules, but CubeTail draws it and finds its hits. See CubeTail.
+## is laid as any other, and follows the same rules, but CubeTail draws it and finds its hits. See CubeTail. In a
+## top-down level, a cube tail is a band on the plane, as a ribbon is, so this finds its hits there.
 
 ## A ribbon destroyed a ship. The ribbon's ship counts as the shooter.
 signal body_destroyed(shooter: Ship, body: Body)
@@ -145,7 +146,8 @@ func step(delta: float, ships: Array[Ship], bodies: Array[Body]) -> void:
 	cube_tails.sync()
 	_bounds.clear()
 	for strand in strands:
-		if not cube_tails.owns(strand):
+		# In a top-down level, a cube tail is a band, as a ribbon is, so it has bounds too.
+		if Space.planar or not cube_tails.owns(strand):
 			_bounds[strand] = _group_bounds(strand)
 	if not follows_host:
 		for body in bodies:
@@ -255,13 +257,13 @@ static func blade_origin(strand: Strand, index: int, blade: int) -> Vector3:
 ## Where a line first meets a ribbon, other than the strands in passed: a dictionary with the distance along
 ## the line, the strand, its hue there, and how bright it is. Empty when it meets none.
 func first_hit(origin: Vector3, direction: Vector3, max_range: float, passed: Array = []) -> Dictionary:
-	var hit := cube_tails.first_hit(origin, direction, max_range, passed)
+	# In a top-down level, a ribbon is a band on the plane, and so is a cube tail. See _meets_band().
+	var on_plane := Space.planar
+	var hit := {} if on_plane else cube_tails.first_hit(origin, direction, max_range, passed)
 	var nearest: float = hit.get("distance", INF)
 	var end := direction * max_range
-	# In a top-down level, a ribbon is a band on the plane. See _meets_band().
-	var on_plane := Space.planar
 	for strand in strands:
-		if strand in passed or cube_tails.owns(strand):
+		if strand in passed or (cube_tails.owns(strand) and not on_plane):
 			continue
 		var bounds := _bounds_of(strand)
 		if not _near_strand(bounds, origin, max_range):
@@ -379,7 +381,8 @@ func _bounds_of(strand: Strand) -> Array:
 ## - The strand's count of points and its ship's size, which _bounds_of() checks.
 ## - A ball around each piece of the strand, from point i to point i + 1: the way from point i to the middle of the
 ##   piece, and how far the piece reaches from its middle. See _near_piece().
-## The margins cover rounding.
+## The margins cover rounding. A cube tail's band on the plane can reach further across than its blades. So its bounds
+## cover that too.
 func _group_bounds(strand: Strand) -> Array:
 	var middles := PackedVector3Array()
 	var reaches := PackedFloat64Array()
@@ -387,6 +390,8 @@ func _group_bounds(strand: Strand) -> Array:
 	for origin in strand.origins:
 		farthest_origin = maxf(farthest_origin, origin.length())
 	var widest := (2.0 * strand.reach + farthest_origin) * strand.ship.size
+	if cube_tails.owns(strand):
+		widest = maxf(widest, CubeTail.reach_across(strand.ship.size))
 	for start in range(0, strand.points.size() - 1, GROUP):
 		var last := mini(start + GROUP, strand.points.size() - 1)
 		var middle := strand.points[(start + last) / 2]
@@ -461,10 +466,11 @@ func hold_back(state: ShipState, ship: Ship, delta: float) -> void:
 ## Where a ball touches a strand: the way to the nearest point of the strand, the strand's face there, how bright
 ## it is, and its hue. Empty when the ball does not touch it. own skips the part that the ship laid just now.
 func _touch(strand: Strand, centre: Vector3, radius: float, own: bool) -> Array:
-	if cube_tails.owns(strand):
-		return cube_tails.touch(strand, centre, radius, own)
+	# In a top-down level, a cube tail is a band on the plane, as a ribbon is.
 	if Space.planar:
 		return _touch_on_plane(strand, centre, radius, own)
+	if cube_tails.owns(strand):
+		return cube_tails.touch(strand, centre, radius, own)
 	var bounds := _bounds_of(strand)
 	if not _near_strand(bounds, centre, radius):
 		return []
@@ -498,9 +504,9 @@ func _touch(strand: Strand, centre: Vector3, radius: float, own: bool) -> Array:
 
 
 ## In a top-down level, where a ball touches a strand, as _touch() gives it. The ball and the ribbon are on one plane,
-## so seen from above, a strand is a band along its spine, as wide as its blades reach across. The ball touches it when
-## its edge reaches the band. The way out is along the plane, away from the spine, so that a ribbon that is a wall
-## stops a ship that flies into it, from either side.
+## so seen from above, a strand is a band along its spine, as wide as its blades reach across. A cube tail is a band
+## as wide as its cubes reach across. The ball touches it when its edge reaches the band. The way out is along the
+## plane, away from the spine, so that a ribbon that is a wall stops a ship that flies into it, from either side.
 func _touch_on_plane(strand: Strand, centre: Vector3, radius: float, own: bool) -> Array:
 	var bounds := _bounds_of(strand)
 	if not _near_strand(bounds, centre, radius):
@@ -562,8 +568,10 @@ func _meets_band(strand: Strand, i: int, origin: Vector3, direction: Vector3, ma
 
 
 ## How far a strand reaches each side of its spine at a point, seen from above: the furthest that any blade reaches
-## across, from where it starts.
+## across, from where it starts. A cube tail reaches as far as its cubes. See CubeTail.reach_across().
 func _band_width(strand: Strand, index: int) -> float:
+	if cube_tails.owns(strand):
+		return CubeTail.reach_across(strand.ship.size)
 	var reach := half_width(strand, index)
 	var widest := 0.0
 	for blade in strand.blades.size():
