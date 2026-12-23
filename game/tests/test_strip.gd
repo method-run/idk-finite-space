@@ -40,6 +40,7 @@ func _run() -> void:
 	_test_the_sticks_move_in_screen_ways()
 	_test_a_ship_goes_through_a_portal()
 	_test_a_portal_stops_shots()
+	_test_rocks_sit_on_the_side_edge()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -123,7 +124,8 @@ func _test_the_shape_of_the_strip() -> void:
 	var degrees := rad_to_deg(Strip.angle())
 	_check(degrees > 40.0 and degrees < 55.0, "the bands run diagonally, down and to the right: %.1f°" % degrees)
 	var void_width := Strip.band_spacing() - Strip.WIDTH
-	_check(void_width > Strip.WIDTH, "there is void between the bands, wider than a band: %.1f m" % void_width)
+	_check(void_width > 15.0 and void_width < Strip.WIDTH / 2.0,
+			"there is void between the bands, less than half as wide as a band: %.1f m" % void_width)
 
 
 func _test_players_start_along_the_strip() -> void:
@@ -262,3 +264,23 @@ func _test_a_portal_stops_shots() -> void:
 	var shot: Bolts.Bolt = game.bolts.bolts[-1]
 	_steps(30)
 	_check(not shot in game.bolts.bolts and shot.travelled < 15.0, "the shot stops at the portal: %.1f m" % shot.travelled)
+
+
+## The Strip has a few rocks, on its side edge. They are clear of the players' starts, the portals, and the drone's
+## home, and a rock on the side edge stops shots at both sides of the strip.
+func _test_rocks_sit_on_the_side_edge() -> void:
+	var game := _world.game
+	var structures := game.structures
+	var rocks: Array = Levels.level().get("rocks", [])
+	_check(rocks.size() == 4 and structures.count == rocks.size(), "the Strip has 4 rocks: %d" % structures.count)
+	for n in 4:
+		_check(structures.is_clear(Strip.start_of(n), 15.0), "player %d starts 15 m or more from every rock" % (n + 1))
+	for pair: Dictionary in game.portals.pairs:
+		for middle: Vector3 in [pair["a"], pair["b"]]:
+			_check(structures.is_clear(middle, Portals.RADIUS + 8.0), "a portal is 8 m or more from every rock: %s" % middle)
+	for drone in game.drones():
+		_check(structures.is_clear(drone.home, drone.radius + 1.0), "the drone's home is clear of the rocks")
+	var rock: Vector3 = rocks[0][0]
+	var up := structures.first_hit(Vector3(rock.x, 0.0, 0.0), Vector3.FORWARD, Strip.WIDTH)
+	var down := structures.first_hit(Vector3(rock.x, 0.0, 0.0), Vector3.BACK, Strip.WIDTH)
+	_check(up < Strip.WIDTH / 2.0 and down < Strip.WIDTH / 2.0, "a rock on the side edge stops shots at both sides: %.1f m, %.1f m" % [up, down])

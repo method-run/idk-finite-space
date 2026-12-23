@@ -30,7 +30,7 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - [x] Add a few asteroids to the Arena. The Arena has no other structures.
 - [x] Show each ship's shield clearly from above, in place of the power ring
 - [x] Add the Strip: one long, narrow strip, shown as diagonal bands, with portals
-- [ ] Add asteroids to the Strip, clear of the portals
+- [x] Add asteroids to the Strip, clear of the portals
 - [ ] Add more top-down levels, of other sizes and shapes
 - [ ] Play it, and tune it: the size of the level, the turn rate, the brake, and how far the right stick is pushed to fire
 
@@ -87,10 +87,11 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 ![4 players in the Strip. The strip runs down and to the right in bands, with void between them. Two pairs of portals, cyan and pink, sit along it.](../media/strip-4-players.png)
 
 - The Strip is the second top-down level, after the Arena. It is the last level in the list, so the levels before it keep their numbers online. It is local only, as the Arena is.
-- The level is one long, narrow strip: 277 m long and 30 m wide, room for 4 or 5 ships side by side. Both ways loop. A ship, a shot, a shard, or a tail that leaves the strip's side edge comes back at the opposite side edge, at the same place along it. The strip's far end joins its start.
+- The level is one long, narrow strip: 277 m long and 49 m wide, room for 6 or 7 ships side by side. Both ways loop. A ship, a shot, a shard, or a tail that leaves the strip's side edge comes back at the opposite side edge, at the same place along it. The strip's far end joins its start.
 - The screen shows the strip turned, so that it runs down and to the right, at about 48°. The screen loops at its own edges too. A ship that leaves the right edge of the screen comes back at the left edge, on the next band down. A ship that leaves the bottom edge comes back at the top, on the next band to the right. So the screen shows the whole strip at once, as about 3 bands.
-- The strip crosses one screen width for every two screen heights, so its far end meets its start on the screen too. One screen's loop is 184 m by 103.5 m, a little more than the Arena's 160 by 90. So the bands are 69 m apart: 30 m of strip and 39 m of void.
-- The void between the bands is dark and empty. A faint line runs along each band's edge. Nothing flies in the void: a ship at a band's edge goes on at the band's other edge.
+- The strip crosses one screen width for every two screen heights, so its far end meets its start on the screen too. One screen's loop is 184 m by 103.5 m, a little more than the Arena's 160 by 90. So the bands are 69 m apart: 49 m of strip and 20 m of void.
+- The void between the bands is a dim violet, with darker stripes across it, so that it looks unlike the dark floor of the strip. A bright line runs along each band's edge. Nothing flies in the void: a ship at a band's edge goes on at the band's other edge.
+- Four rocks sit on the strip's side edge, so each shows at both sides of the strip. Each is behind a player's start, halfway to the portal behind it: about 30 m from the start, and 15 m clear of the portal. The way past a rock is 39 m wide or more.
 - The sticks, WASD, and the arrow keys work in screen ways: right on the left stick moves the ship to the right of the screen, whichever way the band runs. The mouse aims at the pointer as the player sees it, over the void too.
 - Players start along the middle of the strip, a quarter of its length apart, all facing the same way. Players 1 and 2 start half the strip apart.
 - Bots, drones, ships, shots, and tails are as in the Arena.
