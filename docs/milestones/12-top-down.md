@@ -19,6 +19,7 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - [x] Show each player's HUD in their own corner, and their menu in their own part of the screen
 - [x] Fly with two sticks: the left stick moves, and the right stick aims and fires
 - [x] Fly with the keyboard and mouse: WASD moves, the mouse aims, and the left button fires
+- [x] Aim and fire with the arrow keys, as the right stick
 - [x] Burn the afterburner the way the ship moves, with its ribbon or cube tail on the plane
 - [x] Make ribbons on the plane block ships and shots, as they do in 3D
 - [x] Keep bots and drones on the plane, and let bots fight there
@@ -90,7 +91,7 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - The screen shows the strip turned, so that it runs down and to the right, at about 48°. The screen loops at its own edges too. A ship that leaves the right edge of the screen comes back at the left edge, on the next band down. A ship that leaves the bottom edge comes back at the top, on the next band to the right. So the screen shows the whole strip at once, as about 3 bands.
 - The strip crosses one screen width for every two screen heights, so its far end meets its start on the screen too. One screen's loop is 184 m by 103.5 m, a little more than the Arena's 160 by 90. So the bands are 69 m apart: 30 m of strip and 39 m of void.
 - The void between the bands is dark and empty. A faint line runs along each band's edge. Nothing flies in the void: a ship at a band's edge goes on at the band's other edge.
-- The sticks and the keyboard move the ship in screen ways: right on the left stick moves the ship to the right of the screen, whichever way the band runs. The mouse aims at the pointer as the player sees it, over the void too.
+- The sticks, WASD, and the arrow keys work in screen ways: right on the left stick moves the ship to the right of the screen, whichever way the band runs. The mouse aims at the pointer as the player sees it, over the void too.
 - Players start along the middle of the strip, a quarter of its length apart, all facing the same way. Players 1 and 2 start half the strip apart.
 - Bots, drones, ships, shots, and tails are as in the Arena.
 
@@ -116,7 +117,7 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - The player's own fire, afterburner, and colour buttons work as in 3D: RB, LB, and the back paddles fire, the left stick's click burns the afterburner, and the D-pad changes the colour, in the Default layout.
 - RT fires and LT burns the afterburner too, when the player's layout does not use them for fire, the afterburner, or colour. In the 3D layouts, they move forward and back, which the Arena does not have.
 - There is no forward, back, strafe up and down, roll, or look up and down.
-- **Keyboard and mouse.** WASD moves. The ship faces the mouse pointer, after the mouse moves. The left button fires, and Shift or Space burns the afterburner. The player's own keys for fire, afterburner, and colour work too: F, Ctrl, and Z and X, by default. The game does not take the pointer, and the pointer is a cross. Only one player has the keyboard.
+- **Keyboard and mouse.** WASD moves, as the left stick. The arrow keys aim and fire, as the right stick pushed far, so the keyboard alone is a twin-stick shooter. Or the ship faces the mouse pointer, after the mouse moves. The left button fires, and Shift or Space burns the afterburner. The player's own keys for fire, afterburner, and colour work too: F, Ctrl, and Z and X, by default. The game does not take the pointer, and the pointer is a cross. Only one player has the keyboard.
 - The menu shows these controls.
 
 ### The afterburner and tails

@@ -8,8 +8,9 @@ extends PlayerPilot
 ##   aims, so that the player can turn their shield without firing, as firing borrows the shield's power.
 ## - The player's own fire, afterburner, and colour buttons work as in 3D. RT fires and LT burns the afterburner too,
 ##   when the player's layout does not use them for fire, the afterburner, or colour.
-## - Keyboard and mouse: WASD moves, the ship faces the mouse pointer, the left mouse button fires, and Shift or Space
-##   burns the afterburner. The player's own keys for fire, afterburner, and colour work too.
+## - Keyboard and mouse: WASD moves, as the left stick. The arrow keys aim and fire, as the right stick pushed far. Or
+##   the ship faces the mouse pointer, and the left mouse button fires. Shift or Space burns the afterburner. The
+##   player's own keys for fire, afterburner, and colour work too.
 ## The afterburner pushes the ship the way its nose points. So while it burns, the ship turns to the way that it moves,
 ## and its ribbon or cube tail trails behind it.
 
@@ -17,6 +18,8 @@ extends PlayerPilot
 const FIRE_FROM := 0.75
 ## The keys that move the ship, by their place on the keyboard: the same places on every keyboard.
 const MOVE_KEYS := {KEY_W: Vector3.FORWARD, KEY_S: Vector3.BACK, KEY_A: Vector3.LEFT, KEY_D: Vector3.RIGHT}
+## The keys that aim and fire, as the right stick pushed far.
+const AIM_KEYS := {KEY_UP: Vector3.FORWARD, KEY_DOWN: Vector3.BACK, KEY_LEFT: Vector3.LEFT, KEY_RIGHT: Vector3.RIGHT}
 ## The keys that burn the afterburner.
 const BOOST_KEYS: Array[Key] = [KEY_SHIFT, KEY_SPACE]
 ## The actions that may use a trigger. When none does, the trigger fires or burns. See _free_trigger().
@@ -29,7 +32,7 @@ var mouse_point := Callable()
 ## gives a way on the plane, or null when the pointer is off the view. When it is set, the ship aims with it, not with
 ## mouse_point. TopDownView gives it.
 var mouse_way := Callable()
-## True while the mouse aims: from when it moves until the right stick aims.
+## True while the mouse aims: from when it moves until the right stick or the arrow keys aim.
 var _aim_with_mouse := false
 
 
@@ -49,8 +52,8 @@ func read(ship: Ship) -> ShipCommand:
 	if menu_open or ship == null:
 		return command
 	var keys: KeyLayout = seat.keys if with_keyboard else null
-	var move := _on_plane((_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y) + _keys_way()).limit_length(1.0))
-	var aim := _on_plane(_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y))
+	var move := _on_plane((_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y) + _keys_way(MOVE_KEYS)).limit_length(1.0))
+	var aim := _on_plane((_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y) + _keys_way(AIM_KEYS)).limit_length(1.0))
 	var stick_fires := aim.length() >= FIRE_FROM
 	if aim.length() > 0.0:
 		_aim_with_mouse = false
@@ -84,7 +87,7 @@ static func help(seat: Seat) -> String:
 		lines.append("Controller: left stick moves. Right stick aims, and fires when pushed far. Fire: {rt}, %s. Afterburner: {lt}, %s. Colour: %s." % [
 				_pad_names(seat, "fire"), _pad_names(seat, "afterburner"), _pad_names(seat, "hue")])
 	if seat.with_keyboard and seat.keys != null:
-		lines.append("Keyboard: WASD moves. The mouse aims. Fire: left button, %s. Afterburner: Shift, Space, %s. Colour: %s / %s." % [
+		lines.append("Keyboard: WASD moves. The arrow keys aim and fire, or the mouse aims. Fire: left button, %s. Afterburner: Shift, Space, %s. Colour: %s / %s." % [
 				seat.keys.names_of("fire"), seat.keys.names_of("afterburner"), seat.keys.names_of("hue_left"),
 				seat.keys.names_of("hue_right")])
 	return "\n".join(lines)
@@ -124,14 +127,14 @@ func _stick(x_axis: JoyAxis, y_axis: JoyAxis) -> Vector3:
 	return Vector3(push.x, 0.0, push.y)
 
 
-## The way that WASD moves, for the keyboard player.
-func _keys_way() -> Vector3:
+## The way on the screen that the keyboard player holds with these keys: WASD or the arrow keys.
+func _keys_way(keys: Dictionary) -> Vector3:
 	var way := Vector3.ZERO
 	if not with_keyboard:
 		return way
-	for key: Key in MOVE_KEYS:
+	for key: Key in keys:
 		if Input.is_physical_key_pressed(key):
-			way += MOVE_KEYS[key]
+			way += keys[key]
 	return way.normalized()
 
 
