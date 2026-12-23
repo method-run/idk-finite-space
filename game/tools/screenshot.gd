@@ -85,7 +85,7 @@ extends SceneTree
 ## ships burn before the screenshot, in seconds: 2.5 if it is not given. Their power does not run out. The ninth
 ## argument is how many ships burn, 1 if it is not given. They fly side by side, each in another colour. The tenth is
 ## their kind, as its place in ShipKinds.ORDER, to compare a cube tail with a ribbon: the cubes ship if it is not given.
-## 52 to 56, 61, and 62 are for a top-down level: the Arena, level 3, or the Strip, level 4. Each player flies with scripted sticks, through their
+## 52 to 56, 61, and 62 are for a top-down level: the Arena, level 3, the Strip, level 4, or the Gravity well, level 5. Each player flies with scripted sticks, through their
 ## TwinStickPilot. 52: every player moves in a slow circle and aims at the nearest other ship, with the right stick
 ## pushed far, so that they fire. 53: player 1 burns the afterburner across the level. 54: player 1 starts near the
 ## right edge and burns the afterburner to the right while firing, so that the shots and the ribbon cross the edge.
@@ -96,7 +96,7 @@ extends SceneTree
 ## its power. 62: player 1 flies a cubes ship to the right and burns the afterburner, so that its cube tail crosses the
 ## level. Players 2 and 3 sit under the tail and fire up at it. Player 2 has player 1's colour, so its shots stop at the
 ## tail's edge. Player 3 has the opposite colour, so its shots go through.
-## In the Gravity well, level 4, these options put their ships where the disc has room, clear of the hole's disk: in
+## In the Gravity well, level 5, these options put their ships where the disc has room, clear of the hole's disk: in
 ## 52, the players circle the hole, and in 54 and 56, the shots, the ribbon, and the shards stop at the wall. Only 52
 ## and 55 have bots there, and 61 and 62 have no drones.
 ## 64 and 65 are for the Gravity well, with no bots. 64: each player slingshots around the hole: they start 75 m from it,

@@ -87,7 +87,7 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 
 ![4 players in the Strip. The strip runs down and to the right in wide bands, with narrow striped violet void between them. Two pairs of portals, cyan and pink, and four rocks on the bands' edges sit along it.](../media/strip-4-players.png)
 
-- The Strip is the second top-down level, after the Arena. It is the last level in the list, so the levels before it keep their numbers online. It is local only, as the Arena is.
+- The Strip is the second top-down level, after the Arena. It is level 4, after the levels that were there before it, so they keep their numbers online. It is local only, as the Arena is.
 - The level is one long, narrow strip: 277 m long and 49 m wide, room for 6 or 7 ships side by side. Both ways loop. A ship, a shot, a shard, or a tail that leaves the strip's side edge comes back at the opposite side edge, at the same place along it. The strip's far end joins its start.
 - The screen shows the strip turned, so that it runs down and to the right, at about 48°. The screen loops at its own edges too. A ship that leaves the right edge of the screen comes back at the left edge, on the next band down. A ship that leaves the bottom edge comes back at the top, on the next band to the right. So the screen shows the whole strip at once, as about 3 bands.
 - The strip crosses one screen width for every two screen heights, so its far end meets its start on the screen too. One screen's loop is 184 m by 103.5 m, a little more than the Arena's 160 by 90. So the bands are 69 m apart: 49 m of strip and 20 m of void.
@@ -145,7 +145,7 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 
 ![2 players slingshot around the black hole. Each burns the afterburner past the hole, a little outside its disk, and the pull bends their ribbons around it.](../media/gravity-well-slingshot.png)
 
-- The Gravity well is the Black hole level on one plane. See [The black hole](../black-hole.md "black-hole"). It comes after the Arena in the list, so the levels before it keep their numbers online. It is local only, as the Arena is.
+- The Gravity well is the Black hole level on one plane. See [The black hole](../black-hole.md "black-hole"). It is level 5, after the Arena and the Strip, so the levels before it keep their numbers online. It is local only, as the Arena and the Strip are.
 - The level is a disc, 90 m in radius, with the black hole at its middle. Its edge is a wall, as the 3D ball's is. A ship that reaches the wall stops there, and loses the speed that takes it out. Shots, shards, and ribbons stop there too. Nothing loops to the other side.
 - The hole is the 3D level's hole: the same pull, the same black sphere, and the same accretion disk. Everything is on the disk's plane, so a ship over the disk burns: from 16 m to 42 m from the middle, hottest near the inside. A ship that stays near the inside burns up in about 1.5 seconds, and counts as no kill, as in 3D. A ship that holds still 72 m out falls into the disk in about 4 seconds.
 - A ship that touches the black sphere goes through the wormhole, as in 3D. It comes out 15 m inside the wall, on the side that it was heading for, and heads back toward the hole. A ring in its colour closes into the hole, and another opens where it comes out.
@@ -168,7 +168,7 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 
 ### Online
 
-- The Arena and the Gravity well are local only. Their players share one screen, which online play does not have.
+- The Arena, the Strip, and the Gravity well are local only. Their players share one screen, which online play does not have.
 - A host on the command line starts in the level that was chosen last. In a top-down level, it says "This level is local only", and does not host.
 
 ### Tools

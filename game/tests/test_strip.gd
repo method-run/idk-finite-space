@@ -31,7 +31,7 @@ func _process(_delta: float) -> bool:
 
 
 func _run() -> void:
-	_test_the_strip_is_the_last_level()
+	_test_the_strip_keeps_its_place()
 	_test_the_shape_of_the_strip()
 	_test_players_start_along_the_strip()
 	_test_the_side_edges_loop()
@@ -104,9 +104,9 @@ func _strand_of(ship: Ship) -> Ribbons.Strand:
 	return found
 
 
-func _test_the_strip_is_the_last_level() -> void:
-	_check(Levels.current == 4 and Levels.current == Levels.ALL.size() - 1 and Levels.is_top_down() and Strip.active(),
-			"the Strip is the last level, after the Arena, so that the other levels keep their numbers online")
+func _test_the_strip_keeps_its_place() -> void:
+	_check(Levels.current == 4 and Levels.is_top_down() and Strip.active(),
+			"the Strip is level 4, after the Arena, so that the other levels keep their numbers online")
 	_check(World.online_refusal() == "This level is local only", "online play refuses the Strip, as it does the Arena")
 	Levels.current = 3
 	_check(not Strip.active(), "the Arena is not a strip")
