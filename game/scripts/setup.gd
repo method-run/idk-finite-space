@@ -92,19 +92,19 @@ static func step_win(direction: int) -> void:
 	win_count = maxi(next[1], 1)
 
 
-## The text for the win setting.
+## The value of the win setting, as the menu's Game length shows it. With lives, the last ship standing wins.
 static func win_text() -> String:
 	match win_rule:
 		&"kills":
-			return "Win: first to %d kills" % win_count
+			return "First to %d kills" % win_count
 		&"lives":
-			return "Win: %d %s each, last ship standing" % [win_count, "life" if win_count == 1 else "lives"]
-	return "Win: no limit"
+			return "%d %s each" % [win_count, "life" if win_count == 1 else "lives"]
+	return "No limit"
 
 
-## The text for the drones setting.
+## The value of the drones setting, as the menu shows it.
 static func drones_text() -> String:
-	return "Drones: the level's own" if drones < 0 else "Drones: %d" % drones
+	return "The level's own" if drones < 0 else str(drones)
 
 
 ## Steps the drones setting: from the level's own, to 0, 1, 2, and on up to MOST_DRONES.

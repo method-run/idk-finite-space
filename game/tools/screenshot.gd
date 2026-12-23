@@ -64,8 +64,12 @@ extends SceneTree
 ## On the start screen, player 1 plays on the keyboard and mouse, but in 46 and 59. The players who join play on
 ## controllers that are not there.
 ## 60, in a game, has player 1 on the keyboard and mouse, and the other players on controllers that are not there.
-## Player 2's menu is open. So player 1's corner and player 2's menu show how each device names its buttons. With 2
-## players, the menu shows all of its help. With 3, player 3's corner shows the icon of Start too.
+## Player 2's menu is open. So player 1's corner and player 2's menu show how each device names its buttons. With 3
+## players, player 3's corner shows the icon of Start too.
+## 63 is like 60, with every player's menu open. Player 2 is on Bots, player 3 on Customize controller, and player 4
+## on Next level, so their rows are gold.
+## 64 is like 63, with each player's page open: the keyboard page for player 1, and the controller page for the
+## others. Player 1 is on Fire. The seventh argument, 1, has player 1 choose a new key for it.
 ## 35 shows the first player in the tracking view, from just behind their ship. The seventh argument: 0 sits still,
 ## 1 fires, and 2 burns the afterburner. The eighth argument, when given, is the ship's kind: its place in
 ## ShipKinds.ORDER.
@@ -220,7 +224,10 @@ func _init() -> void:
 	if _view_option == 62:
 		Seat.ensure_first()
 		Seat.all[0].ship_kind = ShipKinds.CUBES
-	if _view_option == 60:
+	if _view_option in [63, 64]:
+		# The menus and their pages neither read nor save the controls of the person who runs this.
+		PadLayout.file = ""
+	if _view_option in [60, 63, 64]:
 		# The world gives every seat a player as it starts.
 		Seat.ensure_first()
 		Seat.all[0].use_device(LobbyPlayer.KEYBOARD)
@@ -286,18 +293,19 @@ func _process(_delta: float) -> bool:
 			_world._use_outside_view(_world.views[0], true)
 		if _view_option == 2 and not _world.views[0].menu.is_open:
 			_world._open_menu(_world.views[0])
-			# The seventh argument, when given, is the item to select: the menu scrolls to it.
+			# The seventh argument, when given, is the item to select: its place in PlayerMenu.ITEMS.
 			if OS.get_cmdline_user_args().size() > 6:
 				_world.views[0].menu.selected = _burst_frame
-				_world.views[0].menu._show_selection()
+				_world.views[0].menu._show_focus()
 		if _view_option == 31 and not _world.views[0].menu.is_open:
 			for view: PlayerView in _world.views:
 				var seat: Seat = _world.game.seat_of(view.ship)
 				if OS.get_cmdline_user_args().size() > 6:
 					seat.pad.use_preset(PadLayout.PRESET_ORDER[_burst_frame])
 				_world._open_menu(view)
-				view.menu.show_layout()
-				view.menu._editor._show_tab(false)
+				view.menu.show_page("controller")
+		if (_view_option == 63 or _view_option == 64) and not _world.views[0].menu.is_open:
+			_open_every_menu()
 		if _view_option == 49:
 			_point_menu_cursors()
 		if _view_option == 60 and _world.views.size() > 1 and not _world.views[1].menu.is_open:
@@ -565,6 +573,26 @@ func _point_cursor(id: int, place: String, way: int) -> void:
 		if each["place"] == place and each["way"] == way:
 			_intro.cursor_of(id).point_at((each["rect"] as Rect2).get_center())
 			return
+
+
+## Options 63 and 64: every player's menu is open, each on another item, or on a page. See the options at the top.
+func _open_every_menu() -> void:
+	var items := ["resume", "bots", "controller", "next_level"]
+	for i in _world.views.size():
+		var view: PlayerView = _world.views[i]
+		_world._open_menu(view)
+		view.menu.selected = PlayerMenu.ITEMS.find(items[i])
+		view.menu._show_focus()
+		if _view_option != 64:
+			continue
+		var seat: Seat = _world.game.seat_of(view.ship)
+		if seat.with_keyboard:
+			view.menu.show_page("keyboard")
+			view.menu._key_page.at = "fire"
+			view.menu._key_page._picking = _burst_frame == 1
+			view.menu._key_page.show_layout()
+		else:
+			view.menu.show_page("controller")
 
 
 ## Option 49: every player's menu is open, with each player's cursor on an item. A cursor goes to its item first, so

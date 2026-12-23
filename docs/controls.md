@@ -11,6 +11,7 @@ code:
   - game/scripts/pad_editor.gd
   - game/scripts/key_layout.gd
   - game/scripts/key_editor.gd
+  - game/scripts/key_diagram.gd
   - game/scripts/controls_page.gd
   - game/scripts/menu_cursor.gd
   - game/scripts/device_presses.gd
@@ -19,7 +20,7 @@ tags: [system/game/controls]
 ---
 # Controls
 
-Each player has their own controller layout. There are three starter layouts. Press View (Xbox), Create (PlayStation), or Minus (Nintendo) to go to the next one, or change it in your menu. On the keyboard, press F1. Your menu shows your layout, with an icon for each button of your controller.
+Each player has their own controller layout. There are three starter layouts. Press View (Xbox), Create (PlayStation), or Minus (Nintendo) to go to the next one, or change it in your menu. On the keyboard, press F1. Customize controller, in your menu, shows your layout, with an icon for each button of your controller.
 
 The game saves each player's layout for their kind of controller. The next time a controller of that kind joins, it starts with that layout.
 
@@ -56,7 +57,7 @@ The columns of labels and the controller stay in the same place when you change 
 The icons have no letters for the face buttons, since each kind of controller letters them differently. A triangle points the button's way. A face button is a triangle in a circle, and a D-pad direction a triangle in a rounded square. A trigger and a bumper have their shapes in the picture of the controller, so the left and right ones mirror each other. A stick direction is a circle with L or R and a triangle at its edge, and a stick click a circle with L or R in two rings. Back and Start are bullets that point left and right.
 
 - On the start screen, A on Customize, under Layout on your card, opens it in your card. Back and Confirm are a bar along the bottom of your card, where the Ready bar is. Back puts your controls back as they were when you opened it, and Confirm keeps them. B goes to Back first. Start does what A does, so Start on Confirm confirms.
-- In a game, A on "Controller layout" in your menu opens it. B goes back to the menu.
+- In a game, A on Customize controller, in your menu, opens it in a card of its own. B, or Back at the top right of the card, goes back to the menu.
 
 On the page:
 
@@ -149,7 +150,7 @@ How the cursor works:
 - When every player is ready, every cursor hides, and every player is on Start. One more A starts the match.
 - Your cursor stays on the screen. In Customize, it stays in your card. In a game, it stays in your own view.
 - Near the top or the bottom of a list that scrolls, such as the credits, the cursor scrolls it.
-- In your menu during a game, the setting that you are on has a < and a > while your cursor shows. Point at them and press A to change the setting.
+- In your menu during a game, each setting has a ◂ and a ▸, as on the start screen. Point at one and press A to change the setting.
 - While you choose a new button, the cursor waits, so the left stick is free to choose. A stick that you hold when the change starts counts only after it comes back to the middle. So the push that brought you there is not the new button.
 
 On the keyboard, the mouse moves the cursor of the player who has the keyboard. A left click chooses the place under it. The arrow keys, W A S D, and Tab hide the cursor, as the D-pad does. Enter and Space still choose the place that you are on. While you choose a new key, the mouse does not move the cursor.
@@ -182,15 +183,21 @@ Click in the window to turn with the mouse. Press Esc to free the mouse.
 
 ### Change your keys
 
-![The Keyboard and mouse tab, choosing a new key for fire](media/keyboard-tab.png)
+![The Keyboard and mouse tab on the start screen, choosing a new key for fire](media/keyboard-tab.png)
 
-The controls page in your menu, and on the start screen, has a Keyboard and mouse tab for the player who plays on the keyboard. Tab switches between it and the Controller tab. The keyboard player has no controller, so they start on the Keyboard tab.
+A picture of your keys shows each action with its keys and mouse buttons. It is drawn as the picture of the controller is, but with no keyboard.
 
-- The list gives each action with its keys and mouse buttons. Up and down move in it.
-- Enter on an action starts a change: press the new key or mouse button. Esc cancels. Esc, F1, and F2 are fixed, so you cannot choose them.
-- A new key replaces all of the action's keys. A key that another action had goes to that action, in place of your action's old key. The list shows the action that changed in gold.
+- On the start screen, Customize has a Keyboard and mouse tab for the player who plays on the keyboard. Tab switches between it and the Controller tab. The keyboard player has no controller, so they start on the Keyboard tab.
+- In a game, Customize keyboard, in the keyboard player's menu, opens the picture in a card of its own. Backspace, or Back at the top right of the card, goes back to the menu.
+
+On the picture:
+
+- The labels are in sections: Movement, Look, Actions, View, Mouse and wheel, and Fixed keys. Each section has its name in a box. Each label has its name, and under it, each key in a small key cap. "/" stands between the two actions of a pair, and "," between two keys of one action. A mouse button is a small mouse with that button filled, and an arrow key shows its arrow.
+- Up and down go through the actions, section by section. The action that you are on is gold.
+- Enter on an action starts a change: press the new key or mouse button. The action's key caps pulse. Esc cancels. Esc, F1, and F2 are fixed, so you cannot choose them.
+- A new key replaces all of the action's keys. A key that another action had goes to that action, in place of your action's old key. The picture flashes the actions that changed.
 - Mouse left / right, mouse up / down, wheel up / down, and wheel left / right each drive an action pair, or nothing. Left and right change the pair. By default the mouse looks, and the wheel does nothing. Moving the mouse right or down, or the wheel down or right, does the second action of the pair: look right, look down, or back. One notch of the wheel does it for a tenth of a second.
-- Restore defaults goes back to the default keys.
+- Restore defaults, under the sections, goes back to the default keys.
 - The game saves your keys for your player number. Every change is saved at once.
 
 ## Top-down levels

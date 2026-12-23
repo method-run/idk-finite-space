@@ -1,83 +1,77 @@
 class_name KeyEditor
 extends VBoxContainer
-## The page where a keyboard player sees and changes their keys: the Keyboard tab of ControlsPage.
+## The page where a keyboard player sees and changes their keys: the keyboard page of their menu in a match, and the
+## Keyboard tab of ControlsPage on the start screen. It looks as the controller page does (PadEditor): a title, a
+## picture of the keys, and what to press under it. See KeyDiagram.
 ##
-## A list gives each action with its keys and mouse buttons, then each way of the mouse and the wheel with the action
-## pair it drives, then Restore defaults. Up and down move in the list.
+## Up and down go through the actions on the picture, label by label. A pair has two actions, such as Forward and Back.
+## Then they go through each way of the mouse and the wheel, and last to Restore defaults.
 ##
-## Enter on an action starts a change: the player presses the new key or mouse button. Esc cancels. Esc, F1, and F2
-## are fixed, so they cannot be chosen. A key that another action had goes to that action in a swap: see
-## KeyLayout.rebind(). Left and right, or Enter, change what a way of the mouse or wheel drives.
+## Enter on an action starts a change: the player presses the new key or mouse button. Its key caps pulse while they
+## choose. Esc cancels. Esc, F1, and F2 are fixed, so they cannot be chosen. A key that another action had goes to that
+## action in a swap, and the picture flashes the actions that changed: see KeyLayout.rebind(). Left and right, or
+## Enter, change what a way of the mouse or wheel drives.
 ##
-## The player's cursor points at the rows, and at the < and > of each way of the mouse and wheel: see targets() and
-## MenuCursor.
+## The player's cursor points at each action, at the < and > of each way of the mouse and wheel, and at Restore
+## defaults: see KeyDiagram.targets() and MenuCursor.
 ##
 ## Every change is saved at once for the player's number.
 
 ## The layout changed: the owner shows it.
 signal changed
 
-const SELECTED := Color(1.0, 1.0, 1.0)
 const NOT_SELECTED := Color(0.65, 0.68, 0.75)
-const CHANGED := Color(1.0, 0.82, 0.3)
-## How far a cursor's target for < or > reaches past the letter, in pixels.
-const ARROW_PAD := 6.0
+## How long the actions that changed in a swap flash, in seconds, as on the controller page.
+const FLASH_TIME := PadEditor.FLASH_TIME
 
 var seat: Seat
 ## What the player is on: an action, one of KeyLayout.AXES, or "restore".
 var at := "forward"
 var _picking := false
 var _note := ""
-## The actions that changed in the last swap, shown in gold.
-var _swapped: Array[String] = []
+var _flash_left := 0.0
+var _time := 0.0
 
 var _title := Label.new()
-var _scroll := ScrollContainer.new()
-var _list := VBoxContainer.new()
-var _rows := {}
-var _help := Label.new()
+var _diagram := KeyDiagram.new()
+var _help := IconText.new()
 
 
 func _init() -> void:
 	add_theme_constant_override("separation", 6)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title.add_theme_font_size_override("font_size", 20)
+	_title.clip_text = true
 	add_child(_title)
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_scroll)
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 2)
-	_scroll.add_child(_list)
-	for place in places():
-		var row := Label.new()
-		row.add_theme_font_size_override("font_size", 14)
-		_list.add_child(row)
-		_rows[place] = row
-	_help.add_theme_font_size_override("font_size", 13)
-	_help.add_theme_color_override("font_color", NOT_SELECTED)
-	_help.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_help.clip_text = true
+	_diagram.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_diagram)
+	_help.add_theme_font_size_override("normal_font_size", 13)
+	_help.add_theme_color_override("default_color", NOT_SELECTED)
+	# The help does not wrap: a wrapping label in a box with no width yet asks for a huge height. Its parts go on as
+	# few lines as fit the page's width instead: see _help_text().
+	_help.clip = true
 	add_child(_help)
+	resized.connect(show_layout)
 
 
-## The rows, in order: every action, every way of the mouse and wheel, and Restore defaults.
+## Sets the size of the title's words. A short page has smaller words, so that the picture has more room.
+func use_title_size(size_px: int) -> void:
+	_title.add_theme_font_size_override("font_size", size_px)
+
+
+## The places, in the order that up and down go through them. See KeyDiagram.places().
 static func places() -> Array[String]:
-	var out := KeyLayout.actions()
-	out.append_array(KeyLayout.AXES)
-	out.append("restore")
-	return out
+	return KeyDiagram.places()
 
 
-## Starts on the first row, with nothing being changed.
+## Starts on the first action, with nothing being changed.
 func open(for_seat: Seat) -> void:
 	seat = for_seat
 	at = places()[0]
 	_picking = false
 	_note = ""
-	_swapped.clear()
+	_flash_left = 0.0
+	_diagram.flashing.clear()
 	show_layout()
 
 
@@ -107,12 +101,13 @@ func handle(event: InputEvent) -> bool:
 	return true
 
 
-## Enter on a row: Restore defaults restores the keys, a way of the mouse or wheel steps what it drives that way (-1 or
-## 1), and an action starts a change.
+## Enter on a place: Restore defaults restores the keys, a way of the mouse or wheel steps what it drives that way (-1
+## or 1), and an action starts a change.
 func _choose(way: int) -> void:
-	if at == "restore":
+	if at == KeyDiagram.RESTORE:
 		seat.keys.restore()
-		_swapped.clear()
+		_flash([])
+		_note = ""
 		_saved()
 	elif at in KeyLayout.AXES:
 		_step_axis(way)
@@ -121,31 +116,15 @@ func _choose(way: int) -> void:
 		_note = ""
 
 
-## What a cursor can point at on this tab, for MenuCursor, in the canvas's coordinates: the words of each row that
-## shows, and the < and > of each way of the mouse and wheel. The list draws only words, so the cursor finds a row only
-## near its words.
+## What a cursor can point at on this page, for MenuCursor, in the canvas's coordinates. See KeyDiagram.targets().
 func targets() -> Array:
-	var out: Array = []
 	if seat == null or seat.keys == null:
-		return out
-	var room := _scroll.get_global_rect()
-	for place: String in _rows:
-		var row: Label = _rows[place]
-		var rect := MenuCursor.text_rect(row, 0, row.text.length(), 12.0).intersection(room)
-		if not rect.has_area():
-			continue
-		if place in KeyLayout.AXES:
-			var arrows := [[row.text.find("<"), -1], [row.text.rfind(">"), 1]]
-			for arrow: Array in arrows:
-				var zone := MenuCursor.text_rect(row, arrow[0], 1, ARROW_PAD).intersection(room)
-				if zone.has_area():
-					out.append(MenuCursor.target(place, zone, arrow[1]))
-		out.append(MenuCursor.target(place, rect))
-	return out
+		return []
+	return _diagram.targets()
 
 
-## A press of A, or a click, with the cursor on a row: see targets(). It does what Enter does there. The < and > of a
-## way of the mouse or wheel step what it drives that way.
+## A press of A, or a click, with the cursor on a target: see targets(). It does what Enter does there. The < and > of
+## a way of the mouse or wheel step what it drives that way.
 func press(target: Dictionary) -> void:
 	if seat == null or seat.keys == null:
 		return
@@ -156,9 +135,9 @@ func press(target: Dictionary) -> void:
 	show_layout()
 
 
-## The list, which a cursor scrolls at its top and bottom edges.
+## The page has no list that scrolls: the picture fits its room. See MenuCursor.scroll_edges().
 func scroller() -> ScrollContainer:
-	return _scroll
+	return null
 
 
 func _move(direction: int) -> void:
@@ -169,7 +148,7 @@ func _move(direction: int) -> void:
 
 func _step_axis(direction: int) -> void:
 	var other := seat.keys.step_axis(at, direction)
-	_swapped.clear()
+	_flash([other] if other != "" else [])
 	_note = "Swapped with %s." % KeyLayout.AXIS_NAMES[other] if other != "" else ""
 	_saved()
 
@@ -189,8 +168,9 @@ func _handle_picking(event: InputEvent) -> bool:
 	if input in KeyLayout.FIXED:
 		_note = "%s is fixed. Choose another key." % KeyLayout.input_name(input)
 	else:
-		_swapped = seat.keys.rebind(at, input)
-		_note = "Swapped with %s." % ", ".join(_swapped.map(func(action: String) -> String: return KeyLayout.action_name(action))) if not _swapped.is_empty() else ""
+		var swapped := seat.keys.rebind(at, input)
+		_flash(swapped)
+		_note = "Swapped with %s." % ", ".join(swapped.map(func(action: String) -> String: return KeyLayout.action_name(action))) if not swapped.is_empty() else ""
 		_picking = false
 		_saved()
 	Sounds.play("click")
@@ -198,38 +178,57 @@ func _handle_picking(event: InputEvent) -> bool:
 	return true
 
 
+## The places that changed in a swap flash for a moment.
+func _flash(places_changed: Array) -> void:
+	_diagram.flashing.assign(places_changed)
+	_flash_left = FLASH_TIME if not places_changed.is_empty() else 0.0
+
+
 func _saved() -> void:
 	seat.save_keys()
 	changed.emit()
 
 
-## Shows the list, what the player is on, and what to press.
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_time += delta
+	_flash_left = maxf(_flash_left - delta, 0.0)
+	if _flash_left == 0.0 and not _diagram.flashing.is_empty():
+		_diagram.flashing.clear()
+		_diagram.queue_redraw()
+	if _picking or not _diagram.flashing.is_empty():
+		_diagram.pulse = 0.5 + 0.5 * sin(_time * TAU * 1.5)
+		_diagram.queue_redraw()
+
+
+## Shows the keys, what the player is on, and what to press.
 func show_layout() -> void:
 	if seat == null or seat.keys == null:
 		return
-	var keys := seat.keys
-	_title.text = "Keyboard and mouse%s" % (" (changed)" if keys.is_changed() else "")
-	for place: String in _rows:
-		var row: Label = _rows[place]
-		var text := ""
-		if place == "restore":
-			text = "Restore defaults"
-		elif place in KeyLayout.AXES:
-			var group: String = keys.axes[place]
-			text = "%s:  <  %s  >" % [KeyLayout.AXIS_NAMES[place], PadLayout.GROUPS[group]["name"] if group != "" else "nothing"]
-		else:
-			text = "%s:  %s" % [KeyLayout.action_name(place), "press a key or mouse button..." if _picking and place == at else keys.names_of(place)]
-		row.text = ("> " if place == at else "  ") + text
-		var colour := SELECTED if place == at else (CHANGED if place in _swapped else NOT_SELECTED)
-		row.add_theme_color_override("font_color", colour)
-	_scroll.ensure_control_visible.call_deferred(_rows[at])
-	var lines: Array[String] = []
-	if _note != "":
-		lines.append(_note)
+	_diagram.keys = seat.keys
+	_diagram.lit = at
+	_diagram.picking = _picking
+	_diagram.queue_redraw()
+	_title.text = "Keyboard and mouse%s" % ("  (changed)" if seat.keys.is_changed() else "")
+	_help.show_words(_help_text())
+
+
+## What to press, on as few lines as fit the page: see StartDraw.lines_that_fit().
+func _help_text() -> String:
+	var parts: Array[String] = []
 	if _picking:
-		lines.append("Press the new key or mouse button for %s.   Esc cancels." % KeyLayout.action_name(at))
+		parts.append_array(["Press the new key or mouse button for %s." % KeyLayout.action_name(at), "Esc cancels."])
 	elif at in KeyLayout.AXES:
-		lines.append("< > or Enter: what %s drives.   Up and down: next." % KeyLayout.AXIS_NAMES[at].to_lower())
+		parts.append_array(["Left, right, or Enter: what %s drives." % KeyLayout.AXIS_NAMES[at].to_lower(), "Up and down: next."])
+	elif at == KeyDiagram.RESTORE:
+		parts.append_array(["Enter puts back the default keys.", "Up and down: next."])
 	else:
-		lines.append("Enter changes it.   Up and down: next.")
-	_help.text = "   ".join(lines)
+		parts.append_array(["Enter changes %s." % KeyLayout.action_name(at), "Up and down: next."])
+	var help := StartDraw.lines_that_fit(self, parts, size.x, _help.get_theme_font_size("normal_font_size"))
+	return _note + "\n" + help if _note != "" else help
+
+
+## The words of the help.
+func help_words() -> String:
+	return _help.words

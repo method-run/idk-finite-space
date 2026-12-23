@@ -652,6 +652,10 @@ func _arrange_screens() -> void:
 	_minimap_panel.size = place.size
 	if _minimap != null:
 		_minimap.place(place)
+	# The minimap is over the views, so each menu keeps clear of the part of its view that the minimap covers.
+	for i in views.size():
+		var covered := place.intersection(rects[i]) if _minimap_panel.visible else Rect2()
+		views[i].menu.keep_clear = Rect2(covered.position - rects[i].position, covered.size) if covered.has_area() else Rect2()
 
 
 ## The layer that holds every player's view, and the layer above it for the minimap.
@@ -971,38 +975,47 @@ func _open_menu(view: PlayerView) -> void:
 	_show_menu_items(view)
 
 
+## Shows a player's menu as it is now: the value of each setting, and the words of each item that does something. The
+## player's card has their own settings, and the frame for everyone has the settings that every player shares. See
+## PlayerMenu and PauseCard.
 func _show_menu_items(view: PlayerView) -> void:
 	var pilot := _view_pilot(view)
 	var seat := pilot.seat if pilot != null else Seat.new()
-	var texts := {
-		"resume": "Resume for everyone" if view.viewer == 0 and views.size() > 1 else "Resume",
-		"split": "Two players: %s" % ("side by side" if side_by_side else "stacked"),
-		"colour": "Colour: %s" % Palette.NAMES[seat.colour],
-		"layout": "Controller layout: %s   (choose to see it)" % seat.pad.preset,
-		"invert_y": "Invert look up / down: %s" % ("on" if seat.pad.invert_y else "off"),
-		"invert_x": "Invert look left / right: %s" % ("on" if seat.pad.invert_x else "off"),
+	var values := {
+		"colour": Palette.NAMES[seat.colour],
+		"layout": seat.pad.preset + (", changed" if seat.pad.is_changed() else ""),
+		"controller": "Customize controller",
+		"invert_y": "On" if seat.pad.invert_y else "Off",
+		"invert_x": "On" if seat.pad.invert_x else "Off",
 		"handicap": _handicap_text(seat.handicap),
-		"bots": "Bots: %d (for everyone)" % Setup.bots,
-		"drones": "%s (for everyone)" % Setup.drones_text(),
-		"difficulty": "Bots: %s (for everyone)" % Setup.DIFFICULTIES[Setup.difficulty],
-		"bots_fight": "Bots attack: %s (for everyone)" % ("everyone, other bots too" if Setup.bots_fight else "players"),
-		"win": "%s (for everyone; starts the count again)" % Setup.win_text(),
-		"next_level": "Next level (for everyone)",
-		"quit": "End the match (back to the start screen)" if view.viewer == 0 else "Drop out",
+		"quit": "End the match" if view.viewer == 0 else "Drop out",
+		"resume": "Resume for everyone" if view.viewer == 0 and views.size() > 1 else "Resume",
+		"bots": str(Setup.bots),
+		"difficulty": Setup.DIFFICULTIES[Setup.difficulty],
+		"bots_fight": "Everyone" if Setup.bots_fight else "Players",
+		"drones": Setup.drones_text(),
+		"win": Setup.win_text(),
+		"next_level": "Next level",
 	}
-	view.menu.show_items("Player %d" % (view.viewer + 1), texts, _help_text(seat))
+	# The keys have a page of their own, for the keyboard player.
+	if seat.with_keyboard and seat.keys != null:
+		values["keyboard"] = "Customize keyboard"
+	# Only 2 players choose how their screens split.
+	if views.size() == 2:
+		values["split"] = "Side by side" if side_by_side else "Stacked"
+	var locked := []
+	if machine != null:
+		locked = _NOT_ONLINE.filter(func(item: String) -> bool: return not (item in _HOST_ONLINE and machine.is_host()))
+	view.menu.show_items(view.viewer + 1, values, _help_text(seat), locked, game.paused)
 	view.menu.set_seat(seat)
 
 
-## The controls of one player: their own controller's buttons, and the keyboard for the keyboard player.
+## The help of a player's menu: how to use the menu on their device. In a top-down level, the controls of that level
+## come first, since no page shows them. The other controls are on the player's pages: see PlayerMenu.
 func _help_text(seat: Seat) -> String:
 	var lines: Array[String] = []
 	if Levels.is_top_down():
 		lines.append(TwinStickPilot.help(seat))
-	elif seat.device >= 0:
-		lines.append(seat.pad.help(seat.controller_kind()))
-	if seat.with_keyboard and not Levels.is_top_down():
-		lines.append(seat.keys.help() if seat.keys != null else "")
 	lines.append(PlayerMenu.help_line(seat))
 	return "\n".join(lines)
 
@@ -1039,11 +1052,10 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 				else:
 					_paint(view.ship, pilot.seat.colour_value())
 		"layout":
-			# A opens the layout page. Left and right change the starter layout.
-			if direction == 0:
-				view.menu.show_layout()
-			elif pilot != null:
-				pilot.next_layout(direction)
+			# Left and right change the starter layout, and A steps it on, as on the start screen. Customize controller
+			# opens the page of the layout.
+			if pilot != null:
+				pilot.next_layout(direction if direction != 0 else 1)
 				_show_menu_items(view)
 		"invert_y", "invert_x":
 			if pilot != null:
@@ -1090,10 +1102,11 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 				drop_out.call_deferred(number)
 
 
+## A player's handicap, as the start screen names it.
 func _handicap_text(steps: int) -> String:
 	if steps == 0:
-		return "Handicap: none"
-	return "Handicap: %s times the health and firepower" % String.num(ShipStats.handicap_factor(steps), 2)
+		return "None"
+	return "%s× health, firepower" % String.num(ShipStats.handicap_factor(steps), 2)
 
 
 ## Shows the new settings in every open menu, since some settings are for everyone.

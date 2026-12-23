@@ -136,6 +136,21 @@ static func icon_text_width(item: CanvasItem, words: String, size: int) -> float
 	return width
 
 
+## Parts of a help, such as "Up and down: next.", joined into as few lines as fit a width at a size, with gap between
+## two parts on a line. A part that is too long has a line of its own. With no width yet, they are all on one line.
+static func lines_that_fit(item: CanvasItem, parts: Array[String], width: float, size: int, gap := "   ") -> String:
+	var lines: Array[String] = []
+	for part in parts:
+		var longer := part if lines.is_empty() else lines[-1] + gap + part
+		if lines.is_empty():
+			lines.append(part)
+		elif width <= 0.0 or icon_text_width(item, longer, size) <= width:
+			lines[-1] = longer
+		else:
+			lines.append(part)
+	return "\n".join(lines)
+
+
 ## Draws text with its middle at a point.
 static func centred(item: CanvasItem, at: Vector2, words: String, size: int, colour: Color) -> void:
 	text(item, Vector2(at.x - text_width(item, words, size) / 2.0, at.y), words, size, colour)

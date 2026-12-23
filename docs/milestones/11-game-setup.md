@@ -64,6 +64,16 @@ Players can set up a game before it starts, and change it while they play. This 
 - Each player's screen shows how many menus are open, and how many it takes to pause.
 - While the game stops, a player whose menu is closed sees their own ship from outside. Their sticks turn the camera around it. When the game goes on, their own view comes back.
 
+### The menu in a game
+
+![Two players have their menus open. Each menu is a card in the player's colour, with the settings for everyone in a rainbow frame under it.](../media/pause-cards-2-players.png)
+
+- Each player's menu is a card in their own part of the screen, in the style of their card on the start screen: their colour, their number, the same labels and values, and the row that they are on in gold. Resume is the bar along the bottom, where Ready is on the start screen.
+- The settings for everyone are in a frame of their own, with a rainbow border, as on the start screen's side cards: Bots, Difficulty, Bots attack, Drones, Game length, Screens, and Next level. Screens shows only with two players.
+- Each player's menu has its own frame, under the card, or beside it in a wide part of the screen. So each player reaches it with their own cursor, and a menu that is open while the game goes on covers only its own player's part of the screen.
+- The card and the frame keep clear of the minimap. The words are as big as the room allows.
+- Customize controller opens the picture of the player's controller. A keyboard player also has Customize keyboard, which opens the picture of their keys, in the style of the picture of the controller. Each fills a card of its own, with Back at the top right. So the keys do not crowd the menu.
+
 ### Winning
 
 - A setting for everyone says how a game is won. It applies to every ship, players and bots alike:
@@ -99,7 +109,7 @@ Players can set up a game before it starts, and change it while they play. This 
 
 - A diagram of an idealised controller shows each group's name, with a line to its button or buttons. Under the name, small icons give the buttons in the same order.
 - Words on the screen name a controller's buttons by these icons too, never by letters such as A or Cross, since each kind of controller letters its buttons differently. Where any button works, the words say "any button". This holds for each player's corner, the menu's help, the help under the diagram, and the hints on the start screen. Keys keep their names, such as Enter and Esc.
-- On the start screen, Customize on a player's card opens the diagram in that card. During a game, any player opens it from the controller layout item of their menu. Left and right change the starter layout on the diagram.
+- On the start screen, Customize on a player's card opens the diagram in that card. During a game, any player opens it from Customize controller in their menu. Left and right change the starter layout on the diagram.
 
 #### Changing buttons on the diagram
 
@@ -111,9 +121,9 @@ Players can set up a game before it starts, and change it while they play. This 
 
 #### Keyboard
 
-- The Keyboard tab lists each action with its keys and mouse buttons, then mouse movement and the mouse wheel, each of which drives an action pair. The player can change each one. Esc, F1, and F2 are fixed.
+- The picture of the keys shows each action with its keys and mouse buttons in small key caps, then mouse movement and the mouse wheel, each of which drives an action pair. It is drawn as the diagram of the controller is, in sections, with no keyboard. The player can change each one. Esc, F1, and F2 are fixed.
 - One player at a time plays on the keyboard and mouse. It can be any player, not only player 1. That player has no controller. In a match, the keyboard flies that player's ship, and Esc opens their menu. Their keys are saved by their player number.
-- Tab switches between the Controller and Keyboard tabs. Only a keyboard player has the Keyboard tab, and they start on it.
+- On the start screen, Tab switches between the Controller and Keyboard tabs. Only a keyboard player has the Keyboard tab, and they start on it. In a game, the menu has an item for each: Customize controller, and for a keyboard player, Customize keyboard.
 - The menu keys stay fixed: arrows and W A S D move, Enter and Space choose, Backspace goes back, and Esc closes. On the start screen, Tab moves down, as Select does, except in Customize, where it switches the tabs.
 
 ### Start screen

@@ -37,6 +37,8 @@ func _init() -> void:
 	_test_the_mouse_drives_its_pair()
 	_test_a_keyboard_layout_is_saved_for_its_player()
 	_test_changing_keys_on_the_page()
+	_test_the_key_picture_fits()
+	_test_the_cursor_finds_each_key_place()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -489,3 +491,66 @@ func _test_changing_keys_on_the_page() -> void:
 	page.handle(tab)
 	_check(not page._on_keys(), "Tab goes to the Controller tab")
 	page.free()
+
+
+## In the picture of a keyboard player's keys, every group, way of the mouse, and fixed key has a label. The labels, the
+## section headers, and Restore defaults stay inside the picture and do not overlap, and each row of key caps stays
+## inside its label: at full screen, in a half, and in the room that a page has in a quarter of the screen.
+func _test_the_key_picture_fits() -> void:
+	var keys := KeyLayout.new()
+	# A long key name, so that its row of key caps has to shrink.
+	keys.keys["slide_up"] = [KEY_PAGEDOWN, KEY_SPACE]
+	for size: Vector2 in [Vector2(1252, 600), Vector2(612, 620), Vector2(1252, 260), Vector2(580, 400), Vector2(450, 250)]:
+		var diagram := KeyDiagram.new()
+		diagram.size = size
+		diagram.keys = keys
+		var where := "the key picture at %s" % size
+		var whole := Rect2(Vector2.ZERO, size)
+		var boxes: Array = []
+		var labelled := {}
+		for label: Dictionary in diagram.labels():
+			labelled[label["group"]] = true
+			boxes.append([label["group"], label["rect"]])
+			var row: Array = diagram.cap_row(label["group"], label["rect"])
+			for part: Dictionary in row:
+				_check(label["rect"].grow(0.5).encloses(part["rect"]), "%s: the key caps of %s stay inside its label" % [where, label["group"]])
+		for header: Dictionary in diagram.headers():
+			boxes.append([header["header"], header["rect"]])
+		boxes.append(["Restore defaults", diagram.restore_rect()])
+		_check(labelled.size() == PadLayout.GROUPS.size() + KeyLayout.AXES.size() + KeyDiagram.FIXED_KEYS.size(), "%s: everything has a label" % where)
+		for box: Array in boxes:
+			_check(whole.encloses(box[1]), "%s: %s is inside the picture" % [where, box[0]])
+			for other: Array in boxes:
+				if other != box:
+					_check(not box[1].intersects(other[1]), "%s: %s and %s do not overlap" % [where, box[0], other[0]])
+		_check(diagram.name_size() >= 10 or size.y < 300.0, "%s: the names are big enough to read" % where)
+		diagram.free()
+
+
+## On the picture of the keys, the cursor finds every place: each action, each way of the mouse and wheel with the <
+## and > of its value, and Restore defaults. On a pair's label, the part from the "/" on is the second action.
+func _test_the_cursor_finds_each_key_place() -> void:
+	var diagram := KeyDiagram.new()
+	diagram.size = Vector2(900, 420)
+	var targets := diagram.targets()
+	var found := {}
+	for target: Dictionary in targets:
+		found["%s %d" % [target["place"], target["way"]]] = true
+	for place in KeyDiagram.places():
+		_check(found.has("%s 0" % place), "the cursor can point at %s on the key picture" % place)
+	for axis: String in KeyLayout.AXES:
+		_check(found.has("%s -1" % axis) and found.has("%s 1" % axis), "the cursor can point at the < and > of %s" % axis)
+	var big := diagram.name_size()
+	for label: Dictionary in diagram.labels():
+		if label["group"] != "move":
+			continue
+		var rect: Rect2 = label["rect"]
+		var on_name := rect.position.y + big * 0.5
+		var on_caps: float = diagram.cap_row("move", rect)[0]["rect"].get_center().y
+		var on_back := rect.position.x + diagram._width_of("Forward / ba", big)
+		_check(MenuCursor.target_at(targets, Vector2(rect.position.x + 4.0, on_name)).get("place") == "forward", "the word Forward is forward")
+		_check(MenuCursor.target_at(targets, Vector2(on_back, on_name)).get("place") == "back", "the word back is back")
+		_check(MenuCursor.target_at(targets, Vector2(rect.position.x + 4.0, on_caps)).get("place") == "forward", "the key cap of forward is forward")
+		var caps: Array = diagram.cap_row("move", rect)
+		_check(MenuCursor.target_at(targets, (caps[-1]["rect"] as Rect2).get_center()).get("place") == "back", "the key cap of back is back")
+	diagram.free()
