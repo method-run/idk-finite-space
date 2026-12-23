@@ -84,7 +84,7 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 
 ### The Strip
 
-![4 players in the Strip. The strip runs down and to the right in bands, with void between them. Two pairs of portals, cyan and pink, sit along it.](../media/strip-4-players.png)
+![4 players in the Strip. The strip runs down and to the right in wide bands, with narrow striped violet void between them. Two pairs of portals, cyan and pink, and four rocks on the bands' edges sit along it.](../media/strip-4-players.png)
 
 - The Strip is the second top-down level, after the Arena. It is the last level in the list, so the levels before it keep their numbers online. It is local only, as the Arena is.
 - The level is one long, narrow strip: 277 m long and 49 m wide, room for 6 or 7 ships side by side. Both ways loop. A ship, a shot, a shard, or a tail that leaves the strip's side edge comes back at the opposite side edge, at the same place along it. The strip's far end joins its start.
