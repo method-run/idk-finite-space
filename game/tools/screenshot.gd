@@ -96,6 +96,14 @@ extends SceneTree
 ## its power. 62: player 1 flies a cubes ship to the right and burns the afterburner, so that its cube tail crosses the
 ## level. Players 2 and 3 sit under the tail and fire up at it. Player 2 has player 1's colour, so its shots stop at the
 ## tail's edge. Player 3 has the opposite colour, so its shots go through.
+## In the Gravity well, level 4, these options put their ships where the disc has room, clear of the hole's disk: in
+## 52, the players circle the hole, and in 54 and 56, the shots, the ribbon, and the shards stop at the wall.
+## 64 and 65 are for the Gravity well, with no bots. 64: each player slingshots around the hole: they start 75 m from it,
+## spread evenly around it, and burn the afterburner toward a point beside the hole, with the left stick along their
+## way. It has no drones. Give it about 280 frames. 65: player 1 dives into the hole from 25 m, and the screenshot is 8
+## frames after it comes out at the wall, or as many as the seventh argument gives. So a ring closes at the hole, and
+## another opens where it comes out. Player 2 sits 12 m from the hole, past the point of no return, so a ring shows
+## where they will come out.
 ## "top-down-perspective", anywhere on the command line, draws a top-down level with a perspective camera. See
 ## TopDownView.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
@@ -195,6 +203,11 @@ func _init() -> void:
 		Setup.bots = 4
 		Setup.bots_fight = true
 		Setup.difficulty = Setup.DIFFICULTIES.size() - 1
+	if _view_option == 64 or _view_option == 65:
+		Setup.bots = 0
+	if _view_option == 64:
+		# A ship that flies into a drone bursts it, and the slingshots cross much of the disc.
+		Setup.drones = 0
 	if _view_option == 35 and args.size() > 7:
 		# The first player flies the kind that the eighth argument gives.
 		Seat.ensure_first()
@@ -574,7 +587,7 @@ func _join_players(count: int) -> void:
 
 
 func _is_arena_option() -> bool:
-	return (_view_option >= 52 and _view_option <= 56) or _view_option == 61 or _view_option == 62
+	return (_view_option >= 52 and _view_option <= 56) or _view_option in [61, 62, 64, 65]
 
 
 ## Options 52 to 56, 61, and 62, in a top-down level: see the top of this file.
@@ -589,12 +602,19 @@ func _arena_scene() -> void:
 			ship.add_child(ship.pilot)
 	var first: Ship = players[0]
 	var sticks: StickPilot = first.pilot
+	# In the Gravity well, the ships go where the disc has room, clear of the hole's disk.
+	var well := GravityWell.active()
+	var radius := Space.ball_radius
 	match _view_option:
 		52:
 			for i in players.size():
 				var pilot: StickPilot = players[i].pilot
 				var turn := _elapsed / 60.0 * 0.8 + i * PI / 2.0
 				pilot.move = Vector3(cos(turn), 0.0, sin(turn)) * 0.7
+				if well:
+					# Around the hole, 65 m out: a slow circle of their own would take them into its disk.
+					var out := players[i].position.normalized()
+					pilot.move = (out.cross(Vector3.UP) + out * clampf((65.0 - players[i].position.length()) / 15.0, -1.0, 1.0)) * 0.7
 				var nearest := INF
 				for other: Ship in _world.game.ships:
 					var way := Space.offset(players[i].position, other.position)
@@ -608,7 +628,8 @@ func _arena_scene() -> void:
 			_keep_bots_away(first)
 		54:
 			if _elapsed == 0:
-				first.position = Vector3(Space.size.x * 0.2, 0.0, Space.size.z * 0.15)
+				first.position = Vector3(radius * 0.45, 0.0, radius * 0.5) if well \
+						else Vector3(Space.size.x * 0.2, 0.0, Space.size.z * 0.15)
 				first.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
 			sticks.move = Vector3.RIGHT
 			sticks.aim = Vector3.RIGHT
@@ -618,7 +639,8 @@ func _arena_scene() -> void:
 			var drone: Drone = _world.game._drones[0]
 			if _frames > _burst_frame:
 				drone.wander = 0.0
-				drone.home = Vector3(Space.size.x / 2.0 - 3.0, 0.0, -Space.size.z * 0.1)
+				drone.home = Vector3(radius - 12.0, 0.0, -10.0) if well \
+						else Vector3(Space.size.x / 2.0 - 3.0, 0.0, -Space.size.z * 0.1)
 				drone.position = drone.home
 			elif _frames == _burst_frame:
 				drone.take_damage(INF)
@@ -627,7 +649,8 @@ func _arena_scene() -> void:
 			for i in players.size():
 				var ship: Ship = players[i]
 				var pilot: StickPilot = ship.pilot
-				ship.position = Vector3((i - 1) * 20.0, 0.0, -22.0)
+				# In the Gravity well, near its top: player 2's shots stop at the wall.
+				ship.position = Vector3((i - 1) * 20.0, 0.0, -(radius - 22.0) if well else -22.0)
 				ship.velocity = Vector3.ZERO
 				ship.basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)
 				pilot.move = Vector3.FORWARD if i == 2 else Vector3.ZERO
@@ -637,20 +660,55 @@ func _arena_scene() -> void:
 					ship.power = 0.25
 			_keep_bots_away(first)
 		62:
-			# Player 1 flies a cubes ship: see _init(). Its way is clear of the rocks.
+			# Player 1 flies a cubes ship: see _init(). Its way is clear of the rocks, and in the Gravity well, of the hole's
+			# disk.
+			var tail_z := -66.0 if well else -14.0
 			if _elapsed == 0:
-				first.position = Vector3(-66.0, 0.0, -14.0)
+				first.position = Vector3(-56.0 if well else -66.0, 0.0, tail_z)
 				first.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
 			sticks.move = Vector3.RIGHT
 			sticks.boost = true
 			for i in range(1, mini(players.size(), 3)):
 				var ship: Ship = players[i]
 				var pilot: StickPilot = ship.pilot
-				ship.position = Vector3(-34.0 + (i - 1) * 18.0, 0.0, 10.0)
+				ship.position = Vector3((-28.0 if well else -34.0) + (i - 1) * 18.0, 0.0, tail_z + 24.0)
 				ship.velocity = Vector3.ZERO
 				pilot.aim = Vector3.FORWARD
 				ship.set_hue(fposmod(first.hue + (i - 1) * 0.5, 1.0))
 			_keep_bots_away(first)
+		64:
+			for i in players.size():
+				var ship: Ship = players[i]
+				var pilot: StickPilot = ship.pilot
+				if _elapsed == 0:
+					# 75 m out, toward a point beside the hole: 55 degrees off the way to it.
+					var out := Vector3.LEFT.rotated(Vector3.UP, TAU * i / players.size())
+					ship.position = out * 75.0
+					ship.basis = Basis.looking_at((-out).rotated(Vector3.UP, deg_to_rad(55.0)), Vector3.UP)
+					ship.velocity = Vector3.ZERO
+					ship.fall = Vector3.ZERO
+				# The left stick follows the ship's way, so the pull bends the way around the hole.
+				var moving := TopDown.flat(ship.velocity + ship.fall)
+				pilot.move = moving.normalized() if moving.length() > 1.0 else ship.forward()
+				pilot.boost = true
+		65:
+			if _elapsed == 0:
+				_world.game.passing_wormhole.connect(func(ship: Ship) -> void:
+					if ship == first:
+						_frames = mini(_frames, _burst_frame))
+			if _elapsed < 10:
+				first.position = Vector3(-25.0, 0.0, 0.0)
+				first.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
+				first.velocity = Vector3.ZERO
+				first.fall = Vector3.ZERO
+			sticks.move = Vector3.RIGHT if first.position.x < 0.0 else Vector3.ZERO
+			sticks.aim = Vector3.RIGHT * 0.5
+			if players.size() > 1:
+				var held: Ship = players[1]
+				held.position = Vector3(0.0, 0.0, 12.0)
+				held.basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)
+				held.velocity = Vector3.ZERO
+				held.fall = Vector3.ZERO
 
 
 ## Option 70: a bot sits ahead of player 1, a little off the nose, and player 1 locks on it. The lock turns player
@@ -667,10 +725,14 @@ func _lock_on_a_bot() -> void:
 		pilot.lock.target = LockOn.pick(first, _world.game)
 
 
-## Keeps the bots on the far side of the level from a ship, so that the screenshot shows the ship's own ribbon.
+## Keeps the bots on the far side of the level from a ship, so that the screenshot shows the ship's own ribbon. In the
+## Gravity well, on the far side of the hole, near the wall.
 func _keep_bots_away(ship: Ship) -> void:
 	for bot: Ship in _world.game.bots:
 		bot.position = Space.wrap(ship.position + Vector3(0.0, 0.0, Space.size.z / 2.0))
+		if GravityWell.active():
+			bot.position = -ship.position.normalized() * (Space.ball_radius - 10.0)
+			bot.fall = Vector3.ZERO
 		bot.velocity = Vector3.ZERO
 
 

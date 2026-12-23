@@ -24,12 +24,19 @@ static func wanted() -> bool:
 	return "benchmark" in OS.get_cmdline_user_args()
 
 
+## The level that the benchmark runs in: the 3D black hole level. The top-down Gravity well has a black hole too, but
+## it draws no 3D hole.
+static func level() -> int:
+	for i in Levels.ALL.size():
+		if Levels.ALL[i].get("black_hole", false) and not Levels.ALL[i].get("top_down", false):
+			return i
+	return 0
+
+
 ## Starts the benchmark from the start screen.
 static func start(tree: SceneTree) -> void:
 	var args := OS.get_cmdline_user_args()
-	for i in Levels.ALL.size():
-		if Levels.ALL[i].get("black_hole", false):
-			Levels.current = i
+	Levels.current = level()
 	for arg in args:
 		if arg.begins_with("level="):
 			Levels.current = clampi(arg.trim_prefix("level=").to_int(), 0, Levels.ALL.size() - 1)

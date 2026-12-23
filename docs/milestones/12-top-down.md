@@ -32,13 +32,14 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - [x] Add the Strip: one long, narrow strip, shown as diagonal bands, with portals
 - [x] Add asteroids to the Strip, clear of the portals
 - [ ] Add more top-down levels, of other sizes and shapes
+- [x] Add the Gravity well: the Black hole level on one plane, a disc with the hole at its middle and a wall at its edge
 - [ ] Play it, and tune it: the size of the level, the turn rate, the brake, and how far the right stick is pushed to fire
 
 ## How it works
 
 ### The level
 
-- The Arena is the last level in the list, after the Noodleverse, the Mine, and the Black hole. Online, a joiner finds the host's level by its number in the list, so the levels before it keep their numbers.
+- The Arena is level 3, after the Noodleverse, the Mine, and the Black hole. Online, a joiner finds the host's level by its number in the list, so a new level goes at the end, and the levels before it keep their numbers.
 - The level is one flat plane, 160 m wide and 90 m deep. A ship, a bot, a drone, a shot, a shard, or a ribbon that leaves one edge comes back at the opposite edge.
 - Nothing leaves the plane. Ships turn only left and right, with their tops toward the camera. Drones float on the plane, and their shards spray along it.
 - The size fits one 16:9 screen at 8 pixels a metre. A ship is about 30 pixels long, a ribbon about 30 to 60 pixels wide, and a drone about 60 pixels wide. A shot crosses the screen in one second. A ship crosses it in 3.5 seconds, or in 1.8 seconds on the afterburner.
@@ -140,12 +141,38 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - Bots sweep their colour to attack and defend, as in 3D.
 - Drones float on the plane. A drone that bursts throws its shards along the plane, each at full speed.
 
+### The Gravity well
+
+![2 players slingshot around the black hole. Each burns the afterburner past the hole, a little outside its disk, and the pull bends their ribbons around it.](../media/gravity-well-slingshot.png)
+
+- The Gravity well is the Black hole level on one plane. See [The black hole](../black-hole.md "black-hole"). It comes after the Arena in the list, so the levels before it keep their numbers online. It is local only, as the Arena is.
+- The level is a disc, 90 m in radius, with the black hole at its middle. Its edge is a wall, as the 3D ball's is. A ship that reaches the wall stops there, and loses the speed that takes it out. Shots, shards, and ribbons stop there too. Nothing loops to the other side.
+- The hole is the 3D level's hole: the same pull, the same black sphere, and the same accretion disk. Everything is on the disk's plane, so a ship over the disk burns: from 16 m to 42 m from the middle, hottest near the inside. A ship that holds still 72 m out falls into the disk in about 4 seconds.
+- A ship that touches the black sphere goes through the wormhole, as in 3D. It comes out 15 m inside the wall, on the side that it was heading for, and heads back toward the hole. A ring in its colour closes into the hole, and another opens where it comes out.
+  - Every player shares the picture, so it can not flip. The ship's motion and facing are mirrored, as in 3D, but its picture and controls do not flip.
+  - It comes out no faster than a player's top speed, 45 m/s, not the afterburner's 90 m/s of 3D. The disc is small. From 90 m/s, the brakes could not stop the ship before the disk, and it would fall straight back in. From 45 m/s, it stops about 53 m from the hole.
+  - While a player's ship is past the point of no return, 18 m from the middle, a ring in their colour shows where they will come out, on the far side of the hole. It is the flat form of the 3D level's view through the hole.
+- **Slingshot.** Burn the afterburner toward a point a little outside the disk, and keep the left stick along your way. The pull bends your way around the hole, by about 100 degrees in 2 seconds, and adds about 10 m/s.
+- No rocks orbit the hole, and there are no other structures.
+- Players start 72 m from the hole, each on a diagonal toward the corner where they start in the Arena, and each facing the hole, as in 3D. Players 1 and 2 start on opposite sides of the hole. Drones float between the disk and the wall, clear of where players start. A ship that comes back starts between 50 m from the hole and the wall.
+- A shot flies 190 m, a little more than the disc is wide. Shots bend around the hole as in 3D. Each player's aim dot follows the bend, and stops where the shot ends: on what it hits, at the wall, or in the black sphere.
+- Bots keep out of the disk. A bot looks one second ahead, with the hole's pull. When it would come within 50 m of the hole, it moves out, and against its fall. It does not burn the afterburner toward a target past the hole, and it does not fire a shot that passes within 20 m of the hole.
+
+#### How it looks
+
+![4 players circle the hole and fire. The disc's wall is a ring in the grid's rainbow. The hole is black, with a thin bright ring at its edge, and the accretion disk around it.](../media/gravity-well-4-players.png)
+
+- The view shows the whole disc, and 4 m past the wall: 188 m from top to bottom, at about 3.8 pixels a metre on a 1280 by 720 screen. That is about half the Arena's scale, so a ship is about 14 pixels long. Its number, shield arc, and aim dot make it easy to find.
+- The 3D hole's picture traces bent light from a camera with perspective, so it does not work from straight above. The view draws the hole flat instead, with the same sizes and colours: a black shadow 16 m in radius, a thin bright ring of light at its edge, and the disk around it, face on. The disk is streaky, turns faster near the inside, and is as bright as it burns.
+- The wall is a bright line in the shimmer of the 3D ball's wall: a pale rainbow that slides around it, with a slow wave of brightness. A soft glow spreads from it. The floor's grid and specks stop at the wall, and past it the screen is black.
+
 ### Online
 
-- The Arena is local only. Its players share one screen, which online play does not have.
-- A host on the command line starts in the level that was chosen last. In the Arena, it says "This level is local only", and does not host.
+- The Arena and the Gravity well are local only. Their players share one screen, which online play does not have.
+- A host on the command line starts in the level that was chosen last. In a top-down level, it says "This level is local only", and does not host.
 
 ### Tools
 
 - The screenshot tool has options 52 to 56, 61, and 62 for a top-down level, the Arena or the Strip, with scripted sticks: players who circle and fire, the afterburner's tail, shots and a tail that cross an edge, bots that fight, a drone that bursts near an edge, the shields of players who rest, fire, and burn, and shots on a cube tail. See the top of game/tools/screenshot.gd.
 - The frame timing tool takes the level as its fifth argument. In the Arena, it times 4 players who circle and burn the afterburner, 4 bots at the hardest difficulty, and 6 drones.
+- In the Gravity well, the screenshot tool's top-down options put their ships where the disc has room: in 52, the players circle the hole. Option 64 shows each player slingshot around the hole. Option 65 shows a pass through the wormhole, with the rings at the hole and at the wall, and the ring of a player past the point of no return.
