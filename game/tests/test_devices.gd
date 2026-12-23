@@ -369,7 +369,8 @@ func _check_card_words() -> void:
 	_check(_letters_in(page._pad.help_words()).is_empty() and page._pad.help_words().contains("{bottom}"), "the help of the controller page shows the icons of buttons, not their letters")
 	_intro.close_customize(first.id, false)
 	_intro.open_customize(typist.id)
-	_check(not keys_card._page._tabs.text.contains("LB") and keys_card._page._tabs.text.contains("Tab"), "the keyboard player's page says that Tab switches tabs")
+	var hint: Label = keys_card._page.get("_switch_hint")
+	_check(hint != null and hint.visible and not hint.text.contains("LB") and hint.text.contains("Tab"), "the keyboard player's page says that Tab switches tabs")
 	_intro.close_customize(typist.id, false)
 
 
