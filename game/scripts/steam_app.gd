@@ -9,6 +9,8 @@ extends RefCounted
 ## The game's Steam app ID. 480 is Steam's own test app, Spacewar, until the game has its own. Steam shows players as
 ## playing Spacewar while it is 480.
 const APP_ID := 480
+## Steam's own test app.
+const TEST_APP_ID := 480
 ## GodotSteam's value for a Steam that started.
 const _STARTED := 0
 
