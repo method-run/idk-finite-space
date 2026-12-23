@@ -12,6 +12,8 @@ signal changed
 
 var seat: Seat
 var _tabs := Label.new()
+## How to switch tabs, on its own line under the tabs' names, so that the line of names fits a narrow card.
+var _switch_hint := Label.new()
 var _pad := PadEditor.new()
 var _keys := KeyEditor.new()
 
@@ -20,7 +22,13 @@ func _init() -> void:
 	add_theme_constant_override("separation", 4)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tabs.add_theme_font_size_override("font_size", 14)
+	_tabs.clip_text = true
 	add_child(_tabs)
+	_switch_hint.text = "Tab switches tabs."
+	_switch_hint.add_theme_font_size_override("font_size", 12)
+	_switch_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	_switch_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_switch_hint)
 	for page: Control in [_pad, _keys]:
 		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		page.changed.connect(func() -> void: changed.emit())
@@ -126,9 +134,10 @@ static func _is_tab_switch(event: InputEvent) -> bool:
 
 func show_layout() -> void:
 	_tabs.visible = _has_keys()
+	_switch_hint.visible = _has_keys()
 	if _has_keys():
 		var pad_tab := "[ Controller ]" if not _on_keys() else "Controller"
 		var keys_tab := "[ Keyboard and mouse ]" if _on_keys() else "Keyboard and mouse"
-		_tabs.text = "%s      %s      (Tab switches)" % [pad_tab, keys_tab]
+		_tabs.text = "%s      %s" % [pad_tab, keys_tab]
 	_pad.show_layout()
 	_keys.show_layout()
