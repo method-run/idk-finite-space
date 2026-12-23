@@ -97,7 +97,8 @@ extends SceneTree
 ## level. Players 2 and 3 sit under the tail and fire up at it. Player 2 has player 1's colour, so its shots stop at the
 ## tail's edge. Player 3 has the opposite colour, so its shots go through.
 ## In the Gravity well, level 4, these options put their ships where the disc has room, clear of the hole's disk: in
-## 52, the players circle the hole, and in 54 and 56, the shots, the ribbon, and the shards stop at the wall.
+## 52, the players circle the hole, and in 54 and 56, the shots, the ribbon, and the shards stop at the wall. Only 52
+## and 55 have bots there, and 61 and 62 have no drones.
 ## 64 and 65 are for the Gravity well, with no bots. 64: each player slingshots around the hole: they start 75 m from it,
 ## spread evenly around it, and burn the afterburner toward a point beside the hole, with the left stick along their
 ## way. It has no drones. Give it about 280 frames. 65: player 1 dives into the hole from 25 m, and the screenshot is 8
@@ -203,8 +204,12 @@ func _init() -> void:
 		Setup.bots = 4
 		Setup.bots_fight = true
 		Setup.difficulty = Setup.DIFFICULTIES.size() - 1
-	if _view_option == 64 or _view_option == 65:
+	# In the Gravity well, a bot that the tool holds away from player 1 sweeps along the wall, through the drones there.
+	# So only options 52 and 55 have bots there. The rows of ships in 61 and 62 can land on a drone, so they have none.
+	if _view_option in [64, 65] or (GravityWell.active() and _view_option in [53, 54, 56, 61, 62]):
 		Setup.bots = 0
+	if GravityWell.active() and _view_option in [61, 62]:
+		Setup.drones = 0
 	if _view_option == 64:
 		# A ship that flies into a drone bursts it, and the slingshots cross much of the disc.
 		Setup.drones = 0
