@@ -264,18 +264,26 @@ func _test_the_menu_picks_a_level() -> void:
 	_world.load_again = load_before
 
 
-## Online, a top-down level is local only, so Level skips it, both ways. On one machine, Level goes through every level.
+## Online, a top-down level is local only, so Level skips it, both ways. Top-down levels can sit side by side in the
+## list, and Level skips all of them at once. On one machine, Level goes through every level.
 func _test_online_the_level_skips_local_levels() -> void:
 	var count := Levels.ALL.size()
-	var top_down := -1
+	var first := -1
 	for level in count:
-		if Levels.ALL[level].get("top_down", false):
-			top_down = level
-	_check(top_down >= 0, "a level is top-down")
-	_check(World.step_level(posmod(top_down - 1, count), 1, false) == top_down, "on one machine, > goes to the top-down level")
-	_check(World.step_level(posmod(top_down - 1, count), 1, true) == posmod(top_down + 1, count), "online, > skips the top-down level")
-	_check(World.step_level(posmod(top_down + 1, count), -1, true) == posmod(top_down - 1, count), "online, < skips it too")
-	_check(World.online_refusal(top_down) != "" and World.online_refusal(0) == "", "online play refuses the top-down level only")
+		if first < 0 and Levels.ALL[level].get("top_down", false):
+			first = level
+	_check(first > 0, "a level is top-down, after a level that is not")
+	# The run of top-down levels from the first one.
+	var last := first
+	while Levels.ALL[posmod(last + 1, count)].get("top_down", false):
+		last = posmod(last + 1, count)
+	var before := posmod(first - 1, count)
+	var after := posmod(last + 1, count)
+	_check(World.step_level(before, 1, false) == first, "on one machine, > goes to the top-down level")
+	_check(World.step_level(before, 1, true) == after, "online, > skips every top-down level in a row")
+	_check(World.step_level(after, -1, true) == before, "online, < skips them too")
+	_check(World.online_refusal(first) != "" and World.online_refusal(last) != "" and World.online_refusal(0) == "",
+			"online play refuses the top-down levels only")
 
 
 func _test_a_handicap_gives_health_and_firepower() -> void:
