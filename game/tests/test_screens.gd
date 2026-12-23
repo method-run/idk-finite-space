@@ -40,6 +40,7 @@ func _run() -> void:
 	_test_the_shift()
 	_test_who_hears_a_sound()
 	_test_the_aura_glows_toward_a_sound()
+	_test_the_menus_fit()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -429,3 +430,60 @@ func _test_the_aura_glows_toward_a_sound() -> void:
 	aura._process(1.0)
 	_check(aura.strength_of("laser 1") == 0.0, "a blob fades away when its sound stops")
 	aura.free()
+
+
+## Each player's menu stays inside their own part of the screen, and clear of the minimap: their card, the frame of the
+## settings for everyone, and a page. The card and the frame do not overlap, and their rows are inside them. This
+## holds for one to four players, side by side and stacked.
+func _test_the_menus_fit() -> void:
+	var values := {
+		"colour": "Orange", "layout": "Default, changed", "controller": "Customize controller", "keyboard": "Customize keyboard",
+		"invert_y": "Off", "invert_x": "Off", "handicap": "1.25× health, firepower", "quit": "End the match",
+		"resume": "Resume for everyone", "bots": "3", "difficulty": "Normal", "bots_fight": "Everyone",
+		"drones": "The level's own", "win": "First to 20 kills", "split": "Side by side", "next_level": "Next level",
+	}
+	for setup: Array in [[1, true], [2, true], [2, false], [3, true], [4, true]]:
+		var count: int = setup[0]
+		var side: bool = setup[1]
+		var rects := Screens.rects(count, side, WHOLE)
+		var map := Screens.minimap_rect(count, side, WHOLE, SMALL_MAP)
+		for i in count:
+			var where := "%d players%s, player %d's menu" % [count, "" if side else " stacked", i + 1]
+			var shown := values.duplicate()
+			if count != 2:
+				shown.erase("split")
+			var card := PauseCard.new()
+			card.size = rects[i].size
+			var covered := map.intersection(rects[i])
+			card.keep_clear = Rect2(covered.position - rects[i].position, covered.size) if covered.has_area() else Rect2()
+			card.keyboard = true
+			card.values = shown
+			card.help = PlayerMenu.help_line(Seat.new(-1, true))
+			for item in PlayerMenu.CARD_ITEMS:
+				if shown.has(item):
+					card.card_rows.append(item)
+			for item in PlayerMenu.SHARED_ITEMS:
+				if shown.has(item):
+					card.shared_rows.append(item)
+			card.refresh()
+			var view := Rect2(Vector2.ZERO, rects[i].size)
+			var parts := {"card": card.card_rect(), "frame for everyone": card.shared_rect()}
+			for part: String in parts:
+				var rect: Rect2 = parts[part]
+				_check(rect.has_area() and view.encloses(rect), "%s: the %s is inside the player's part of the screen" % [where, part])
+				_check(not card.keep_clear.intersects(rect), "%s: the %s is clear of the minimap" % [where, part])
+			_check(not card.card_rect().intersects(card.shared_rect()), "%s: the card and the frame for everyone do not overlap" % where)
+			for item in card.card_rows:
+				_check(card.card_rect().encloses(card.row_rect(item)), "%s: the %s row is on the card" % [where, item])
+			for item in card.shared_rows:
+				_check(card.shared_rect().encloses(card.row_rect(item)), "%s: the %s row is in the frame for everyone" % [where, item])
+			_check(card.card_rect().encloses(card.bar_rect()), "%s: the Resume bar is on the card" % where)
+			var page := KeyEditor.new()
+			card.add_child(page)
+			card.page_control = page
+			card.page = "keyboard"
+			card.refresh()
+			_check(view.encloses(card.card_rect()) and not card.keep_clear.intersects(card.card_rect()), "%s: a page is inside the player's part of the screen, and clear of the minimap" % where)
+			_check(card.card_rect().encloses(Rect2(page.position, page.size)) and card.card_rect().encloses(card.bar_rect()), "%s: the page and its Back button are on its card" % where)
+			_check(page.size.x >= 440.0 and page.size.y >= 300.0, "%s: a page has room for its picture" % where)
+			card.free()

@@ -56,9 +56,16 @@ func _init() -> void:
 	add_child(_diagram)
 	_help.add_theme_font_size_override("normal_font_size", 13)
 	_help.add_theme_color_override("default_color", NOT_SELECTED)
-	# The help does not wrap: a wrapping label in a box with no width yet asks for a huge height.
+	# The help does not wrap: a wrapping label in a box with no width yet asks for a huge height. Its parts go on as
+	# few lines as fit the page's width instead: see _help_text().
 	_help.clip = true
 	add_child(_help)
+	resized.connect(show_layout)
+
+
+## Sets the size of the title's words. A short page has smaller words, so that the picture has more room.
+func use_title_size(size_px: int) -> void:
+	_title.add_theme_font_size_override("font_size", size_px)
 
 
 ## Starts on the first group, with nothing being changed.
@@ -281,27 +288,28 @@ func show_layout() -> void:
 	_help.show_words(_help_text())
 
 
+## What to press, on as few lines as fit the page: see StartDraw.lines_that_fit().
 func _help_text() -> String:
-	var lines: Array[String] = []
-	if _note != "":
-		lines.append(_note)
+	var parts: Array[String] = []
 	var name: String = PadLayout.GROUPS[at]["name"] if PadLayout.GROUPS.has(at) else ""
 	if _picking:
 		var way: PadLayout.Way = PadLayout.GROUPS[at]["way"]
 		if way == PadLayout.Way.SINGLE:
-			lines.append("Press the new button for %s.   {back_button} cancels." % name)
+			parts.append("Press the new button for %s." % name)
 		elif _first != "":
-			lines.append("Now press one of the ringed buttons to finish the pair.   {back_button} cancels.")
+			parts.append("Now press one of the ringed buttons to finish the pair.")
 		elif way == PadLayout.Way.ANY:
-			lines.append("Press the new button for %s.   {back_button} cancels." % name.get_slice(" / ", 0))
+			parts.append("Press the new button for %s." % name.get_slice(" / ", 0))
 		else:
-			lines.append("Press either button of the new pair for %s.   {back_button} cancels." % name)
+			parts.append("Press either button of the new pair for %s." % name)
+		parts.append("{back_button} cancels.")
 	else:
-		var what := "{bottom} changes %s.   " % name if name != "" else "{bottom} chooses.   "
+		var what := "{bottom} changes %s." % name if name != "" else "{bottom} chooses."
 		if at == "invert_y" or at == "invert_x":
-			what = "{bottom} turns inverted look %s %s.   " % ["up / down" if at == "invert_y" else "left / right", "off" if (seat.pad.invert_y if at == "invert_y" else seat.pad.invert_x) else "on"]
-		lines.append("%sUp, down, or {back_button}: next.   < > changes the starter layout." % what)
-	return "\n".join(lines)
+			what = "{bottom} turns inverted look %s %s." % ["up / down" if at == "invert_y" else "left / right", "off" if (seat.pad.invert_y if at == "invert_y" else seat.pad.invert_x) else "on"]
+		parts.append_array([what, "Up, down, or {back_button}: next.", "< > changes the starter layout."])
+	var help := StartDraw.lines_that_fit(self, parts, size.x, _help.get_theme_font_size("normal_font_size"))
+	return _note + "\n" + help if _note != "" else help
 
 
 ## The words of the help, with each icon as its name in braces. See IconText.

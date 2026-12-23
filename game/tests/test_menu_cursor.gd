@@ -489,8 +489,7 @@ func _check_world_menus() -> void:
 	_check(_steer_to(5, two.cursor(), _menu_rect(two, "bots", 0), _menu_frame.bind(two)), "player 2 steers to the Bots item")
 	var bots := PlayerMenu.ITEMS.find("bots")
 	_check(two.selected == bots, "the item under the cursor is the one that the player is on")
-	var label: Label = two._labels[bots]
-	_check(label.text.begins_with("< ") and label.text.ends_with("  >"), "while the cursor shows, the setting has < and > at its ends")
+	_check(_menu_rect(two, "bots", -1).has_area() and _menu_rect(two, "bots", 1).has_area(), "the setting has < and > at the ends of its value, which the cursor can point at")
 	var count := Setup.bots
 	_point_menu(two, "bots", -1)
 	_press_world(5, JOY_BUTTON_A)
@@ -502,7 +501,7 @@ func _check_world_menus() -> void:
 	_press_world(5, JOY_BUTTON_A)
 	_check(Setup.bots == count + 1, "A on the rest of the item does what A does")
 	_press_world(5, JOY_BUTTON_DPAD_DOWN)
-	_check(not two.cursor().shown and two.selected == bots + 1 and label.text.begins_with("  "), "the D-pad hides the cursor, and moves on from the item that it was on")
+	_check(not two.cursor().shown and two.selected == bots + 1 and two._card.focus == PlayerMenu.ITEMS[bots + 1], "the D-pad hides the cursor, and moves on from the item that it was on")
 	_press_world(4, JOY_BUTTON_BACK)
 	_check(not one.cursor().shown and one.is_open, "Select hides player 1's cursor, and the menu stays")
 	var motion := InputEventMouseMotion.new()
@@ -512,9 +511,9 @@ func _check_world_menus() -> void:
 	_point_menu(two, "resume", 0)
 	_press_world(5, JOY_BUTTON_START)
 	_check(not two.is_open, "Start closes the menu, as always")
-	_point_menu(one, "layout", 0)
+	_point_menu(one, "controller", 0)
 	_press_world(4, JOY_BUTTON_A)
-	_check(one.is_showing_layout(), "A on the controller layout opens the layout page")
+	_check(one.is_showing_layout(), "A on Customize controller opens the layout page")
 
 
 ## On the layout page, the cursor finds the labels, and leaves the stick to a change of a button.
@@ -532,7 +531,7 @@ func _check_world_layout_page() -> void:
 		menu._process(FRAME)
 	_check(cursor.point == at, "while the player chooses a button, the stick does not move the cursor")
 	_motion_world(4, JOY_AXIS_LEFT_X, -0.95)
-	_check(menu.is_picking() and menu._editor._pad._first == "", "the stick that was pushed when the change started does not count")
+	_check(menu.is_picking() and menu._pad_page._first == "", "the stick that was pushed when the change started does not count")
 	_stick(4, Vector2.ZERO)
 	_motion_world(4, JOY_AXIS_RIGHT_Y, 0.9)
 	_check(not menu.is_picking() and seat.pad.groups["strafe_y"] == [["rs_up", "rs_down"]], "a new push of the right stick finishes the change")

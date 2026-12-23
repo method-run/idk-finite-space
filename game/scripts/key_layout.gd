@@ -190,17 +190,6 @@ func analog(moved: Vector2, wheel: Vector2) -> Dictionary:
 	return out
 
 
-## The controls, one action a line, for the help.
-func help() -> String:
-	var lines: Array[String] = ["Keyboard:"]
-	for action in actions():
-		lines.append("  %s: %s" % [action_name(action), names_of(action)])
-	for axis: String in AXES:
-		if axes[axis] != "":
-			lines.append("  %s: %s" % [AXIS_NAMES[axis], PadLayout.GROUPS[axes[axis]]["name"]])
-	return "\n".join(lines)
-
-
 ## An action's inputs, by name, as in "Left click, F".
 func names_of(action: String) -> String:
 	var names: Array[String] = []
