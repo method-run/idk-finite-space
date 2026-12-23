@@ -149,7 +149,8 @@ func _fire(ship: Ship, from: Vector3, direction: Vector3, reach: float, hue: flo
 
 
 ## Throws a few sparks from a laser that sputters: tiny triangles of its colour that fly a little way ahead, spread
-## out, and fade. They do no damage. velocity is the ship's, so that they leave with it.
+## out, and fade. They do no damage. velocity is the ship's, so that they leave with it. A bolt that stops on a
+## structure throws them too. In a top-down level, they fly along the plane.
 func sparks(from: Vector3, forward: Vector3, velocity: Vector3, hue: float) -> void:
 	for i in SPARKS:
 		if bolts.size() >= MOST_BOLTS:
@@ -159,6 +160,8 @@ func sparks(from: Vector3, forward: Vector3, velocity: Vector3, hue: float) -> v
 		bolt.position = Space.wrap(from)
 		var spread := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 0.8
 		var moving := velocity + (forward + spread).normalized() * randf_range(6.0, 14.0)
+		if Space.planar:
+			moving = TopDown.flat(moving)
 		bolt.speed = moving.length()
 		bolt.direction = moving / maxf(bolt.speed, 0.001)
 		bolt.range = bolt.speed * randf_range(0.15, 0.35)

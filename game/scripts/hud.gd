@@ -3,16 +3,12 @@ extends CanvasLayer
 ## One player's HUD: the power ring and the aim marks, a red flash when they are hit, and in the outer corner of their screen,
 ## their health bar, their kills, and a short status. The controls help is in the player's menu.
 ##
-## When the player hits a ship or a drone, a tiny health bar shows under it on this player's screen for a moment.
+## When the player hits a ship or a drone, a tiny health bar shows under it on this player's screen for a moment. See
+## HitBars.
 
 const MARGIN := 16.0
 const HEALTH_SIZE := Vector2(180.0, 10.0)
-## How long a hit bar shows under a ship that this player hit, in seconds. It fades in the last half second.
-const HIT_BAR_TIME := 2.0
-const HIT_BAR_SIZE := Vector2(40.0, 4.0)
-## How far under the bottom edge of the ship the hit bar is, in pixels.
-const HIT_BAR_DROP := 6.0
-const BAR_BACK := Color(0.0, 0.0, 0.0, 0.55)
+const BAR_BACK := HitBars.BACK
 
 ## True while this player sees the world in a mirror. See Ship.mirrored.
 var mirrored := false
@@ -31,9 +27,8 @@ var _counts := Label.new()
 var _status := IconText.new()
 ## Online: a mark in the corner while this player's connection is slow. See show_slow().
 var _slow := Label.new()
-## The bodies that this player hit lately, and the seconds left to show each one's bar.
-var _hits := {}
-var _hit_bars: Array[ColorRect] = []
+## The health bars under the bodies that this player hit lately.
+var hit_bars := HitBars.new()
 var _corner_preset := Control.PRESET_TOP_LEFT
 ## True on a screen that every player shares. See share_screen().
 var _shared := false
@@ -71,6 +66,7 @@ func _ready() -> void:
 	_slow.visible = false
 	_corner.add_child(_slow)
 	set_corner(_corner_preset)
+	add_child(hit_bars)
 
 
 ## Puts the health bar, kills, and status in one corner of the player's screen. See Screens.health_corner().
@@ -93,8 +89,9 @@ func set_corner(corner: Control.LayoutPreset) -> void:
 
 
 ## On a screen that every player shares, in a top-down level, the HUD shows only its corner: the health bar, the counts,
-## and the status. The power ring is around the ship in the shared view: see TopDownView. A red flash or a sound's blob
-## over one part of the shared screen would cover other players' ships, so they do not show.
+## and the status. There is no power ring: the shared view shows each ship's shield, which shows its power, and the
+## health of what each player hits. See TopDownView. A red flash or a sound's blob over one part of the shared screen
+## would cover other players' ships, so they do not show.
 func share_screen() -> void:
 	_shared = true
 	aura.visible = false
@@ -137,33 +134,19 @@ func show_status(player: Ship, seat: Seat, where: String, rule_text := "") -> vo
 
 ## This player hit body: its health shows under it for a moment.
 func note_hit(body: Body) -> void:
-	_hits[body] = HIT_BAR_TIME
+	hit_bars.note_hit(body)
 
 
 ## Moves the hit bars under the bodies that this player hit, on their screen.
 ## The bodies are drawn bent around the player's ship, so their place on screen comes from Space.bend().
 func show_hit_bars(delta: float, camera: Camera3D, centre: Vector3, curve: float) -> void:
-	var shown := 0
-	for body: Body in _hits.keys():
-		_hits[body] -= delta
-		if _hits[body] <= 0.0 or not is_instance_valid(body) or not body.alive:
-			_hits.erase(body)
-			continue
+	hit_bars.show_bars(delta, func(body: Body) -> Variant:
 		var at := Space.bend(body.position, centre, curve)
 		if camera.is_position_behind(at):
-			continue
-		var bar := _hit_bar(shown)
-		shown += 1
-		var fill: ColorRect = bar.get_child(0)
+			return null
 		# Under the bottom edge of the body as it shows on screen, so that a big, near body does not cover its bar.
 		var bottom := _on_screen(camera, at - camera.global_basis.y * body.radius)
-		bar.position = Vector2(_on_screen(camera, at).x - HIT_BAR_SIZE.x / 2.0, bottom.y + HIT_BAR_DROP)
-		bar.modulate.a = clampf(_hits[body] / 0.5, 0.0, 1.0)
-		fill.size = Vector2(HIT_BAR_SIZE.x * clampf(body.health, 0.0, 1.0), HIT_BAR_SIZE.y)
-		fill.color = body.colour
-		bar.visible = true
-	for i in range(shown, _hit_bars.size()):
-		_hit_bars[i].visible = false
+		return Vector2(_on_screen(camera, at).x, bottom.y + HitBars.DROP))
 
 
 ## Puts the lock mark around target, where it shows on screen, bent like everything else around the player's ship
@@ -248,15 +231,3 @@ func _screen_middle() -> Vector2:
 ## Puts the power ring with its middle at a point on the screen.
 func _place_reticle(at: Vector2) -> void:
 	reticle.position = at
-
-
-func _hit_bar(index: int) -> ColorRect:
-	while _hit_bars.size() <= index:
-		var bar := ColorRect.new()
-		bar.color = BAR_BACK
-		bar.size = HIT_BAR_SIZE
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.add_child(ColorRect.new())
-		add_child(bar)
-		_hit_bars.append(bar)
-	return _hit_bars[index]

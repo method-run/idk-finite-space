@@ -178,9 +178,12 @@ func move(number: int, place: Transform3D, velocity: Vector3) -> void:
 ## that structure. Call it before the body moves. A structure that moves is slow, so this does no damage.
 ## It also moves a body out of rock made of faces: in a hollow, such as the top of a dome, the faces all lean in,
 ## and a body that slides into it can be pushed a little into them each step.
+## In a top-down level, it also moves a body out of a rock on the plane. A ship that slides along a rock's upright side
+## can end a step a hair inside it. A sweep that starts inside a solid does not meet that solid, so the ship would then
+## go on through the rock. See Asteroids.place_on_plane().
 ## The body is a Body or a ShipState.
 func push_out(body: Object) -> void:
-	if (movers.is_empty() and not _has_faces) or not body.alive:
+	if (movers.is_empty() and not _has_faces and not Space.planar) or not body.alive:
 		return
 	for i in 2:
 		var info := _rest_info(body.position, body.radius)

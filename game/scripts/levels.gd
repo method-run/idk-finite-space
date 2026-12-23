@@ -10,6 +10,8 @@ extends RefCounted
 ## A level with an "interior" is rooms and tunnels inside solid rock, from that scene. See Interior.
 ## A level with "top_down" true is one flat plane, which every player sees from straight above, on one shared screen.
 ## Its x and z loop at the edges of the screen. It is local only: online play refuses it. See TopDown.
+## A top-down level with "rocks" has a rock on its plane for each entry: [place, radius], in metres. See
+## Asteroids.place_on_plane().
 ##
 ## A new level goes at the end of the list. Online, a joiner finds the host's level by its number in the list, so the
 ## levels before it must keep their numbers.
@@ -18,7 +20,12 @@ const ALL := [
 	{"name": "Noodleverse", "size": Vector3(80.0, 1500.0, 80.0), "drones": 10, "rocks_between_walls": 10.0},
 	{"name": "Mine", "size": Vector3.ZERO, "drones": 6, "interior": "res://levels/mine.tscn", "crash_damage": false},
 	{"name": "Black hole", "size": Vector3.ZERO, "drones": 5, "black_hole": true, "ball_radius": 250.0, "orbiters": true},
-	{"name": "Arena", "size": Vector3(160.0, 0.0, 90.0), "drones": 6, "top_down": true},
+	# The rocks are halfway between the players' starts: in the middle, on the middle of the side edges, on the middle
+	# of the top and bottom edges, and on the corners. So every player has the same rocks around them, and each straight
+	# way between two players who start in opposite corners goes through a rock.
+	{"name": "Arena", "size": Vector3(160.0, 0.0, 90.0), "drones": 6, "top_down": true, "rocks": [
+		[Vector3(0.0, 0.0, 0.0), 6.0], [Vector3(80.0, 0.0, 0.0), 4.5], [Vector3(0.0, 0.0, 45.0), 4.0],
+		[Vector3(80.0, 0.0, 45.0), 5.0]]},
 ]
 
 static var current := 0

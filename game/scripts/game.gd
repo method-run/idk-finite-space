@@ -137,6 +137,8 @@ func set_up_level() -> void:
 		# The walls stand a quarter of the way round the ring from the middle, on each side. So the middle, and the
 		# point opposite it, are each halfway between them.
 		Asteroids.place(structures, [Vector3.ZERO, Vector3(0.0, Space.size.y / 2.0, 0.0)] as Array[Vector3], rock_radius, _random)
+	# The rocks of a top-down level sit on its plane.
+	Asteroids.place_on_plane(structures, Levels.level().get("rocks", []), _random)
 	if Levels.level().get("orbiters", false):
 		_start_orbiters()
 	if Levels.interior() != "":

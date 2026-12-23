@@ -33,6 +33,11 @@ uniform float shield_flow = 0.0;
 uniform float shield_bands = 0.0;
 // How many bands there are to a radian. The same as Ship.SHIELD_BANDS.
 const float SHIELD_BANDS = 2.2;
+// Seen from straight above, as in a top-down level, the shield is a flat band on the plane of the wings, in place of
+// the shell: see Ship.shield_from_above. Its points have 1 in UV2.y. UV.x is a point's side, -1 or 1, and UV.y how far
+// out it is, as a share of shield_reach. Its colour is how bright it is. The band is this many times as bright, as it
+// is all of the shield that shows.
+const float SHIELD_BAND_STRENGTH = 3.0;
 // How much of each thing's colour the full shift covers. Some of the colour shows through.
 // A bolt's hue only turns, by up to this share of a full turn, so that it keeps the colour of its ship's energy:
 // shields block bolts by colour, so players must be able to read it.
@@ -61,7 +66,14 @@ varying vec3 tint;
 varying float fade_near_camera;
 
 void vertex() {
-	if (is_shield) {
+	if (is_shield && UV2.y > 0.5) {
+		// The band from above: around the same angles from the nose as the shell, on the plane of the wings. The bands
+		// of light make it brighter and dimmer as they flow.
+		float theta = mix(shield_front, shield_back, UV2.x);
+		VERTEX = (MODEL_MATRIX * vec4(vec3(UV.x * sin(theta), 0.0, -cos(theta)) * shield_reach * UV.y, 1.0)).xyz;
+		float band = 0.5 + 0.5 * sin(theta * SHIELD_BANDS * TAU - shield_flow);
+		COLOR.rgb *= SHIELD_BAND_STRENGTH * (1.0 + shield_bands * (2.0 * band - 1.0));
+	} else if (is_shield) {
 		float along = UV2.x;
 		float theta = mix(shield_front, shield_back, along);
 		VERTEX = (MODEL_MATRIX * vec4(vec3(UV * sin(theta), -cos(theta)) * shield_reach, 1.0)).xyz;
