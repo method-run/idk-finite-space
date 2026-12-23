@@ -22,7 +22,7 @@ var _bot_hits := 0
 
 func _init() -> void:
 	for i in Levels.ALL.size():
-		if Levels.ALL[i].get("top_down", false):
+		if Levels.ALL[i]["name"] == "Arena":
 			Levels.current = i
 	# The tests add the bots and the drone that they need.
 	Setup.bots = 0
@@ -40,7 +40,7 @@ func _process(_delta: float) -> bool:
 
 
 func _run() -> void:
-	_test_the_arena_is_the_last_level()
+	_test_the_arena_keeps_its_place()
 	_test_online_refuses_the_arena()
 	_test_one_shared_view()
 	_test_numbers_and_shields_in_the_shared_view()
@@ -141,9 +141,9 @@ func _strand_of(ship: Ship) -> Ribbons.Strand:
 	return found
 
 
-func _test_the_arena_is_the_last_level() -> void:
-	_check(Levels.current == Levels.ALL.size() - 1 and Levels.level()["name"] == "Arena" and Levels.is_top_down(),
-			"the Arena is the last level, so that the other levels keep their numbers online")
+func _test_the_arena_keeps_its_place() -> void:
+	_check(Levels.current == 3 and Levels.level()["name"] == "Arena" and Levels.is_top_down(),
+			"the Arena is level 3, after the 3D levels, so that the levels keep their numbers online")
 	var names := Levels.ALL.slice(0, 3).map(func(level: Dictionary) -> String: return level["name"])
 	_check(names == ["Noodleverse", "Mine", "Black hole"], "the 3D levels keep their places: %s" % [names])
 	_check(Space.planar and Space.size == Vector3(160.0, 0.0, 90.0), "the Arena is one plane, 160 m by 90 m, that loops on both axes")
@@ -253,7 +253,7 @@ func _test_the_keyboard_moves_and_the_mouse_aims() -> void:
 	_hold(KEY_W, false)
 	_check(ship.velocity.z < -40.0, "W moves the ship up the screen: %s" % ship.velocity)
 	var pilot := _pilot()
-	pilot.mouse_point = func() -> Vector3: return ship.position + Vector3(0.0, 0.0, 30.0)
+	pilot.mouse_way = func(_from: Vector3) -> Vector3: return Vector3(0.0, 0.0, 30.0)
 	Input.parse_input_event(InputEventMouseMotion.new())
 	Input.flush_buffered_events()
 	_steps(30)
@@ -262,7 +262,7 @@ func _test_the_keyboard_moves_and_the_mouse_aims() -> void:
 	_steps(1)
 	_hold(KEY_SHIFT, false)
 	_check(ship.command.boost, "Shift burns the afterburner")
-	pilot.mouse_point = _world._top_down.point_under_mouse
+	pilot.mouse_way = _world._top_down.way_to_mouse
 	_steps(60)
 
 

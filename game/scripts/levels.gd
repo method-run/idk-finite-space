@@ -12,6 +12,8 @@ extends RefCounted
 ## Its x and z loop at the edges of the screen. It is local only: online play refuses it. See TopDown.
 ## A top-down level with "rocks" has a rock on its plane for each entry: [place, radius], in metres. See
 ## Asteroids.place_on_plane().
+## A top-down level with "strip" true is one long, narrow strip, which the screen shows as diagonal bands, with portals.
+## Its size along x is Strip.length(), which the game sets. See Strip.
 ##
 ## A new level goes at the end of the list. Online, a joiner finds the host's level by its number in the list, so the
 ## levels before it must keep their numbers.
@@ -26,6 +28,7 @@ const ALL := [
 	{"name": "Arena", "size": Vector3(160.0, 0.0, 90.0), "drones": 6, "top_down": true, "rocks": [
 		[Vector3(0.0, 0.0, 0.0), 6.0], [Vector3(80.0, 0.0, 0.0), 4.5], [Vector3(0.0, 0.0, 45.0), 4.0],
 		[Vector3(80.0, 0.0, 45.0), 5.0]]},
+	{"name": "Strip", "size": Vector3(276.9567, 0.0, 30.0), "drones": 6, "top_down": true, "strip": true},
 ]
 
 static var current := 0

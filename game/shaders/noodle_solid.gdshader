@@ -17,6 +17,8 @@ uniform float grid_spacing = 0.0;
 uniform vec3 grid_colour : source_color = vec3(0.6, 0.7, 0.9);
 // How hard the body rumbles, from 0 to 1: a ship rumbles while its afterburner spools up. It shakes as one piece.
 uniform float rumble = 0.0;
+// How much the surface reflects the light around it. 0 keeps a black surface black, as a portal's middle.
+uniform float specular_amount = 0.5;
 // How much of a body's colour the full shift covers. Some of the colour shows through, so that each player keeps it.
 const float SHIFT_TINT = 0.7;
 
@@ -46,6 +48,7 @@ void fragment() {
 	// no vertex colours is white, so it keeps its body colour.
 	ALBEDO = noodle_shift_over(albedo * COLOR.rgb, shift, SHIFT_TINT) * beaming;
 	EMISSION = emission * emission_energy;
+	SPECULAR = specular_amount;
 	ALPHA = visibility * (1.0 - fall_fade);
 	// A lingering image of a ship that fell in reddens as it fades.
 	ALBEDO = mix(ALBEDO, vec3(0.5, 0.03, 0.0), fall_fade);

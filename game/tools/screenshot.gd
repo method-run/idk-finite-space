@@ -85,7 +85,7 @@ extends SceneTree
 ## ships burn before the screenshot, in seconds: 2.5 if it is not given. Their power does not run out. The ninth
 ## argument is how many ships burn, 1 if it is not given. They fly side by side, each in another colour. The tenth is
 ## their kind, as its place in ShipKinds.ORDER, to compare a cube tail with a ribbon: the cubes ship if it is not given.
-## 52 to 56, 61, and 62 are for a top-down level, such as the Arena, level 3. Each player flies with scripted sticks, through their
+## 52 to 56, 61, and 62 are for a top-down level: the Arena, level 3, or the Strip, level 4. Each player flies with scripted sticks, through their
 ## TwinStickPilot. 52: every player moves in a slow circle and aims at the nearest other ship, with the right stick
 ## pushed far, so that they fire. 53: player 1 burns the afterburner across the level. 54: player 1 starts near the
 ## right edge and burns the afterburner to the right while firing, so that the shots and the ribbon cross the edge.

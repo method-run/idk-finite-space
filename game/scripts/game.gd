@@ -107,6 +107,8 @@ var hue_walls := HueWalls.new()
 var structures := Structures.new()
 ## The rooms, tunnels, and wormholes of a level inside rock, or null. See Levels.interior().
 var interior: Interior
+## The portals of a strip level, or null. See Portals.
+var portals: Portals
 var _drones: Array[Drone] = []
 ## The level's own number of drones, before players join.
 var _level_drones := 0
@@ -125,6 +127,11 @@ func set_up_level() -> void:
 	Space.hole_strength = BlackHole.PULL if Levels.has_black_hole() else 0.0
 	Space.hole_radius = BlackHole.RADIUS
 	Space.planar = Levels.is_top_down()
+	if Strip.active():
+		# Exactly the strip's way across the screen's loop, so that its far end meets its start on the screen too.
+		Space.size.x = Strip.length()
+		portals = Portals.for_strip()
+		add_child(portals)
 	_random.seed = 1
 	add_child(bolts)
 	add_child(ribbons)
@@ -218,6 +225,8 @@ func _add_player_ship(number: int, seat: Seat, pilot: Pilot) -> Ship:
 		facing = spawn.basis
 	elif Levels.is_noodle():
 		start += NOODLE_START
+	elif Strip.active():
+		start = Strip.start_of(number)
 	elif Levels.is_top_down():
 		start = TopDown.start_of(number)
 	elif Levels.has_black_hole():
@@ -227,7 +236,10 @@ func _add_player_ship(number: int, seat: Seat, pilot: Pilot) -> Ship:
 		start = Vector3(sin(angle) * cos(up), sin(up), cos(angle) * cos(up)) * BLACK_HOLE_START_DISTANCE
 	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot, 1.0, seat.ship_kind)
 	ShipStats.for_player().with_handicap(seat.handicap).apply(ship)
-	if Levels.has_black_hole() or Levels.is_top_down():
+	if Strip.active():
+		# Along the strip, every player the same way.
+		ship.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
+	elif Levels.has_black_hole() or Levels.is_top_down():
 		ship.basis = Basis.looking_at(-start, Vector3.UP)
 	elif interior != null:
 		ship.basis = facing
@@ -353,6 +365,8 @@ func step(delta: float) -> void:
 		_pass_through_hole(body)
 		if interior != null and body is Ship and body.alive and interior.pass_through(body):
 			ribbons.cut(body)
+		if portals != null and body is Ship and body.alive and portals.pass_through(body):
+			ribbons.cut(body)
 		_burn_in_disk(body, delta)
 		body.motion = Space.offset(before, body.position) / delta if body.alive else Vector3.ZERO
 		if body.motion.length() > MOST_MOTION:
@@ -368,12 +382,18 @@ func step(delta: float) -> void:
 		_fire(ship, delta)
 	# Online, the game never looks for a hit of a ship's bolt on a ship: the shooter's machine claims each hit, and
 	# the host's game checks it. See Machine.
-	bolts.step(delta, _bodies_for_bolts(), [ribbons, hue_walls], structures, _bodies_for_shards())
+	bolts.step(delta, _bodies_for_bolts(), _barriers(), structures, _bodies_for_shards())
 	var in_flight := bolts.in_flight()
 	for ship in ships:
 		ship.bolts_in_flight = in_flight.get(ship, 0)
 		ship.update_shield()
 		ship.history.record(step_number, ship)
+
+
+## What bolts pass through or stop on, besides bodies and structures: ribbons and hue walls take a share of a bolt,
+## and a portal stops it.
+func _barriers() -> Array:
+	return [ribbons, hue_walls] if portals == null else [ribbons, hue_walls, portals]
 
 
 ## The bodies that bolts can hit: all of them, but online, not the ships.
