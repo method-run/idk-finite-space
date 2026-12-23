@@ -173,9 +173,23 @@ func on_view(point: Vector3) -> Vector2:
 	return camera.unproject_position(point)
 
 
-## How many pixels a metre on the plane is in this view.
-func pixels_a_metre() -> float:
+## How many pixels of this view a metre of the plane takes.
+func pixels_per_metre() -> float:
 	return (on_view(Vector3.RIGHT * 10.0).x - on_view(Vector3.ZERO).x) / 10.0
+
+
+## The way on this view from where one point of the plane shows to where another shows, in pixels.
+func screen_offset(from: Vector3, to: Vector3) -> Vector2:
+	return on_view(to) - on_view(from)
+
+
+## The way from a point on the plane to the mouse pointer, as the players see it, or null when the pointer is not over
+## this view. See TwinStickPilot.mouse_way.
+func way_to_mouse(from: Vector3) -> Variant:
+	var pointer: Variant = point_under_mouse()
+	if pointer == null:
+		return null
+	return (pointer as Vector3) - from
 
 
 ## A player's number beside their ship, so that each player knows their ship, and the dot where their shot ends.
@@ -200,10 +214,10 @@ func _show_marks(ship: Ship, number: int, reach_of: Callable) -> void:
 	var at := on_view(ship.position)
 	# The shot can cross an edge, so its end shows where the shot is then: past the opposite edge.
 	var end := Space.wrap(ship.position + ship.forward() * float(reach_of.call(ship)))
-	dot.position = on_view(end)
+	dot.position = at + screen_offset(ship.position, end)
 	dot.colour = ship.shot_colour
 	dot.queue_redraw()
-	var reach := NUMBER_REACH * ship.size * pixels_a_metre()
+	var reach := NUMBER_REACH * ship.size * pixels_per_metre()
 	label.text = str(number + 1)
 	label.add_theme_color_override("font_color", ship.colour)
 	label.position = at + Vector2(reach * 0.75, -reach * 0.75 - 18.0)
@@ -213,7 +227,7 @@ func _show_marks(ship: Ship, number: int, reach_of: Callable) -> void:
 ## so that it stays on the screen.
 func _bar_place(body: Body) -> Variant:
 	var at := on_view(body.position)
-	var reach := body.radius * pixels_a_metre()
+	var reach := body.radius * pixels_per_metre()
 	var under := at.y + reach + HitBars.DROP
 	if under + HitBars.SIZE.y > _viewport.get_visible_rect().size.y:
 		under = at.y - reach - HitBars.DROP - HitBars.SIZE.y

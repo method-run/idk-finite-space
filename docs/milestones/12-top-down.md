@@ -28,6 +28,8 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - [x] Show the health of what a player hits, under it in the shared view
 - [x] Add a few asteroids to the Arena. The Arena has no other structures.
 - [x] Show each ship's shield clearly from above, in place of the power ring
+- [x] Add the Strip: one long, narrow strip, shown as diagonal bands, with portals
+- [ ] Add asteroids to the Strip, clear of the portals
 - [ ] Add more top-down levels, of other sizes and shapes
 - [ ] Play it, and tune it: the size of the level, the turn rate, the brake, and how far the right stick is pushed to fire
 
@@ -79,6 +81,32 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - So the arc shows the ship's power, and where its shield faces: a third of the way around at the front at rest, smaller while shots are in flight, and at the back while the afterburner burns. See [Power](../power.md "power").
 - The 3D levels keep the shell.
 
+### The Strip
+
+![4 players in the Strip. The strip runs down and to the right in bands, with void between them. Two pairs of portals, cyan and pink, sit along it.](../media/strip-4-players.png)
+
+- The Strip is the second top-down level, after the Arena. It is the last level in the list, so the levels before it keep their numbers online. It is local only, as the Arena is.
+- The level is one long, narrow strip: 277 m long and 30 m wide, room for 4 or 5 ships side by side. Both ways loop. A ship, a shot, a shard, or a tail that leaves the strip's side edge comes back at the opposite side edge, at the same place along it. The strip's far end joins its start.
+- The screen shows the strip turned, so that it runs down and to the right, at about 48°. The screen loops at its own edges too. A ship that leaves the right edge of the screen comes back at the left edge, on the next band down. A ship that leaves the bottom edge comes back at the top, on the next band to the right. So the screen shows the whole strip at once, as about 3 bands.
+- The strip crosses one screen width for every two screen heights, so its far end meets its start on the screen too. One screen's loop is 184 m by 103.5 m, a little more than the Arena's 160 by 90. So the bands are 69 m apart: 30 m of strip and 39 m of void.
+- The void between the bands is dark and empty. A faint line runs along each band's edge. Nothing flies in the void: a ship at a band's edge goes on at the band's other edge.
+- The sticks and the keyboard move the ship in screen ways: right on the left stick moves the ship to the right of the screen, whichever way the band runs. The mouse aims at the pointer as the player sees it, over the void too.
+- Players start along the middle of the strip, a quarter of its length apart, all facing the same way. Players 1 and 2 start half the strip apart.
+- Bots, drones, ships, shots, and tails are as in the Arena.
+
+#### Portals
+
+- Two pairs of portals sit along the strip, cyan and pink. The two portals of a pair are half the strip apart, so a portal saves the longest trip.
+- Each portal is a ring of light, black inside, 6 m across: a little larger than a ship. A faint wider ring around it shows it from across the screen.
+- A ship that flies into a portal comes out past the other portal of its pair, with the same speed and heading. Its tail is cut at the portal, and a new one starts on the far side. A ship that has just come out does not go straight back.
+- Shots and shards stop at a portal's black middle, with a few sparks, whatever their colour.
+- Bots do not plan a way through a portal. A bot goes through one only when it flies into it.
+
+#### How it is drawn
+
+- A camera straight above the strip draws all of it, flat, into a picture of its own, with the copies just past each of its edges. Then the view lays that picture down as bands, turned, once for each copy of the screen's loop that shows. So each band shows only the strip, and nothing draws into the void.
+- The picture reaches 2 m past the strip's edges, so that the bands meet without seams, and it has 1.25 pixels for each pixel of the screen, so that it stays sharp when turned.
+
 ### Two sticks
 
 - Every player has the same two sticks in the Arena. The sticks do not change the player's 3D layout.
@@ -117,5 +145,5 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 
 ### Tools
 
-- The screenshot tool has options 52 to 56, 61, and 62 for a top-down level, with scripted sticks: players who circle and fire, the afterburner's tail, shots and a tail that cross an edge, bots that fight, a drone that bursts near an edge, the shields of players who rest, fire, and burn, and shots on a cube tail. See the top of game/tools/screenshot.gd.
+- The screenshot tool has options 52 to 56, 61, and 62 for a top-down level, the Arena or the Strip, with scripted sticks: players who circle and fire, the afterburner's tail, shots and a tail that cross an edge, bots that fight, a drone that bursts near an edge, the shields of players who rest, fire, and burn, and shots on a cube tail. See the top of game/tools/screenshot.gd.
 - The frame timing tool takes the level as its fifth argument. In the Arena, it times 4 players who circle and burn the afterburner, 4 bots at the hardest difficulty, and 6 drones.

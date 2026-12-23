@@ -223,7 +223,8 @@ func forget(ship: Ship) -> void:
 
 ## Ribbons, if given, stop bolts.
 ## barriers are things that block a share of a bolt by colour, as ribbons and hue walls: each has
-## first_hit(origin, direction, max_range, passed).
+## first_hit(origin, direction, max_range, passed). A hit with "stops" true ends the bolt whatever its colour, as a
+## portal does.
 ## structures, if given, stop bolts, with a few sparks.
 ## shard_bodies, if given, are the bodies that a drone's shards can hit, in place of bodies. Online, a shard has no
 ## shooter's machine to claim its hits, so the host's game decides them, on ships too.
@@ -267,6 +268,10 @@ func _step_bolt(bolt: Bolt, delta: float, bodies: Array[Body], barriers: Array, 
 		return false
 	for barrier: Object in barriers:
 		var ribbon: Dictionary = barrier.first_hit(bolt.position, bolt.direction, hit.distance, bolt.passed)
+		if ribbon.get("stops", false):
+			# A portal stops the bolt, whatever its colour. See Portals.
+			sparks(Space.wrap(bolt.position + bolt.direction * float(ribbon["distance"])), -bolt.direction, Vector3.ZERO, bolt.hue)
+			return false
 		while not ribbon.is_empty():
 			# A ribbon or wall takes its share of the bolt. The rest goes on.
 			bolt.power *= 1.0 - Energy.block(ribbon["hue"], bolt.hue) * ribbon["brightness"]

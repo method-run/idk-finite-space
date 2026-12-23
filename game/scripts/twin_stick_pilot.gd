@@ -25,6 +25,10 @@ const TRIGGER_ACTIONS: Array[String] = ["fire", "afterburner", "hue_left", "hue_
 ## Where the mouse pointer is on the plane: a Callable that gives a Vector3, or null when the pointer is off the view.
 ## TopDownView gives it.
 var mouse_point := Callable()
+## The way from a point on the plane to the mouse pointer, as the players see it: a Callable that takes the point and
+## gives a way on the plane, or null when the pointer is off the view. When it is set, the ship aims with it, not with
+## mouse_point. TopDownView gives it.
+var mouse_way := Callable()
 ## True while the mouse aims: from when it moves until the right stick aims.
 var _aim_with_mouse := false
 
@@ -45,11 +49,15 @@ func read(ship: Ship) -> ShipCommand:
 	if menu_open or ship == null:
 		return command
 	var keys: KeyLayout = seat.keys if with_keyboard else null
-	var move := (_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y) + _keys_way()).limit_length(1.0)
-	var aim := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	var move := _on_plane((_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y) + _keys_way()).limit_length(1.0))
+	var aim := _on_plane(_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y))
 	var stick_fires := aim.length() >= FIRE_FROM
 	if aim.length() > 0.0:
 		_aim_with_mouse = false
+	elif _aim_with_mouse and mouse_way.is_valid():
+		var way: Variant = mouse_way.call(ship.position)
+		if way != null:
+			aim = TopDown.flat(way as Vector3)
 	elif _aim_with_mouse and mouse_point.is_valid():
 		var pointer: Variant = mouse_point.call()
 		if pointer != null:
@@ -96,7 +104,14 @@ func _strength(action: String, keys: KeyLayout) -> float:
 	return Controls.strength(action, pad, device, keys)
 
 
-## A stick's push as a way on the plane: right is +x and up is -z, as on the screen. Its length is how far past the dead
+## A way on the screen as a way on the plane. In a strip level the screen shows the plane turned. See Strip.
+static func _on_plane(screen_way: Vector3) -> Vector3:
+	if not Strip.active():
+		return screen_way
+	return Strip.from_screen(Vector2(screen_way.x, screen_way.z))
+
+
+## A stick's push as a way on the screen: right is +x and up is -z. In the Arena, that is the way on the plane too. Its length is how far past the dead
 ## zone the stick is pushed, from 0 to 1.
 func _stick(x_axis: JoyAxis, y_axis: JoyAxis) -> Vector3:
 	if device < 0:

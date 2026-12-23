@@ -409,7 +409,7 @@ func _set_up() -> void:
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	_add_screens()
 	if Levels.is_top_down():
-		_top_down = TopDownView.new(game.ribbons.drawing)
+		_top_down = StripView.new(game.ribbons.drawing) if Strip.active() else TopDownView.new(game.ribbons.drawing)
 		_screens.add_child(_top_down)
 	if machine != null:
 		# Online, every machine draws the bolts at now, not the bolts of its own game. See Machine.
@@ -431,6 +431,8 @@ func _set_up() -> void:
 	if game.structures.drawing.get_child_count() > 0:
 		# Only the nearest neighbour noodles, as for the dust: more copies of a big field cost too much.
 		_draw(game.structures.drawing, 0.0, 1)
+	if game.portals != null:
+		_draw(game.portals, 0.0, 1)
 	_add_light()
 	# A top-down level has its own floor, with specks far below the plane. See TopDownView.
 	if _top_down == null:
@@ -483,7 +485,7 @@ func add_player(seat: Seat, pilot: Pilot = null) -> Ship:
 	if pilot == null:
 		pilot = TwinStickPilot.new(seat) if Levels.is_top_down() else PlayerPilot.new(seat)
 	if pilot is TwinStickPilot and _top_down != null:
-		pilot.mouse_point = _top_down.point_under_mouse
+		pilot.mouse_way = _top_down.way_to_mouse
 	var ship := game.add_player(seat, pilot)
 	_add_view(game.players.size() - 1, ship)
 	_arrange_screens()
