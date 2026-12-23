@@ -28,7 +28,11 @@ const ALL := [
 	{"name": "Arena", "size": Vector3(160.0, 0.0, 90.0), "drones": 6, "top_down": true, "rocks": [
 		[Vector3(0.0, 0.0, 0.0), 6.0], [Vector3(80.0, 0.0, 0.0), 4.5], [Vector3(0.0, 0.0, 45.0), 4.0],
 		[Vector3(80.0, 0.0, 45.0), 5.0]]},
-	{"name": "Strip", "size": Vector3(276.9567, 0.0, 30.0), "drones": 6, "top_down": true, "strip": true},
+	# The rocks sit on the strip's side edge, so each shows at both sides and narrows the way to 39 m or more. Each is
+	# behind a player's start, halfway to the portal behind it: about 30 m from the start, and 15 m clear of the portal.
+	{"name": "Strip", "size": Vector3(276.9567, 0.0, 49.0), "drones": 6, "top_down": true, "strip": true, "rocks": [
+		[Vector3(-121.169, 0.0, 24.5), 4.5], [Vector3(-51.930, 0.0, 24.5), 5.0], [Vector3(17.310, 0.0, 24.5), 4.0],
+		[Vector3(86.549, 0.0, 24.5), 5.0]]},
 ]
 
 static var current := 0

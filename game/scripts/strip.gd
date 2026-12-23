@@ -16,13 +16,13 @@ extends RefCounted
 ## Screen ways here are in metres, with +x to the right and +y down. Plane ways are Vector3, on x and z.
 
 ## The screen's own loop, in metres: how much of the plane fits on one screen. It is 16:9, a little more than the
-## Arena's 160 by 90, so that each band is 30 m wide and the void between bands is wider still. See StripView.
+## Arena's 160 by 90. The bands are 69 m apart: 49 m of strip and 20 m of void. See StripView.
 const SCREEN := Vector2(184.0, 103.5)
 ## How many screen widths and screen heights the strip crosses from its start to its end.
 const WIDTHS := 1
 const HEIGHTS := 2
-## How wide the strip is, in metres: room for 4 or 5 ships side by side.
-const WIDTH := 30.0
+## How wide the strip is, in metres: room for 6 or 7 ships side by side.
+const WIDTH := 49.0
 
 
 ## True in a strip level.

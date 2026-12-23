@@ -15,10 +15,16 @@ extends TopDownView
 const MARGIN := 2.0
 ## The strip's picture has this many pixels for each pixel of the screen, so that it stays sharp when turned.
 const OVERSAMPLE := 1.25
-## The void between the bands, and the lines along the bands' edges.
-const VOID_COLOUR := Color(0.0, 0.0, 0.012)
-const BAND_EDGE_COLOUR := Color(0.55, 0.65, 0.85, 0.45)
-const BAND_EDGE_WIDTH := 1.5
+## The void between the bands: a dim violet with darker stripes across it, so that it looks unlike the dark floor of
+## the strip, and a player sees at once where the strip ends.
+const VOID_COLOUR := Color(0.09, 0.06, 0.13)
+const VOID_STRIPE_COLOUR := Color(0.035, 0.02, 0.055)
+## How far apart the void's stripes are, and how wide each is, in pixels.
+const VOID_STRIPE_SPACING := 14.0
+const VOID_STRIPE_WIDTH := 6.0
+## The lines along the bands' edges.
+const BAND_EDGE_COLOUR := Color(0.6, 0.72, 0.95, 0.8)
+const BAND_EDGE_WIDTH := 2.0
 
 ## The strip's own picture, and what lays it down as bands.
 var _strip_viewport := SubViewport.new()
@@ -113,10 +119,11 @@ func _mouse_on_view() -> Variant:
 	return on_view_at
 
 
-## The void, then a band for each copy of the strip that shows, with a line along each of its edges.
+## The void with its stripes, then a band for each copy of the strip that shows, with a line along each of its edges.
 func _draw_bands() -> void:
 	var shown := _viewport.get_visible_rect().size
 	_bands.draw_rect(Rect2(Vector2.ZERO, shown), VOID_COLOUR)
+	_draw_void_stripes(shown)
 	var picture := _strip_viewport.get_texture()
 	var pixels := Vector2(_strip_viewport.size) / (Vector2(Strip.length(), Strip.WIDTH) + Vector2.ONE * 2.0 * MARGIN)
 	var source := Rect2(Vector2.ONE * MARGIN * pixels, Vector2(Strip.length(), Strip.WIDTH) * pixels)
@@ -126,4 +133,16 @@ func _draw_bands() -> void:
 		_bands.draw_texture_rect_region(picture, Rect2(-half, half * 2.0), source)
 		for side: float in [-1.0, 1.0]:
 			_bands.draw_line(Vector2(-half.x, side * half.y), Vector2(half.x, side * half.y), BAND_EDGE_COLOUR, BAND_EDGE_WIDTH, true)
+	_bands.draw_set_transform(Vector2.ZERO)
+
+
+## Stripes across the whole view, at right angles to the bands. The bands then cover them, so they show only in the
+## void.
+func _draw_void_stripes(shown: Vector2) -> void:
+	var reach := shown.length() / 2.0
+	_bands.draw_set_transform(shown / 2.0, Strip.angle() + PI / 2.0)
+	var y := -reach
+	while y < reach:
+		_bands.draw_line(Vector2(-reach, y), Vector2(reach, y), VOID_STRIPE_COLOUR, VOID_STRIPE_WIDTH)
+		y += VOID_STRIPE_SPACING
 	_bands.draw_set_transform(Vector2.ZERO)
