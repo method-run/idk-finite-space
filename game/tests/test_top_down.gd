@@ -262,6 +262,13 @@ func _test_the_keyboard_moves_and_the_mouse_aims() -> void:
 	_steps(1)
 	_hold(KEY_SHIFT, false)
 	_check(ship.command.boost, "Shift burns the afterburner")
+	_hold(KEY_LEFT, true)
+	_steps(30)
+	_check(ship.forward().dot(Vector3.LEFT) > 0.99, "the left arrow key turns the ship to the left of the screen, past the mouse")
+	_check(ship.command.fire, "an arrow key fires, as the right stick pushed far")
+	_hold(KEY_LEFT, false)
+	_steps(1)
+	_check(not ship.command.fire, "the ship stops firing when the arrow key is let go")
 	pilot.mouse_way = _world._top_down.way_to_mouse
 	_steps(60)
 
