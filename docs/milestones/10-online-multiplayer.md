@@ -48,7 +48,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays
 - [x] Over Steam, link joiners to each other directly, so that their lags do not add
 - [x] Join over the internet by address, with UPnP to open the host's port
-- [ ] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
+- [x] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
 - [ ] Play it over the internet, and tune it
 
 ## How it works
@@ -572,7 +572,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - 4 ships at now meet the 1 ms limit at the median, and pass it in the slowest 1% of frames.
 - A host's whole online work is about a sixth of a 60 fps frame. The rest is for the picture.
 - The Mac numbers come from the editor's Godot, which is slower than an exported game. So the Deck is not truly faster than the M1.
-- Still to measure: the Deck's frame rate as a host with the picture on screen, and the traffic. That is the task "Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships".
+- The Deck's frame rate as a host, with the picture on screen, is in "A Steam Deck that hosts, measured". The traffic is in "The traffic, measured".
 
 ### The traffic, measured
 
@@ -590,7 +590,22 @@ The game warns every player about a slow connection, and keeps out a connection 
 - A picture is about 670 bytes for 4 ships, and the host sends one each step, 60 a second, to each joiner. Each ship's state is 153 bytes of it.
 - Ways to send less, if the internet play test shows a need: a picture every 2 or 3 steps, since the commands already let each machine draw at now; ship states in fewer bytes; or each joiner's own commands to the other joiners only from the host's picture.
 - The run laid no ribbons, so it does not count them. Ribbons add a message each time that a ribbon lays a point, while a ship boosts.
-- Not yet: the frame rate of a Steam Deck that hosts 4 ships. That needs the Deck.
+
+### A Steam Deck that hosts, measured
+
+- An LCD Steam Deck hosted in Game Mode, in the Noodleverse, over Wi-Fi. game/tools/flying_joiners.gd joined it from a Mac on the same network: machines whose ships fly, fire, and boost, each with its own link. The Deck's own players did not touch the controls.
+- The game printed its frame rate each second, with Godot's `--print-fps`:
+
+| On the Deck | Machines that joined | Vsync | Frames each second |
+|---|---|---|---|
+| 1 player | 3 | On | 58 to 61, for the whole minute |
+| 1 player | 3 | Off | About 365: 2.7 ms a frame |
+| 2 players, split screen | 2 | Off | 230 to 290: about 4 ms a frame |
+| 4 players, split screen | none | Off | About 197: 5 ms a frame |
+
+- So a Deck that hosts 4 ships holds 60 fps with time to spare, in each mix of players. The frames did not slow when the machines joined.
+- The Deck's own ships sat still, so their views showed less than in play. The spare time is large enough that play should still hold 60 fps. The LAN play test checks it.
+- The timing build ran from its own folder on the Deck, which was then deleted.
 
 ### More than one player on a machine, as built
 
