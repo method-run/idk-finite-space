@@ -135,6 +135,7 @@ func _process(_delta: float) -> bool:
 	Setup.drones = 0
 	_test_a_joiner_joins_through_the_lag_tool()
 	_test_lost_messages_ask_again_and_add_one_player()
+	_test_a_joiner_joins_when_the_first_messages_wait_for_the_link()
 	_test_each_machine_steps_its_own_game()
 	_test_every_machine_shows_the_same_step()
 	_test_the_host_clock_follows_the_quickest_answer()
@@ -246,6 +247,57 @@ func _test_lost_messages_ask_again_and_add_one_player() -> void:
 	_check(joiner.asks > 1, "with half the messages lost, the joiner asks again (%d asks)" % joiner.asks)
 	_check(host.game.players.size() == 2, "with half the messages lost, the host adds one player for the joiner (%d)"
 			% host.game.players.size())
+	_leave(machines)
+
+
+## A connection that holds what this machine sends until the time ready_at, as Steam does while it sets up a link.
+class SettingUp extends Connection:
+	var ready_at := 0.0
+	var clock: Callable
+	var _inner: Connection
+	var _held: Array = []
+
+	func _init(inner: Connection, ready_msec: float, time: Callable) -> void:
+		_inner = inner
+		ready_at = ready_msec
+		clock = time
+
+	func machine() -> int:
+		return _inner.machine()
+
+	func links_every_machine() -> bool:
+		return _inner.links_every_machine()
+
+	func send(to: int, bytes: PackedByteArray) -> void:
+		_held.append([to, bytes])
+		if clock.call() >= ready_at:
+			for each: Array in _held:
+				_inner.send(each[0], each[1])
+			_held.clear()
+
+	func receive() -> Array[Connection.Message]:
+		return _inner.receive()
+
+	func close() -> void:
+		_inner.close()
+
+
+## The joiner's messages wait 1 s for the link, as the first messages do over Steam. The first welcomes then answer
+## old hellos, and look slow. The joiner waits for the welcome of a newer hello, and the host does not refuse it.
+func _test_a_joiner_joins_when_the_first_messages_wait_for_the_link() -> void:
+	_now = 0.0
+	var network := LocalNetwork.new()
+	var host := Machine.host(root, network.join(), Pilot.new(), 0.0)
+	var link := Lag.new(SettingUp.new(network.join(), 1000.0, func() -> float: return _now), 20.0, 0.0, 0.0)
+	link.clock = func() -> float: return _now
+	var joiner := Machine.join(root, link, Pilot.new())
+	var machines: Array[Machine] = [host, joiner]
+	_run_on(machines, 4000.0)
+	_check(joiner.is_playing() and joiner.ended == Machine.Ended.NONE,
+			"a joiner whose first messages wait 1 s for the link joins, and the host does not refuse it (%d)" % joiner.ended)
+	_check(joiner.clock.longest_trip_msec < Machine.SLOW_TRIP_MSEC,
+			"its longest time there and back leaves out the wait for the link (%.0f ms)" % joiner.clock.longest_trip_msec)
+	_check(host.game.players.size() == 2, "the host has 2 players (%d)" % host.game.players.size())
 	_leave(machines)
 
 
