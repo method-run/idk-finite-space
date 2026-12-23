@@ -10,7 +10,9 @@ extends SubViewportContainer
 ## compare.
 ##
 ## What is near one edge also shows past the opposite edge, through Images, as the copies of the noodle show in the 3D
-## levels. Around each player's ship, the view draws their power ring, the dot where their shot ends, and their number.
+## levels. Beside each player's ship, the view draws their number, and the dot where their shot ends. It draws no power
+## ring: from above, each ship's shield shows its power. See Ship.shield_from_above. Under what a player hits, the
+## view shows its health for a moment, for every player to see. See HitBars.
 
 ## The view uses the first player's layers and shader values. In a top-down level, each player's own view draws no 3D
 ## picture, so nothing else uses them. See PlayerView.share_screen().
@@ -29,18 +31,35 @@ const EDGE_COLOUR := Color(0.55, 0.65, 0.85, 0.22)
 ## Faint specks far below the plane, as the dust of the 3D levels.
 const SPECKS := 600
 const SPECK_DEPTH := 40.0
-## How far the power ring is from the ship's middle, in metres, for a ship of size 1: just outside its shield.
-const RING_REACH := 3.4
+## How far a player's number is from their ship's middle, in metres, for a ship of size 1: up and to the right, just
+## outside its shield.
+const NUMBER_REACH := 3.4
+
+
+## The dot where a player's shot ends, in the colour of their shots, as in the power ring of the 3D levels. See Reticle.
+class AimDot:
+	extends Control
+
+	var colour := Color.WHITE
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_circle(Vector2.ZERO, Reticle.DOT_RADIUS, colour, true, -1.0, true)
+
 
 var images := Images.new(VIEWER)
 var camera := Camera3D.new()
 ## True when the camera is a perspective camera. See the top of this file.
 var perspective := "top-down-perspective" in OS.get_cmdline_user_args()
+## The health bars under what the players hit lately. See note_hit().
+var hit_bars := HitBars.new()
 var _viewport := SubViewport.new()
 var _marks := CanvasLayer.new()
-## Each player's power ring and number, by their ship.
-var _rings := {}
+## Each player's number and aim dot, by their ship.
 var _numbers := {}
+var _dots := {}
 ## The ribbons' drawing, whose copies reach further. See RIBBON_REACH.
 var _ribbon_drawing: Node3D
 
@@ -60,6 +79,7 @@ func _init(ribbon_drawing: Node3D) -> void:
 	_viewport.add_child(camera)
 	camera.current = true
 	_viewport.add_child(_marks)
+	_marks.add_child(hit_bars)
 	_add_floor()
 	# The colours of moving things do not shift: the camera is far above, and shift is about motion toward the viewer.
 	RenderingServer.global_shader_parameter_set("noodle_light_speed", 0.0)
@@ -100,25 +120,32 @@ func draw(source: Node3D) -> void:
 ## Stops drawing source, and its player's marks.
 func forget(source: Node3D) -> void:
 	images.forget(source)
-	for marks: Dictionary in [_rings, _numbers]:
+	for marks: Dictionary in [_numbers, _dots]:
 		if marks.has(source):
 			marks[source].queue_free()
 			marks.erase(source)
 
 
-## Moves the copies to where their sources are now, and each player's marks to their ship. reach_of gives how far a
-## ship's shot flies before it stops on something.
-func update(players: Array[Ship], reach_of: Callable) -> void:
+## A player hit body: its health shows under it for a moment, for every player to see.
+func note_hit(body: Body) -> void:
+	hit_bars.note_hit(body)
+
+
+## Moves the copies to where their sources are now, each player's marks to their ship, and the health bars under what
+## the players hit. reach_of gives how far a ship's shot flies before it stops on something. delta is the time since
+## the view last showed the game, in seconds.
+func update(players: Array[Ship], reach_of: Callable, delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("noodle_player_%d" % VIEWER, Vector3.ZERO)
 	RenderingServer.global_shader_parameter_set("noodle_curve_%d" % VIEWER, 0.0)
 	RenderingServer.global_shader_parameter_set("noodle_outside_%d" % VIEWER, 1.0)
 	RenderingServer.global_shader_parameter_set("noodle_velocity_%d" % VIEWER, Vector3.ZERO)
 	images.update(Vector3.ZERO)
-	for ship: Ship in _rings.keys():
+	for ship: Ship in _numbers.keys():
 		if not ship in players:
 			forget(ship)
 	for i in players.size():
 		_show_marks(players[i], i, reach_of)
+	hit_bars.show_bars(delta, _bar_place)
 
 
 ## The point on the plane under the mouse pointer, or null when the pointer is not over this view.
@@ -146,12 +173,14 @@ func on_view(point: Vector3) -> Vector2:
 	return camera.unproject_position(point)
 
 
-## A player's power ring around their ship, the dot where their shot ends, and their number beside it.
+## How many pixels a metre on the plane is in this view.
+func pixels_a_metre() -> float:
+	return (on_view(Vector3.RIGHT * 10.0).x - on_view(Vector3.ZERO).x) / 10.0
+
+
+## A player's number beside their ship, so that each player knows their ship, and the dot where their shot ends.
 func _show_marks(ship: Ship, number: int, reach_of: Callable) -> void:
-	if not _rings.has(ship):
-		var ring := Reticle.new()
-		_marks.add_child(ring)
-		_rings[ship] = ring
+	if not _numbers.has(ship):
 		var label := Label.new()
 		label.add_theme_font_size_override("font_size", 15)
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -159,25 +188,36 @@ func _show_marks(ship: Ship, number: int, reach_of: Callable) -> void:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_marks.add_child(label)
 		_numbers[ship] = label
-	var ring: Reticle = _rings[ship]
+		var dot := AimDot.new()
+		_marks.add_child(dot)
+		_dots[ship] = dot
 	var label: Label = _numbers[ship]
-	ring.visible = ship.alive
+	var dot: AimDot = _dots[ship]
 	label.visible = ship.alive
+	dot.visible = ship.alive
 	if not ship.alive:
 		return
 	var at := on_view(ship.position)
-	var reach := RING_REACH * ship.size * (on_view(Vector3.RIGHT * 10.0).x - on_view(Vector3.ZERO).x) / 10.0
-	ring.position = at
-	ring.ring_scale = reach / Reticle.RADIUS
-	ring.show_ship(ship)
 	# The shot can cross an edge, so its end shows where the shot is then: past the opposite edge.
 	var end := Space.wrap(ship.position + ship.forward() * float(reach_of.call(ship)))
-	ring.dot_offset = on_view(end) - at
-	ring.aim_offsets = []
-	ring.queue_redraw()
+	dot.position = on_view(end)
+	dot.colour = ship.shot_colour
+	dot.queue_redraw()
+	var reach := NUMBER_REACH * ship.size * pixels_a_metre()
 	label.text = str(number + 1)
 	label.add_theme_color_override("font_color", ship.colour)
 	label.position = at + Vector2(reach * 0.75, -reach * 0.75 - 18.0)
+
+
+## Where the health bar of a body goes: just under the body. Near the bottom of the view, it goes just over the body,
+## so that it stays on the screen.
+func _bar_place(body: Body) -> Variant:
+	var at := on_view(body.position)
+	var reach := body.radius * pixels_a_metre()
+	var under := at.y + reach + HitBars.DROP
+	if under + HitBars.SIZE.y > _viewport.get_visible_rect().size.y:
+		under = at.y - reach - HitBars.DROP - HitBars.SIZE.y
+	return Vector2(at.x, under)
 
 
 ## The floor far below the plane: a faint grid, with brighter lines on the edges of the level, and specks. It covers

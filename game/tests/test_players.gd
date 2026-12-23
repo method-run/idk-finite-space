@@ -315,8 +315,8 @@ func _test_kills_count_ships() -> void:
 func _test_a_hit_shows_only_on_the_shooter_screen() -> void:
 	var target: Ship = _world.game.players[1]
 	_world._on_body_hit(_world.game.players[0], target)
-	_check(_world.views[0].hud._hits.has(target), "the player who hit sees the target's health")
-	_check(not _world.views[1].hud._hits.has(target), "the player who was hit does not see a bar under themselves")
+	_check(_world.views[0].hud.hit_bars._hits.has(target), "the player who hit sees the target's health")
+	_check(not _world.views[1].hud.hit_bars._hits.has(target), "the player who was hit does not see a bar under themselves")
 
 
 func _test_a_ship_comes_back_away_from_others() -> void:

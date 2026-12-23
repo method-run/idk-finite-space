@@ -24,9 +24,10 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - [x] Keep bots and drones on the plane, and let bots fight there
 - [x] Show what crosses an edge at both edges: ships, shots, shards, and tails
 - [x] Refuse the Arena online
-- [ ] Let cube tails stop shots on the plane as ribbons do. Now only the cubes that cross the plane stop a shot.
-- [ ] Show the health of what a player hits, under it in the shared view
-- [ ] Add asteroids and structures to the Arena
+- [x] Make cube tails on the plane block ships and shots, as ribbons do there
+- [x] Show the health of what a player hits, under it in the shared view
+- [x] Add a few asteroids to the Arena. The Arena has no other structures.
+- [x] Show each ship's shield clearly from above, in place of the power ring
 - [ ] Add more top-down levels, of other sizes and shapes
 - [ ] Play it, and tune it: the size of the level, the turn rate, the brake, and how far the right stick is pushed to fire
 
@@ -43,18 +44,40 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
   - A shot flies 100 m, a little more than the longest way between two ships across the edges. It keeps its full strength, because every player sees the whole level.
 - Players start near the four corners, each facing the middle. Players 1 and 2 start in opposite corners.
 
+### Rocks
+
+- Four rocks sit on the plane: the lumpy rocks of the 3D levels. See [Structures](./9-structures.md "structures"). One is in the middle, one on the middle of the left and right edges, one on the middle of the top and bottom edges, and one on the corners.
+- The rocks are halfway between the players' starts. So every player has the same rocks around them, and starts more than 25 m from the nearest rock. The straight way between two players who start in opposite corners goes through a rock, whichever way it crosses the edges.
+- A rock on an edge or a corner shows at each side of it, and is solid there too, as everything else that crosses an edge.
+- Seen from above, a rock shows its outline. Its solid is that outline, stood up straight. So a ship meets a rock where the rock shows, and a shot stops there.
+- A ship slides along a rock and stays on the plane. A ship that flies straight into a rock faster than 25 m/s takes damage, as in 3D.
+- Bots do not steer around rocks. They slide along them.
+- Drones, and ships that come back, start clear of the rocks.
+- There are no other structures in the Arena.
+
 ### One shared screen
 
-![4 players in the Arena. Each player's health and kills are in their own corner. A ring in their colour, with their number, is around each ship.](../media/top-down-4-players.png)
+![4 players in the Arena, with its rocks. Each player's health and kills are in their own corner, and their number is beside their ship. Small bars under the ships and a drone show their health after hits.](../media/top-down-4-players.png)
 
 - A camera straight above the level shows all of it. The camera is orthographic: it shows the plane flat, at one scale everywhere. So a ship near one edge and its copy past the opposite edge line up exactly, and the mouse pointer points at the same place on the plane everywhere.
 - A perspective camera shows almost the same picture, but the floor below the plane comes out smaller than the plane. Then the lines of the floor do not meet the edges of the screen, where everything loops. `top-down-perspective` on the command line, after `--`, shows it, to compare.
 - What is near one edge shows past the opposite edge too, through the same copies that the noodle uses in 3D. A long ribbon reaches further, so its copies reach 4 levels each way.
 - A faint grid far below the plane, with brighter lines on the edges, and faint specks further below, make the floor. On a screen that is not 16:9, the whole level still shows, and the copies past its edges fill the rest.
-- Each player's power ring is around their ship, with their number beside it. A dot in their colour shows where their shot ends: on what it would hit, or past the opposite edge when the shot crosses an edge.
+- Each player's number is beside their ship, in their colour. A dot in the colour of their shots shows where their shot ends: on what it would hit, or past the opposite edge when the shot crosses an edge.
+- There is no power ring around the ship. The shield shows the power instead. See below.
+- When a player's shot hits a ship, a bot, or a drone, a small bar under it shows its health for 2 seconds. It fades in the last half second. Every player sees it. It is the bar of the 3D levels: 40 by 4 pixels, in the colour of what was hit, on a dark back. Near the bottom of the screen, it shows over what was hit. Hits by bots and drones show no bar.
 - Each player's health bar, kills, and status are in their own corner of the screen, as in split screen. A red flash or a sound's blob over one part of the shared screen would cover other players' ships, so they do not show.
 - A player's menu opens in their own part of the screen: the whole screen with one player, half with two, and a quarter with three or four. The pause works as in 3D.
 - With one player, sounds come from the left or the right of the screen.
+
+### The shield from above
+
+![4 players sit still in a row. Player 1 rests, and a full arc of shield is at its nose. Player 2 fires, so its arc is smaller. Player 3 burns the afterburner, so its arc is at its tail. Player 4 has a quarter of its power, so its arc is very small.](../media/top-down-shields.png)
+
+- In 3D, the shield is a shell around the ship, with bright rims and a faint middle. From straight above, the rims are seen edge on, and the shell is hard to see.
+- So in the Arena, the shield is a flat band on the plane of the wings, in place of the shell. It is a bright arc at the shell's reach, 2 m from the middle of a ship of size 1, around the same angles from the nose. Its inner edge fades in toward the ship. The bands of light flow across it, as on the shell.
+- So the arc shows the ship's power, and where its shield faces: a third of the way around at the front at rest, smaller while shots are in flight, and at the back while the afterburner burns. See [Power](../power.md "power").
+- The 3D levels keep the shell.
 
 ### Two sticks
 
@@ -75,7 +98,10 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - The afterburner pushes a ship the way its nose points. So while it burns, the ship turns to the way that the left stick moves it, and its ribbon or cube tail trails behind it. With the left stick let go, the ship burns the way it faces.
 - Power, the shield, and the spool are as in 3D. See [Power](../power.md "power").
 - A ribbon is flat, so on the plane it is a band along the ship's path. A ship that touches the band is pushed out along the plane, away from the band's middle. A ribbon that blocks the ship's colour is a wall, and one that does not hurts the ship as it passes, as in 3D. A shot that meets the band stops at its edge, by the same rules of colour as in 3D.
+- A cube tail is a band on the plane too. It is as wide as the box that its cubes fill: 2.85 m each side of the ship's path, for a ship of size 1. It blocks ships and shots by the same rules as a ribbon. Nothing gets through the gaps between its cubes, but the gaps still show from above.
 - A tail runs on across an edge, and comes in at the opposite edge.
+
+![Player 1's cube tail crosses the level. Player 2 has player 1's colour, and its shots stop at the tail's edge. Player 3 has the opposite colour, and its shots go through.](../media/top-down-cube-tail.png)
 
 ### Bots and drones
 
@@ -91,5 +117,5 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 
 ### Tools
 
-- The screenshot tool has options 52 to 56 for a top-down level, with scripted sticks: players who circle and fire, the afterburner's tail, shots and a tail that cross an edge, bots that fight, and a drone that bursts near an edge. See the top of game/tools/screenshot.gd.
+- The screenshot tool has options 52 to 58 for a top-down level, with scripted sticks: players who circle and fire, the afterburner's tail, shots and a tail that cross an edge, bots that fight, a drone that bursts near an edge, the shields of players who rest, fire, and burn, and shots on a cube tail. See the top of game/tools/screenshot.gd.
 - The frame timing tool takes the level as its fifth argument. In the Arena, it times 4 players who circle and burn the afterburner, 4 bots at the hardest difficulty, and 6 drones.

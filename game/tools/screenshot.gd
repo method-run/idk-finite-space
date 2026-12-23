@@ -85,12 +85,17 @@ extends SceneTree
 ## ships burn before the screenshot, in seconds: 2.5 if it is not given. Their power does not run out. The ninth
 ## argument is how many ships burn, 1 if it is not given. They fly side by side, each in another colour. The tenth is
 ## their kind, as its place in ShipKinds.ORDER, to compare a cube tail with a ribbon: the cubes ship if it is not given.
-## 52 to 56 are for a top-down level, such as the Arena, level 3. Each player flies with scripted sticks, through their
+## 52 to 58 are for a top-down level, such as the Arena, level 3. Each player flies with scripted sticks, through their
 ## TwinStickPilot. 52: every player moves in a slow circle and aims at the nearest other ship, with the right stick
 ## pushed far, so that they fire. 53: player 1 burns the afterburner across the level. 54: player 1 starts near the
 ## right edge and burns the afterburner to the right while firing, so that the shots and the ribbon cross the edge.
 ## 55: four bots at the hardest difficulty fight everyone, other bots too. 56: a drone near the right edge bursts, 8
 ## frames before the screenshot, or as many as the seventh argument gives, so that its shards cross the edge.
+## 57: the players sit still in a row, each facing up, so that their shields show. Player 1 rests. Player 2 fires, so
+## its shots borrow its power. Player 3 burns the afterburner, so its shield is at the back. Player 4 has a quarter of
+## its power. 58: player 1 flies a cubes ship to the right and burns the afterburner, so that its cube tail crosses the
+## level. Players 2 and 3 sit under the tail and fire up at it. Player 2 has player 1's colour, so its shots stop at the
+## tail's edge. Player 3 has the opposite colour, so its shots go through.
 ## "top-down-perspective", anywhere on the command line, draws a top-down level with a perspective camera. See
 ## TopDownView.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
@@ -194,6 +199,9 @@ func _init() -> void:
 		# The first player flies the kind that the eighth argument gives.
 		Seat.ensure_first()
 		Seat.all[0].ship_kind = _kind(args[7])
+	if _view_option == 58:
+		Seat.ensure_first()
+		Seat.all[0].ship_kind = ShipKinds.CUBES
 	if _view_option == 60:
 		# The world gives every seat a player as it starts.
 		Seat.ensure_first()
@@ -566,10 +574,10 @@ func _join_players(count: int) -> void:
 
 
 func _is_arena_option() -> bool:
-	return _view_option >= 52 and _view_option <= 56
+	return _view_option >= 52 and _view_option <= 58
 
 
-## Options 52 to 56, in a top-down level: see the top of this file.
+## Options 52 to 58, in a top-down level: see the top of this file.
 func _arena_scene() -> void:
 	var players := _world.game.players
 	for ship in players:
@@ -594,7 +602,8 @@ func _arena_scene() -> void:
 						nearest = way.length()
 						pilot.aim = way.normalized()
 		53:
-			sticks.move = Vector3(1.0, 0.0, -0.35).normalized()
+			# Past the rock on the top edge, on its left.
+			sticks.move = Vector3(1.0, 0.0, -0.6).normalized()
 			sticks.boost = true
 			_keep_bots_away(first)
 		54:
@@ -613,6 +622,35 @@ func _arena_scene() -> void:
 				drone.position = drone.home
 			elif _frames == _burst_frame:
 				drone.take_damage(INF)
+		57:
+			# Between the middle rock and the top edge. Player 2's shots stop on the rock at the top edge.
+			for i in players.size():
+				var ship: Ship = players[i]
+				var pilot: StickPilot = ship.pilot
+				ship.position = Vector3((i - 1) * 20.0, 0.0, -22.0)
+				ship.velocity = Vector3.ZERO
+				ship.basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)
+				pilot.move = Vector3.FORWARD if i == 2 else Vector3.ZERO
+				pilot.aim = Vector3.FORWARD * (1.0 if i == 1 else 0.5)
+				pilot.boost = i == 2
+				if i == 3:
+					ship.power = 0.25
+			_keep_bots_away(first)
+		58:
+			# Player 1 flies a cubes ship: see _init(). Its way is clear of the rocks.
+			if _elapsed == 0:
+				first.position = Vector3(-66.0, 0.0, -14.0)
+				first.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
+			sticks.move = Vector3.RIGHT
+			sticks.boost = true
+			for i in range(1, mini(players.size(), 3)):
+				var ship: Ship = players[i]
+				var pilot: StickPilot = ship.pilot
+				ship.position = Vector3(-34.0 + (i - 1) * 18.0, 0.0, 10.0)
+				ship.velocity = Vector3.ZERO
+				pilot.aim = Vector3.FORWARD
+				ship.set_hue(fposmod(first.hue + (i - 1) * 0.5, 1.0))
+			_keep_bots_away(first)
 
 
 ## Option 70: a bot sits ahead of player 1, a little off the nose, and player 1 locks on it. The lock turns player

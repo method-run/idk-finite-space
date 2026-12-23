@@ -83,6 +83,17 @@ var laser_share := 0.0
 var _shield_mesh := ArrayMesh.new()
 var _far_shield_mesh := ArrayMesh.new()
 var _shield_material: ShaderMaterial
+## True when the shield shows for a camera straight above the ship, as in a top-down level. From there, the shell's
+## middle is faint, and its bright rims are seen edge on, so the shell is hard to see. So the shield shows as a flat
+## band on the plane of the wings instead: a bright arc at the shell's reach, around the same angles from the nose,
+## which fades in toward the ship. The shader shapes it from the shell's values. Set it before the ship enters the
+## world. See _make_shield_band().
+var shield_from_above := false
+## The band across, from its inner edge to its outer edge: each row is how far out it is, as a share of the shield's
+## reach, and how bright it is. Its brightest part is at the reach, where the shell is. Its outer edge is soft, and its
+## inner edge fades in toward the ship.
+const SHIELD_BAND_ROWS: Array[Vector2] = [Vector2(0.5, 0.0), Vector2(0.78, 0.3), Vector2(0.86, 1.0), Vector2(1.04, 1.0),
+		Vector2(1.12, 0.0)]
 ## The parts of each glow: its full mesh, and its far mesh. A glow that shows nothing is hidden, so that no copy draws
 ## it. See _process().
 var _flame_parts: Array[MeshInstance3D] = []
@@ -364,6 +375,45 @@ func _make_shield_mesh(mesh: ArrayMesh, segments: int) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 
+## Builds the shield's band from above in mesh. See shield_from_above. For each side of the ship, it has SHIELD_RINGS +
+## 1 rows along the band, from its front edge to its back edge, and the rows of SHIELD_BAND_ROWS across it. The shader
+## shapes it from the shell's values. UV.x is the point's side, -1 for the left and 1 for the right, and UV.y how far out
+## it is, as a share of the reach. UV2.x is how far the point is from the front edge to the back edge, from 0 to 1, and
+## UV2.y is 1, which tells the shader that the point is on the band. The colour is how bright the point is.
+func _make_shield_band(mesh: ArrayMesh) -> void:
+	var points := PackedVector3Array()
+	var ways := PackedVector2Array()
+	var rings := PackedVector2Array()
+	var shades := PackedColorArray()
+	var corners := PackedInt32Array()
+	var across := SHIELD_BAND_ROWS.size()
+	var reach := SHIELD_RADIUS * size
+	for side: float in [-1.0, 1.0]:
+		var first := points.size()
+		for ring in SHIELD_RINGS + 1:
+			for row in SHIELD_BAND_ROWS:
+				# The shader puts each point in its place, so the mesh's own place does not matter.
+				points.append(Vector3(side * row.x * reach, 0.0, 0.0))
+				ways.append(Vector2(side, row.x))
+				rings.append(Vector2(float(ring) / SHIELD_RINGS, 1.0))
+				shades.append(Color(row.y, row.y, row.y))
+		for ring in SHIELD_RINGS:
+			for row in across - 1:
+				var a := first + ring * across + row
+				corners.append_array([a, a + across, a + 1, a + 1, a + across, a + across + 1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_TEX_UV] = ways
+	arrays[Mesh.ARRAY_TEX_UV2] = rings
+	arrays[Mesh.ARRAY_COLOR] = shades
+	arrays[Mesh.ARRAY_INDEX] = corners
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# The box of every place that the shader can put the band in.
+	var widest: float = SHIELD_BAND_ROWS[-1].x * reach
+	mesh.custom_aabb = AABB(Vector3(-widest, -0.01, -widest), Vector3(widest * 2.0, 0.02, widest * 2.0))
+
+
 ## The shield's shell has SHIELD_RINGS + 1 rings of points. The full shell has SHIELD_SEGMENTS points round each ring.
 ## The far shell has FAR_SHIELD_SEGMENTS, so it has half the faces. Its rings are as many, so its rims and its bands of
 ## light look the same. For a ship of size 1, its edge is at most 0.07 m from round, less than half a pixel at the switch
@@ -535,12 +585,20 @@ func _build_glows() -> void:
 		_add_glow(ball, _sputter_material, far, _sputter_parts).position = MUZZLE * size
 
 	# The shield's shell. The meshes are shared with the ship's copies, and the shader shapes them: see _show_shield().
+	# Seen from above, the shield is a flat band in place of the shell. See shield_from_above.
 	_shield_material = Looks.glow(shot_colour, 0.3)
 	_shield_material.set_shader_parameter("is_shield", true)
-	_make_shield_mesh(_shield_mesh, SHIELD_SEGMENTS)
-	_make_shield_mesh(_far_shield_mesh, FAR_SHIELD_SEGMENTS)
-	_add_glow(_shield_mesh, _shield_material, false, _shield_parts)
-	_add_glow(_far_shield_mesh, _shield_material, true, _shield_parts)
+	if shield_from_above:
+		# One band for both models, so that every copy shows it.
+		var band := ArrayMesh.new()
+		_make_shield_band(band)
+		_add_glow(band, _shield_material, false, _shield_parts)
+		_add_glow(band, _shield_material, true, _shield_parts)
+	else:
+		_make_shield_mesh(_shield_mesh, SHIELD_SEGMENTS)
+		_make_shield_mesh(_far_shield_mesh, FAR_SHIELD_SEGMENTS)
+		_add_glow(_shield_mesh, _shield_material, false, _shield_parts)
+		_add_glow(_far_shield_mesh, _shield_material, true, _shield_parts)
 	_show_shield()
 	_show_parts(_flame_parts, false)
 	_show_parts(_sputter_parts, false)

@@ -1,8 +1,8 @@
 extends SceneTree
 ## Checks the top-down level, the Arena, in the running game without a window: that everything stays on the plane,
 ## the two sticks, the keyboard and mouse, the afterburner's tail, ribbons on the plane, things that cross an edge,
-## bots, one shared view with each player's HUD and menu, the win rule, the refusal online, and that the 3D levels
-## stay as they were.
+## the rocks, bots, one shared view with each player's HUD and menu, the players' numbers and shields, the health of
+## what players hit, the win rule, the refusal online, and that the 3D levels stay as they were.
 ## Run from the repository root: npm test
 
 const STEP := 1.0 / 60.0
@@ -43,10 +43,13 @@ func _run() -> void:
 	_test_the_arena_is_the_last_level()
 	_test_online_refuses_the_arena()
 	_test_one_shared_view()
+	_test_numbers_and_shields_in_the_shared_view()
 	_test_the_left_stick_moves_and_the_right_stick_aims()
 	_test_the_keyboard_moves_and_the_mouse_aims()
 	_test_the_afterburner_lays_a_tail_on_the_plane()
 	_test_things_wrap_at_the_edges()
+	_test_rocks_sit_on_the_plane()
+	_test_the_health_of_what_a_player_hits()
 	_test_bots_stay_on_the_plane_and_fight()
 	_test_hud_and_menus_with_one_view()
 	_test_the_win_rule_works()
@@ -176,11 +179,46 @@ func _test_one_shared_view() -> void:
 	_check(_pilot() != null, "a player in the Arena flies with two sticks")
 
 
+## The shared view draws no power ring. Each player's number is beside their ship, and a dot shows where their shot
+## ends. From above, each ship's shield is a flat band, as the shell is hard to see from there. In 3D, it is the shell.
+func _test_numbers_and_shields_in_the_shared_view() -> void:
+	var shared := _world._top_down
+	var ship := _player()
+	_park(ship, Vector3(-30.0, 0.0, 20.0), Vector3.RIGHT)
+	_world._draw_views(STEP)
+	_check(not shared._marks.get_children().any(func(mark: Node) -> bool: return mark is Reticle),
+			"the shared view draws no power ring")
+	var number: Label = shared._numbers.get(ship)
+	var at := shared.on_view(ship.position)
+	_check(number != null and number.visible and number.text == "1" and number.position.distance_to(at) < 60.0,
+			"player 1's number is beside their ship")
+	var dot: TopDownView.AimDot = shared._dots.get(ship)
+	var end := Space.wrap(ship.position + ship.forward() * _world.game.aim_reach(ship))
+	_check(dot != null and dot.visible and dot.position.distance_to(shared.on_view(end)) < 1.0 and dot.colour == ship.shot_colour,
+			"a dot in the colour of player 1's shots shows where their shot ends")
+	_check(ship.shield_from_above and ship._shield_parts.size() == 2 and ship._shield_parts.all(
+			func(part: MeshInstance3D) -> bool: return _is_shield_band(part.mesh)),
+			"in the Arena, a ship's shield is a flat band, which shows from above")
+	var in_3d := Ship.new()
+	root.add_child(in_3d)
+	_check(not in_3d.shield_from_above and not in_3d._shield_parts.is_empty() and in_3d._shield_parts.all(
+			func(part: MeshInstance3D) -> bool: return not _is_shield_band(part.mesh)),
+			"a ship that is not seen from above has the shield's shell")
+	in_3d.free()
+
+
+## True when every point of a mesh is a point of the shield's band from above: see Ship.shield_from_above.
+static func _is_shield_band(mesh: Mesh) -> bool:
+	var rings: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	return not rings.is_empty() and Array(rings).all(func(ring: Vector2) -> bool: return ring.y == 1.0)
+
+
 func _test_the_left_stick_moves_and_the_right_stick_aims() -> void:
 	_park_the_drone(Vector3(-70.0, 0.0, -40.0))
 	var ship := _player()
 	_pilot().device = PAD
-	_park(ship, Vector3(-40.0, 0.0, 0.0), Vector3.RIGHT)
+	# Clear of the rock in the middle.
+	_park(ship, Vector3(-40.0, 0.0, 20.0), Vector3.RIGHT)
 	_push(JOY_AXIS_LEFT_X, 1.0)
 	_push(JOY_AXIS_RIGHT_Y, -0.5)
 	_steps(60)
@@ -208,7 +246,8 @@ func _test_the_left_stick_moves_and_the_right_stick_aims() -> void:
 
 func _test_the_keyboard_moves_and_the_mouse_aims() -> void:
 	var ship := _player()
-	_park(ship, Vector3(0.0, 0.0, 20.0), Vector3.RIGHT)
+	# Clear of the rock in the middle.
+	_park(ship, Vector3(-20.0, 0.0, 20.0), Vector3.RIGHT)
 	_hold(KEY_W, true)
 	_steps(60)
 	_hold(KEY_W, false)
@@ -262,7 +301,8 @@ func _test_the_afterburner_lays_a_tail_on_the_plane() -> void:
 func _test_things_wrap_at_the_edges() -> void:
 	var game := _world.game
 	var ship := _player()
-	_park(ship, Vector3(79.5, 0.0, 0.0), Vector3.RIGHT)
+	# Clear of the rocks at the edges.
+	_park(ship, Vector3(79.5, 0.0, 20.0), Vector3.RIGHT)
 	ship.velocity = Vector3(45.0, 0.0, 0.0)
 	_steps(2)
 	_check(ship.position.x < -78.0, "a ship that leaves the right edge comes back at the left edge: %s" % ship.position)
@@ -307,6 +347,90 @@ func _test_things_wrap_at_the_edges() -> void:
 	_pilot().device = -1
 
 
+## The Arena has a few rocks on its plane, and no other structures. They are clear of the players' starts and of the
+## drone. A shot stops where a rock shows, and a ship slides along a rock and stays on the plane. A rock at an edge
+## stops shots past the opposite edge too, and the shared view draws its copies there.
+func _test_rocks_sit_on_the_plane() -> void:
+	var game := _world.game
+	var structures := game.structures
+	var rocks: Array = Levels.level().get("rocks", [])
+	_check(rocks.size() >= 3 and structures.count == rocks.size(),
+			"the Arena has a few rocks, and no other structures: %d" % structures.count)
+	for n in TopDown.STARTS.size():
+		_check(structures.is_clear(TopDown.start_of(n), 20.0), "player %d starts 20 m or more from every rock" % (n + 1))
+	for drone in game.drones():
+		_check(structures.is_clear(drone.home, drone.radius + 1.0), "the drone's home is clear of the rocks")
+	var shot := structures.first_hit(Vector3(-30.0, 0.0, 0.0), Vector3.RIGHT, 60.0)
+	_check(shot > 18.0 and shot < 28.0, "a shot stops on the edge of the rock in the middle: %.1f m" % shot)
+	# The rock on the middle of the right edge shows past the left edge too.
+	var right := structures.first_hit(Vector3(60.0, 0.0, 0.0), Vector3.RIGHT, 40.0)
+	var left := structures.first_hit(Vector3(-60.0, 0.0, 0.0), Vector3.LEFT, 40.0)
+	_check(right < 20.0 and left < 20.0, "a rock at an edge stops shots at both sides of the edge: %.1f m, %.1f m" % [right, left])
+	_check(_world._top_down.images._entries.any(func(entry: Images.Entry) -> bool: return entry.source == structures.drawing),
+			"the shared view draws the rocks, with their copies past the edges")
+	# A ship flies at the rock in the middle, and the left stick holds it against the rock.
+	var ship := _player()
+	_park(ship, Vector3(-14.0, 0.0, 2.0), Vector3.RIGHT)
+	_pilot().device = PAD
+	_push(JOY_AXIS_LEFT_X, 1.0)
+	var touched := false
+	var inside := 0
+	for i in 60:
+		_steps(1)
+		touched = touched or not structures.is_clear(ship.position, ship.radius + 0.1)
+		inside += 0 if structures.is_clear(ship.position, ship.radius * 0.9) else 1
+	_let_go()
+	_pilot().device = -1
+	_check(touched and inside == 0, "a ship that flies into a rock stops at its edge: %d steps in the rock" % inside)
+	_check(absf(ship.position.z - 2.0) > 1.0, "a ship that pushes on into a rock slides along it: %s" % ship.position)
+	_check(absf(ship.position.y) < 0.0001 and ship.basis.y.dot(Vector3.UP) > 0.9999, "a ship that meets a rock stays on the plane")
+	_steps(30)
+	ship.health = 1.0
+
+
+## When a player hits a ship, a bot, or a drone, a small bar under it in the shared view shows its health for a moment.
+## Hits by bots and drones show no bar.
+func _test_the_health_of_what_a_player_hits() -> void:
+	var game := _world.game
+	var shared := _world._top_down
+	var drone: Drone = game.drones()[0]
+	for i in 180:
+		if drone.alive:
+			break
+		_steps(1)
+	_park_the_drone(Vector3(-20.0, 0.0, 30.0))
+	var ship := _player()
+	_park(ship, Vector3(-40.0, 0.0, 30.0), Vector3.RIGHT)
+	_pilot().device = PAD
+	_push(JOY_AXIS_RIGHT_X, 1.0)
+	_steps(1)
+	_push(JOY_AXIS_RIGHT_X, 0.0)
+	_steps(20)
+	_pilot().device = -1
+	_world._draw_views(STEP)
+	var bars := shared.hit_bars
+	var shown := bars._bars.filter(func(bar: ColorRect) -> bool: return bar.visible)
+	_check(drone.alive and drone.health < 1.0 and bars._hits.has(drone) and shown.size() == 1,
+			"a player hits the drone, and a bar shows its health in the shared view")
+	if shown.size() == 1:
+		var bar: ColorRect = shown[0]
+		var fill: ColorRect = bar.get_child(0)
+		var at := shared.on_view(drone.position)
+		_check(absf(bar.position.x + HitBars.SIZE.x / 2.0 - at.x) < 1.0 and bar.position.y > at.y + HitBars.DROP,
+				"the bar is just under the drone")
+		_check(absf(fill.size.x - HitBars.SIZE.x * drone.health) < 0.01 and fill.color == drone.colour,
+				"the bar is as long as the drone's health, in its colour")
+	_check(_world.views[0].hud.hit_bars._hits.is_empty(), "the player's own HUD shows no bar of its own in the Arena")
+	_world._draw_views(HitBars.TIME)
+	_check(bars._hits.is_empty() and bars._bars.all(func(bar: ColorRect) -> bool: return not bar.visible),
+			"the bar goes after %.0f seconds" % HitBars.TIME)
+	var not_a_player := Ship.new()
+	game.body_hit.emit(not_a_player, ship)
+	game.body_hit.emit(null, ship)
+	_check(bars._hits.is_empty(), "hits by bots and drones show no bar")
+	not_a_player.free()
+
+
 func _test_bots_stay_on_the_plane_and_fight() -> void:
 	var game := _world.game
 	game.set_difficulty(Setup.DIFFICULTIES.size() - 1)
@@ -335,7 +459,7 @@ func _test_hud_and_menus_with_one_view() -> void:
 	_check(views[1].hud._corner_preset == Screens.health_corner(2, _world.side_by_side, 1),
 			"each player's health and kills are in their own corner")
 	_world._draw_views(STEP)
-	_check(views[1].hud.visible and not views[1].hud.reticle.visible, "the HUD shows its corner, and the power ring is in the shared view")
+	_check(views[1].hud.visible and not views[1].hud.reticle.visible, "the HUD shows its corner, and no power ring")
 	_world._open_menu(views[1])
 	_world._draw_views(STEP)
 	_check(views[1].menu.is_open and not views[1].hud.visible, "player 2's menu opens in their part of the screen")

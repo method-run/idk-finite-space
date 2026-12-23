@@ -14,16 +14,53 @@ const DOWN := 10
 
 ## Puts a rock of about this radius at each centre. The rocks share one mesh, so that each view draws them all at once.
 static func place(structures: Structures, centres: Array[Vector3], radius: float, random: RandomNumberGenerator) -> void:
+	var rocks := []
+	for centre in centres:
+		rocks.append([centre, radius])
+	_place(structures, rocks, random, false)
+
+
+## Puts rocks on the plane of a top-down level. Each rock is [place, radius], with its middle on the plane. Seen from
+## straight above, a rock shows its outline. So its solid is that outline, stood up straight: see upright(). A ship
+## then slides along a rock and stays on the plane, and a shot stops where the rock shows.
+static func place_on_plane(structures: Structures, rocks: Array, random: RandomNumberGenerator) -> void:
+	_place(structures, rocks, random, true)
+
+
+## Puts each rock, [centre, radius], at its centre, turned at random. The rocks share one mesh, so that each view draws
+## them all at once. With upright_solids true, each solid is the rock's outline from above, stood up straight.
+static func _place(structures: Structures, rocks: Array, random: RandomNumberGenerator, upright_solids: bool) -> void:
 	var field := SurfaceTool.new()
 	field.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for centre in centres:
-		var rock := make(radius, random)
+	for each: Array in rocks:
+		var rock := make(each[1], random)
 		var turn := Basis.from_euler(Vector3(random.randf() * TAU, random.randf() * TAU, random.randf() * TAU))
-		var where := Transform3D(turn, centre)
+		var where := Transform3D(turn, each[0])
 		field.append_from(rock["mesh"], 0, where)
-		structures.add_solid(rock["hull"], where)
-	if not centres.is_empty():
+		if upright_solids:
+			structures.add_solid(upright(rock["hull"], turn), Transform3D(Basis.IDENTITY, each[0]))
+		else:
+			structures.add_solid(rock["hull"], where)
+	if not rocks.is_empty():
 		structures.add_picture(field.commit(), Looks.solid(ROCK))
+
+
+## The points of a solid that is a hull's outline seen from straight above, stood up straight: each point of the hull,
+## turned, at the hull's lowest height and at its highest. Every side of that solid is upright.
+static func upright(hull: PackedVector3Array, turn: Basis) -> PackedVector3Array:
+	var turned := PackedVector3Array()
+	var lowest := INF
+	var highest := -INF
+	for point in hull:
+		var at := turn * point
+		turned.append(at)
+		lowest = minf(lowest, at.y)
+		highest = maxf(highest, at.y)
+	var points := PackedVector3Array()
+	for at in turned:
+		points.append(Vector3(at.x, lowest, at.z))
+		points.append(Vector3(at.x, highest, at.z))
+	return points
 
 
 ## A lumpy rock of about this radius: a mesh to draw, and the points of its hull for collision.

@@ -772,7 +772,7 @@ func _steer_views(delta: float) -> void:
 ## every ship. delta is the time since the views last showed the game.
 func _draw_views(delta: float) -> void:
 	if _top_down != null:
-		_draw_top_down()
+		_draw_top_down(delta)
 		return
 	var open_menus := menus_open()
 	for view in views:
@@ -799,10 +799,10 @@ func _show_lock(view: PlayerView) -> void:
 		pilot.lock.seen(on_screen)
 
 
-## In a top-down level, the shared view shows the whole level, with each player's power ring around their ship. Each
-## player's part of the screen shows their HUD and menu over it.
-func _draw_top_down() -> void:
-	_top_down.update(game.players, game.aim_reach)
+## In a top-down level, the shared view shows the whole level, with each player's number beside their ship, and the
+## health of what the players hit. Each player's part of the screen shows their HUD and menu over it.
+func _draw_top_down(delta: float) -> void:
+	_top_down.update(game.players, game.aim_reach, delta)
 	var open_menus := menus_open()
 	for view in views:
 		view.hud.show_status(view.ship, game.seat_of(view.ship), _pause_text(open_menus) + _where_text(view), game.match_state.status(view.ship))
@@ -941,8 +941,13 @@ func _on_match_over(winner: Ship) -> void:
 	timer.start()
 
 
-## Shows the health of what a player hit, on that player's screen.
+## Shows the health of what a player hit, on that player's screen. In a top-down level, every player shares one view,
+## and it shows what each player hits.
 func _on_body_hit(shooter: Ship, body: Body) -> void:
+	if _top_down != null:
+		if shooter in game.players and body != shooter:
+			_top_down.note_hit(body)
+		return
 	# Online, a machine has a view only for its own player.
 	for view in views:
 		if view.ship == shooter and body != shooter:
@@ -1141,6 +1146,9 @@ func _on_controller_connection(device: int, connected: bool) -> void:
 ## A new ship gets its engine sounds, and a player's ship gets a beacon, before the game draws it.
 func _on_ship_made(ship: Ship) -> void:
 	ship.afterburner_lit.connect(func() -> void: Sounds.play_at("afterburner", ship.position, ship.velocity, views, ship))
+	# The shared view of a top-down level looks straight down, where the shield's shell is hard to see. The first ships
+	# come before the view: see _set_up().
+	ship.shield_from_above = Levels.is_top_down()
 	if not ship.pilot is BotPilot:
 		_add_beacon(ship)
 
