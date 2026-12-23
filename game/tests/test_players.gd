@@ -39,6 +39,8 @@ func _run() -> void:
 	_test_the_menu_stops_the_ship()
 	_test_the_menu_changes_the_split_for_everyone()
 	await _test_the_menu_sets_bots_and_drones()
+	await _test_the_menu_picks_a_level()
+	_test_online_the_level_skips_local_levels()
 	_test_half_the_menus_or_player_1_pause_the_game()
 	_test_a_handicap_gives_health_and_firepower()
 	_test_sounds_in_split_screen()
@@ -225,6 +227,55 @@ func _test_the_menu_sets_bots_and_drones() -> void:
 		_world._on_menu_chosen("drones", -1, _world.views[1])
 	_check(Setup.drones == -1 and _active_drones() == Game.drone_count(Levels.level()["drones"], _world.game.players.size()),
 			"back to the level's own number of drones")
+
+
+## The menu's Level shows a level by its name, and starts on the level in play. Left and right pick another level, and
+## nothing happens yet. A goes to the level that the player picked, by the way that F2 goes to the next level: the
+## world loads again in it. A on the level in play picks the next one, so A alone never starts the level in play again.
+func _test_the_menu_picks_a_level() -> void:
+	var view: PlayerView = _world.views[1]
+	var name_of := func(level: int) -> String: return Levels.ALL[level]["name"]
+	var loads: Array[int] = []
+	var load_before: Callable = _world.load_again
+	_world.load_again = func() -> void: loads.append(Levels.current)
+	_world._open_menu(view)
+	_check(view.menu._values.get("level") == name_of.call(0) and "level" in view.menu._card.shared_rows, "the frame for everyone has Level, with the level in play")
+	_world._on_menu_chosen("level", -1, view)
+	var last := Levels.ALL.size() - 1
+	_check(view.menu._values.get("level") == name_of.call(last) and loads.is_empty(), "< picks the last level, and goes nowhere yet")
+	_check(view.menu._card.goes == ["level"], "once another level is picked, the row says what to press")
+	_world._on_menu_chosen("level", 1, view)
+	_check(view.menu._values.get("level") == name_of.call(0) and view.menu._card.goes.is_empty(), "> picks the level in play again")
+	_world._on_menu_chosen("level", 0, view)
+	_check(view.menu._values.get("level") == name_of.call(1) and loads.is_empty(), "A on the level in play picks the next level")
+	_world._on_menu_chosen("level", 0, view)
+	_check(loads.is_empty(), "the level changes only once the press is fully handled")
+	await process_frame
+	await process_frame
+	_check(loads == [1] and Levels.current == 1, "A on the level that the player picked goes there")
+	Levels.current = 0
+	_world._next_level()
+	_check(loads == [1, 1] and Levels.current == 1, "F2's next level goes by the same way")
+	Levels.current = 0
+	view.menu.close()
+	_world._open_menu(view)
+	_check(view.menu._values.get("level") == name_of.call(0), "the menu forgets the pick when it opens again")
+	view.menu.close()
+	_world.load_again = load_before
+
+
+## Online, a top-down level is local only, so Level skips it, both ways. On one machine, Level goes through every level.
+func _test_online_the_level_skips_local_levels() -> void:
+	var count := Levels.ALL.size()
+	var top_down := -1
+	for level in count:
+		if Levels.ALL[level].get("top_down", false):
+			top_down = level
+	_check(top_down >= 0, "a level is top-down")
+	_check(World.step_level(posmod(top_down - 1, count), 1, false) == top_down, "on one machine, > goes to the top-down level")
+	_check(World.step_level(posmod(top_down - 1, count), 1, true) == posmod(top_down + 1, count), "online, > skips the top-down level")
+	_check(World.step_level(posmod(top_down + 1, count), -1, true) == posmod(top_down - 1, count), "online, < skips it too")
+	_check(World.online_refusal(top_down) != "" and World.online_refusal(0) == "", "online play refuses the top-down level only")
 
 
 func _test_a_handicap_gives_health_and_firepower() -> void:

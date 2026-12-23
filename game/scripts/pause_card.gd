@@ -11,7 +11,9 @@ extends Control
 ## The settings for everyone are in a frame of their own, in the rainbow, as on the start screen's side cards
 ## (StartBoard): For everyone. The frame is under the card, or beside it in a wide and short part of the screen. Each
 ## player's menu has its own frame, in the player's own part of the screen. So each player reaches it with their own
-## cursor, and a menu that is open while the game goes on covers only its own player's part of the screen.
+## cursor, and a menu that is open while the game goes on covers only its own player's part of the screen. Its last
+## row, Level, picks a level by its name. Once the player picked another level, what to press to go there shows after
+## the name while they are on the row. See PICKS.
 ##
 ## The words are as big as fits. The card and the frame keep clear of the minimap: see keep_clear.
 ##
@@ -23,13 +25,16 @@ extends Control
 const LABELS := {
 	"colour": "COLOUR", "layout": "LAYOUT", "invert_y": "INVERT UP / DOWN", "invert_x": "INVERT LEFT / RIGHT",
 	"handicap": "HANDICAP", "bots": "BOTS", "difficulty": "DIFFICULTY", "bots_fight": "BOTS ATTACK", "drones": "DRONES",
-	"win": "GAME LENGTH", "split": "SCREENS",
+	"win": "GAME LENGTH", "split": "SCREENS", "level": "LEVEL",
 }
 ## The values that set how wide the card and the frame are: about as long as a value gets. So the size of the words
 ## depends on the room, and not on the values, and a change of a value never changes it. A longer value is cut short
 ## with an ellipsis.
 const SIZING_VALUE := "1.25× health, firepower"
 const SHARED_SIZING_VALUES: Array[String] = ["The level's own", "First to 20 kills"]
+## The settings that pick a value first, and then go to it with A, such as Level. Their rows leave room for what to
+## press after the value, and the longest name of a level sets the width of Level's row. See goes.
+const PICKS: Array[String] = ["level"]
 ## The title of the frame of the settings for everyone.
 const SHARED_TITLE := "FOR EVERYONE"
 ## The largest and the smallest size of the words in the rows.
@@ -61,6 +66,9 @@ var values := {}
 var locked: Array = []
 ## The item that the player is on, or "" for none.
 var focus := ""
+## The settings of PICKS where the player picked another value, so that A goes to it. While the player is on one, what
+## to press shows after its value.
+var goes: Array = []
 ## How to use the menu, in small words over the Resume bar. A name in braces is a button's icon: see IconText.
 var help := ""
 ## The part of the player's screen that the menu keeps clear: where the minimap is, or an empty rect. See World.
@@ -194,7 +202,7 @@ func _measure(f: int) -> Dictionary:
 	inside = maxf(inside, StartDraw.icon_text_width(self, _bar_words(true), _bar_size(bar)) + 16.0)
 	var column := StartDraw.text_width(self, SHARED_TITLE, f) + 8.0
 	for item in shared_rows:
-		for sizing in SHARED_SIZING_VALUES:
+		for sizing in _sizing_values(item):
 			column = maxf(column, _row_width(item, f, shared_label_width, sizing))
 	return {
 		"font": f, "row": row, "pad": pad, "head": head, "bar": bar, "gap": gap, "label_width": label_width,
@@ -212,11 +220,29 @@ func _widest_label(rows: Array[String], f: int) -> float:
 	return widest
 
 
-## How wide a row's words are: its label and a value as long as sizing, or what the row does with its hint.
+## How wide a row's words are: its label and a value as long as sizing, or what the row does with its hint. A row of
+## PICKS has room for what to press after its value.
 func _row_width(item: String, f: int, label_width: float, sizing: String) -> float:
 	if LABELS.has(item):
-		return 6.0 + label_width + f + StartDraw.choice_width(self, sizing, f) + 6.0
+		return 6.0 + label_width + f + StartDraw.choice_width(self, sizing, f) + _go_width(item, f) + 6.0
 	return f * 2.0 + StartDraw.icon_text_width(self, _action_words(item, true), f - 1) + 6.0
+
+
+## The values that set how wide a row of the frame for everyone is: the names of the levels for Level.
+func _sizing_values(item: String) -> Array[String]:
+	if item != "level":
+		return SHARED_SIZING_VALUES
+	var names: Array[String] = []
+	for level: Dictionary in Levels.ALL:
+		names.append(level["name"])
+	return names
+
+
+## The room for what to press after the value of a row of PICKS, at a size of the words. Other rows need none.
+func _go_width(item: String, f: int) -> float:
+	if not item in PICKS:
+		return 0.0
+	return f * 0.5 + StartDraw.icon_text_width(self, _choose_words(), f - 1)
 
 
 ## How tall the card is, at a width: the header, the rows, the help over the bar, and the bar.
@@ -514,7 +540,11 @@ func _draw_row(item: String, rect: Rect2, colour: Color, label_width: float) -> 
 		return
 	StartDraw.text(self, Vector2(rect.position.x + 6.0, middle), LABELS[item], _font, shown)
 	var at := _value_at(rect, label_width)
-	StartDraw.choice(self, at, _fit(values.get(item, ""), rect.end.x - 6.0 - at.x, not lock), _font, shown, not lock)
+	var value := _fit(values.get(item, ""), _value_room(item, rect, at), not lock)
+	StartDraw.choice(self, at, value, _font, shown, not lock)
+	if on and not lock and item in goes:
+		var after := at.x + StartDraw.choice_width(self, value, _font) + _font * 0.5
+		StartDraw.icon_text(self, Vector2(after, middle), _choose_words(), _font - 1, shown)
 
 
 ## What a row that does something says: its words, and while the player is on it, what to press.
@@ -526,6 +556,11 @@ func _action_words(item: String, on: bool) -> String:
 ## Where a row's value starts: its left end and middle.
 func _value_at(rect: Rect2, label_width: float) -> Vector2:
 	return Vector2(rect.position.x + 6.0 + label_width + _font, rect.get_center().y)
+
+
+## How wide a row's value and its arrows can be: to the row's end, less the room for what to press on a row of PICKS.
+func _value_room(item: String, rect: Rect2, at: Vector2) -> float:
+	return rect.end.x - 6.0 - at.x - _go_width(item, _font)
 
 
 ## The words, cut short with an ellipsis when they do not fit in a width with their arrows.
@@ -568,7 +603,7 @@ func targets() -> Array:
 		var rect: Rect2 = _rows[item]
 		if LABELS.has(item):
 			var at := _value_at(rect, _label_width if item in card_rows else _shared_label_width)
-			var value := _fit(values.get(item, ""), rect.end.x - 6.0 - at.x, true)
+			var value := _fit(values.get(item, ""), _value_room(item, rect, at), true)
 			var arrows := StartDraw.arrow_rects(at, StartDraw.choice_width(self, value, _font), _font, rect.size.y)
 			out.append(MenuCursor.target(item, to_canvas * arrows[0], -1))
 			out.append(MenuCursor.target(item, to_canvas * arrows[1], 1))

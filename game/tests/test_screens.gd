@@ -440,7 +440,7 @@ func _test_the_menus_fit() -> void:
 		"colour": "Orange", "layout": "Default, changed", "controller": "Customize controller", "keyboard": "Customize keyboard",
 		"invert_y": "Off", "invert_x": "Off", "handicap": "1.25× health, firepower", "quit": "End the match",
 		"resume": "Resume for everyone", "bots": "3", "difficulty": "Normal", "bots_fight": "Everyone",
-		"drones": "The level's own", "win": "First to 20 kills", "split": "Side by side", "next_level": "Next level",
+		"drones": "The level's own", "win": "First to 20 kills", "split": "Side by side", "level": "Black hole",
 	}
 	for setup: Array in [[1, true], [2, true], [2, false], [3, true], [4, true]]:
 		var count: int = setup[0]

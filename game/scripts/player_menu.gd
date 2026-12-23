@@ -5,7 +5,8 @@ extends CanvasLayer
 ## The menu is the player's own card, as on the start screen, with the settings for everyone in a frame of their own:
 ## see PauseCard. It opens on Resume, the bar across the bottom of the card. Up and down go through the rows of the
 ## card, Resume, and the settings for everyone. Left and right change a setting. A or Enter chooses: on a setting, it
-## steps the value on. B, Backspace, Start, or Esc closes the menu. The world does what the player chooses. The words
+## steps the value on. On Level, left and right pick a level, and A goes to the level that the player picked: see
+## picked_level. B, Backspace, Start, or Esc closes the menu. The world does what the player chooses. The words
 ## on the screen name a controller's buttons with their icons, not with letters: see help_line() and IconText.
 ##
 ## Customize controller opens the page where the player sees and changes their controller layout: see PadEditor. For
@@ -25,15 +26,18 @@ signal layout_changed
 ## The rows of the player's card, top to bottom. Resume is the bar across its bottom.
 const CARD_ITEMS: Array[String] = ["colour", "layout", "controller", "keyboard", "invert_y", "invert_x", "handicap", "quit"]
 ## The rows of the frame of the settings for everyone.
-const SHARED_ITEMS: Array[String] = ["bots", "difficulty", "bots_fight", "drones", "win", "split", "next_level"]
+const SHARED_ITEMS: Array[String] = ["bots", "difficulty", "bots_fight", "drones", "win", "split", "level"]
 ## Every item, in the order that up and down go through them: the card's rows, Resume, then the settings for
 ## everyone. The world gives each item that shows its value or its words: see show_items().
 const ITEMS: Array[String] = [
 	"colour", "layout", "controller", "keyboard", "invert_y", "invert_x", "handicap", "quit", "resume",
-	"bots", "difficulty", "bots_fight", "drones", "win", "split", "next_level",
+	"bots", "difficulty", "bots_fight", "drones", "win", "split", "level",
 ]
 ## Items that left and right change.
-const SETTINGS: Array[String] = ["split", "colour", "layout", "invert_y", "invert_x", "handicap", "bots", "difficulty", "bots_fight", "drones", "win"]
+const SETTINGS: Array[String] = [
+	"split", "colour", "layout", "invert_y", "invert_x", "handicap", "bots", "difficulty", "bots_fight", "drones", "win",
+	"level",
+]
 ## The items that open a page: the controller page, and the keyboard page.
 const PAGES: Array[String] = ["controller", "keyboard"]
 
@@ -43,6 +47,9 @@ var selected := 0
 ## Where this menu's part of the screen starts, in the screen's layout: see PlayerView.place(). The mouse's position
 ## comes in the whole screen's units, and the menu's start at this point.
 var screen_position := Vector2.ZERO
+## The level that the player picked on Level, by its place in Levels.ALL, or -1 for the level in play. A goes to it:
+## see World. The menu forgets it when it opens again.
+var picked_level := -1
 ## Where the minimap is in this menu's part of the screen, or an empty rect. The menu keeps clear of it.
 var keep_clear := Rect2():
 	set(value):
@@ -141,6 +148,7 @@ func open() -> void:
 	is_open = true
 	visible = true
 	selected = ITEMS.find("resume")
+	picked_level = -1
 	_cursor.disappear()
 	_show_menu()
 
@@ -170,6 +178,8 @@ func show_items(number: int, values: Dictionary, help: String, locked: Array = [
 	_card.help = help
 	_card.card_rows = _shown(CARD_ITEMS)
 	_card.shared_rows = _shown(SHARED_ITEMS)
+	# Once the player picked another level, A goes there, and the row says what to press.
+	_card.goes = ["level"] if picked_level >= 0 and picked_level != Levels.current else []
 	if not _is_reachable(ITEMS[selected]):
 		selected = ITEMS.find("resume")
 	_card.refresh()
