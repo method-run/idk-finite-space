@@ -70,7 +70,7 @@ Players can still join during play, and the menu still changes the level.
 Start, or Esc on the keyboard, opens a menu over that player's own screen. The game pauses while half or more of the players, or player 1, have their menu open: see [Game setup](./11-game-setup.md "game-setup"). Until then, a player whose menu is open has their ship stop and not fire, but others can still hit it.
 
 - **Resume**
-- **Controls help** for that player's own controller, and the keyboard for player 1, below the items. The screen during play shows only the player's status and how to open the menu.
+- **Controls help** for that player's own controller, and the keyboard for player 1, below the items. The screen during play shows only the player's status and how to open the menu. Later, the controls moved to pages of their own, and the menu became a card: see [Game setup](./11-game-setup.md "game-setup").
 - **Split:** side by side or stacked. It changes for everyone. There is no button for it during play.
 - **Colour:** one of six. A colour that another player has is greyed out.
 - **Next level:** changes it for everyone. The players stay.

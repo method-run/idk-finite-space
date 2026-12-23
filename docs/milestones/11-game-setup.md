@@ -71,8 +71,13 @@ Players can set up a game before it starts, and change it while they play. This 
 - Each player's menu is a card in their own part of the screen, in the style of their card on the start screen: their colour, their number, the same labels and values, and the row that they are on in gold. Resume is the bar along the bottom, where Ready is on the start screen.
 - The settings for everyone are in a frame of their own, with a rainbow border, as on the start screen's side cards: Bots, Difficulty, Bots attack, Drones, Game length, Screens, and Next level. Screens shows only with two players.
 - Each player's menu has its own frame, under the card, or beside it in a wide part of the screen. So each player reaches it with their own cursor, and a menu that is open while the game goes on covers only its own player's part of the screen.
+
+  ![Four players have their menus open. Each frame for everyone is beside its card, over or under the minimap.](../media/pause-cards-4-players.png)
+
 - The card and the frame keep clear of the minimap. The words are as big as the room allows.
 - Customize controller opens the picture of the player's controller. A keyboard player also has Customize keyboard, which opens the picture of their keys, in the style of the picture of the controller. Each fills a card of its own, with Back at the top right. So the keys do not crowd the menu.
+
+  ![Player 1 is on the keyboard page, and player 2 is on the controller page.](../media/pause-pages-2-players.png)
 
 ### Winning
 
