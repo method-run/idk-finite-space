@@ -201,7 +201,7 @@ Snake is a mode for the top-down levels: the Arena, the Strip, and the Gravity w
 
 #### The levels
 
-- A rock does no harm: it only stops a ship, as the wall does. The user chose this after a play test.
+- A rock does no harm. It deflects a ship, as a mirror does light: the ship comes off as fast as it went in, and turns to face its new way. The user chose this after a play test. The wall only stops a ship.
 - In the Gravity well, the accretion disk does no harm. A ship flies over it, and can reach the black sphere and its wormhole. The pull works as in Classic.
 - The Strip's portals work as in Classic.
 - Snake has no drones, as no ship shoots. In the menu, Drones is grey and says "None in Snake".

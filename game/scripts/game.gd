@@ -714,9 +714,13 @@ static func _orbit_spin(distance: float) -> Vector3:
 
 ## A ship that hits a structure hard takes damage. Only the speed straight into the surface counts, so a ship that
 ## slides along a structure at a shallow angle takes little. Nobody gets the kill. Some levels have no crash damage.
-## In Snake, a crash does no harm: the rock only stops the ship.
+## In Snake, a crash does no harm: the rock deflects the ship. See Snake.deflect().
 func _crash(body: Body, speed: float) -> void:
-	if follows_host or Snake.active():
+	if follows_host:
+		return
+	if Snake.active():
+		if body is Ship and body.alive and speed > 0.0:
+			Snake.deflect(body, structures.last_normal, speed)
 		return
 	if Levels.crash_damage() and body is Ship and body.alive and speed > CRASH_SAFE_SPEED:
 		var damage := (speed - CRASH_SAFE_SPEED) * CRASH_DAMAGE

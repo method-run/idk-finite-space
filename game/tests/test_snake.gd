@@ -73,7 +73,7 @@ func _run() -> void:
 	_test_a_tail_destroys_and_gives_the_kill()
 	_test_a_cube_tail_destroys_too()
 	_test_the_own_new_tail_is_safe()
-	_test_a_rock_does_no_harm()
+	_test_a_rock_deflects()
 	_test_a_ship_comes_back_clear_of_tails()
 	_test_bots_live_a_fair_time()
 	_check(_shots == 0, "no ship fires in Snake: %d shots" % _shots)
@@ -457,7 +457,7 @@ func _test_the_own_new_tail_is_safe() -> void:
 	_revive(ship)
 
 
-func _test_a_rock_does_no_harm() -> void:
+func _test_a_rock_deflects() -> void:
 	var ship := _player()
 	# The rock in the middle of the Arena: 6 m across its centre. At cruise speed, a ship hits it faster than is safe in
 	# Classic.
@@ -465,6 +465,8 @@ func _test_a_rock_does_no_harm() -> void:
 	_destroyed.clear()
 	_steps(45)
 	_check(ship.alive and _destroyed.is_empty(), "a ship that hits a rock is not destroyed")
+	_check(ship.forward().x < -0.5 and ship.velocity.x < 0.0,
+			"the rock deflects it: it flies and faces back the way it came: facing %s, moving %s" % [ship.forward(), ship.velocity])
 	_revive(ship)
 
 
