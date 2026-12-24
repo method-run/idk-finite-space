@@ -165,6 +165,9 @@ func _check_playing() -> void:
 			drawn = drawn and world.game.players[i].transform.is_equal_approx(machine.now.drawn(i))
 		_check(drawn, "between frames, the %s's world puts each ship where the machine draws it at now" % ("host" if machine.is_host() else "joiner"))
 		_check(machine.now_bolts.is_inside_tree(), "the world draws the bolts at now")
+		var its_world := _host if machine.is_host() else _joiner
+		_check(not its_world.game.bolts.drawing.is_visible_in_tree(),
+				"the %s's world does not draw its game's own bolts too, which run behind now on the host" % ("host" if machine.is_host() else "joiner"))
 	_check(joiner.picture_step > 0, "the joiner gets pictures of the host's game")
 	_check(not _host._host_note.visible and _host._host_note.text.contains("Build") and _host._port_opener == null, "a host on this computer alone asks no router, and hides its addresses once a player joins")
 	_check(not _host.views[0].hud._slow.visible and not _joiner.views[0].hud._slow.visible and _host.views[0].hud._slow.get_parent() != null, "with no lag, no screen shows the slow connection mark")

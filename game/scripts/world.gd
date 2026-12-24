@@ -423,6 +423,9 @@ func _set_up() -> void:
 		# The ribbons are drawn after the ships move to now, so that a ribbon runs on to its ship as the players see it.
 		game.ribbons.drawn_by_caller = true
 		_draw(machine.now_bolts.drawing)
+		# The game's own bolts are in the tree too. The views would draw them where they lie in the game, which on the
+		# host is behind now: a second bolt beside each bolt at now. The world still draws their shards.
+		game.bolts.drawing.visible = false
 	else:
 		_draw(game.bolts.drawing)
 		# Offline too, the world draws the ribbons once a frame, with the views: see _show_steps().
