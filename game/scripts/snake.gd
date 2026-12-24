@@ -14,9 +14,9 @@ extends RefCounted
 ##
 ## A tail is solid to every ship. A ship that touches a tail is destroyed at once, and the tail's ship gets the kill. A
 ## ship's own tail destroys it too, and that is no one's kill. But a ship never touches the part of its own tail that it
-## laid in the last Ribbons.OWN_SAFE_TIME, as in Classic: that part is right behind it. Anything else that hurts a ship
-## in Classic destroys it: a rock that it hits fast enough, and the hole's accretion disk in the Gravity well. A wall
-## only stops a ship. Snake has no drones, as there are no shots. The portals and the hole's pull work as in Classic.
+## laid in the last Ribbons.OWN_SAFE_TIME, as in Classic: that part is right behind it. Nothing else hurts a ship: a
+## rock or a wall only stops it, and the hole's accretion disk in the Gravity well does not burn it. Snake has no
+## drones, as there are no shots. The portals, the hole's pull and its wormhole work as in Classic.
 ##
 ## Game holds every ship to these rules each step: see hold_to_rules(). Players steer with either stick: see
 ## TwinStickPilot. Bots steer clear of what destroys them, and burn to cut other ships off: see SnakeBotPilot.
@@ -39,8 +39,6 @@ const TAIL_COLOUR := Color(1.0, 1.0, 1.0)
 ## a ship moves follows its nose through the tightest turn, with a little to spare. See ShipState.move().
 const ACCELERATION := CRUISE_SPEED * TURN_RATE * 1.25
 const BURN_ACCELERATION := BURN_SPEED * TURN_RATE * 1.25
-## How far from the hole's centre its accretion disk reaches, in metres. In Snake, all of it destroys a ship.
-const DISK_REACH := BlackHole.RADIUS * BlackHole.DISK_OUTER
 ## room_ahead() looks at points this far apart, in metres. A tail with a ship's ball around it is wider than this.
 const LOOK_STEP := 3.0
 ## room_ahead() keeps this much room, in metres, past the ship's ball.
@@ -91,7 +89,7 @@ static func set_up_tails(ribbons: Ribbons) -> void:
 
 
 ## The way that a player faces where they start: around the middle of the level. So no player flies straight into the
-## rock at the middle of the Arena, or into the hole's disk in the Gravity well. In a strip level, along the strip, as
+## rock at the middle of the Arena, or into the hole in the Gravity well. In a strip level, along the strip, as
 ## in Classic.
 static func start_way(start: Vector3) -> Vector3:
 	var around := Vector3.UP.cross(TopDown.flat(start))
@@ -115,8 +113,8 @@ static func face_open(game: Game, ship: Ship, at: Vector3, first: Vector3) -> vo
 	ship.basis = Basis.looking_at(best, Vector3.UP)
 
 
-## How far a ship can fly from a point along a way before its ball meets what destroys it, or a wall, up to reach, in
-## metres: a tail, a rock, the hole's accretion disk, or the wall of a disc. The part of the ship's own tail that it laid
+## How far a ship can fly from a point along a way before its ball meets what destroys or stops it, up to reach, in
+## metres: a tail, a rock, or the wall of a disc. The part of the ship's own tail that it laid
 ## just now does not count, as it does not for a crash.
 static func room_ahead(game: Game, ship: Ship, from: Vector3, way: Vector3, reach: float) -> float:
 	var along := TopDown.flat(way)
@@ -143,12 +141,8 @@ static func _rock_room(game: Game, from: Vector3, along: Vector3, reach: float, 
 	return reach if hit == INF else maxf(hit - clear, 0.0)
 
 
-## True when a ball of radius clear at a point would meet a tail, or the wall of a disc, or when the point is in the
-## hole's accretion disk, or within MARGIN of it. The disk burns a ship whose centre is in it, so the ball does not count
-## there.
+## True when a ball of radius clear at a point would meet a tail, or the wall of a disc.
 static func blocked(game: Game, ship: Ship, point: Vector3, clear: float) -> bool:
-	if Space.hole_strength > 0.0 and TopDown.flat(point).length() < DISK_REACH + MARGIN:
-		return true
 	if Space.outside_ball(point, clear):
 		return true
 	return game.ribbons.touches(point, clear, ship)

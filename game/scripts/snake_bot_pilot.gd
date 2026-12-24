@@ -2,8 +2,8 @@ class_name SnakeBotPilot
 extends BotPilot
 ## A bot in Snake. Its ship always flies forward, as every ship does there, so the bot only steers and burns. See Snake.
 ##
-## It steers clear of what would destroy it: the tails, its own too, the rocks, and the hole's accretion disk, and it
-## keeps off the wall of a disc. It also keeps out of the way of each ship that burns: that ship's tail will lie along
+## It steers clear of what would destroy it: the tails, its own too. It also steers clear of what would stop it: the
+## rocks, and the wall of a disc. It also keeps out of the way of each ship that burns: that ship's tail will lie along
 ## its way. The bot crosses that way only where it gets there well before the ship. See _blocked().
 ##
 ## Each time it looks, the bot follows the path that its ship would fly to its plan's way: a turn as tight as the ship
@@ -53,8 +53,6 @@ const WANDER_SWING := 1.2
 ## its afterburner at any moment.
 const FORESEE := 1.2
 const FORESEE_RESTING := 0.5
-## How far the bot keeps from the hole's accretion disk, in metres, past its ball. The pull bends its way inward.
-const DISK_BERTH := 6.0
 ## The bot crosses the way of a ship that burns only where it gets there this many seconds before that ship.
 const FIRST_BY := 0.35
 ## How wide a ship's tail is, from its spine to its edge, in metres, for the ways of ships that burn: a little more than
@@ -140,7 +138,7 @@ func _look(ship: Ship) -> void:
 
 
 ## The way that a bot that does not attack heads. It swings slowly around a way of its own. Around the hole of the
-## Gravity well, it goes around the hole, a way of its own, and out from the hole when it is near the disk.
+## Gravity well, it goes around the hole, a way of its own, and out from the hole when it is near it.
 func _wander_way(ship: Ship) -> Vector3:
 	if Space.hole_strength <= 0.0:
 		return Vector3.FORWARD.rotated(Vector3.UP, _wander_from + sin(_wander * 0.35) * WANDER_SWING)
@@ -148,7 +146,7 @@ func _wander_way(ship: Ship) -> Vector3:
 	var distance := out.length()
 	out = out / distance if distance > 0.001 else Vector3.RIGHT
 	var around := Vector3.UP.cross(out) * _around
-	var middle := (Snake.DISK_REACH + Space.ball_radius) / 2.0
+	var middle := (GravityWell.CLEAR + Space.ball_radius) / 2.0
 	return (around + out * clampf((middle - distance) / 15.0, -0.6, 0.6)).normalized()
 
 
@@ -239,16 +237,12 @@ func _room(game: Game, ship: Ship, heading: Vector3, way: Vector3, speed: float,
 	return reach
 
 
-## True when the ship's ball, clear around it, at a point after a time in seconds, would meet a tail, a rock, the hole's
-## disk, or the wall of a disc. With foresee, also the way of another ship where that ship gets first, or less than
+## True when the ship's ball, clear around it, at a point after a time in seconds, would meet a tail, a rock, or the
+## wall of a disc. With foresee, also the way of another ship where that ship gets first, or less than
 ## FIRST_BY after: its tail lies there, or will, if it burns. The way of a ship that burns counts for FORESEE seconds,
 ## and of one that does not, for FORESEE_RESTING.
 func _blocked(game: Game, ship: Ship, point: Vector3, clear: float, time: float, foresee: bool) -> bool:
 	if Snake.blocked(game, ship, point, clear):
-		return true
-	# A ship that is in the berth already looks for the way out of it.
-	var berth := Snake.DISK_REACH + clear + DISK_BERTH
-	if Space.hole_strength > 0.0 and TopDown.flat(point).length() < berth and TopDown.flat(ship.position).length() >= berth:
 		return true
 	for rock: Array in _rocks_of(game):
 		var from_rock := TopDown.flat(Space.offset(rock[0], point))

@@ -714,24 +714,24 @@ static func _orbit_spin(distance: float) -> Vector3:
 
 ## A ship that hits a structure hard takes damage. Only the speed straight into the surface counts, so a ship that
 ## slides along a structure at a shallow angle takes little. Nobody gets the kill. Some levels have no crash damage.
-## In Snake, a crash that hurts destroys the ship.
+## In Snake, a crash does no harm: the rock only stops the ship.
 func _crash(body: Body, speed: float) -> void:
-	if follows_host:
+	if follows_host or Snake.active():
 		return
 	if Levels.crash_damage() and body is Ship and body.alive and speed > CRASH_SAFE_SPEED:
-		var damage := INF if Snake.active() else (speed - CRASH_SAFE_SPEED) * CRASH_DAMAGE
+		var damage := (speed - CRASH_SAFE_SPEED) * CRASH_DAMAGE
 		if body.take_damage(damage):
 			_on_body_destroyed(null, body)
 
 
-## A ship that touches the hole's accretion disk burns. In Snake, the disk destroys it at once. Nobody gets the kill.
+## A ship that touches the hole's accretion disk burns. Nobody gets the kill. In Snake, the disk does no harm.
 func _burn_in_disk(body: Body, delta: float) -> void:
-	if follows_host or not (body is Ship and body.alive and Space.hole_strength > 0.0):
+	if follows_host or Snake.active() or not (body is Ship and body.alive and Space.hole_strength > 0.0):
 		return
 	var heat := BlackHole.disk_heat(body.position, body.radius)
 	if heat <= 0.0:
 		return
-	var damage := INF if Snake.active() else BlackHole.DISK_BURN * heat * delta
+	var damage := BlackHole.DISK_BURN * heat * delta
 	if body.take_damage(damage):
 		_on_body_destroyed(null, body)
 

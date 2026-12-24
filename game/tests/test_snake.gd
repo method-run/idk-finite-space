@@ -73,12 +73,12 @@ func _run() -> void:
 	_test_a_tail_destroys_and_gives_the_kill()
 	_test_a_cube_tail_destroys_too()
 	_test_the_own_new_tail_is_safe()
-	_test_a_rock_destroys()
+	_test_a_rock_does_no_harm()
 	_test_a_ship_comes_back_clear_of_tails()
 	_test_bots_live_a_fair_time()
 	_check(_shots == 0, "no ship fires in Snake: %d shots" % _shots)
 	_test_the_setting_on_the_start_screen()
-	_test_the_disk_destroys()
+	_test_the_disk_does_no_harm()
 	_test_3d_levels_play_classic()
 	_test_classic_is_unchanged()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -457,13 +457,14 @@ func _test_the_own_new_tail_is_safe() -> void:
 	_revive(ship)
 
 
-func _test_a_rock_destroys() -> void:
+func _test_a_rock_does_no_harm() -> void:
 	var ship := _player()
-	# The rock in the middle of the Arena: 6 m across its centre. At cruise speed, a ship hits it faster than is safe.
+	# The rock in the middle of the Arena: 6 m across its centre. At cruise speed, a ship hits it faster than is safe in
+	# Classic.
 	_park(ship, Vector3(-20.0, 0.0, 0.0), Vector3.RIGHT)
 	_destroyed.clear()
 	_steps(45)
-	_check(not ship.alive and _destroyed.size() == 1 and _destroyed[0][0] == null, "a ship that hits a rock is destroyed")
+	_check(ship.alive and _destroyed.is_empty(), "a ship that hits a rock is not destroyed")
 	_revive(ship)
 
 
@@ -543,7 +544,7 @@ func _test_the_setting_on_the_start_screen() -> void:
 	_check(Setup.snake, "the match starts in Snake")
 
 
-func _test_the_disk_destroys() -> void:
+func _test_the_disk_does_no_harm() -> void:
 	Levels.current = _level_named("Gravity well")
 	var well := Game.new()
 	root.add_child(well)
@@ -552,9 +553,8 @@ func _test_the_disk_destroys() -> void:
 	ShipStats.for_player().apply(ship)
 	var destroyed := []
 	well.body_destroyed.connect(func(shooter: Ship, body: Body) -> void: destroyed.append([shooter, body]))
-	well._burn_in_disk(ship, STEP)
-	_check(not ship.alive and destroyed.size() == 1 and destroyed[0][0] == null,
-			"in the Gravity well, the hole's disk destroys a ship at once")
+	well._burn_in_disk(ship, STEP * 60.0)
+	_check(ship.alive and ship.health == 1.0 and destroyed.is_empty(), "in the Gravity well, the hole's disk does not burn a ship")
 	well.queue_free()
 
 

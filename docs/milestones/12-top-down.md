@@ -148,16 +148,16 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 
 - The Gravity well is the Black hole level on one plane. See [The black hole](../black-hole.md "black-hole"). It is level 5, after the Arena and the Strip, so the levels before it keep their numbers online. It is local only, as the Arena and the Strip are.
 - The level is a disc, 90 m in radius, with the black hole at its middle. Its edge is a wall, as the 3D ball's is. A ship that reaches the wall stops there, and loses the speed that takes it out. Shots, shards, and ribbons stop there too. Nothing loops to the other side.
-- The hole is the 3D level's hole: the same pull, the same black sphere, and the same accretion disk. Everything is on the disk's plane, so a ship over the disk burns: from 16 m to 42 m from the middle, hottest near the inside. A ship that stays near the inside burns up in about 1.5 seconds, and counts as no kill, as in 3D. A ship that holds still 72 m out falls into the disk in about 4 seconds.
+- The hole is the 3D level's hole: the same pull, the same black sphere, and the same accretion disk. Everything is on the disk's plane, so a ship over the disk burns: from 16 m to 31 m from the middle, hottest near the inside. The disk is about 0.6 as wide as in 3D, which runs to 42 m, so ships have more room to slingshot. A ship that stays near the inside burns up in about 1.5 seconds, and counts as no kill, as in 3D. A ship that holds still 72 m out falls into the disk in about 4 seconds.
 - A ship that touches the black sphere goes through the wormhole, as in 3D. It comes out 15 m inside the wall, on the side that it was heading for, and heads back toward the hole. A ring in its colour closes into the hole, and another opens where it comes out.
   - Every player shares the picture, so it can not flip. The ship's motion and facing are mirrored, as in 3D, but its picture and controls do not flip.
   - It comes out no faster than a player's top speed, 45 m/s, not the afterburner's 90 m/s of 3D. The disc is small. From 90 m/s, the brakes could not stop the ship before the disk, and it would fall straight back in. From 45 m/s, it stops about 53 m from the hole.
   - While a player's ship is past the point of no return, 18 m from the middle, a ring in their colour shows where they will come out, on the far side of the hole. It is the flat form of the 3D level's view through the hole.
 - **Slingshot.** Burn the afterburner toward a point a little outside the disk, and keep the left stick along your way. The pull bends your way around the hole, by about 100 degrees in 2 seconds, and adds about 10 m/s.
 - No rocks orbit the hole, and there are no other structures.
-- Players start 72 m from the hole, each on a diagonal toward the corner where they start in the Arena, and each facing the hole, as in 3D. Players 1 and 2 start on opposite sides of the hole. Drones float between the disk and the wall, clear of where players start. A ship that comes back starts between 50 m from the hole and the wall.
+- Players start 72 m from the hole, each on a diagonal toward the corner where they start in the Arena, and each facing the hole, as in 3D. Players 1 and 2 start on opposite sides of the hole. Drones float between the disk and the wall, clear of where players start. A ship that comes back starts between 40 m from the hole and the wall.
 - A shot flies 190 m, a little more than the disc is wide. Shots bend around the hole as in 3D. Each player's aim dot follows the bend, and stops where the shot ends: on what it hits, at the wall, or in the black sphere.
-- Bots keep out of the disk. A bot looks one second ahead, with the hole's pull. When it would come within 50 m of the hole, it moves out, and against its fall. It does not burn the afterburner toward a target past the hole, and it does not fire a shot that passes within 20 m of the hole.
+- Bots keep out of the disk. A bot looks one second ahead, with the hole's pull. When it would come within 40 m of the hole, it moves out, and against its fall. It does not burn the afterburner toward a target past the hole, and it does not fire a shot that passes within 20 m of the hole.
 
 #### How it looks
 
@@ -201,18 +201,18 @@ Snake is a mode for the top-down levels: the Arena, the Strip, and the Gravity w
 
 #### The levels
 
-- A rock destroys a ship that hits it hard enough to hurt it in Classic: faster than 25 m/s straight into it. At 30 m/s, a ship that flies straight into a rock is destroyed. A ship that slides along a rock at a shallow angle is not.
-- In the Gravity well, the accretion disk destroys a ship at once, 42 m from the hole or nearer. So no ship gets to the black sphere and its wormhole. The pull works as in Classic. The wall only stops a ship.
+- A rock does no harm: it only stops a ship, as the wall does. The user chose this after a play test.
+- In the Gravity well, the accretion disk does no harm. A ship flies over it, and can reach the black sphere and its wormhole. The pull works as in Classic.
 - The Strip's portals work as in Classic.
 - Snake has no drones, as no ship shoots. In the menu, Drones is grey and says "None in Snake".
-- Players start where they start in Classic. Each faces around the middle of the level, not toward it, as the Arena has a rock at its middle and the Gravity well its disk. In the Strip, each faces along the strip, as in Classic.
+- Players start where they start in Classic. Each faces around the middle of the level, not toward it, as the Arena has a rock at its middle and the Gravity well its hole. In the Strip, each faces along the strip, as in Classic.
 - A ship that comes back starts at least 30 m from every tail, when it finds such a place, and the furthest from the other ships of those places. It faces the way with the most room, as it starts to fly at once.
 - The win rules are as in Classic.
 
 #### Bots
 
 - Every bot flies with a player's numbers. Its difficulty changes only how it plays: how far ahead it looks, how often, how far it attacks from, and how much power it keeps.
-- A bot looks ahead along the path that its ship would fly: a turn as tight as the ship turns, then straight on, with the hole's pull. It steers clear of tails, rocks, the hole's disk, and the wall. It also keeps out of the way of other ships: a tail lies there when they burn. It crosses another ship's way only where it gets there well before that ship.
+- A bot looks ahead along the path that its ship would fly: a turn as tight as the ship turns, then straight on, with the hole's pull. It steers clear of tails, rocks, and the wall. It also keeps out of the way of other ships: a tail lies there when they burn. It crosses another ship's way only where it gets there well before that ship.
 - Near a target, a bot heads for a point ahead of the target that it can reach well before the target does, and burns, so that its tail crosses the target's way.
 - With no target near, a bot wanders. In the Gravity well, it goes around the hole, and every other bot goes the other way, so bots meet.
 - In the tests, 3 bots at Medium live about 90 seconds each, on average, in the Arena, and burn about 30% of the time. In longer runs of 4 bots at Medium, a bot lives about 80 seconds in the Arena, 60 seconds in the Strip, and 50 seconds in the Gravity well. Most die on a tail.

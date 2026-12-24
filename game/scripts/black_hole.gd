@@ -8,6 +8,9 @@ const RADIUS := 6.0
 ## The accretion disk's inside and outside edges, in radii of the black sphere.
 const DISK_INNER := 2.6
 const DISK_OUTER := 7.0
+## In the Gravity well, the top-down level, the disk ends nearer the hole: it is about 0.6 as wide as in 3D, so ships
+## have more room to slingshot around it. See disk_outer().
+const PLANAR_DISK_OUTER := 5.2
 ## Light bends only within this many radii of the centre.
 const REACH := 9.0
 ## A ship's shield fits in a ball this many times its size. The afterburner's flame reaches past it, but it is small.
@@ -40,6 +43,11 @@ func effects_for_view() -> Array[CompositorEffect]:
 	return [BlackHoleSnapshot.new(effect), effect]
 
 
+## The accretion disk's outside edge, in radii of the black sphere: narrower in a top-down level.
+static func disk_outer() -> float:
+	return PLANAR_DISK_OUTER if Space.planar else DISK_OUTER
+
+
 ## How far a ship this far from the centre has fallen past the point of no return, from 0 to 1. At 0, the hole
 ## pulls as hard as the ship's thrust, so that only the afterburner can pull it out. At 1, it is at the black sphere.
 static func past_no_return(distance: float, ship_acceleration: float) -> float:
@@ -60,12 +68,13 @@ static func stretch_at(distance: float) -> float:
 static func disk_heat(point: Vector3, margin := 0.0) -> float:
 	if absf(point.y) > DISK_HALF_THICKNESS + margin:
 		return 0.0
+	var outer := disk_outer()
 	var r := Vector2(point.x, point.z).length() / RADIUS
-	if r < DISK_INNER or r > DISK_OUTER:
+	if r < DISK_INNER or r > outer:
 		return 0.0
 	var edge := smoothstep(DISK_INNER, DISK_INNER + 0.35, r) \
-		* (1.0 - smoothstep(DISK_OUTER - (DISK_OUTER - DISK_INNER) * 0.45, DISK_OUTER, r))
-	var t := clampf(1.0 - (r - DISK_INNER) / (DISK_OUTER - DISK_INNER), 0.0, 1.0)
+		* (1.0 - smoothstep(outer - (outer - DISK_INNER) * 0.45, outer, r))
+	var t := clampf(1.0 - (r - DISK_INNER) / (outer - DISK_INNER), 0.0, 1.0)
 	return edge * (0.35 + 1.4 * t * t) / 1.75
 
 

@@ -16,8 +16,8 @@ extends RefCounted
 ## its disk in about 4 seconds.
 const START_SHARE := 0.8
 ## Ships that come back, drones, and bots keep at least this far from the hole, in metres. The accretion disk reaches
-## 42 m, and its outer part burns little.
-const CLEAR := 50.0
+## 31 m, and its outer part burns little.
+const CLEAR := 40.0
 ## Drones keep at least this far from where players start, in metres, so that no player starts in a drone.
 const START_CLEAR := 20.0
 ## How far past the wall the view shows, in metres, so that the wall's line is not on the edge of the screen.
