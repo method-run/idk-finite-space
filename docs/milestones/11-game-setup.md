@@ -146,7 +146,7 @@ Players can set up a game before it starts, and change it while they play. This 
   3. Quit, Credits & licences, and Start, at the bottom. Left and right go along this row.
   4. Round to the top: the game mode, Classic or Snake, and the game length. They sit just above the cards, so up from the top of a card goes to the game length, and down from it comes back.
 - The places outside the cards are settings for everyone, and every player on this machine can change them. Online, the host's machine owns them. On a machine that joins, its players have only their own card and the bottom row.
-- Join locally only shows what to do. A on Host online or Join online says that they are coming soon.
+- Join locally only shows what to do. Host online and Join online work: see milestone 10, "The online start screen, as built".
 - What a player is on is gold. Outside the cards, everything that a player can change takes the rainbow that slides across the screen, as on the controller diagram: the game mode, Classic or Snake, the game length, each bot's difficulty, + and −, Hazards, the side cards' parts, Quit, and Credits & licences. The title is plain white. The level at the top right is white too, since no one changes it there.
 - Each player on a place outside the cards has a small mote of light in their colour, also a player who is alone there. Gold says that someone is on the place, and the motes say who. Every player can be on these places, so gold alone cannot say whose focus it is. Each mote circles the place on a tilted orbit of its own, which turns slowly. Behind the label, it is smaller and dimmer.
 - In their own card, a player has no mote, only the gold row. No other player can be there, so the gold row is theirs.
@@ -211,7 +211,7 @@ Players can set up a game before it starts, and change it while they play. This 
 
 - Bots: a row for each bot, each with its own difficulty. + and − are one split button along the bottom of the card. + adds a bot with the difficulty of the last one. − takes the last bot away. There are 0 to 4 bots.
 - Hazards: one slider, from None to Most. For now it sets the drones: none, 3, the level's own number, 20, or 30. Later it can set asteroids too. When the menu sets a number of drones that is not on the slider, the slider shows the nearest step, and the menu's number stays until a player moves the slider.
-- Host online and Join online are coming soon. Their cards show the parts to come, dimmed. Host online: Host, the name and address with port 41960, Invite friends, the players who joined, and Stop hosting. Join online: the games on this network, an address, Join a friend, Cancel, and a line for what is happening.
+- Host online: one button, Host or Stop hosting, and lines that say how friends join and how many players there are. Join online: the friend's game that A joins, which left and right pick, one button, Find friends' games, Join, Look again, or Leave, and a line for what is happening.
 
 #### Quit, credits, and other machines
 

@@ -78,6 +78,24 @@ class FakeSteam extends Object:
 			var other: FakeSteam = world.users[member]
 			other.later(func() -> void: other.lobby_chat_update.emit(lobby_id, id, id, 2))
 
+	# Every other user in the test is a friend, named "Friend" and the end of their id. A friend in a lobby plays
+	# this game in it. A user in no lobby plays nothing.
+	func getFriendCount(_flags: int) -> int:
+		return world.users.size() - 1
+
+	func getFriendByIndex(index: int, _flags: int) -> int:
+		var others: Array = world.users.keys().filter(func(user: int) -> bool: return user != id)
+		return others[index] if index < others.size() else 0
+
+	func getFriendPersonaName(friend: int) -> String:
+		return "Friend %d" % (friend % 100)
+
+	func getFriendGamePlayed(friend: int) -> Dictionary:
+		for lobby_id: int in world.lobbies:
+			if friend in world.lobbies[lobby_id]["members"]:
+				return {"id": SteamApp.APP_ID, "lobby": lobby_id}
+		return {}
+
 	func getLobbyOwner(lobby_id: int) -> int:
 		return world.lobbies[lobby_id]["owner"]
 
