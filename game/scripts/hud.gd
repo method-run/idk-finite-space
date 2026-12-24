@@ -154,13 +154,14 @@ func show_hit_bars(delta: float, camera: Camera3D, centre: Vector3, curve: float
 
 
 ## Puts the lock mark around target, where it shows on screen, bent like everything else around the player's ship
-## at centre. Returns false when the target is behind the camera or off the screen, so that the lock ends. With no
-## target, it hides the mark and returns true.
-func show_lock(camera: Camera3D, centre: Vector3, curve: float, target: Body, colour: Color) -> bool:
+## at centre. way is the way from centre to the copy of the target that the lock follows: see LockOn.way_from().
+## Returns false when the target is behind the camera or off the screen, so that the lock ends. With no target, it
+## hides the mark and returns true.
+func show_lock(camera: Camera3D, centre: Vector3, curve: float, target: Body, way: Vector3, colour: Color) -> bool:
 	if target == null or camera == null:
 		lock_marker.visible = false
 		return true
-	var at := Space.bend(target.position, centre, curve)
+	var at := Space.bend_way(way, centre, curve)
 	if camera.is_position_behind(at):
 		lock_marker.visible = false
 		return false

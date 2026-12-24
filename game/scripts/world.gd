@@ -808,7 +808,8 @@ func _draw_views(delta: float) -> void:
 func _show_lock(view: PlayerView) -> void:
 	var pilot := _view_pilot(view)
 	var target: Body = pilot.lock.target if pilot != null else null
-	var on_screen := view.hud.show_lock(view.camera(), view.ship.position, view.curve, target, view.ship.colour)
+	var way := pilot.lock.way_from(view.ship.position) if pilot != null else Vector3.ZERO
+	var on_screen := view.hud.show_lock(view.camera(), view.ship.position, view.curve, target, way, view.ship.colour)
 	if pilot != null:
 		pilot.lock.seen(on_screen)
 
