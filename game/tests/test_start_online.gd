@@ -126,7 +126,10 @@ func _check_hosting() -> void:
 	_intro._steam = null
 	_intro.act(first.id, "host", 0)
 	_check(_intro.link != null and _intro.link.connection is EnetConnection, "with no Steam, Host online hosts on this network")
-	_check("Steam did not start" in _intro.online_view()["host_lines"][0], "and says that Steam did not start")
+	SteamApp.error = "Steam did not start. Is Steam running, with a player logged in?\n(details)"
+	_check(_intro.online_view()["host_lines"][0] == "Steam did not start. Is Steam running, with a player logged in?",
+			"and says why Steam did not start (%s)" % _intro.online_view()["host_lines"][0])
+	SteamApp.error = ""
 	_intro.act(first.id, "host", 0)
 	_check(_intro.link == null, "and stops")
 
