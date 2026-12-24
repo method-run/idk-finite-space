@@ -634,8 +634,9 @@ func online_view() -> Dictionary:
 			view["host_lines"] = ["Hosting on Steam" if link.steam_lobby() != 0 else "Making a Steam lobby…",
 					"Friends join from Join online", players]
 		else:
-			view["host_lines"] = ["Steam did not start. Friends on this network join at:",
-					", ".join(Online.local_addresses()), players]
+			# SteamApp says why Steam did not start, such as that it is not running, on its first line.
+			var why := SteamApp.error.get_slice("\n", 0) if SteamApp.error != "" else "Steam did not start."
+			view["host_lines"] = [why, "Friends on this network join at:", ", ".join(Online.local_addresses()), players]
 		view["join_lines"] = ["This machine hosts."]
 	elif link != null:
 		view["join_button"] = "Leave"
