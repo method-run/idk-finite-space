@@ -210,11 +210,16 @@ func first_hit(origin: Vector3, direction: Vector3, max_range: float) -> float:
 	return _ray(origin, direction, max_range)
 
 
+## The way out of the surface that hold_out() last pushed a body out of hardest. Zero when it touched none.
+var last_normal := Vector3.ZERO
+
+
 ## Moves a body that went from before to its position now, so that it does not go into a structure. It stops at
 ## the structure, slides along it for the rest of the move, and loses the speed that took it into the structure.
 ## Returns how fast the body went straight into the structure, or 0 when it touched none.
 ## body is a Body, or a ShipState that a machine steps by itself.
 func hold_out(body: Object, before: Vector3) -> float:
+	last_normal = Vector3.ZERO
 	if count == 0 or not body.alive:
 		return 0.0
 	var touched := false
@@ -235,7 +240,10 @@ func hold_out(body: Object, before: Vector3) -> float:
 		var info := _rest_info(start + move * minf(safe + 0.02, 1.0), body.radius)
 		var normal := _normal_from(info, move)
 		move = (move * (1.0 - safe)).slide(normal)
-		hardest = maxf(hardest, _lose_speed_into(body, normal, _velocity_of(info.get("rid", RID()))))
+		var into := _lose_speed_into(body, normal, _velocity_of(info.get("rid", RID())))
+		if into >= hardest:
+			hardest = into
+			last_normal = normal
 	start += move
 	if touched:
 		body.position = Space.wrap(start)

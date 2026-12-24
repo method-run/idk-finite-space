@@ -15,7 +15,7 @@ extends RefCounted
 ## A tail is solid to every ship. A ship that touches a tail is destroyed at once, and the tail's ship gets the kill. A
 ## ship's own tail destroys it too, and that is no one's kill. But a ship never touches the part of its own tail that it
 ## laid in the last Ribbons.OWN_SAFE_TIME, as in Classic: that part is right behind it. Nothing else hurts a ship: a
-## rock or a wall only stops it, and the hole's accretion disk in the Gravity well does not burn it. Snake has no
+## rock deflects it, as a mirror does light, and turns it to face its new way (see deflect()). A wall only stops it, and the hole's accretion disk in the Gravity well does not burn it. Snake has no
 ## drones, as there are no shots. The portals, the hole's pull and its wormhole work as in Classic.
 ##
 ## Game holds every ship to these rules each step: see hold_to_rules(). Players steer with either stick: see
@@ -70,6 +70,21 @@ static func fit(ship: Ship) -> void:
 	ship.power_burn_time = BURN_TIME
 	ship.has_shield = false
 	ship.shield = 0.0
+
+
+## A rock deflects a ship that hits it: the ship comes off as fast as it went in, at the same angle on the other side of
+## normal, the way out of the rock's surface. The ship turns to face its new way, so that its always-forward thrust
+## carries it on that way. speed is how fast it hit, straight into the surface. The rock has already taken that speed
+## away: see Structures.hold_out().
+static func deflect(ship: Ship, normal: Vector3, speed: float) -> void:
+	var out := TopDown.flat(normal)
+	if out.length() < 0.001:
+		return
+	ship.velocity += out.normalized() * speed
+	var way := TopDown.flat(ship.velocity)
+	if way.length() > 0.001:
+		ship.basis = Basis.looking_at(way.normalized(), Vector3.UP)
+		ship.turn_rate = Vector3.ZERO
 
 
 ## Holds a pilot's command to the rules: the ship flies forward at full thrust, does not fire, and keeps its colour.
