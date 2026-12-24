@@ -740,20 +740,36 @@ func _read_messages(now_msec: float) -> void:
 
 
 ## Reads the command of the step now of each of this machine's players, and keeps it. Each pilot reads its player's
-## ship in this machine's game, which runs behind now on the host.
+## ship in this machine's game. While it reads, every player's ship is where this machine draws it at now, so the
+## pilot sees what the player sees: see _put_ships_at_now().
 func _read_pilot() -> void:
+	var kept := _put_ships_at_now()
 	for index in players.size():
-		var player := players[index]
-		var own_ship := ships[index]
-		# The controls swap left and right by the ship's mirror at now, as the player sees it. The host's game, a few
-		# steps behind now, may not have passed the wormhole yet.
-		var was_mirrored := own_ship.mirrored
-		if player < now.states.size():
-			own_ship.mirrored = now.states[player].mirrored
-		_own.take(_pilots[index].read(own_ship))
-		own_ship.mirrored = was_mirrored
+		_own.take(_pilots[index].read(ships[index]))
 		_own.round_for_message()
-		commands[player].put(step_now, _own)
+		commands[players[index]].put(step_now, _own)
+	_put_ships_back(kept)
+
+
+## Puts every player's ship in this machine's game where the machine draws it at now, and its mirror as at now. Returns
+## where each ship was, and its mirror, for _put_ships_back().
+## The host's game runs behind now, and a joiner's game does not take the host's pictures, so its ships go astray. A
+## lock that aimed from either swung its nose back and forth over the target, and never stopped on it. The controls
+## also swap left and right by the mirror at now: the host's game may not have passed the wormhole yet.
+func _put_ships_at_now() -> Array:
+	var kept := []
+	for player in mini(game.players.size(), now.states.size()):
+		var ship := game.players[player]
+		kept.append([ship.transform, ship.mirrored])
+		ship.transform = now.drawn(player)
+		ship.mirrored = now.states[player].mirrored
+	return kept
+
+
+func _put_ships_back(kept: Array) -> void:
+	for player in kept.size():
+		game.players[player].transform = kept[player][0]
+		game.players[player].mirrored = kept[player][1]
 
 
 ## Sends the command of the step now of each of this machine's players, with the commands of the steps before it

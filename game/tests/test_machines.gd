@@ -158,6 +158,7 @@ func _process(_delta: float) -> bool:
 	_test_a_ship_thrusts_after_the_thrust_delay()
 	_test_every_machine_flies_every_bolt_at_now()
 	_test_hits_count_as_the_shooter_sees_them()
+	_test_the_lock_aims_from_the_ships_at_now()
 	_test_the_host_refuses_bad_hits()
 	_test_circling_ships_see_each_other_near_their_true_places()
 	_test_a_joiner_takes_health_and_deaths_from_the_host()
@@ -1270,6 +1271,58 @@ class AimPilot extends Pilot:
 		command.thrust = Vector3(0.0, 0.0, -1.0 if distance > 30.0 else (0.5 if distance < 15.0 else 0.0))
 		command.fire = ahead > 0.0 and Vector2(to_target.x, to_target.y).length() < own.radius
 		return command
+
+
+## A pilot that locks on the ship of player target, and steers as PlayerPilot does: see LockOn.
+class LockPilot extends Pilot:
+	var target := 0
+	var lock := LockOn.new()
+
+	func read(ship: Ship) -> ShipCommand:
+		var command := ShipCommand.new()
+		var game := Game.of(ship)
+		if game != null and target < game.players.size():
+			lock.target = game.players[target]
+		lock.steer(ship, command)
+		return command
+
+
+## The lock turns a player's nose onto the target as the player sees both ships: at now. A host's game runs behind now,
+## by half the longest time there and back, and further while a link is slow: up to MOST_BEHIND steps. The lock does not
+## aim from there: from 12 steps behind, it swung the nose back and forth over the target, and never stopped on it. A
+## joiner's game does not take the host's pictures, so its copy of the target goes astray, and the lock does not aim at
+## that copy either. Both ships hold still.
+func _test_the_lock_aims_from_the_ships_at_now() -> void:
+	# Each case: the lag each way, in milliseconds, the player that locks, and how far behind the host's game is held,
+	# or -1 to leave it to the host.
+	for case: Array in [[0.0, 0, -1], [0.0, 1, -1], [100.0, 0, -1], [100.0, 1, -1], [150.0, 0, -1], [150.0, 1, -1],
+			[0.0, 0, 20]]:
+		var lag: float = case[0]
+		var locker_number: int = case[1]
+		var held_behind: int = case[2]
+		var machines := _start_play(2, lag, 0.0, 0.0)
+		var host: Machine = machines[0]
+		var locker: Machine = machines[locker_number]
+		var pilot := LockPilot.new()
+		pilot.target = 1 - locker_number
+		locker._pilot = pilot
+		var widest := 0.0
+		while _now < 8000.0:
+			_now += 1.0
+			if held_behind >= 0:
+				host.behind = held_behind
+			for number in machines.size():
+				machines[number].tick(_local(number))
+			if _now < 6000.0 or locker.now.states.size() < 2:
+				continue
+			var own := locker.now.drawn(locker_number)
+			var way := Space.offset(own.origin, locker.now.drawn(1 - locker_number).origin)
+			widest = maxf(widest, rad_to_deg((-own.basis.z).angle_to(way)))
+		var who := "host" if locker_number == 0 else "joiner"
+		var setting := "with %.0f ms lag each way" % lag if held_behind < 0 else "with its game %d steps behind" % held_behind
+		_check(locker.ended == Machine.Ended.NONE and locker.step_now > 450, "%s, the game plays on" % setting)
+		_check(widest < 0.5, "%s, the %s's lock holds its nose on the target, as the %s sees it: %.2f degrees off at most"
+				% [setting, who, who, widest])
 
 
 ## A pilot like CalmWanderPilot, at a third of its thrust: a target that the test's simple aim can hit often.
