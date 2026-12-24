@@ -14,6 +14,10 @@ extends RefCounted
 ## - the target leaves the player's view. The view says so: see seen(). Without a view, the target must stay within
 ##   KEEP_ANGLE of the nose;
 ## - the target is destroyed or leaves the game.
+##
+## In a level that loops, such as the Noodleverse, the lock follows the copy of the target that it locked on, as the
+## shots' aim marks do. When the target gets further than half a loop away, its nearest copy is on the other side of
+## the ship, but the lock keeps the copy that it had. See way_from().
 
 ## How far from the nose the lock picks a target, in radians: 30 degrees.
 const PICK_ANGLE := PI / 6.0
@@ -25,8 +29,15 @@ const SETTLE := 8.0
 ## Each step, the nose slows down a little before it needs to, so that it does not swing past the target.
 const BRAKE_MARGIN := 0.85
 
-## The body that the nose follows, or null.
-var target: Body = null
+## The body that the nose follows, or null. A new target, or the same one again, starts from its nearest copy.
+var target: Body = null:
+	set(value):
+		target = value
+		_followed = null
+## The way from the ship to the copy of the target that the lock follows, at the last check or steer.
+var way := Vector3.ZERO
+## The target that way leads to. When the target changes, the lock follows its nearest copy.
+var _followed: Body = null
 ## True while the lock button was held at the last read, to find each new press.
 var _held := false
 
@@ -69,6 +80,16 @@ static func can_target(ship: Ship, body: Body) -> bool:
 	return body != ship and is_instance_valid(body) and body.alive and not body.retired and (body is Ship or body is Drone)
 
 
+## The way from a point to the copy of the target that the lock follows: the copy nearest to where it was. In a level
+## that does not loop, it is the way to the target.
+func way_from(from: Vector3) -> Vector3:
+	if target == null:
+		return Vector3.ZERO
+	if _followed != target:
+		return Space.offset(from, target.position)
+	return way + Space.offset(from + way, target.position)
+
+
 ## Ends the lock when its target is gone, burns its afterburner, or, with no view to say, is far from the nose.
 func check(ship: Ship) -> void:
 	if target == null:
@@ -77,8 +98,15 @@ func check(ship: Ship) -> void:
 		target = null
 	elif target is Ship and (target as Ship).boosting:
 		target = null
-	elif ship.forward().angle_to(Space.offset(ship.position, target.position)) > KEEP_ANGLE:
+	elif ship.forward().angle_to(_follow(ship)) > KEEP_ANGLE:
 		target = null
+
+
+## Moves way on to the ship's place now, and returns it.
+func _follow(ship: Ship) -> Vector3:
+	way = way_from(ship.position)
+	_followed = target
+	return way
 
 
 ## The player's view says whether the target is on their screen. When it is not, the lock ends.
@@ -92,12 +120,12 @@ func seen(on_screen: bool) -> void:
 func steer(ship: Ship, command: ShipCommand) -> void:
 	if target == null:
 		return
-	var way := ship.basis.inverse() * Space.offset(ship.position, target.position)
-	if way.length_squared() < 0.0001:
+	var local := ship.basis.inverse() * _follow(ship)
+	if local.length_squared() < 0.0001:
 		return
 	# The nose is -z. Turn left (+y) for a target on the left (-x), and pitch up (+x) for a target above (+y).
-	var yaw_off := atan2(-way.x, -way.z)
-	var pitch_off := atan2(way.y, Vector2(way.x, way.z).length())
+	var yaw_off := atan2(-local.x, -local.z)
+	var pitch_off := atan2(local.y, Vector2(local.x, local.z).length())
 	command.turn.x = _rate_for(pitch_off, ship) / ship.max_turn_rate
 	command.turn.y = _rate_for(yaw_off, ship) / ship.max_turn_rate
 

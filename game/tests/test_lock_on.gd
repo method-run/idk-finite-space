@@ -18,6 +18,7 @@ func _init() -> void:
 	_test_the_lock_ends_when_the_target_leaves_the_view()
 	_test_the_lock_ends_when_the_target_is_destroyed()
 	_test_the_lock_button_is_bound()
+	_test_the_lock_follows_its_copy_across_the_loop()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
 	quit(1 if _failures > 0 else 0)
 
@@ -185,6 +186,30 @@ func _test_the_lock_ends_when_the_target_is_destroyed() -> void:
 	lock.check(ship)
 	_check(lock.target == null, "the lock ends when the target is destroyed")
 	game.free()
+
+
+## In a level that loops, such as the Noodleverse, the lock follows the copy of the target that it locked on, as the shots'
+## aim marks do. When the target gets further than half a loop away, the nearest copy is the one behind the ship. The
+## lock still holds the copy ahead, and the nose stays on it.
+func _test_the_lock_follows_its_copy_across_the_loop() -> void:
+	Space.size = Vector3(80.0, 1500.0, 80.0)
+	var game := _game()
+	var ship := _ship(game)
+	ship.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
+	var drone := _drone(game, Vector3(30.0, 0.0, 0.0))
+	var lock := LockOn.new()
+	lock.press(true, ship)
+	_check(lock.target == drone, "the lock picks the drone 30 m ahead, across the noodle")
+	# The ship backs away, so the drone is 30 m to 60 m ahead. From 40 m on, its nearest copy is behind the ship.
+	for i in 120:
+		ship.position = Space.wrap(ship.position + Vector3.LEFT * 0.25)
+		_fly(ship, lock, 1)
+	var ahead := lock.way_from(ship.position)
+	_check(lock.target == drone, "the lock holds when the drone is more than half a loop ahead")
+	_check(is_equal_approx(ahead.x, 60.0) and ship.forward().x > 0.999,
+			"it holds the copy ahead, 60 m away, and the nose stays on it: the way to it is %s" % ahead)
+	game.free()
+	Space.size = Vector3.ZERO
 
 
 func _test_the_lock_button_is_bound() -> void:
