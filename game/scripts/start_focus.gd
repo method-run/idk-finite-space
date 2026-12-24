@@ -13,8 +13,8 @@ extends RefCounted
 ## 2. The side cards, one column at a time, left to right, each top to bottom: Join locally, Host online, and Join
 ##    online, then Bots (each bot, then + and −) and Hazards.
 ## 3. Quit, Credits, and Start, at the bottom.
-## 4. Round to the top: the game mode, the rule for how a match ends, and its count. They sit just above the cards, so
-##    up from the top of a card goes to them, and down from them goes back to the card.
+## 4. Round to the top: the game mode, Classic or Snake, the rule for how a match ends, and its count. They sit just
+##    above the cards, so up from the top of a card goes to them, and down from them goes back to the card.
 ## The places outside the cards are shared: every player can be on them, and change their settings for everyone. On a
 ## machine that joins another online, the host owns those settings, so its players have only their own card and the
 ## bottom row.
@@ -65,6 +65,7 @@ static func rows(lobby: Lobby, id: int) -> Array:
 	out.append(BOTTOM.duplicate())
 	if shared:
 		out.append(["mode"])
+		out.append(["snake"])
 		out.append(["rule"])
 		if lobby.rule != "none":
 			out.append(["count"])

@@ -13,7 +13,7 @@ extends Control
 ## player's menu has its own frame, in the player's own part of the screen. So each player reaches it with their own
 ## cursor, and a menu that is open while the game goes on covers only its own player's part of the screen. Its last
 ## row, Level, picks a level by its name. Once the player picked another level, what to press to go there shows after
-## the name while they are on the row. See PICKS.
+## the name while they are on the row. Its first row, Mode, works the same way. See PICKS.
 ##
 ## The words are as big as fits. The card and the frame keep clear of the minimap: see keep_clear.
 ##
@@ -24,17 +24,18 @@ extends Control
 ## The words before each setting's value. A row with no label here does something when the player chooses it.
 const LABELS := {
 	"colour": "COLOUR", "layout": "LAYOUT", "invert_y": "INVERT UP / DOWN", "invert_x": "INVERT LEFT / RIGHT",
-	"handicap": "HANDICAP", "bots": "BOTS", "difficulty": "DIFFICULTY", "bots_fight": "BOTS ATTACK", "drones": "DRONES",
-	"win": "GAME LENGTH", "split": "SCREENS", "level": "LEVEL",
+	"handicap": "HANDICAP", "mode": "MODE", "bots": "BOTS", "difficulty": "DIFFICULTY", "bots_fight": "BOTS ATTACK",
+	"drones": "DRONES", "win": "GAME LENGTH", "split": "SCREENS", "level": "LEVEL",
 }
 ## The values that set how wide the card and the frame are: about as long as a value gets. So the size of the words
 ## depends on the room, and not on the values, and a change of a value never changes it. A longer value is cut short
 ## with an ellipsis.
 const SIZING_VALUE := "1.25× health, firepower"
 const SHARED_SIZING_VALUES: Array[String] = ["The level's own", "First to 20 kills"]
-## The settings that pick a value first, and then go to it with A, such as Level. Their rows leave room for what to
-## press after the value, and the longest name of a level sets the width of Level's row. See goes.
-const PICKS: Array[String] = ["level"]
+## The settings that pick a value first, and then go to it with A, such as Level, and Mode, which starts the level
+## again. Their rows leave room for what to press after the value, and the longest name of a level sets the width of
+## Level's row. See goes.
+const PICKS: Array[String] = ["mode", "level"]
 ## The title of the frame of the settings for everyone.
 const SHARED_TITLE := "FOR EVERYONE"
 ## The largest and the smallest size of the words in the rows.
@@ -228,8 +229,11 @@ func _row_width(item: String, f: int, label_width: float, sizing: String) -> flo
 	return f * 2.0 + StartDraw.icon_text_width(self, _action_words(item, true), f - 1) + 6.0
 
 
-## The values that set how wide a row of the frame for everyone is: the names of the levels for Level.
+## The values that set how wide a row of the frame for everyone is: the names of the levels for Level, and of the modes
+## for Mode.
 func _sizing_values(item: String) -> Array[String]:
+	if item == "mode":
+		return [Snake.mode_name(false), Snake.mode_name(true)]
 	if item != "level":
 		return SHARED_SIZING_VALUES
 	var names: Array[String] = []

@@ -13,6 +13,11 @@ extends PlayerPilot
 ##   player's own keys for fire, afterburner, and colour work too.
 ## The afterburner pushes the ship the way its nose points. So while it burns, the ship turns to the way that it moves,
 ## and its ribbon or cube tail trails behind it.
+##
+## In Snake, the ship always flies forward, and either stick steers it: the ship turns to the way of the stick that is
+## pushed further. So a player can steer with the hand that they like, and a stick that rests never bends the turn.
+## WASD and the arrow keys steer too, and so does the mouse, from when it moves. The afterburner works as above. Fire
+## and colour do nothing. See Snake.
 
 ## A push of the right stick past this fires. A smaller push only aims.
 const FIRE_FROM := 0.75
@@ -54,21 +59,16 @@ func read(ship: Ship) -> ShipCommand:
 	var keys: KeyLayout = seat.keys if with_keyboard else null
 	var move := _on_plane((_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y) + _keys_way(MOVE_KEYS)).limit_length(1.0))
 	var aim := _on_plane((_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y) + _keys_way(AIM_KEYS)).limit_length(1.0))
+	if Snake.active():
+		return _steer_snake(ship, command, move, aim, keys)
 	var stick_fires := aim.length() >= FIRE_FROM
 	if aim.length() > 0.0:
 		_aim_with_mouse = false
-	elif _aim_with_mouse and mouse_way.is_valid():
-		var way: Variant = mouse_way.call(ship.position)
-		if way != null:
-			aim = TopDown.flat(way as Vector3)
-	elif _aim_with_mouse and mouse_point.is_valid():
-		var pointer: Variant = mouse_point.call()
-		if pointer != null:
-			# The way on the screen, not across an edge: the ship points at the pointer as the player sees them.
-			aim = TopDown.flat((pointer as Vector3) - ship.position)
+	else:
+		aim = _mouse_way(ship)
 	var mouse_fires := with_keyboard and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	command.fire = stick_fires or mouse_fires or _strength("fire", keys) > 0.0 or _free_trigger(JOY_AXIS_TRIGGER_RIGHT) > 0.0
-	command.boost = _strength("afterburner", keys) > 0.0 or _free_trigger(JOY_AXIS_TRIGGER_LEFT) > 0.0 or _boost_key()
+	command.boost = _boosts(keys)
 	command.hue = _strength("hue_right", keys) - _strength("hue_left", keys)
 	# The afterburner pushes the ship the way its nose points, so while it can burn, the ship faces the way that it
 	# moves. An afterburner out of power can not burn, so the right stick aims then.
@@ -80,8 +80,45 @@ func read(ship: Ship) -> ShipCommand:
 	return command
 
 
+## In Snake: the ship turns to the way of the stick that is pushed further, left or right, with WASD as the left stick
+## and the arrow keys as the right one. With neither, it turns to the mouse pointer, once the mouse moves, or it flies
+## straight on. It always flies forward. Game holds every command to that: see Snake.hold_to_rules().
+func _steer_snake(ship: Ship, command: ShipCommand, left: Vector3, right: Vector3, keys: KeyLayout) -> ShipCommand:
+	var way := left if left.length() >= right.length() else right
+	if way.length() > 0.0:
+		_aim_with_mouse = false
+	else:
+		way = _mouse_way(ship)
+	command.boost = _boosts(keys)
+	command.turn.y = TopDown.turn_toward(ship, way)
+	command.thrust = Vector3.FORWARD
+	return command
+
+
+## The way from the ship to the mouse pointer, while the mouse aims, or zero.
+func _mouse_way(ship: Ship) -> Vector3:
+	if not _aim_with_mouse:
+		return Vector3.ZERO
+	if mouse_way.is_valid():
+		var way: Variant = mouse_way.call(ship.position)
+		return TopDown.flat(way as Vector3) if way != null else Vector3.ZERO
+	if mouse_point.is_valid():
+		var pointer: Variant = mouse_point.call()
+		# The way on the screen, not across an edge: the ship points at the pointer as the player sees them.
+		return TopDown.flat((pointer as Vector3) - ship.position) if pointer != null else Vector3.ZERO
+	return Vector3.ZERO
+
+
+## True while the player holds the afterburner: their own afterburner input, the left trigger when their layout leaves
+## it free, Shift, or Space.
+func _boosts(keys: KeyLayout) -> bool:
+	return _strength("afterburner", keys) > 0.0 or _free_trigger(JOY_AXIS_TRIGGER_LEFT) > 0.0 or _boost_key()
+
+
 ## The controls, for the player's menu.
 static func help(seat: Seat) -> String:
+	if Snake.active():
+		return _snake_help(seat)
 	var lines: Array[String] = []
 	if seat.device >= 0:
 		lines.append("Controller: left stick moves. Right stick aims, and fires when pushed far. Fire: {rt}, %s. Afterburner: {lt}, %s. Colour: %s." % [
@@ -90,6 +127,16 @@ static func help(seat: Seat) -> String:
 		lines.append("Keyboard: WASD moves. The arrow keys aim and fire, or the mouse aims. Fire: left button, %s. Afterburner: Shift, Space, %s. Colour: %s / %s." % [
 				seat.keys.names_of("fire"), seat.keys.names_of("afterburner"), seat.keys.names_of("hue_left"),
 				seat.keys.names_of("hue_right")])
+	return "\n".join(lines)
+
+
+## The controls in Snake, for the player's menu.
+static func _snake_help(seat: Seat) -> String:
+	var lines: Array[String] = ["Snake: you always fly forward. Your afterburner speeds you up and lays your tail. Any tail destroys a ship that touches it."]
+	if seat.device >= 0:
+		lines.append("Controller: either stick steers. Afterburner: {lt}, %s." % _pad_names(seat, "afterburner"))
+	if seat.with_keyboard and seat.keys != null:
+		lines.append("Keyboard: WASD, the arrow keys, or the mouse steers. Afterburner: Shift, Space, %s." % seat.keys.names_of("afterburner"))
 	return "\n".join(lines)
 
 

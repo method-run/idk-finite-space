@@ -17,8 +17,9 @@ extends Node3D
 ## A kind of ship can leave a cube tail in place of a ribbon: a trail of glowing cubes. The cubes ship does. Its strand
 ## is laid as any other, and follows the same rules, but CubeTail draws it and finds its hits. See CubeTail. In a
 ## top-down level, a cube tail is a band on the plane, as a ribbon is, so this finds its hits there.
+## In Snake, tails have rules of their own: see deadly, longest, and tail_colour.
 
-## A ribbon destroyed a ship. The ribbon's ship counts as the shooter.
+## A ribbon destroyed a ship. The ribbon's ship counts as the shooter, but in Snake, a ship's own tail is no one's kill.
 signal body_destroyed(shooter: Ship, body: Body)
 ## A ship crashed into a ribbon.
 signal ship_crashed(owner: Ship, ship: Ship)
@@ -103,6 +104,16 @@ var drawing := MeshInstance3D.new()
 var cube_tails := CubeTail.new(self)
 ## The time now, in seconds since the ribbons started.
 var time := 0.0
+## In Snake, a tail destroys any ship that touches it, at once, shield or not. The tail's ship gets the kill, but a ship
+## that touches its own tail is no one's kill. See Snake.
+var deadly := false
+## How much of its burn a tail keeps while its ship burns on, in seconds. Past that, the far end of the tail fades as
+## the ship lays more, as fast as it lays it, so the tail follows the ship as a snake's does. INF: a tail keeps all of
+## its burn until the burn stops, as in Classic. See Snake.TAIL_TIME.
+var longest := INF
+## The one colour of every tail, as in Snake, or a colour with no alpha, when each part of a tail has the colour of the
+## energy that laid it. Only the picture uses it: a part's hue still sets what it blocks.
+var tail_colour := Color(0.0, 0.0, 0.0, 0.0)
 
 var _mesh := ArrayMesh.new()
 ## The strand each ship is laying now, by ship.
@@ -228,10 +239,36 @@ func forget(ship: Ship) -> void:
 
 ## How bright a point of a strand is now, from 0 to 1.
 func brightness(strand: Strand, index: int) -> float:
-	if strand.stopped == INF:
+	var gone_at := INF if strand.stopped == INF else strand.stopped + FADE_TIME + (strand.laid[index] - strand.started)
+	if longest < INF:
+		gone_at = minf(gone_at, strand.laid[index] + longest + FADE_TIME)
+	if gone_at == INF:
 		return 1.0
-	var gone_at := strand.stopped + FADE_TIME + (strand.laid[index] - strand.started)
 	return clampf((gone_at - time) / FADE_TIME, 0.0, 1.0)
+
+
+## The colour of a tail's part of a hue, in the picture: the energy's colour, or the one colour of every tail.
+func colour_of(hue: float) -> Color:
+	return tail_colour if tail_colour.a > 0.0 else Energy.colour(hue)
+
+
+## In a top-down level: true when a ball touches a tail. The part of ship's own tail that it laid just now does not
+## count, as for a crash, and nor do parts too faint to crash into.
+func touches(centre: Vector3, radius: float, ship: Ship = null) -> bool:
+	for strand in strands:
+		if not _touch_on_plane(strand, centre, radius, strand.ship == ship).is_empty():
+			return true
+	return false
+
+
+## In a top-down level: how far a point is from the nearest tail, up to reach, in metres. Nearly 0 in a tail.
+func room_at(point: Vector3, reach: float) -> float:
+	var room := reach
+	for strand in strands:
+		var touch := _touch_on_plane(strand, point, room, false)
+		if not touch.is_empty():
+			room = minf(room, (touch[0] as Vector3).length())
+	return room
 
 
 ## How long each blade of a strand is at a point now: half the width of a flat ribbon.
@@ -641,6 +678,10 @@ func _strike(body: Body, strand: Strand, to_ribbon: Vector3, facing: Vector3, br
 	if not first_touch:
 		return
 	ship_crashed.emit(strand.ship, ship)
+	if deadly:
+		if ship.take_damage(INF):
+			body_destroyed.emit(null if strand.ship == ship else strand.ship, ship)
+		return
 	if ship.take_damage(CRASH_DAMAGE * bright * (1.0 - held)):
 		body_destroyed.emit(strand.ship, ship)
 
@@ -694,7 +735,7 @@ func _draw() -> void:
 		var shades := PackedColorArray()
 		for i in strand.points.size():
 			halves.append(half_width(strand, i))
-			shades.append(Energy.colour(strand.hues[i]) * brightness(strand, i) * _band(strand.laid[i]))
+			shades.append(colour_of(strand.hues[i]) * brightness(strand, i) * _band(strand.laid[i]))
 		if _laying.get(strand.ship) == strand and not centres.is_empty():
 			var ship := strand.ship
 			var tail := ship.position + ship.basis.z * TAIL * ship.size
@@ -704,7 +745,7 @@ func _draw() -> void:
 				sides.append(ship.basis.x)
 				ups.append(ship.basis.y)
 				halves.append(strand.reach * ship.size)
-				shades.append(Energy.colour(ship.hue) * _band(time))
+				shades.append(colour_of(ship.hue) * _band(time))
 		var pieces := centres.size() - 1
 		if pieces < 1:
 			continue

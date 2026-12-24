@@ -33,6 +33,7 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - [x] Add asteroids to the Strip, clear of the portals
 - [x] Add more top-down levels, of other sizes and shapes
 - [x] Add the Gravity well: the Black hole level on one plane, a disc with the hole at its middle and a wall at its edge
+- [x] Add Snake, a mode for the top-down levels: ships always fly forward, both sticks steer, and the afterburner lays a tail that destroys any ship that touches it
 - [ ] Play it, and tune it: the size of the level, the turn rate, the brake, and how far the right stick is pushed to fire
 
 ## How it works
@@ -166,6 +167,56 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - The 3D hole's picture traces bent light from a camera with perspective, so it does not work from straight above. The view draws the hole flat instead, with the same sizes and colours: a black shadow 16 m in radius, a thin bright ring of light at its edge, and the disk around it, face on. The disk is streaky, turns faster near the inside, and is as bright as it burns.
 - The wall is a bright line in the shimmer of the 3D ball's wall: a pale rainbow that slides around it, with a slow wave of brightness. A soft glow spreads from it. The floor's grid and specks stop at the wall, and past it the screen is black.
 
+### Snake
+
+![4 players and a bot play Snake in the Arena. Players 2 and 3 burn their afterburners, and lay white tails. Each corner shows the player's kills, and a bar of afterburner power.](../media/snake-arena-4-players.png)
+
+Snake is a mode for the top-down levels: the Arena, the Strip, and the Gravity well. Each ship always flies forward, and its tail is its only weapon.
+
+#### The setting
+
+![Two players have their menus open in Snake. Player 1 is on Mode. Player 2 picked Classic, so the row shows what to press to start the level again in it. Drones is grey.](../media/snake-menu-2-players.png)
+
+- Mode is a setting for everyone: Classic or Snake. Classic is the default. On the start screen, it is beside the game mode. In each player's menu, it is the first row of the frame for everyone. See [Game setup](./11-game-setup.md "game-setup").
+- In the menu, left and right pick a mode, and A starts the level again in it, as Level does. So a new mode starts a new match.
+- In a 3D level, the game plays Classic, and Mode in the menu is grey. On the start screen, a press that picks Snake says "Snake plays in the top-down levels".
+- The game does not save the setting. It lasts until the game quits. On the command line, `snake` after `--` picks Snake.
+
+#### Flying
+
+- A ship always flies forward, at 30 m/s. No input stops it or slows it.
+- Both sticks steer. The ship turns to the way of the stick that is pushed further. So a player can steer with either hand, and a stick that rests does not bend the turn. With neither stick, the ship flies straight on.
+- WASD and the arrow keys steer too. So does the mouse, once it moves, until a key or a stick steers again.
+- A ship turns at 3.5 radians a second, so a half turn takes about 0.9 seconds. At 30 m/s, it turns in a circle about 17 m across, and while it burns, about 29 m across.
+- The afterburner inputs are the same as in Classic: the afterburner inputs of the player's layout, the left trigger when the layout leaves it free, and Shift or Space. The afterburner speeds the ship up to 50 m/s, and lays its tail. It lights at once, as there is no shield to move to the back first.
+- A full afterburner burns for 15 seconds, 4 times as long as in Classic. It refills as in Classic, after the burn stops. The bar in the player's corner shows its power, in place of health.
+- No ship has a laser or a shield. Fire, the right trigger, and the colour inputs do nothing. A right stick pushed far steers, and does not fire.
+
+#### Tails
+
+- Every tail is white, the same for every ship. Its light and shade make it a silver band with a white line down it. White shows on the dark floor of each level, and it is unlike any player's colour, the Strip's bands, and the hole's disk.
+- A ship lays a tail only while its afterburner burns. The tail keeps the last 6 seconds of the burn: 300 m at most. While a ship burns longer, the far end of its tail fades as the ship lays more, so the tail follows the ship as a snake's does. When the burn stops, the tail fades from its far end, as in Classic.
+- A tail destroys any ship that touches it at once: a ribbon and a cube tail alike. Nothing pushes a ship back out, as no ship has a shield. The tail's ship gets the kill.
+- A ship's own tail destroys it too, and that is no one's kill. But a ship never touches the part of its own tail that it laid in the last 0.4 seconds, as in Classic: about 20 m at burn speed, right behind it. So a ship that burns straight on, or turns, is safe from its new tail.
+
+#### The levels
+
+- A rock destroys a ship that hits it hard enough to hurt it in Classic: faster than 25 m/s straight into it. At 30 m/s, a ship that flies straight into a rock is destroyed. A ship that slides along a rock at a shallow angle is not.
+- In the Gravity well, the accretion disk destroys a ship at once, 42 m from the hole or nearer. So no ship gets to the black sphere and its wormhole. The pull works as in Classic. The wall only stops a ship.
+- The Strip's portals work as in Classic.
+- Snake has no drones, as no ship shoots. In the menu, Drones is grey and says "None in Snake".
+- Players start where they start in Classic. Each faces around the middle of the level, not toward it, as the Arena has a rock at its middle and the Gravity well its disk. In the Strip, each faces along the strip, as in Classic.
+- A ship that comes back starts at least 30 m from every tail, when it finds such a place, and the furthest from the other ships of those places. It faces the way with the most room, as it starts to fly at once.
+- The win rules are as in Classic.
+
+#### Bots
+
+- Every bot flies with a player's numbers. Its difficulty changes only how it plays: how far ahead it looks, how often, how far it attacks from, and how much power it keeps.
+- A bot looks ahead along the path that its ship would fly: a turn as tight as the ship turns, then straight on, with the hole's pull. It steers clear of tails, rocks, the hole's disk, and the wall. It also keeps out of the way of other ships: a tail lies there when they burn. It crosses another ship's way only where it gets there well before that ship.
+- Near a target, a bot heads for a point ahead of the target that it can reach well before the target does, and burns, so that its tail crosses the target's way.
+- With no target near, a bot wanders. In the Gravity well, it goes around the hole, and every other bot goes the other way, so bots meet.
+- In the tests, 3 bots at Medium live about 90 seconds each, on average, in the Arena, and burn about 30% of the time. In longer runs of 4 bots at Medium, a bot lives about 80 seconds in the Arena, 60 seconds in the Strip, and 50 seconds in the Gravity well. Most die on a tail.
+
 ### Online
 
 - The Arena, the Strip, and the Gravity well are local only. Their players share one screen, which online play does not have.
@@ -176,3 +227,4 @@ The first top-down level is the Arena. It mixes snake and twin-stick shooting. E
 - The screenshot tool has options 52 to 56, 61, and 62 for a top-down level, the Arena or the Strip, with scripted sticks: players who circle and fire, the afterburner's tail, shots and a tail that cross an edge, bots that fight, a drone that bursts near an edge, the shields of players who rest, fire, and burn, and shots on a cube tail. See the top of game/tools/screenshot.gd.
 - The frame timing tool takes the level as its fifth argument. In the Arena, it times 4 players who circle and burn the afterburner, 4 bots at the hardest difficulty, and 6 drones.
 - In the Gravity well, the screenshot tool's top-down options put their ships where the disc has room: in 52, the players circle the hole. Option 64 shows each player slingshot around the hole. Option 65 shows a pass through the wormhole, with the rings at the hole and at the wall, and the ring of a player past the point of no return.
+- The screenshot tool's options 66 to 68 are for Snake. 66 plays Snake in a top-down level: a Snake bot's brain moves each player's sticks. 67 opens every player's menu on Mode. 68 shows the start screen with Snake picked.

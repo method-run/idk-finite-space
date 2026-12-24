@@ -327,14 +327,14 @@ func _thrust_against_fall(wanted: Vector3, change: float) -> float:
 	return change - used
 
 
-## Burns or refills the afterburner's power. The burn starts once the shield is all the way back, and goes on as
-## long as the pilot wants it.
+## Burns or refills the afterburner's power. The burn starts once the shield is all the way back, or at once for a
+## ship that has no shield, and goes on as long as the pilot wants it.
 func _burn(command: ShipCommand, ship: Ship, delta: float) -> void:
 	var was_boosting := boosting
 	if exhausted and power >= ship.power_after_empty:
 		exhausted = false
 	var wanted := command.boost and alive and not exhausted and power > 0.0
-	boosting = wanted and (was_boosting or _shield_at_back())
+	boosting = wanted and (was_boosting or not ship.has_shield or _shield_at_back())
 	spooling = wanted and not boosting
 	if boosting:
 		power = maxf(power - delta / ship.power_burn_time, 0.0)

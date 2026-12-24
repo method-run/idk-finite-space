@@ -68,7 +68,8 @@ Players can set up a game before it starts, and change it while they play. This 
 ![Two players have their menus open. Each menu is a card in the player's colour, with the settings for everyone in a rainbow frame under it. Player 2 picked Black hole on Level.](../media/pause-cards-2-players.png)
 
 - Each player's menu is a card in their own part of the screen, in the style of their card on the start screen: their colour, their number, the same labels and values, and the row that they are on in gold. Resume is the bar along the bottom, where Ready is on the start screen.
-- The settings for everyone are in a frame of their own, with a rainbow border, as on the start screen's side cards: Bots, Difficulty, Bots attack, Drones, Game length, Screens, and Level. Screens shows only with two players.
+- The settings for everyone are in a frame of their own, with a rainbow border, as on the start screen's side cards: Mode, Bots, Difficulty, Bots attack, Drones, Game length, Screens, and Level. Screens shows only with two players.
+- Mode is Classic or Snake. Snake plays only in the top-down levels, so in a 3D level, Mode is grey. It works as Level does: left and right pick, and A starts the level again in the mode that the player picked. See [Snake](./12-top-down.md "top-down").
 - Level picks a level by its name, from the level in play. Left and right pick, and nothing happens yet. Then A goes to the level that the player picked, by the same way that F2 goes to the next level: the world loads again in it, and the players stay. A on the level in play picks the next one, so A alone never starts the level in play again. Online, only the host picks, and Level skips the levels that are local only, such as the Arena.
 - Each player's menu has its own frame, under the card, or beside it in a wide part of the screen. So each player reaches it with their own cursor, and a menu that is open while the game goes on covers only its own player's part of the screen.
 
@@ -143,10 +144,10 @@ Players can set up a game before it starts, and change it while they play. This 
   1. Their own card, top to bottom. No player goes into another player's card.
   2. The side cards, one column at a time, each top to bottom: Join locally, Host online, and Join online, then each bot, + and −, and Hazards.
   3. Quit, Credits & licences, and Start, at the bottom. Left and right go along this row.
-  4. Round to the top: the game mode, and the game length. They sit just above the cards, so up from the top of a card goes to the game length, and down from it comes back.
+  4. Round to the top: the game mode, Classic or Snake, and the game length. They sit just above the cards, so up from the top of a card goes to the game length, and down from it comes back.
 - The places outside the cards are settings for everyone, and every player on this machine can change them. Online, the host's machine owns them. On a machine that joins, its players have only their own card and the bottom row.
 - Join locally only shows what to do. A on Host online or Join online says that they are coming soon.
-- What a player is on is gold. Outside the cards, everything that a player can change takes the rainbow that slides across the screen, as on the controller diagram: the game mode and length, each bot's difficulty, + and −, Hazards, the side cards' parts, Quit, and Credits & licences. The title is plain white. The level at the top right is white too, since no one changes it there.
+- What a player is on is gold. Outside the cards, everything that a player can change takes the rainbow that slides across the screen, as on the controller diagram: the game mode, Classic or Snake, the game length, each bot's difficulty, + and −, Hazards, the side cards' parts, Quit, and Credits & licences. The title is plain white. The level at the top right is white too, since no one changes it there.
 - Each player on a place outside the cards has a small mote of light in their colour, also a player who is alone there. Gold says that someone is on the place, and the motes say who. Every player can be on these places, so gold alone cannot say whose focus it is. Each mote circles the place on a tilted orbit of its own, which turns slowly. Behind the label, it is smaller and dimmer.
 - In their own card, a player has no mote, only the gold row. No other player can be there, so the gold row is theirs.
 
@@ -156,6 +157,7 @@ Players can set up a game before it starts, and change it while they play. This 
 
 - The title, Finite Space, is at the top left.
 - The game mode is at the top in the middle: Free for all. Team match and Story mode show as coming soon, and no one can choose them.
+- Classic or Snake is beside the game mode: Classic is the default. Left, right, and A each change it to the other. A press that picks Snake says "Snake plays in the top-down levels". In a 3D level, the game plays Classic. The game does not save it: it lasts until the game quits. See [Snake](./12-top-down.md "top-down").
 - The game length is under the game mode: No limit, First to N kills, or N lives. A new rule starts at its own count: 10 kills, or 3 lives. When the match starts, the start screen writes the rule and its count into Setup. The world does the counting.
 - The level is at the top right: only the name of the level with the most votes, or the names of the levels that tie, such as "Mine / Noodleverse". When levels tie, Start picks one of them at random. The names keep their size: names that do not fit on one line go on to a second line.
 

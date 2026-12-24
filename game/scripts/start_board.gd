@@ -1,7 +1,8 @@
 class_name StartBoard
 extends Control
-## Everything on the start screen around the player cards: the title, the game mode and the game length at the top,
-## the level that leads the vote, the side cards, and Quit, Credits, and Start at the bottom. See Intro.
+## Everything on the start screen around the player cards: the title, the game mode, Classic or Snake (see Snake), and
+## the game length at the top, the level that leads the vote, the side cards, and Quit, Credits, and Start at the
+## bottom. See Intro.
 ##
 ## Every player shares these places. What a player can use here is in the rainbow. What a player is on is gold, and
 ## every player on a place has a mote of light in their colour that circles it. See FocusMotes. A player's cursor
@@ -31,6 +32,8 @@ const SIDE_ROUND := 10.0
 const LEVEL_SIZE := 22
 ## The sizes of the words of the game mode, the game length, and the Hazards' level.
 const MODE_SIZE := 20
+## The room between the game mode, Classic or Snake, and the note after them.
+const MODE_GAP := 18.0
 const LENGTH_SIZE := 18
 const HAZARDS_SIZE := 18
 ## How tall the target of a choice at the top is, for a cursor.
@@ -147,27 +150,43 @@ func _choice_width(value: String, size: int) -> float:
 	return StartDraw.choice_width(self, value, size) if _can_change() else StartDraw.text_width(self, value, size)
 
 
+## Draws the game mode, then Classic or Snake, then the note.
 func _draw_mode() -> void:
 	var at := _mode_at()
-	var x := at.x + _choice("mode", at, _mode_name(), MODE_SIZE) + 18.0
-	StartDraw.text(self, Vector2(x, at.y), _mode_note(), 14, StartDraw.VALUE if notes.has("mode") else StartDraw.DIM)
+	_choice("mode", at, _mode_name(), MODE_SIZE)
+	var snake_at := _snake_at()
+	var x := snake_at.x + _choice("snake", snake_at, _snake_name(), MODE_SIZE) + MODE_GAP
+	var noted := notes.has("mode") or notes.has("snake")
+	StartDraw.text(self, Vector2(x, at.y), _mode_note(), 14, StartDraw.VALUE if noted else StartDraw.DIM)
 
 
 func _mode_name() -> String:
 	return Lobby.MODE_NAMES[lobby.mode]
 
 
-## The words after the game mode: the modes that are coming soon, or for a moment after a press, its note.
+func _snake_name() -> String:
+	return Snake.mode_name(lobby.snake)
+
+
+## The words after the game mode and Classic or Snake: the modes that are coming soon, or for a moment after a press,
+## its note.
 func _mode_note() -> String:
-	return notes.get("mode", "Team match, Story mode: coming soon")
+	return notes.get("snake", notes.get("mode", "Team match, Story mode: coming soon"))
 
 
-## Where the game mode's choice starts: its left end and middle. The choice and the words after it are in the middle
-## of the top.
+## Where the game mode's choice starts: its left end and middle. The game mode, Classic or Snake, and the words after
+## them are in the middle of the top.
 func _mode_at() -> Vector2:
 	var rect: Rect2 = layout["mode"]
-	var width := StartDraw.choice_width(self, _mode_name(), MODE_SIZE) + 18.0 + StartDraw.text_width(self, _mode_note(), 14)
+	var width := StartDraw.choice_width(self, _mode_name(), MODE_SIZE) + MODE_GAP \
+			+ StartDraw.choice_width(self, _snake_name(), MODE_SIZE) + MODE_GAP + StartDraw.text_width(self, _mode_note(), 14)
 	return Vector2(rect.get_center().x - width / 2.0, rect.get_center().y)
+
+
+## Where the choice of Classic or Snake starts: its left end and middle, after the game mode.
+func _snake_at() -> Vector2:
+	var at := _mode_at()
+	return Vector2(at.x + _choice_width(_mode_name(), MODE_SIZE) + MODE_GAP, at.y)
 
 
 func _draw_length() -> void:
@@ -408,6 +427,7 @@ func targets() -> Array:
 		return out
 	var height := CHOICE_HEIGHT
 	_add_choice(out, "mode", _mode_at(), _mode_name(), MODE_SIZE, height)
+	_add_choice(out, "snake", _snake_at(), _snake_name(), MODE_SIZE, height)
 	var length := _length_at()
 	_add_choice(out, "rule", length["rule"], RULE_WORDS[lobby.rule], LENGTH_SIZE, height)
 	if lobby.rule != "none":
