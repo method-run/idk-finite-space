@@ -136,6 +136,7 @@ func _process(_delta: float) -> bool:
 	_test_a_joiner_joins_through_the_lag_tool()
 	_test_lost_messages_ask_again_and_add_one_player()
 	_test_a_joiner_joins_when_the_first_messages_wait_for_the_link()
+	_test_long_frames_at_the_start_do_not_look_slow()
 	_test_each_machine_steps_its_own_game()
 	_test_every_machine_shows_the_same_step()
 	_test_the_host_clock_follows_the_quickest_answer()
@@ -300,6 +301,38 @@ func _test_a_joiner_joins_when_the_first_messages_wait_for_the_link() -> void:
 			"its longest time there and back leaves out the wait for the link (%.0f ms)" % joiner.clock.longest_trip_msec)
 	_check(host.game.players.size() == 2, "the host has 2 players (%d)" % host.game.players.size())
 	_leave(machines)
+
+
+## As a match starts, each machine builds the level and draws its first frames, which can take hundreds of ms each.
+## A message that arrives during a long frame waits for the next frame, so its time there and back looks long. Those
+## times say nothing about the connection, so the host does not refuse a joiner for them. First the joiner's frames
+## are long for 1.5 s after it starts, then the host's.
+func _test_long_frames_at_the_start_do_not_look_slow() -> void:
+	for slow_machine in [1, 0]:
+		_now = 0.0
+		var network := LocalNetwork.new()
+		var host := Machine.host(root, network.join(), Pilot.new(), 0.0)
+		# No lag tool: it sends a machine's messages only when that machine reads its own, so a long frame would hold
+		# them. ENet and Steam send at once.
+		var joiner := Machine.join(root, network.join(), Pilot.new())
+		var machines: Array[Machine] = [host, joiner]
+		var hitch_from := INF
+		var last_tick := [0.0, 0.0]
+		while _now < 5000.0:
+			_now += 1.0
+			if hitch_from == INF and joiner.is_playing():
+				hitch_from = _now
+			for number in 2:
+				var hitching: bool = number == slow_machine and _now >= hitch_from and _now < hitch_from + 1500.0
+				if not hitching or _now - float(last_tick[number]) >= 300.0:
+					machines[number].tick(_now)
+					last_tick[number] = _now
+		var who := "joiner" if slow_machine == 1 else "host"
+		_check(joiner.is_playing() and joiner.ended == Machine.Ended.NONE,
+				"with long frames on the %s as the match starts, the host does not refuse the joiner (%d)" % [who, joiner.ended])
+		_check(joiner.clock.longest_trip_msec < Machine.SLOW_TRIP_MSEC,
+				"and the joiner's longest time there and back leaves out the long frames (%.0f ms)" % joiner.clock.longest_trip_msec)
+		_leave(machines)
 
 
 ## Each machine steps 60 times a second. The host's game runs behind now, and the joiner's game runs at now. Every ship
