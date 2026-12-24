@@ -21,6 +21,7 @@ func _init() -> void:
 	_test_a_joiner_that_leaves_and_a_host_that_leaves()
 	_test_another_build_and_a_slow_joiner()
 	_test_slow_frames_do_not_look_slow()
+	_test_a_new_slow_link_does_not_look_slow()
 	_test_start_screens_link_over_steam()
 	Seat.all.clear()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -179,11 +180,11 @@ func _test_another_build_and_a_slow_joiner() -> void:
 	_check(links[0].lobby.players.size() == 1, "the host adds no player of another build")
 	_close(links)
 	links = _pair(1, 1, 300.0)
-	_run(links, 5000.0)
+	_run(links, 8000.0)
 	_check(links[1].state == LobbyLink.State.ENDED and links[1].error_text.contains("slow"), "the host refuses a joiner at 300 ms (%s)" % links[1].error_text)
 	_close(links)
 	links = _pair(1, 1, 180.0)
-	_run(links, 3000.0)
+	_run(links, 6000.0)
 	var mine := links[1].lobby.players.filter(func(player: LobbyPlayer) -> bool: return player.on_this_machine)
 	_check(links[1].state == LobbyLink.State.IN_LOBBY and not mine.is_empty() and links[1].slow(mine[0].id) and links[0].slow(mine[0].id) and not links[0].slow(links[0].lobby.players[0].id), "a joiner at 180 ms stays, and every machine marks it slow")
 	_close(links)
@@ -206,6 +207,27 @@ func _test_slow_frames_do_not_look_slow() -> void:
 			marked = marked or links[0].slow(mine[0].id) or links[1].slow(mine[0].id)
 	_check(links[1].state == LobbyLink.State.IN_LOBBY and not marked,
 			"with slow frames and a quick network, the joiner stays and does not look slow (%s)" % links[1].error_text)
+	_close(links)
+
+
+## Over Steam, a new link is slow while Steam finds a way between the machines. Here the first 2 seconds take 300 ms
+## there and back, and then 10 ms. The joiner stays, and never looks slow.
+func _test_a_new_slow_link_does_not_look_slow() -> void:
+	var links := _pair(1, 1, 300.0)
+	var lagged: Lag = links[1].connection
+	var marked := false
+	while _now < 6000.0:
+		_now += 1000.0 / 60.0
+		lagged.lag_msec = 300.0 if _now < 2000.0 else 10.0
+		for link in links:
+			Seat.all.assign(_seats[link])
+			link.poll()
+			_seats[link] = Seat.all.duplicate()
+		var mine := links[1].lobby.players.filter(func(player: LobbyPlayer) -> bool: return player.on_this_machine)
+		if not mine.is_empty():
+			marked = marked or links[0].slow(mine[0].id) or links[1].slow(mine[0].id)
+	_check(links[1].state == LobbyLink.State.IN_LOBBY and not marked,
+			"a link that is slow for its first 2 seconds stays, and does not look slow (%s)" % links[1].error_text)
 	_close(links)
 
 
