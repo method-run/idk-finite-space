@@ -24,7 +24,6 @@ Players can set up a game before it starts, and change it while they play. This 
 - [x] Show a diagram of the controller with the player's layout, in the menu and after a controller joins
 - [x] Change single buttons and pairs on the diagram, with Restore defaults
 - [x] Add a Keyboard tab: change keys, mouse movement, and the mouse wheel for each action
-- [ ] Let two players share one keyboard, or one keyboard and one mouse
 - [x] Win a game: first to a number of kills, or a number of lives with the last ship standing
 - [x] Rework the start screen, so that every player joins, leaves, and sets up the same way
 - [x] Give each player a cursor in the menus, on their left stick, and on the mouse for the keyboard player
@@ -176,7 +175,7 @@ Players can set up a game before it starts, and change it while they play. This 
 - Drop out is the last row of every card but player 1's, just above the Ready bar. It takes two presses within 3 seconds, as Quit does, so that one press by mistake does not drop a player out. After the first press, the row says "Press again to drop out". Player 1 has no Drop out, so the screen always has a player.
 - Nothing else drops a player out. B, Backspace, and Esc do nothing on the start screen.
 - When a player drops out, their card goes, and the other cards fill the room. Their controller, or the keyboard, can join again.
-- Later, two players can share one keyboard: see the task above. Then the left and the right half of the keyboard would be two devices.
+- Only one player has the keyboard. Two players on one keyboard was dropped: two halves have too few keys for 3D flight.
 
 ![Player 1 has no device yet. Their card asks for a press, and the Join locally card says that any button or key plays as player 1.](../media/start-screen-first-press.png)
 
