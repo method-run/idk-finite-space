@@ -15,14 +15,6 @@ const RULE_WORDS := {"none": "No limit", "kills": "First to", "lives": "Lives"}
 const COUNT_WORDS := {"kills": "kills", "lives": "each, last ship standing"}
 ## What each hazard level does, for now.
 const HAZARD_NOTES: Array[String] = ["No drones", "3 drones", "The level's own drones", "20 drones", "30 drones"]
-## The lines that Join online will show while it joins, and when it fails. Nothing shows them yet.
-const JOIN_STATUS := {
-	"joining": "Joining %s…",
-	"no_answer": "No answer: the game may be full, or the address wrong",
-	"lag": "Refused: lag too high",
-	"lost": "Lost the connection",
-	"version": "This game is a different version",
-}
 ## How tall the + and − bar at the bottom of the Bots card is.
 const BAR_HEIGHT := 36.0
 ## How round the corners of the side cards are.
@@ -48,6 +40,10 @@ var focus := {}
 var notes := {}
 ## What the Join locally card says.
 var join_hint := ""
+## What the online cards show. The start screen sets it: see Intro.online_view(). "host_button" and "join_button" name
+## each card's button, and "host_lines" and "join_lines" are the lines under it. "join_pick" is the friend's game that
+## A on Join online joins, which left and right change, or "".
+var online := {"host_button": "Host", "host_lines": [], "join_button": "Find friends' games", "join_lines": [], "join_pick": ""}
 ## The place that each player's cursor is over, by player id. The cursor shows the player there, in their colour, so
 ## it takes the place of their mote. See motes_on().
 var pointing := {}
@@ -275,53 +271,40 @@ func _draw_join_here(rect: Rect2) -> void:
 	_wrapped(room.position, room.size.x, join_hint, 14, StartDraw.VALUE, 3)
 
 
-## The words "Coming soon" at the top right of a card that is coming soon: gold for a moment after a player presses it.
-func _coming_soon(place: String, rect: Rect2) -> void:
-	StartDraw.right(self, Vector2(rect.end.x - 14.0, rect.position.y + 20.0), "Coming soon", 13, StartDraw.GOLD if notes.has(place) else StartDraw.RAINBOW)
-
-
-## A button that does not work yet: a faint outline, with its name.
-func _soon_button(rect: Rect2, name: String) -> void:
-	StartDraw.outline(self, rect, StartDraw.FAINT_RAINBOW, 1.2, 6.0)
-	StartDraw.centred(self, rect.get_center(), name, 13, StartDraw.FAINT_RAINBOW)
-
-
 func _draw_host(rect: Rect2) -> void:
-	var room := _side_card("host", rect, "HOST ONLINE", true)
-	_coming_soon("host", rect)
-	var y := room.position.y
-	var line := clampf((room.size.y - 4.0) / 6.0, 18.0, 30.0)
-	_soon_button(Rect2(room.position.x, y, room.size.x, line - 4.0), "Host")
-	y += line
-	StartDraw.text(self, Vector2(room.position.x, y + line / 2.0), "Name and address", 13, StartDraw.DIM)
-	StartDraw.right(self, Vector2(room.end.x, y + line / 2.0), "Port %d" % EnetConnection.PORT, 13, StartDraw.DIM)
-	y += line
-	_soon_button(Rect2(room.position.x, y, room.size.x, line - 4.0), "Invite friends")
-	y += line
-	StartDraw.text(self, Vector2(room.position.x, y + line / 2.0), "Players joined: %d of %d" % [lobby.players.size(), Screens.MOST_PLAYERS], 13, StartDraw.DIM)
-	y += line
-	_soon_button(Rect2(room.position.x, y, room.size.x, line - 4.0), "Stop hosting")
+	var room := _side_card("host", rect, "HOST ONLINE")
+	var line := _online_line(room)
+	var y := _online_button("host", room, room.position.y, line, online["host_button"])
+	_wrapped(Vector2(room.position.x, y), room.size.x, "\n".join(online["host_lines"]), 13, StartDraw.VALUE,
+			int((room.end.y - y) / (line * 0.75)))
 
 
 func _draw_join(rect: Rect2) -> void:
-	var room := _side_card("join", rect, "JOIN ONLINE", true)
-	_coming_soon("join", rect)
+	var room := _side_card("join", rect, "JOIN ONLINE")
+	var line := _online_line(room)
 	var y := room.position.y
-	var line := clampf((room.size.y - 4.0) / 7.0, 18.0, 30.0)
-	StartDraw.text(self, Vector2(room.position.x, y + line / 2.0), "Games on this network", 13, StartDraw.DIM)
-	y += line
-	StartDraw.text(self, Vector2(room.position.x + 8.0, y + line / 2.0), "Host name", 13, StartDraw.DIM)
-	StartDraw.right(self, Vector2(room.end.x, y + line / 2.0), "1 of 4 players", 13, StartDraw.DIM)
-	y += line
-	var field := Rect2(room.position.x, y, room.size.x, line - 4.0)
-	StartDraw.outline(self, field, StartDraw.FAINT_RAINBOW, 1.2, 4.0)
-	StartDraw.text(self, Vector2(field.position.x + 8.0, field.get_center().y), "Address", 13, StartDraw.FAINT_RAINBOW)
-	y += line
-	_soon_button(Rect2(room.position.x, y, room.size.x, line - 4.0), "Join a friend")
-	y += line
-	_soon_button(Rect2(room.position.x, y, room.size.x, line - 4.0), "Cancel")
-	y += line
-	StartDraw.text(self, Vector2(room.position.x, y + line / 2.0), JOIN_STATUS["joining"] % "192.168.1.20", 13, StartDraw.DIM)
+	var pick: String = online["join_pick"]
+	if pick != "":
+		StartDraw.choice(self, Vector2(room.position.x, y + line / 2.0), pick, 13, _colour_of("join", StartDraw.RAINBOW), true)
+		y += line
+	y = _online_button("join", room, y, line, online["join_button"])
+	_wrapped(Vector2(room.position.x, y), room.size.x, "\n".join(online["join_lines"]), 13, StartDraw.VALUE,
+			int((room.end.y - y) / (line * 0.75)))
+
+
+## The height of a row on an online card.
+static func _online_line(room: Rect2) -> float:
+	return clampf((room.size.y - 4.0) / 6.0, 18.0, 30.0)
+
+
+## An online card's button, at the top of its room from y. Gold while a player is on the card. The motes circle the
+## card's title. Returns where the lines under it start.
+func _online_button(place: String, room: Rect2, y: float, line: float, name: String) -> float:
+	var rect := Rect2(room.position.x, y, room.size.x, line - 4.0)
+	var colour := _colour_of(place, StartDraw.RAINBOW)
+	StartDraw.outline(self, rect, colour, 1.6, 6.0)
+	StartDraw.centred(self, rect.get_center(), name, 13, colour)
+	return y + line + 2.0
 
 
 ## The Bots card: a row for each bot, with its difficulty, and + and − in one bar across the bottom of the card.

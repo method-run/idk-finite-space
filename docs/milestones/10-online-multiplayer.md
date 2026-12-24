@@ -39,13 +39,13 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Let a machine that plays online have more than one player, with split screen, and send each player's commands
 - [x] Fly 3 and 4 machines, with the host passing commands between joiners
 - [x] Make the menu, the settings, the scores, and the pause work across machines
-- [ ] Add Host and Join to the start screen, with the start screen rework of milestone 11
-- [ ] Show a slow connection: a flag on the player's panel on the start screen, and an icon in the corner of their screen (the icon is done; the flag comes with Host and Join)
+- [x] Add Host and Join to the start screen, with the start screen rework of milestone 11
+- [x] Show a slow connection: a flag on the player's panel on the start screen, and an icon in the corner of their screen
 - [x] Refuse a joiner whose lag is too high, and drop a player whose connection stays too bad for too long
 - [x] Handle players who leave, lose their connection, or join during play
 - [x] Let only the host's build join: refuse another build, and tell the player both builds
 - [ ] Set up the game's Steam page and app ID (the user does this)
-- [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays
+- [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays (lobbies and friends' games are done; invites are not)
 - [x] Over Steam, link joiners to each other directly, so that their lags do not add
 - [x] Join over the internet by address, with UPnP to open the host's port
 - [x] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
@@ -756,7 +756,12 @@ The game warns every player about a slow connection, and keeps out a connection 
 ### The online start screen, as built
 
 - The start screen keeps one lobby on each machine: the players, what each chose, and the settings for everyone. Online, the host's lobby is the truth.
-- A link joins the start screens of every machine before the match. It has no buttons yet. Host and Join, and the cards of players on other machines, come with the start screen work.
+- A link joins the start screens of every machine before the match.
+- Host online hosts over Steam. When Steam does not start, it hosts on this network, and shows the addresses to join at. A again stops hosting, and the players of other machines go.
+- Join online asks Steam for the games that the player's Steam friends host. Left and right pick one, and A joins it. Steam starts only then, so offline play never starts it. While the game uses Steam's test app, a friend who plays Steam's own test game shows too, and a join of that game fails and says why.
+- While a machine joins, its players reach their own card, Join online to leave, and the bottom row. The host's Start starts every machine, and a joiner's Start says that the host starts.
+- Each card of a player whose connection is slow shows the slow flag.
+- Not yet: a typed address and the games on this network, for players without Steam, and Steam invites.
 - A joiner's hello carries its build, a name for its machine, and its players. The host adds them to its lobby, gives each one an id, and sends the whole lobby to every joiner. Each joiner takes it, with its own players' ids from the host.
 - The name is never the computer's or the user's own name, which other players should not see. With no name, the cards say "Host" or "Machine 2".
 - A joiner's players choose on their own screen as on one machine. The link sends each change of their ship, colour, handicap, vote, and ready to the host. The host applies it with every check of a change on its own machine. So a refused change, such as a colour that another player has, comes back corrected.

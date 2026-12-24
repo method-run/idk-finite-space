@@ -16,8 +16,8 @@ extends RefCounted
 ## 4. Round to the top: the game mode, Classic or Snake, the rule for how a match ends, and its count. They sit just
 ##    above the cards, so up from the top of a card goes to them, and down from them goes back to the card.
 ## The places outside the cards are shared: every player can be on them, and change their settings for everyone. On a
-## machine that joins another online, the host owns those settings, so its players have only their own card and the
-## bottom row.
+## machine that joins another online, the host owns those settings, so its players have only their own card, Join
+## online to leave, and the bottom row.
 ##
 ## Two menu buttons have their own meaning on the start screen: Select moves down, and Start chooses, as A does. See
 ## is_select() and is_start().
@@ -62,6 +62,9 @@ static func rows(lobby: Lobby, id: int) -> Array:
 			out.append(["bot_%d" % i])
 		out.append(["bots_add", "bots_remove"])
 		out.append(["hazards"])
+	elif lobby.shared_by_host:
+		# A machine that joins keeps Join online, to leave.
+		out.append(["join"])
 	out.append(BOTTOM.duplicate())
 	if shared:
 		out.append(["mode"])

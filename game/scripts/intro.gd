@@ -34,10 +34,18 @@ extends Control
 ## acts on it. Over an arrow of a value, the press steps the value that way. A player's cursor finds only the places
 ## that they can use: over another player's card, it is dim, and their focus stays where it was. The D-pad, Select, the
 ## arrow keys, and Tab hide the cursor, and then they move from the focus as always. See MenuCursor.
+##
+## Online: Host online hosts over Steam, or on this network when Steam does not start. A again stops hosting. Join
+## online finds the games that the player's Steam friends host. Left and right pick one, and A joins it. A again
+## leaves. The host's Start starts every machine. See LobbyLink, which links the lobbies of every machine.
 
 ## How long a note shows, and how long a press of Quit or Drop out waits for the second press, in seconds.
 const NOTE_TIME := 3.0
 const QUIT_TIME := 3.0
+## How often Join online asks Steam again for the friends' games, and how often the online cards show the link again,
+## in seconds.
+const FIND_AGAIN := 2.0
+const SHOW_LINK_AGAIN := 0.25
 
 ## The lobby of this machine. It lasts while the game runs: see Lobby.this_machine().
 var lobby: Lobby
@@ -55,6 +63,27 @@ var _notes := {}
 var _quit_until := -1.0
 ## Until these times, by player id, a press of Drop out drops that player out.
 var _drop_until := {}
+## The online link, while this machine hosts or joins. See LobbyLink.
+var link: LobbyLink
+## False in a test: the screen then only notes that the world would open.
+var opens_world := true
+var opened_world := false
+## Starts Steam, and returns it, or null when Steam does not start. A test gives a fake Steam.
+var start_steam: Callable = func() -> Object: return SteamApp.steam()
+## Steam, once a player hosted or looked for friends' games. Null until then, and while Steam does not start.
+var _steam: Object
+## The games that the player's Steam friends host, and the one that A on Join online joins. See SteamFriends.
+var friend_games: Array[Dictionary] = []
+var _pick := 0
+## True after a player looked for friends' games: Join online then asks Steam again now and then.
+var _finding := false
+var _found_at := -INF
+var _link_shown_at := -INF
+## The friend whose game this machine joins.
+var _joining := ""
+## Why the last try to host or join failed, and on which online card: "host" or "join".
+var _online_error := ""
+var _error_place := ""
 ## The presses on devices that no player has, and the ghosts of Steam Input. See DevicePresses.
 var _presses := DevicePresses.new()
 ## The players who wait in Change device, by id, in the order that they started to wait.
@@ -106,6 +135,9 @@ func _process(delta: float) -> void:
 		if _notes[place][1] < now:
 			_notes.erase(place)
 			_dirty = true
+	_poll_link()
+	if _finding and link == null and now - _found_at >= FIND_AGAIN:
+		_find_games()
 	take_presses()
 	steer_cursors(delta)
 	if _dirty:
@@ -355,9 +387,10 @@ func act(id: int, at: String, direction: int) -> void:
 		"join_here":
 			# The card only shows how to join.
 			used = false
-		"host", "join":
-			_note(at, "Coming soon")
-			used = false
+		"host":
+			used = direction == 0 and _press_host()
+		"join":
+			used = _press_join(direction)
 		"bots_add", "bots_remove":
 			used = direction == 0 and _change_bots(id, at == "bots_add")
 		"hazards":
@@ -377,7 +410,8 @@ func act(id: int, at: String, direction: int) -> void:
 			if used:
 				begin()
 			elif direction == 0:
-				_note("start", "Start waits until every player is ready")
+				var host_starts := link != null and not link.is_host
+				_note("start", "The host starts the match" if host_starts else "Start waits until every player is ready")
 		_:
 			if at.begins_with("bot_"):
 				used = _change_bot(id, at.trim_prefix("bot_").to_int(), direction)
@@ -465,15 +499,159 @@ func _note(place: String, words: String) -> void:
 
 
 ## Starts the match: the lobby writes the settings into Setup and picks the level, and the world opens.
+## Online, the host's link starts every machine.
 func begin() -> void:
+	if link != null:
+		link.start(_random)
+	else:
+		lobby.start_match(_random)
+	_open_world()
+
+
+## The world plays the match. An online world takes the link's connection: see World._start_online().
+func _open_world() -> void:
 	Sounds.play("begin")
-	lobby.start_match(_random)
-	get_tree().change_scene_to_file("res://world.tscn")
+	link = null
+	opened_world = true
+	if opens_world:
+		get_tree().change_scene_to_file("res://world.tscn")
 
 
-## True when Start works: every player is ready.
+## True when Start works: every player is ready. Online, only the host starts.
 func can_start() -> bool:
-	return lobby.all_ready()
+	return lobby.all_ready() and (link == null or (link.is_host and link.state == LobbyLink.State.IN_LOBBY))
+
+
+## Each frame: the link reads and sends. When the host starts, a joiner starts too. When the link ends, the card
+## that hosted or joined says why.
+func _poll_link() -> void:
+	if link == null:
+		return
+	link.poll()
+	if link.state == LobbyLink.State.ENDED:
+		_fail(_error_place if _error_place != "" else ("host" if link.is_host else "join"), link.error_text)
+		if LobbyLink.current == link:
+			LobbyLink.current = null
+		link = null
+	elif link.state == LobbyLink.State.STARTED and not link.is_host:
+		_open_world()
+	elif _now() - _link_shown_at >= SHOW_LINK_AGAIN:
+		# Who joined, and whose connection is slow.
+		_link_shown_at = _now()
+		_dirty = true
+
+
+## Host online: hosts over Steam, or on this network when Steam does not start. While hosting, stops. Returns true
+## when it did something.
+func _press_host() -> bool:
+	if link != null:
+		if not link.is_host:
+			_fail("host", "Leave the game that you joined first.")
+			return false
+		_leave_online()
+		return true
+	_fail("", "")
+	var steam := _start_steam()
+	link = LobbyLink.host_steam(lobby, steam) if steam != null else LobbyLink.host(lobby)
+	if link == null:
+		_fail("host", "Can not host: another program may use port %d." % EnetConnection.PORT)
+	_error_place = "host"
+	_dirty = true
+	return link != null
+
+
+## Join online: A looks for friends' games, then joins the one picked, and while joined, leaves. Left and right pick
+## a game. Returns true when it did something.
+func _press_join(direction: int) -> bool:
+	if direction != 0:
+		if link != null or friend_games.size() < 2:
+			return false
+		_pick = posmod(_pick + direction, friend_games.size())
+		_dirty = true
+		return true
+	if link != null:
+		if link.is_host:
+			_fail("join", "Stop hosting first.")
+			return false
+		_leave_online()
+		return true
+	_fail("", "")
+	if not _finding or friend_games.is_empty():
+		if _start_steam() == null:
+			_fail("join", SteamApp.error if SteamApp.error != "" else "Steam did not start.")
+			return false
+		_finding = true
+		_find_games()
+		return true
+	var game: Dictionary = friend_games[_pick]
+	link = LobbyLink.join_steam(lobby, game["lobby"], _steam)
+	_joining = game["name"]
+	_error_place = "join"
+	_dirty = true
+	return link != null
+
+
+## Stops hosting, or leaves the game that this machine joined. The players of other machines go.
+func _leave_online() -> void:
+	link.close()
+	link = null
+	_dirty = true
+
+
+## Steam, started once. A press tries again while it does not start, so a player can start Steam and press again.
+func _start_steam() -> Object:
+	if _steam == null:
+		_steam = start_steam.call()
+	return _steam
+
+
+## Asks Steam for the friends' games, and keeps the pick on the same game when it is still there.
+func _find_games() -> void:
+	_found_at = _now()
+	var picked: int = friend_games[_pick]["lobby"] if _pick < friend_games.size() else 0
+	friend_games = SteamFriends.games(_steam)
+	_pick = 0
+	for i in friend_games.size():
+		if friend_games[i]["lobby"] == picked:
+			_pick = i
+	_dirty = true
+
+
+func _fail(place: String, why: String) -> void:
+	_error_place = place
+	_online_error = why
+	_dirty = true
+
+
+## What the online cards show: see StartBoard.online.
+func online_view() -> Dictionary:
+	var view := {"host_button": "Host", "host_lines": ["Friends join over Steam."], "join_button": "Find friends' games",
+			"join_lines": ["Join a game that a Steam friend hosts."], "join_pick": ""}
+	if link != null and link.is_host:
+		view["host_button"] = "Stop hosting"
+		var players := "Players: %d of %d" % [lobby.players.size(), Screens.MOST_PLAYERS]
+		if link.connection is SteamConnection:
+			view["host_lines"] = ["Hosting on Steam" if link.steam_lobby() != 0 else "Making a Steam lobby…",
+					"Friends join from Join online", players]
+		else:
+			view["host_lines"] = ["Steam did not start. Friends on this network join at:",
+					", ".join(Online.local_addresses()), players]
+		view["join_lines"] = ["This machine hosts."]
+	elif link != null:
+		view["join_button"] = "Leave"
+		var whose := "%s's game" % _joining if _joining != "" else "the game"
+		view["join_lines"] = ["Joining %s…" % whose if link.state == LobbyLink.State.LINKING else "In %s. The host starts the match." % whose]
+		view["host_lines"] = ["This machine joined a game."]
+	elif _finding and not friend_games.is_empty():
+		view["join_pick"] = "%s's game" % friend_games[_pick]["name"]
+		view["join_button"] = "Join"
+		view["join_lines"] = ["%d games" % friend_games.size() if friend_games.size() > 1 else "1 game"]
+	elif _finding:
+		view["join_button"] = "Look again"
+		view["join_lines"] = ["No Steam friend hosts a game now."]
+	if _online_error != "" and _error_place != "":
+		view[_error_place + "_lines"] = [_online_error]
+	return view
 
 
 ## The place that a player is on.
@@ -701,6 +879,7 @@ func refresh() -> void:
 			card.drop_note = _notes.get(_drop_note_place(player.id), [""])[0]
 			card.waiting = player.id in _changing
 			card.disconnected = is_disconnected(player.id)
+			card.slow = link != null and link.slow(player.id)
 			card.compact = StartLayout.is_strip(rects[i])
 			card.font_limit = 20 if pass_number == 0 else font
 			card.position = rects[i].position
@@ -717,6 +896,7 @@ func refresh() -> void:
 	var seat := next_seat()
 	var taker := lobby.number_of(seat.id) if seat != null else 0
 	_board.join_hint = join_hint(lobby.players.size(), _free_controllers().size(), keyboard_player() == null, taker)
+	_board.online = online_view()
 	_board.queue_redraw()
 
 

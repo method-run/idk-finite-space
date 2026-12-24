@@ -54,7 +54,7 @@ var rule_count := 0
 ## Each bot's difficulty, in bot order, as a place in Setup.DIFFICULTIES. The number of bots is its size.
 var bots: Array[int] = [0]
 var hazards := NORMAL_HAZARDS
-## "" for a game on this machine, "host" while it hosts, or "join:ADDRESS" while it joins. Nothing sets it yet.
+## "" for a game on this machine, "host" while it hosts, or "join" while it joins. LobbyLink sets it.
 var online := ""
 
 ## What a player on this machine keeps when the host's lobby comes: their own controller, keyboard and layout. The

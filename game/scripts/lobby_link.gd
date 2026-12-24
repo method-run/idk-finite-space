@@ -172,10 +172,12 @@ func slow(player_id: int) -> bool:
 	return player_id in _slow_ids
 
 
-## Leaves the lobby, and closes the connection. Not for a link that started a match: the machine owns it then.
+## Leaves the lobby, and closes the connection. The players of other machines go. Not for a link that started a
+## match: the machine owns it then.
 func close() -> void:
 	if state != State.STARTED:
 		connection.close()
+		_back_to_this_machine()
 	state = State.ENDED
 	if current == self:
 		current = null
