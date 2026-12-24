@@ -137,6 +137,10 @@ const SLOW_TRIP_MSEC := 250.0
 ## milliseconds.
 const SLOW_MARK_MSEC := 150.0
 const JOIN_CHECK_MSEC := 2000.0
+## A frame this long, or longer, holds the messages that arrive during it until the next frame, in milliseconds. So a
+## time there and back that the next frame reads says how long the frame was, not how slow the connection is. A
+## machine has such frames as a match starts, while it builds the level and draws it for the first time.
+const LONG_FRAME_MSEC := 100.0
 const SLOW_MSEC := 10000.0
 ## Why this machine's online game ended. NONE while it plays.
 enum Ended { NONE, LOST, TOO_SLOW, REFUSED, HOST_LEFT, LEFT, WRONG_BUILD }
@@ -297,6 +301,9 @@ var _pilot: Pilot:
 		_pilots[0] = value
 var _asked_msec := -INF
 var _asked_time_msec := -INF
+## When this machine last read its messages, and true when the frame before this tick was short. See LONG_FRAME_MSEC.
+var _read_msec := -INF
+var _short_frame := false
 ## On the host: the player numbers of each machine that joined, by its machine number.
 var _players_of_machine := {}
 ## On the host: the longest time there and back that each joiner measured, by its machine number.
@@ -429,6 +436,8 @@ func is_playing() -> bool:
 func tick(now_msec: float) -> void:
 	if ended != Ended.NONE:
 		return
+	_short_frame = now_msec - _read_msec < LONG_FRAME_MSEC
+	_read_msec = now_msec
 	_read_messages(now_msec)
 	if ended != Ended.NONE:
 		return
@@ -1511,6 +1520,9 @@ func _on_what_time(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 		return
 	if is_finite(longest) and longest >= 0.0 and longest <= OLDEST_ANSWER_MSEC:
 		_trip_of_machine[from] = longest
+	# After a long frame, the answer would hold the frame's length. The joiner asks again soon.
+	if not _short_frame:
+		return
 	var answer := PackedByteArray([Kind.TIME])
 	answer.resize(TIME_SIZE)
 	answer.encode_double(1, asked_at)
@@ -1524,7 +1536,8 @@ func _on_time(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 		return
 	var asked_at := bytes.decode_double(1)
 	var host_now := bytes.decode_double(9)
-	if _is_answer(asked_at, host_now, now_msec):
+	# After a long frame, the time holds the frame's length.
+	if _is_answer(asked_at, host_now, now_msec) and _short_frame:
 		clock.add_answer(asked_at, host_now, now_msec)
 
 
@@ -1568,7 +1581,8 @@ func _on_welcome(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	# Steam holds the first messages until its link works, so the first welcomes answer old hellos. The joiner waits
 	# for the welcome of a newer hello, which comes soon after. A joiner that stays slow starts anyway, and the host
 	# refuses it.
-	if now_msec - asked_at >= SLOW_TRIP_MSEC:
+	# The joiner skips a welcome after a long frame of its own too.
+	if now_msec - asked_at >= SLOW_TRIP_MSEC or not _short_frame:
 		_slow_welcome_msec = minf(_slow_welcome_msec, now_msec)
 		if now_msec - _slow_welcome_msec < JOIN_CHECK_MSEC:
 			return
