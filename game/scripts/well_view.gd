@@ -192,10 +192,10 @@ func _add_floor() -> void:
 	hole.set_shader_parameter("radius", BlackHole.RADIUS)
 	hole.set_shader_parameter("shadow", BlackHole.DISK_INNER)
 	hole.set_shader_parameter("inner", BlackHole.DISK_INNER)
-	hole.set_shader_parameter("outer", BlackHole.DISK_OUTER)
+	hole.set_shader_parameter("outer", BlackHole.PLANAR_DISK_OUTER)
 	hole.render_priority = HOLE_ORDER
 	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * BlackHole.RADIUS * (BlackHole.DISK_OUTER + 0.5) * 2.0
+	plane.size = Vector2.ONE * BlackHole.RADIUS * (BlackHole.PLANAR_DISK_OUTER + 0.5) * 2.0
 	_add_mesh(plane, hole)
 
 

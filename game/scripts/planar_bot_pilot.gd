@@ -103,5 +103,5 @@ static func _clear_of_hole(ship: Ship, way: Vector3) -> Vector3:
 	var out := at.normalized()
 	way -= out * minf(way.dot(out), 0.0)
 	var escape := (out - falling / maxf(falling.length(), 1.0)).normalized()
-	var disk_edge := BlackHole.RADIUS * BlackHole.DISK_OUTER
+	var disk_edge := BlackHole.RADIUS * BlackHole.PLANAR_DISK_OUTER
 	return way.lerp(escape, clampf((GravityWell.CLEAR - nearest) / (GravityWell.CLEAR - disk_edge), 0.0, 1.0))

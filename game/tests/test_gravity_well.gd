@@ -328,14 +328,15 @@ func _test_the_hole_sends_a_ship_to_the_wall() -> void:
 	for i in 90:
 		_steps(1)
 		nearest = minf(nearest, ship.position.length())
-	_check(nearest > BlackHole.RADIUS * BlackHole.DISK_OUTER, "its brakes stop it before the hole's disk: it comes %.0f m from the hole" % nearest)
+	_check(nearest > BlackHole.RADIUS * BlackHole.disk_outer(), "its brakes stop it before the hole's disk: it comes %.0f m from the hole" % nearest)
 
 
 ## Every ship is on the accretion disk's plane, so a ship in the disk burns, as in 3D, and one that stays there burns
 ## up. Outside it, nothing burns.
 func _test_the_disk_burns() -> void:
 	var ship := _fly_with(StickPilot.new())
-	for place: Array in [[20.0, true], [50.0, false]]:
+	# The disk ends 31 m out, nearer than in 3D, where it ends 42 m out.
+	for place: Array in [[20.0, true], [35.0, false], [50.0, false]]:
 		_park(ship, Vector3(place[0], 0.0, 0.0), Vector3.FORWARD)
 		_world.game.step(STEP * 10.0)
 		var burned := ship.health < 1.0
@@ -419,7 +420,7 @@ func _test_bots_keep_out_of_the_disk() -> void:
 			for bot in game.bots:
 				if bot.alive:
 					nearest = minf(nearest, bot.position.length())
-					if bot.position.length() < BlackHole.RADIUS * BlackHole.DISK_OUTER:
+					if bot.position.length() < BlackHole.RADIUS * BlackHole.disk_outer():
 						in_disk += 1
 	_check(passes[0] == 0, "no bot falls into the hole in a minute of play (%d times)" % passes[0])
 	_check(in_disk < 60, "bots spend little time in the disk: %d bot steps, the nearest %.0f m from the hole" % [in_disk, nearest])
