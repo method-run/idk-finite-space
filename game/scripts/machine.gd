@@ -92,8 +92,10 @@ const VERSION := 21
 ##   handicap in the menu. The host settles the seat, and its pictures carry it to every machine.
 ## - NEXT_LEVEL: the level, as its place in Levels.ALL. The host sends it to each joiner when it goes to the next level,
 ##   and again while a joiner still sends commands of the level before.
-## - WHAT_TIME: the joiner's time, then the longest time there and back that it measured, as a 32-bit float.
-## - TIME: the joiner's time from its question, then the host's time.
+## - WHAT_TIME: the joiner's time, then the longest time there and back that it measured, and the network's time there
+##   and back (see HostClock.network_trip_msec), as 32-bit floats.
+## - TIME: the joiner's time from its question, the host's time, and the length of the host's frame in which the
+##   question could wait, as a 32-bit float.
 ## - COMMANDS: a player number, the newest step number as 4 bytes, how many commands follow, and then the commands,
 ##   from the newest step back. Each command is ShipCommand.PACKED_SIZE bytes. This kind is the only one whose size
 ##   changes.
@@ -119,8 +121,8 @@ enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTU
 		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13, MATCH = 14, NEXT_LEVEL = 15, SEAT = 16, WRONG_BUILD = 200 }
 const HELLO_SIZE := 11
 const WELCOME_SIZE := 49
-const WHAT_TIME_SIZE := 13
-const TIME_SIZE := 17
+const WHAT_TIME_SIZE := 17
+const TIME_SIZE := 21
 const HIT_SIZE := 11
 const MENUS_SIZE := 3
 const PAUSE_SIZE := 25
@@ -130,10 +132,11 @@ const PAUSE_AGAIN_MSEC := 250.0
 ## The host drops a machine that sends nothing for this long, in milliseconds. A joiner stops when the host sends
 ## nothing for this long.
 const QUIET_MSEC := 5000.0
-## A machine whose time there and back is this long, or longer, is too slow, in milliseconds. The host refuses it in its
+## A machine whose network's time there and back is this long, or longer, is too slow, in milliseconds. The time does
+## not count the frames that the messages waited for: see HostClock.network_trip_msec. The host refuses it in its
 ## first JOIN_CHECK_MSEC, and drops it when it stays too slow for SLOW_MSEC.
 const SLOW_TRIP_MSEC := 250.0
-## A player whose machine's time there and back is this long, or longer, sees that their connection is slow, in
+## A player whose machine's network's time there and back is this long, or longer, sees that their connection is slow, in
 ## milliseconds.
 const SLOW_MARK_MSEC := 150.0
 const JOIN_CHECK_MSEC := 2000.0
@@ -219,6 +222,8 @@ var now_bolts := Bolts.new()
 ## How many steps each new bolt at now was behind now when it started, in all, and how many bolts.
 var bolt_lateness := 0
 var bolt_count := 0
+## How many of this machine's own bolts a bolt of the same shot replaced. See _start_bolts().
+var bolts_replaced := 0
 ## How many hits this machine's player's bolts made at now, and sent to the host.
 var hits_claimed := 0
 ## On the host: how many hits its game checked and counted, and how many it refused.
@@ -304,10 +309,16 @@ var _asked_time_msec := -INF
 ## When this machine last read its messages, and true when the frame before this tick was short. See LONG_FRAME_MSEC.
 var _read_msec := -INF
 var _short_frame := false
+## The length of the frame before this tick, in milliseconds. A message that this tick reads waited at most this long.
+var _frame_msec := 0.0
 ## On the host: the player numbers of each machine that joined, by its machine number.
 var _players_of_machine := {}
-## On the host: the longest time there and back that each joiner measured, by its machine number.
+## On the host: the longest time there and back that each joiner measured, by its machine number. The host's game runs
+## behind now for it.
 var _trip_of_machine := {}
+## On the host: the network's time there and back that each joiner measured, by its machine number. The slow checks use
+## it.
+var _network_trip_of_machine := {}
 ## The step of now when the host's game last changed how far behind now it runs.
 var _behind_changed_at := 0
 ## A command to read each command of a message into, before the machine keeps them.
@@ -437,6 +448,7 @@ func tick(now_msec: float) -> void:
 	if ended != Ended.NONE:
 		return
 	_short_frame = now_msec - _read_msec < LONG_FRAME_MSEC
+	_frame_msec = now_msec - _read_msec if _read_msec > -INF else 0.0
 	_read_msec = now_msec
 	_read_messages(now_msec)
 	if ended != Ended.NONE:
@@ -696,6 +708,7 @@ func _ask_time(now_msec: float) -> void:
 	question.resize(WHAT_TIME_SIZE)
 	question.encode_double(1, now_msec)
 	question.encode_float(9, clock.longest_trip_msec)
+	question.encode_float(13, clock.network_trip_msec)
 	connection.send(Connection.HOST, question)
 	_asked_time_msec = now_msec
 
@@ -1189,6 +1202,11 @@ func _counts(claim: PackedInt32Array) -> bool:
 ## Starts a bolt at now for each shot that a ship fired, once for each player and step. A ship fires at the end of a
 ## step, and the bolt moves in that step too. The bolts at now are at the step before now, here, so a bolt of step
 ## number catches up the steps up to that one, and moves with the others into the step now.
+##
+## A machine starts its own player's bolt at once, from its own guess of the ship. The host's game may fire that shot
+## a few steps later or sooner, when the player's command reached it late. A newer picture then gives the shot at
+## another step. That is the same shot, not a second one: the ship can not fire twice so soon. So the new bolt takes
+## the place of the old one.
 func _start_bolts() -> void:
 	for i in now.shot_steps.size():
 		var player := now.shot_players[i]
@@ -1198,6 +1216,8 @@ func _start_bolts() -> void:
 			continue
 		_started_bolts[key] = number
 		var bolt := now_bolts.fire_from_state(game.players[player], now.shot_states[i], number)
+		if bolt != null and player in players:
+			_replace_own_bolt(bolt)
 		if bolt != null:
 			now_bolts.catch_up(bolt, _bolts_step - number + 1, STEP_MSEC / 1000.0, game.structures)
 			bolt_lateness += step_now - number
@@ -1207,6 +1227,17 @@ func _start_bolts() -> void:
 		for key: int in _started_bolts.keys():
 			if _started_bolts[key] < step_now - 2 * KnownCommands.ROOM:
 				_started_bolts.erase(key)
+
+
+## Ends each bolt of the same ship that the ship fired less than one reload before or after bolt. The newest guess is
+## the best, so bolt stays. See _start_bolts().
+func _replace_own_bolt(bolt: Bolts.Bolt) -> void:
+	var reload_steps := 1000.0 / bolt.shooter.fire_rate / STEP_MSEC
+	for older: Bolts.Bolt in now_bolts.bolts.duplicate():
+		if older != bolt and older.shooter == bolt.shooter and older.fired_at >= 0 and not older.sparks \
+				and not older.shard and absf(older.fired_at - bolt.fired_at) < reload_steps:
+			now_bolts.bolts.erase(older)
+			bolts_replaced += 1
 
 
 func _update_ships(now_msec: float) -> void:
@@ -1282,8 +1313,9 @@ func _on_picture(from: int, bytes: PackedByteArray) -> void:
 		var seat := game.seat_of(game.players[i])
 		seat.kills = bytes.decode_s16(at + ShipState.PACKED_SIZE + 9)
 		seat.drones = bytes.decode_u16(at + ShipState.PACKED_SIZE + 11)
-		# A shot of another machine's player: the bolt starts from the picture, unless this machine started it already.
-		if bytes[at + ShipState.PACKED_SIZE + 8] & FIRED and not i in players:
+		# A shot: the bolt starts from the picture, unless this machine started it already. A shot of this machine's
+		# player may come at another step than this machine guessed: see _start_bolts().
+		if bytes[at + ShipState.PACKED_SIZE + 8] & FIRED:
 			now.shot_players.append(i)
 			now.shot_steps.append(number)
 			now.shot_states.append(picture[i].copy())
@@ -1378,7 +1410,7 @@ func _on_hello(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 ## On the host: drops a machine that went quiet, that was too slow when it joined, or that stayed too slow.
 func _check_machines(now_msec: float) -> void:
 	for machine: int in _players_of_machine.keys():
-		var trip: float = _trip_of_machine.get(machine, 0.0)
+		var trip: float = _network_trip_of_machine.get(machine, 0.0)
 		if now_msec - _heard_msec.get(machine, now_msec) >= QUIET_MSEC:
 			_drop(machine, Ended.LOST)
 		elif trip >= SLOW_TRIP_MSEC and now_msec - _welcomed_msec.get(machine, -INF) < JOIN_CHECK_MSEC:
@@ -1405,7 +1437,8 @@ func _drop(machine: int, why: Ended) -> void:
 		_menus.erase(number)
 		_free_players.append(number)
 	_free_players.sort()
-	for each in [_players_of_machine, _heard_msec, _welcomed_msec, _slow_since_msec, _trip_of_machine]:
+	for each in [_players_of_machine, _heard_msec, _welcomed_msec, _slow_since_msec, _trip_of_machine,
+			_network_trip_of_machine]:
 		each.erase(machine)
 	if game.match_state.note_left(game.ships):
 		game.match_over.emit(game.match_state.winner)
@@ -1420,7 +1453,7 @@ func is_slow(number: int) -> bool:
 		return number >= 0 and number < picture_slow.size() and picture_slow[number]
 	for machine: int in _players_of_machine:
 		if number in _players_of_machine[machine]:
-			return _trip_of_machine.get(machine, 0.0) >= SLOW_MARK_MSEC
+			return _network_trip_of_machine.get(machine, 0.0) >= SLOW_MARK_MSEC
 	return false
 
 
@@ -1518,8 +1551,11 @@ func _on_what_time(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	var longest := bytes.decode_float(9)
 	if not is_finite(asked_at):
 		return
+	var network := bytes.decode_float(13)
 	if is_finite(longest) and longest >= 0.0 and longest <= OLDEST_ANSWER_MSEC:
 		_trip_of_machine[from] = longest
+	if is_finite(network) and network >= 0.0 and network <= OLDEST_ANSWER_MSEC:
+		_network_trip_of_machine[from] = network
 	# After a long frame, the answer would hold the frame's length. The joiner asks again soon.
 	if not _short_frame:
 		return
@@ -1527,6 +1563,7 @@ func _on_what_time(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 	answer.resize(TIME_SIZE)
 	answer.encode_double(1, asked_at)
 	answer.encode_double(9, host_time(now_msec))
+	answer.encode_float(17, _frame_msec)
 	connection.send(from, answer)
 
 
@@ -1536,9 +1573,12 @@ func _on_time(from: int, bytes: PackedByteArray, now_msec: float) -> void:
 		return
 	var asked_at := bytes.decode_double(1)
 	var host_now := bytes.decode_double(9)
+	var host_frame := bytes.decode_float(17)
+	if not is_finite(host_frame) or host_frame < 0.0:
+		return
 	# After a long frame, the time holds the frame's length.
 	if _is_answer(asked_at, host_now, now_msec) and _short_frame:
-		clock.add_answer(asked_at, host_now, now_msec)
+		clock.add_answer(asked_at, host_now, now_msec, host_frame + _frame_msec)
 
 
 ## True when an answer from the host makes sense: this machine asked at a time that has passed, not too long ago, and

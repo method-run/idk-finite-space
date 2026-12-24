@@ -29,7 +29,8 @@ const PING_MSEC := 250.0
 const QUIET_MSEC := 5000.0
 ## How long a joiner must be too slow before the host refuses it, in milliseconds.
 const REFUSE_AFTER_MSEC := 2000.0
-## How many times there and back a joiner keeps. The longest of them counts.
+## How many times there and back a joiner keeps. The middle one counts. Each leaves out the frames that the messages
+## waited for, as in HostClock.network_trip_msec.
 const TRIPS_KEPT := 8
 ## How long the host sends the start again, after it starts, so that a lost start does not leave a joiner behind.
 const START_AGAIN_MSEC := 3000.0
@@ -62,6 +63,10 @@ var _slow_since := {}
 var _heard_host := -INF
 var _trips: Array[float] = []
 var _ping_msec := -INF
+## When this machine last polled, and the length of the frame before this poll, in milliseconds. A message that this
+## poll reads waited at most that long.
+var _polled_msec := -INF
+var _frame_msec := 0.0
 ## Player ids whose connection is slow, as the host last said.
 var _slow_ids: Array[int] = []
 var _sent := ""
@@ -123,6 +128,8 @@ func poll() -> void:
 	if state == State.ENDED:
 		return
 	var now: float = clock.call()
+	_frame_msec = now - _polled_msec if _polled_msec > -INF else 0.0
+	_polled_msec = now
 	if state == State.STARTED:
 		# The host sends the start again for a while. The machine reads the messages from now on.
 		if is_host and now - _started_msec < START_AGAIN_MSEC and now - _sent_msec >= AGAIN_MSEC / 5.0:
@@ -206,9 +213,11 @@ func _read(message: Connection.Message, now: float) -> void:
 			if not is_host and message.from == Connection.HOST:
 				_end(str(_json(bytes).get("why", "The host refused this game.")))
 		Kind.PING:
-			if is_host and _heard.has(message.from):
-				var pong := bytes.duplicate()
+			if is_host and _heard.has(message.from) and bytes.size() == 9:
+				var pong := bytes.slice(0, 9)
 				pong[0] = Kind.PONG
+				pong.resize(13)
+				pong.encode_float(9, _frame_msec)
 				connection.send(message.from, pong)
 		Kind.PONG:
 			_on_pong(message.from, bytes, now)
@@ -401,8 +410,10 @@ func _send_players(now: float, at_once: bool) -> void:
 		if player.on_this_machine:
 			players.append(player.to_dict())
 	var trip := 0.0
-	for each in _trips:
-		trip = maxf(trip, each)
+	if not _trips.is_empty():
+		var sorted := _trips.duplicate()
+		sorted.sort()
+		trip = sorted[sorted.size() / 2]
 	var data := {"players": players, "trip": trip}
 	var kind := Kind.HELLO if state == State.LINKING else Kind.PLAYERS
 	if kind == Kind.HELLO:
@@ -428,12 +439,13 @@ func _send_ping(now: float) -> void:
 
 
 func _on_pong(from: int, bytes: PackedByteArray, now: float) -> void:
-	if is_host or from != Connection.HOST or bytes.size() != 9:
+	if is_host or from != Connection.HOST or bytes.size() != 13:
 		return
 	var asked := bytes.decode_double(1)
-	if not is_finite(asked) or asked > now:
+	var host_frame := bytes.decode_float(9)
+	if not is_finite(asked) or asked > now or not is_finite(host_frame) or host_frame < 0.0:
 		return
-	_trips.append(now - asked)
+	_trips.append(maxf(now - asked - host_frame - _frame_msec, 0.0))
 	if _trips.size() > TRIPS_KEPT:
 		_trips.remove_at(0)
 

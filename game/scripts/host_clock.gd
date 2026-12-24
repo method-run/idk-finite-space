@@ -25,6 +25,10 @@ var lag_msec := 0.0
 ## The longest time there and back of the last few answers, in milliseconds. The host's game runs far enough behind
 ## now for half of it.
 var longest_trip_msec := 0.0
+## The time there and back that the network took, in milliseconds: the middle of the last few answers, without the
+## frames that each message waited for on both machines. A machine reads its messages once a frame, so slow frames make
+## a trip longer, but not the network slower. The slow checks use this time.
+var network_trip_msec := 0.0
 
 ## The host's time minus this machine's time, as the clock shows it, and as the best answer says it is.
 var _shown := 0.0
@@ -35,6 +39,7 @@ var _moved_at := 0.0
 ## The last few answers, oldest first: the time there and back, and the error that each one gives.
 var _trips: Array[float] = []
 var _differences: Array[float] = []
+var _network_trips: Array[float] = []
 
 
 ## True once the first answer has arrived.
@@ -43,14 +48,20 @@ func is_set() -> bool:
 
 
 ## Adds an answer from the host. asked_at is this machine's time when it asked, host_time the host's time when it
-## answered, and now this machine's time when the answer arrived. The first answer sets the clock at once.
-func add_answer(asked_at: float, host_time: float, now: float) -> void:
+## answered, and now this machine's time when the answer arrived. waited is the length of the frames in which the
+## question and the answer could wait to be read, on both machines. The first answer sets the clock at once.
+func add_answer(asked_at: float, host_time: float, now: float, waited := 0.0) -> void:
 	var trip := maxf(now - asked_at, 0.0)
 	_trips.append(trip)
 	_differences.append(host_time + trip / 2.0 - now)
+	_network_trips.append(maxf(trip - waited, 0.0))
 	if _trips.size() > ANSWERS:
 		_trips.pop_front()
 		_differences.pop_front()
+		_network_trips.pop_front()
+	var network := _network_trips.duplicate()
+	network.sort()
+	network_trip_msec = network[network.size() / 2]
 	var best := 0
 	for i in _trips.size():
 		if _trips[i] <= _trips[best]:

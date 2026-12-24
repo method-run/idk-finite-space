@@ -20,6 +20,7 @@ func _init() -> void:
 	_test_the_host_starts_every_machine()
 	_test_a_joiner_that_leaves_and_a_host_that_leaves()
 	_test_another_build_and_a_slow_joiner()
+	_test_slow_frames_do_not_look_slow()
 	_test_start_screens_link_over_steam()
 	Seat.all.clear()
 	print("%d failed" % _failures if _failures > 0 else "all passed")
@@ -185,6 +186,26 @@ func _test_another_build_and_a_slow_joiner() -> void:
 	_run(links, 3000.0)
 	var mine := links[1].lobby.players.filter(func(player: LobbyPlayer) -> bool: return player.on_this_machine)
 	_check(links[1].state == LobbyLink.State.IN_LOBBY and not mine.is_empty() and links[1].slow(mine[0].id) and links[0].slow(mine[0].id) and not links[0].slow(links[0].lobby.players[0].id), "a joiner at 180 ms stays, and every machine marks it slow")
+	_close(links)
+
+
+## Both start screens draw slowly, at 11 frames a second, on a quick network. Each message waits for a frame on each
+## machine, but no player looks slow, and the host does not refuse the joiner.
+func _test_slow_frames_do_not_look_slow() -> void:
+	var links := _pair(1, 1, 20.0)
+	var frame := 90.0
+	var marked := false
+	while _now < 6000.0:
+		_now += frame
+		for link in links:
+			Seat.all.assign(_seats[link])
+			link.poll()
+			_seats[link] = Seat.all.duplicate()
+		var mine := links[1].lobby.players.filter(func(player: LobbyPlayer) -> bool: return player.on_this_machine)
+		if not mine.is_empty():
+			marked = marked or links[0].slow(mine[0].id) or links[1].slow(mine[0].id)
+	_check(links[1].state == LobbyLink.State.IN_LOBBY and not marked,
+			"with slow frames and a quick network, the joiner stays and does not look slow (%s)" % links[1].error_text)
 	_close(links)
 
 

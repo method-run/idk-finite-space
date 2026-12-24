@@ -137,6 +137,7 @@ func _process(_delta: float) -> bool:
 	_test_lost_messages_ask_again_and_add_one_player()
 	_test_a_joiner_joins_when_the_first_messages_wait_for_the_link()
 	_test_long_frames_at_the_start_do_not_look_slow()
+	_test_slow_frames_do_not_make_the_network_look_slow()
 	_test_each_machine_steps_its_own_game()
 	_test_every_machine_shows_the_same_step()
 	_test_the_host_clock_follows_the_quickest_answer()
@@ -333,6 +334,36 @@ func _test_long_frames_at_the_start_do_not_look_slow() -> void:
 		_check(joiner.clock.longest_trip_msec < Machine.SLOW_TRIP_MSEC,
 				"and the joiner's longest time there and back leaves out the long frames (%.0f ms)" % joiner.clock.longest_trip_msec)
 		_leave(machines)
+
+
+## Both machines draw slowly, with frames just shorter than Machine.LONG_FRAME_MSEC, for the whole game. A message
+## waits for a frame on each machine, so each time there and back is long. But the network is quick, so the host does
+## not refuse the joiner, and no player looks slow.
+func _test_slow_frames_do_not_make_the_network_look_slow() -> void:
+	_now = 0.0
+	var network := LocalNetwork.new()
+	var host := Machine.host(root, network.join(), Pilot.new(), 0.0)
+	var joiner := Machine.join(root, network.join(), Pilot.new())
+	var machines: Array[Machine] = [host, joiner]
+	var frame := Machine.LONG_FRAME_MSEC - 10.0
+	var longest := 0.0
+	var marked := false
+	while _now < 8000.0:
+		_now += 1.0
+		if fmod(_now, frame) == 0.0:
+			host.tick(_now)
+		if fmod(_now, frame - 7.0) == 0.0:
+			joiner.tick(_now)
+		longest = maxf(longest, joiner.clock.longest_trip_msec)
+		if joiner.is_playing() and host.game.players.size() > 1:
+			marked = marked or host.is_slow(1)
+	_check(longest >= Machine.SLOW_MARK_MSEC, "with slow frames, the times there and back are long (%.0f ms)" % longest)
+	_check(joiner.is_playing() and joiner.ended == Machine.Ended.NONE,
+			"with slow frames and a quick network, the host does not refuse the joiner (%d)" % joiner.ended)
+	_check(not marked, "and the joiner's player never looks slow")
+	_check(joiner.clock.network_trip_msec < Machine.SLOW_MARK_MSEC,
+			"the network's time there and back leaves out the frames (%.0f ms)" % joiner.clock.network_trip_msec)
+	_leave(machines)
 
 
 ## Each machine steps 60 times a second. The host's game runs behind now, and the joiner's game runs at now. Every ship
@@ -1215,10 +1246,13 @@ func _test_every_machine_flies_every_bolt_at_now() -> void:
 		# Each bolt's place in the host's game, by its player and step, then by the step of the host's game.
 		var truth := {}
 		var seen := -1
+		# How often a machine drew two bolts of one ship that it fired less than one reload apart.
+		var doubled := 0
 		while _now < 4000.0:
 			_now += 1.0
 			for number in machines.size():
 				machines[number].tick(_local(number))
+				doubled += _doubled_bolts(machines[number])
 			if _now < 1500.0:
 				continue
 			for number in machines.size():
@@ -1272,11 +1306,24 @@ func _test_every_machine_flies_every_bolt_at_now() -> void:
 		_check(expected > 50 and compared > 1000, "at %d ms of lag, the test compares many bolts (%d bolts, %d places)"
 				% [lag, expected, compared])
 		_check(missing == 0, "at %d ms of lag, every machine flies every bolt (%d of %d missing)" % [lag, missing, expected])
+		_check(doubled == 0, "at %d ms of lag, no machine draws one shot as two bolts (%d times)" % [lag, doubled])
 		_check(own_worst < 0.001, "at %d ms of lag, each machine flies its own bolts where the host's game does (%.4f m)"
 				% [lag, own_worst])
 		_check(worst < 0.01, "at %d ms of lag, each machine flies the other ships' bolts where the host's game does (%.4f m)"
 				% [lag, worst])
 		_leave(machines)
+
+
+## How many pairs of bolts a machine draws of one ship, fired less than one reload apart: one shot drawn twice.
+func _doubled_bolts(machine: Machine) -> int:
+	var count := 0
+	var bolts := machine.now_bolts.bolts
+	for i in bolts.size():
+		for j in range(i + 1, bolts.size()):
+			if bolts[i].shooter == bolts[j].shooter and absf(bolts[i].fired_at - bolts[j].fired_at) \
+					< 1000.0 / bolts[i].shooter.fire_rate / Machine.STEP_MSEC:
+				count += 1
+	return count
 
 
 ## A bolt's player and the step at which it was fired.
