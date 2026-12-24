@@ -29,9 +29,12 @@ const PING_MSEC := 250.0
 const QUIET_MSEC := 5000.0
 ## How long a joiner must be too slow before the host refuses it, in milliseconds.
 const REFUSE_AFTER_MSEC := 2000.0
-## How many times there and back a joiner keeps. The middle one counts. Each leaves out the frames that the messages
-## waited for, as in HostClock.network_trip_msec.
-const TRIPS_KEPT := 8
+## How many times there and back a joiner keeps: 3 seconds of them. The middle one counts. Each leaves out the frames
+## that the messages waited for, as in HostClock.network_trip_msec.
+const TRIPS_KEPT := 12
+## How long after its first ping a joiner keeps no time there and back, in milliseconds. Over Steam, the first messages
+## of a new link wait while Steam finds a way between the machines, so they do not say how quick the link is.
+const SETTLE_MSEC := 3000.0
 ## How long the host sends the start again, after it starts, so that a lost start does not leave a joiner behind.
 const START_AGAIN_MSEC := 3000.0
 ## What a joiner sends about each of its players: the choices that matter on every machine. The controller, the
@@ -63,6 +66,7 @@ var _slow_since := {}
 var _heard_host := -INF
 var _trips: Array[float] = []
 var _ping_msec := -INF
+var _first_ping_msec := -INF
 ## When this machine last polled, and the length of the frame before this poll, in milliseconds. A message that this
 ## poll reads waited at most that long.
 var _polled_msec := -INF
@@ -432,6 +436,8 @@ func _send_ping(now: float) -> void:
 	if connection.machine() <= 0 or now - _ping_msec < PING_MSEC:
 		return
 	_ping_msec = now
+	if _first_ping_msec == -INF:
+		_first_ping_msec = now
 	var ping := PackedByteArray([Kind.PING])
 	ping.resize(9)
 	ping.encode_double(1, now)
@@ -444,6 +450,8 @@ func _on_pong(from: int, bytes: PackedByteArray, now: float) -> void:
 	var asked := bytes.decode_double(1)
 	var host_frame := bytes.decode_float(9)
 	if not is_finite(asked) or asked > now or not is_finite(host_frame) or host_frame < 0.0:
+		return
+	if asked - _first_ping_msec < SETTLE_MSEC:
 		return
 	_trips.append(maxf(now - asked - host_frame - _frame_msec, 0.0))
 	if _trips.size() > TRIPS_KEPT:
