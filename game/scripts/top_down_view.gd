@@ -214,7 +214,8 @@ func _show_marks(ship: Ship, number: int, reach_of: Callable) -> void:
 	var label: Label = _numbers[ship]
 	var dot: AimDot = _dots[ship]
 	label.visible = ship.alive
-	dot.visible = ship.alive
+	# In Snake, no ship shoots, so no dot shows where a shot ends.
+	dot.visible = ship.alive and not Snake.active()
 	if not ship.alive:
 		return
 	var at := on_view(ship.position)

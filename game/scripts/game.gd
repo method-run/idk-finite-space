@@ -34,6 +34,9 @@ const BLACK_HOLE_START_ABOVE := deg_to_rad(20.0)
 const BALL_CLEAR_CENTRE := 40.0
 ## How many random places a ship that comes back tries, to find the one furthest from the other ships.
 const RESPAWN_TRIES := 24
+## In Snake, a ship comes back at least this far from every tail, in metres, if it finds a place that far. Of those
+## places, it takes the one furthest from the other ships.
+const SNAKE_TAIL_CLEAR := 30.0
 ## A ship that hits a structure slower than this, in metres a second straight into it, takes no damage.
 const CRASH_SAFE_SPEED := 25.0
 ## The share of health a crash takes for each metre a second over CRASH_SAFE_SPEED. Head-on at top speed, 45 m/s,
@@ -136,6 +139,8 @@ func set_up_level() -> void:
 	add_child(bolts)
 	add_child(ribbons)
 	ribbons.body_destroyed.connect(_on_body_destroyed)
+	if Snake.active():
+		Snake.set_up_tails(ribbons)
 	add_child(structures)
 	if Levels.is_noodle():
 		_add_hue_walls()
@@ -236,7 +241,10 @@ func _add_player_ship(number: int, seat: Seat, pilot: Pilot) -> Ship:
 		start = Vector3(sin(angle) * cos(up), sin(up), cos(angle) * cos(up)) * BLACK_HOLE_START_DISTANCE
 	var ship := _add_ship(start, seat.colour_value(), Energy.hue_of(seat.colour_value()), pilot, 1.0, seat.ship_kind)
 	ShipStats.for_player().with_handicap(seat.handicap).apply(ship)
-	if Strip.active():
+	if Snake.active():
+		# Every ship flies from the start, so no player faces the middle of the level.
+		ship.basis = Basis.looking_at(Snake.start_way(start), Vector3.UP)
+	elif Strip.active():
 		# Along the strip, every player the same way.
 		ship.basis = Basis.looking_at(Vector3.RIGHT, Vector3.UP)
 	elif Levels.has_black_hole() or Levels.is_top_down():
@@ -347,8 +355,11 @@ func step(delta: float) -> void:
 	step_number += 1
 	_clock += delta
 	_move_orbiters()
+	var snake := Snake.active()
 	for ship in ships:
 		ship.command = ship.pilot.read(ship)
+		if snake:
+			Snake.hold_to_rules(ship.command)
 		if online:
 			ship.command.round_for_message()
 	for body in bodies:
@@ -378,8 +389,10 @@ func step(delta: float) -> void:
 			Drone.bump(ship, drone)
 	ribbons.step(delta, ships, bodies)
 	hue_walls.step(delta, ships)
-	for ship in ships:
-		_fire(ship, delta)
+	# In Snake, no ship has a laser.
+	if not snake:
+		for ship in ships:
+			_fire(ship, delta)
 	# Online, the game never looks for a hit of a ship's bolt on a ship: the shooter's machine claims each hit, and
 	# the host's game checks it. See Machine.
 	bolts.step(delta, _bodies_for_bolts(), _barriers(), structures, _bodies_for_shards())
@@ -434,9 +447,14 @@ func _bodies_for_bolts() -> Array[Body]:
 
 
 ## A place for a ship that comes back: of a few random places in the level, the one furthest from the other ships.
+## In Snake, a place clear of the tails comes first: see SNAKE_TAIL_CLEAR. The ship also turns to the way with the most
+## room, as it starts to fly at once.
 func respawn_place(ship: Ship) -> Vector3:
+	var snake := Snake.active()
 	var best := ship.home
 	var best_distance := -1.0
+	# In Snake, room from the tails comes first, and places with as much room compare by the other ships.
+	var best_room := -1.0
 	for i in RESPAWN_TRIES:
 		# Inside rock, ships come back only where players start: places known to be open.
 		var place := interior.spawns[i % interior.spawns.size()].origin if interior != null \
@@ -445,9 +463,13 @@ func respawn_place(ship: Ship) -> Vector3:
 		for other in ships:
 			if other != ship and other.alive:
 				nearest = minf(nearest, Space.offset(place, other.position).length())
-		if nearest > best_distance:
+		var room := ribbons.room_at(place, SNAKE_TAIL_CLEAR) if snake else 0.0
+		if room > best_room or (room == best_room and nearest > best_distance):
 			best = place
 			best_distance = nearest
+			best_room = room
+	if snake:
+		Snake.face_open(self, ship, best, ship.forward())
 	return best
 
 
@@ -501,12 +523,21 @@ func _add_drone() -> void:
 ## in 3D, so a top-down level has none.
 func _add_bot() -> void:
 	var diving := Levels.has_black_hole() and not Levels.is_top_down() and "divers" in OS.get_cmdline_user_args()
-	var pilot := DiverPilot.new() if diving else (PlanarBotPilot.new() if Levels.is_top_down() else BotPilot.new())
+	var pilot: BotPilot
+	if diving:
+		pilot = DiverPilot.new()
+	elif Snake.active():
+		pilot = SnakeBotPilot.new()
+	elif Levels.is_top_down():
+		pilot = PlanarBotPilot.new()
+	else:
+		pilot = BotPilot.new()
 	pilot.targets = ships if Setup.bots_fight else players
 	pilot.interior = interior
 	var skill := Setup.skill_of(bots.size())
 	pilot.skill = skill
-	var stats := ShipStats.for_bot(skill)
+	# In Snake, every ship flies alike, a bot's too: its difficulty changes only how well it plays.
+	var stats := ShipStats.for_player() if Snake.active() else ShipStats.for_bot(skill)
 	if diving:
 		# A diver flies as fast as a player, to fall in at any speed.
 		var player := ShipStats.for_player()
@@ -683,19 +714,25 @@ static func _orbit_spin(distance: float) -> Vector3:
 
 ## A ship that hits a structure hard takes damage. Only the speed straight into the surface counts, so a ship that
 ## slides along a structure at a shallow angle takes little. Nobody gets the kill. Some levels have no crash damage.
+## In Snake, a crash that hurts destroys the ship.
 func _crash(body: Body, speed: float) -> void:
 	if follows_host:
 		return
 	if Levels.crash_damage() and body is Ship and body.alive and speed > CRASH_SAFE_SPEED:
-		if body.take_damage((speed - CRASH_SAFE_SPEED) * CRASH_DAMAGE):
+		var damage := INF if Snake.active() else (speed - CRASH_SAFE_SPEED) * CRASH_DAMAGE
+		if body.take_damage(damage):
 			_on_body_destroyed(null, body)
 
 
+## A ship that touches the hole's accretion disk burns. In Snake, the disk destroys it at once. Nobody gets the kill.
 func _burn_in_disk(body: Body, delta: float) -> void:
 	if follows_host or not (body is Ship and body.alive and Space.hole_strength > 0.0):
 		return
 	var heat := BlackHole.disk_heat(body.position, body.radius)
-	if heat > 0.0 and body.take_damage(BlackHole.DISK_BURN * heat * delta):
+	if heat <= 0.0:
+		return
+	var damage := INF if Snake.active() else BlackHole.DISK_BURN * heat * delta
+	if body.take_damage(damage):
 		_on_body_destroyed(null, body)
 
 

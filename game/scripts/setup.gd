@@ -3,7 +3,7 @@ extends RefCounted
 ## Settings for the whole game, which any player can change in their menu. They last until the game quits.
 ##
 ## For tests, the command line sets them too: "bots=0", "drones=20", "difficulty=4", "bots-fight", "real-inertia",
-## "win=kills:10", or "win=lives:3", after "--".
+## "win=kills:10", "win=lives:3", or "snake", after "--".
 
 ## The most bots, and the most drones, that a game can have.
 const MOST_BOTS := 4
@@ -26,6 +26,9 @@ static var bots_fight := false
 ## Thrust adds speed, up to top speed in its own direction. It is hard to fly, so only the command line sets it, for
 ## testing. Bots do not fly well with it. See Game.set_frame() and ShipState._move_with_inertia().
 static var real_inertia := false
+## The mode: true for Snake, false for Classic. Snake plays only in the top-down levels. The other levels play Classic.
+## See Snake.
+static var snake := false
 
 ## How the game is won. See Match. One of WIN_RULES: none, kills (first to win_count kills), or lives (win_count
 ## lives each; the last ship that flies wins).
@@ -48,6 +51,8 @@ static func read_command_line() -> void:
 			bots_fight = true
 		if arg == "real-inertia":
 			real_inertia = true
+		if arg == "snake":
+			snake = true
 		if arg.begins_with("bots="):
 			bots = clampi(arg.trim_prefix("bots=").to_int(), 0, MOST_BOTS)
 		elif arg.begins_with("difficulty="):
@@ -61,8 +66,11 @@ static func read_command_line() -> void:
 			drones = clampi(arg.trim_prefix("drones=").to_int(), 0, MOST_DRONES)
 
 
-## How many drones fly with this many players, in a level that has level_drones of its own.
+## How many drones fly with this many players, in a level that has level_drones of its own. Snake has none: drones are
+## there to be shot.
 static func drone_count(level_drones: int, player_count: int) -> int:
+	if Snake.active():
+		return 0
 	if drones >= 0:
 		return drones
 	return roundi(level_drones * (Screens.MOST_PLAYERS + 1 - clampi(player_count, 1, Screens.MOST_PLAYERS)) / float(Screens.MOST_PLAYERS))

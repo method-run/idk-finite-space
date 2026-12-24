@@ -409,7 +409,7 @@ func _check_focus() -> void:
 	Seat.all.clear()
 	var lobby := Lobby.new()
 	var players: Array[LobbyPlayer] = [lobby.join_here(LobbyPlayer.KEYBOARD), lobby.join_here(1), lobby.join_here(2), lobby.join_here(3)]
-	var shared := ["join_here", "host", "join", "bot_0", "bots_add", "bots_remove", "hazards", "quit", "credits", "start", "mode", "rule"]
+	var shared := ["join_here", "host", "join", "bot_0", "bots_add", "bots_remove", "hazards", "quit", "credits", "start", "mode", "snake", "rule"]
 	var expected := ["vote", "ship", "colour", "change_device", "layout", "customize", "handicap", "ready"] + shared
 	_check(Array(StartFocus.places(lobby, players[0].id)) == expected, "player 1 goes through their own card, the side cards, Quit, Credits, and Start, then the game mode and length")
 	expected = ["vote", "ship", "colour", "change_device", "layout", "customize", "handicap", "drop_out", "ready"] + shared
@@ -577,9 +577,9 @@ func _check_moving() -> void:
 	_check(_intro.focus_of(_third.id) == "count" and lobby.rule_count == 15, "the count comes next, and right steps it up")
 	_press(1, JOY_BUTTON_DPAD_DOWN)
 	_check(_intro.focus_of(_third.id) == "vote", "down from the game length goes back to player 3's own card")
-	for i in 5:
+	for i in 6:
 		_key(KEY_UP)
-	_check(_intro.focus_of(_typist.id) == "hazards", "player 2 goes up past the game length and the bottom row, to Hazards")
+	_check(_intro.focus_of(_typist.id) == "hazards", "player 2 goes up past the game length, Classic or Snake, the game mode, and the bottom row, to Hazards")
 	_key(KEY_LEFT)
 	_check(lobby.hazards == Lobby.NORMAL_HAZARDS - 1, "player 2, on the keyboard, changes the hazards")
 	_key(KEY_UP)

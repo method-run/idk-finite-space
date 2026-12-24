@@ -310,6 +310,13 @@ func act(id: int, at: String, direction: int) -> void:
 		"mode":
 			_note("mode", "Team match and Story mode are coming soon")
 			used = false
+		"snake":
+			# Classic or Snake: left, right, and A each change it to the other.
+			used = lobby.set_shared(id, "snake", not lobby.snake)
+			if used and lobby.snake:
+				_note("snake", "Snake plays in the top-down levels")
+			elif used:
+				_notes.erase("snake")
 		"rule":
 			used = lobby.set_shared(id, "rule", Lobby.RULES[posmod(Lobby.RULES.find(lobby.rule) + step, Lobby.RULES.size())])
 		"count":

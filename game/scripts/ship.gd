@@ -77,6 +77,9 @@ const SHIELD_RADIUS := 2.0
 var bolts_in_flight := 0
 ## The shield's charge, from 0 to 1.
 var shield := 1.0
+## False for a ship with no shield, as in Snake: it has no charge, it never shows, and the afterburner lights at once,
+## with no shield to move to the back first. See Snake.
+var has_shield := true
 ## The share of the full power that the bolts in flight borrow, from 0 to 1.
 var laser_share := 0.0
 ## The shield's shell, and the far shell, with fewer faces, for the copies far from the camera. See _build_glows().
@@ -264,7 +267,7 @@ func full_laser_in_flight() -> float:
 ## The shield flows between the front and the back as the ship steps.
 func update_shield() -> void:
 	laser_share = clampf(bolts_in_flight / full_laser_in_flight(), 0.0, 1.0)
-	shield = clampf(power - laser_share, 0.0, 1.0) if alive else 0.0
+	shield = clampf(power - laser_share, 0.0, 1.0) if alive and has_shield else 0.0
 
 
 ## The shield's reach now, from the nose or the tail, in radians.
@@ -313,7 +316,7 @@ static func _show_parts(parts: Array[MeshInstance3D], shown: bool) -> void:
 func _show_shield() -> void:
 	if _shield_material == null:
 		return
-	var shown := alive and shield_back - shield_front >= 0.02
+	var shown := alive and has_shield and shield_back - shield_front >= 0.02
 	var reach := SHIELD_RADIUS * size if shown else 0.0
 	_show_parts(_shield_parts, shown)
 	_show_shield_value(&"shield_front", shield_front)

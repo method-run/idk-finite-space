@@ -244,9 +244,10 @@ func drawn(slot: int) -> Transform3D:
 
 ## How bright a cube of a strand is now, from 0 to 1: the rule of Ribbons.brightness(), at the time it was laid.
 func brightness(strand: Ribbons.Strand, slot: int) -> float:
-	if strand.stopped == INF:
+	var gone_at := _gone_at(strand, slot)
+	if gone_at == INF:
 		return 1.0
-	return clampf((_gone_at(strand, slot) - _ribbons.time) / Ribbons.FADE_TIME, 0.0, 1.0)
+	return clampf((gone_at - _ribbons.time) / Ribbons.FADE_TIME, 0.0, 1.0)
 
 
 ## Brings the cubes up to date with the strands: lays the cubes of each new piece, takes away the cubes of the pieces
@@ -277,8 +278,11 @@ func sync() -> void:
 		if trail.stopped != strand.stopped:
 			trail.stopped = strand.stopped
 			if trail.number >= 0:
-				var fade := strand.stopped + Ribbons.FADE_TIME - strand.started
-				_tail_fades[trail.number] = NEVER if strand.stopped == INF else fade
+				var fade := NEVER if strand.stopped == INF else strand.stopped + Ribbons.FADE_TIME - strand.started
+				if _ribbons.longest < INF:
+					# A tail that keeps only its newest burn fades while it burns too. See Ribbons.longest.
+					fade = minf(fade, _ribbons.longest + Ribbons.FADE_TIME)
+				_tail_fades[trail.number] = fade
 				fades_changed = true
 	if fades_changed:
 		_material.set_shader_parameter(&"tail_fades", _tail_fades)
@@ -734,15 +738,19 @@ func _grow(capacity: int) -> void:
 ## game/shaders/noodle_bend.gdshaderinc.
 func _write(slot: int) -> void:
 	_cubes.set_instance_transform(slot, drawn(slot))
-	_cubes.set_instance_color(slot, Energy.colour(_hue[slot]))
+	_cubes.set_instance_color(slot, _ribbons.colour_of(_hue[slot]))
 	var trail: Trail = _trails[_strand[slot]]
 	var band := fposmod(_laid[slot] / Ribbons.BAND_TIME, 1.0)
 	_cubes.set_instance_custom_data(slot, Color(trail.number, band, _laid[slot], 0.0))
 
 
-## When a cube of a stopped strand has faded out: the ribbon's rule, at the time that the cube was laid.
+## When a cube has faded out: the ribbon's rule, at the time that the cube was laid. INF while its strand burns, unless
+## the tail keeps only its newest burn. See Ribbons.brightness().
 func _gone_at(strand: Ribbons.Strand, slot: int) -> float:
-	return strand.stopped + Ribbons.FADE_TIME + (_laid[slot] - strand.started)
+	var gone_at := INF if strand.stopped == INF else strand.stopped + Ribbons.FADE_TIME + (_laid[slot] - strand.started)
+	if _ribbons.longest < INF:
+		gone_at = minf(gone_at, _laid[slot] + _ribbons.longest + Ribbons.FADE_TIME)
+	return gone_at
 
 
 ## Lays out the grid for the size of space, and puts the cubes in it again when the size has changed.

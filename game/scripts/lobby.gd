@@ -15,8 +15,9 @@ extends RefCounted
 ##
 ## A player who is ready and changes one of their own choices is not ready any more: set_choice() and vote() see to it.
 ##
-## The settings for everyone are the mode, how a match ends, the bots, and the hazards. Every player on this machine
-## can change them: see can_change_shared(). When the match starts, start_match() writes them into Setup.
+## The settings for everyone are the game mode, Classic or Snake, how a match ends, the bots, and the hazards. Every
+## player on this machine can change them: see can_change_shared(). When the match starts, start_match() writes them
+## into Setup.
 
 signal changed
 
@@ -46,6 +47,8 @@ const NORMAL_HAZARDS := 2
 
 var players: Array[LobbyPlayer] = []
 var mode := "free_for_all"
+## True for Snake, false for Classic. Snake plays only in the top-down levels. See Setup.snake.
+var snake := false
 var rule := "none"
 var rule_count := 0
 ## Each bot's difficulty, in bot order, as a place in Setup.DIFFICULTIES. The number of bots is its size.
@@ -125,6 +128,7 @@ func take_setup() -> void:
 	for i in Setup.bots:
 		bots.append(Setup.difficulty_of(i))
 	hazards = hazards_of(Setup.drones)
+	snake = Setup.snake
 	var setup_rule := String(Setup.win_rule)
 	if setup_rule in RULES:
 		rule = setup_rule
@@ -330,9 +334,9 @@ func set_ready(id: int, is_ready: bool) -> bool:
 	return true
 
 
-## Changes a setting for everyone: "mode", "rule", "rule_count", "bots" (each bot's difficulty, in a list), or
-## "hazards". Only a player who can_change_shared() can. A mode that is coming soon is refused. A new rule starts at its
-## own count. Players who are ready stay ready. Returns true when the setting is taken.
+## Changes a setting for everyone: "mode", "snake" (true or false), "rule", "rule_count", "bots" (each bot's difficulty,
+## in a list), or "hazards". Only a player who can_change_shared() can. A mode that is coming soon is refused. A new rule
+## starts at its own count. Players who are ready stay ready. Returns true when the setting is taken.
 func set_shared(id: int, key: String, value: Variant) -> bool:
 	if not can_change_shared(id):
 		return false
@@ -341,6 +345,10 @@ func set_shared(id: int, key: String, value: Variant) -> bool:
 			if not value in PLAYABLE_MODES:
 				return false
 			mode = value
+		"snake":
+			if not value is bool:
+				return false
+			snake = value
 		"rule":
 			if not value in RULES:
 				return false
@@ -513,6 +521,7 @@ func start_match(random: RandomNumberGenerator) -> int:
 	Setup.win_rule = StringName(rule)
 	# "none" has no count. Setup's own steps keep a count of at least 1, so this does too.
 	Setup.win_count = maxi(rule_count, 1)
+	Setup.snake = snake
 	Levels.current = pick_level(random)
 	Seat.all.assign(local_seats())
 	Seat.reset_scores()
@@ -586,6 +595,7 @@ func apply_dict(data: Dictionary, this_machine: int) -> void:
 	for player in local_players():
 		_put_in_seat(player)
 	mode = sent.mode
+	snake = sent.snake
 	rule = sent.rule
 	rule_count = sent.rule_count
 	bots = sent.bots
@@ -620,8 +630,8 @@ func to_dict() -> Dictionary:
 	for player in players:
 		list.append(player.to_dict())
 	return {
-		"players": list, "mode": mode, "rule": rule, "rule_count": rule_count, "bots": Array(bots), "hazards": hazards,
-		"online": online, "next_id": _next_id,
+		"players": list, "mode": mode, "snake": snake, "rule": rule, "rule_count": rule_count, "bots": Array(bots),
+		"hazards": hazards, "online": online, "next_id": _next_id,
 	}
 
 
@@ -636,6 +646,8 @@ static func from_dict(data: Dictionary) -> Lobby:
 	var number := func(key: String, fallback: int) -> int:
 		return int(data[key]) if data.get(key) is int or data.get(key) is float else fallback
 	lobby.mode = text.call("mode", lobby.mode)
+	if data.get("snake") is bool:
+		lobby.snake = data["snake"]
 	lobby.rule = text.call("rule", lobby.rule)
 	lobby.rule_count = number.call("rule_count", lobby.rule_count)
 	lobby.hazards = number.call("hazards", lobby.hazards)

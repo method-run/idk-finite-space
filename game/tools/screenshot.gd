@@ -109,6 +109,13 @@ extends SceneTree
 ## frames after it comes out at the wall, or as many as the seventh argument gives. So a ring closes at the hole, and
 ## another opens where it comes out. Player 2 sits 12 m from the hole, past the point of no return, so a ring shows
 ## where they will come out.
+## 66 to 68 are for Snake: see Snake. None of them reads or saves the controls of the person who runs this.
+## 66 is for a top-down level: each player steers with scripted sticks, through their TwinStickPilot, and a Snake bot's
+## brain sets the sticks and the afterburner at each step. So the screenshot shows a game in play, with the bots. Give
+## it 600 frames or more, so that tails show. 67 opens every player's menu in Snake: player 1 is on Mode, player 2 is on
+## Mode with Classic picked, so the row says what to press, player 3 is on Resume, and player 4 on Bots. In a level that
+## is not top-down, Mode is grey, and players 1 and 2 are on Bots and Resume. 68, on the start screen, is like 40, with
+## Snake picked by player 1, who is on it. So the note after it shows.
 ## "top-down-perspective", anywhere on the command line, draws a top-down level with a perspective camera. See
 ## TopDownView.
 ## players: 1 to 4, or 0 for the start screen. stacked: 1 for stacked, 0 for side by side. level: the number in Levels.ALL.
@@ -136,6 +143,10 @@ var _last_second: Array[int] = []
 ## Option 38: the cubes ships that burn, and the game's time when they started.
 var _burners: Array[Ship] = []
 var _burn_started := 0.0
+## Option 66: the Snake bot's brain that sets each player's sticks, by ship.
+var _brains := {}
+## The options for Snake. See the top of this file.
+const SNAKE_OPTIONS: Array[int] = [66, 67, 68]
 
 
 ## A player's two sticks in a top-down level, scripted: the screenshot sets where they push. See TwinStickPilot.
@@ -187,6 +198,10 @@ func _init() -> void:
 	root.size = Vector2i(1280, 720)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Seat.side_by_side = not stacked
+	if _view_option in SNAKE_OPTIONS:
+		# These runs neither read nor save the controls of the person who runs this.
+		PadLayout.file = ""
+		Setup.snake = _view_option != 68
 	if _players == 0:
 		# The start screen neither reads nor saves the layouts of the person who runs this.
 		PadLayout.file = ""
@@ -227,7 +242,7 @@ func _init() -> void:
 	if _view_option in [63, 64]:
 		# The menus and their pages neither read nor save the controls of the person who runs this.
 		PadLayout.file = ""
-	if _view_option in [60, 63, 64]:
+	if _view_option in [60, 63, 64, 67]:
 		# The world gives every seat a player as it starts.
 		Seat.ensure_first()
 		Seat.all[0].use_device(LobbyPlayer.KEYBOARD)
@@ -312,7 +327,7 @@ func _process(_delta: float) -> bool:
 					seat.pad.use_preset(PadLayout.PRESET_ORDER[_burst_frame])
 				_world._open_menu(view)
 				view.menu.show_page("controller")
-		if (_view_option == 63 or _view_option == 64) and not _world.views[0].menu.is_open:
+		if _view_option in [63, 64, 67] and not _world.views[0].menu.is_open:
 			_open_every_menu()
 		if _view_option == 49:
 			_point_menu_cursors()
@@ -463,7 +478,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-## The start screen options: 3, 32, 33, 34, 37, 40 to 48, and 57 to 59.
+## The start screen options: 3, 32, 33, 34, 37, 40 to 48, 57 to 59, and 68.
 func _set_up_intro() -> void:
 	var args := OS.get_cmdline_user_args()
 	var lobby := _intro.lobby
@@ -498,7 +513,7 @@ func _set_up_intro() -> void:
 		page.show_layout()
 	if _view_option == 37:
 		lobby.set_choice(lobby.players[0].id, "ship_kind", ShipKinds.ORDER[-1])
-	if (_view_option >= 40 and _view_option <= 46) or _view_option == 57 or _view_option == 58:
+	if (_view_option >= 40 and _view_option <= 46) or _view_option in [57, 58, 68]:
 		_join_players(count)
 		var rows: Array[String] = ["ship", "colour", "handicap", "vote"]
 		for i in lobby.players.size():
@@ -548,6 +563,10 @@ func _set_up_intro() -> void:
 			_intro._focus[lobby.players[3].id] = "drop_out"
 	if _view_option == 58:
 		Input.joy_connection_changed.emit(lobby.players[1].device, false)
+	if _view_option == 68:
+		# Player 1 picks Snake, as with a press, so its note shows.
+		_intro._focus[lobby.players[0].id] = "snake"
+		_intro.act(lobby.players[0].id, "snake", 1)
 	if _view_option == 47 or _view_option == 48:
 		_join_players(count)
 		for i in lobby.players.size():
@@ -583,9 +602,11 @@ func _point_cursor(id: int, place: String, way: int) -> void:
 			return
 
 
-## Options 63 and 64: every player's menu is open, each on another item, or on a page. See the options at the top.
+## Options 63, 64, and 67: every player's menu is open, each on another item, or on a page. See the options at the top.
 func _open_every_menu() -> void:
 	var items := ["resume", "level", "controller", "bots"]
+	if _view_option == 67:
+		items = ["mode", "mode", "resume", "bots"] if Levels.is_top_down() else ["bots", "resume", "resume", "bots"]
 	for i in _world.views.size():
 		var view: PlayerView = _world.views[i]
 		_world._open_menu(view)
@@ -593,6 +614,10 @@ func _open_every_menu() -> void:
 		if items[i] == "level":
 			# Black hole is picked, so the row says what to press to go there.
 			view.menu.picked_level = _level_named("Black hole")
+			_world._show_menu_items(view)
+		if items[i] == "mode" and i == 1:
+			# Classic is picked, so the row says what to press to start again in it.
+			view.menu.picked_mode = 0
 			_world._show_menu_items(view)
 		view.menu._show_focus()
 		if _view_option != 64:
@@ -632,7 +657,15 @@ func _join_players(count: int) -> void:
 
 
 func _is_arena_option() -> bool:
-	return (_view_option >= 52 and _view_option <= 56) or _view_option in [61, 62, 64, 65]
+	return (_view_option >= 52 and _view_option <= 56) or _view_option in [61, 62, 64, 65, 66]
+
+
+## A way on the plane, as the push of a stick: in the Strip, the sticks push ways on the screen. See TwinStickPilot.
+static func _as_stick(way: Vector3) -> Vector3:
+	if not Strip.active():
+		return way
+	var on_screen := Strip.to_screen(way)
+	return Vector3(on_screen.x, 0.0, on_screen.y)
 
 
 ## Options 52 to 56, 61, and 62, in a top-down level: see the top of this file.
@@ -754,6 +787,19 @@ func _arena_scene() -> void:
 				held.basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)
 				held.velocity = Vector3.ZERO
 				held.fall = Vector3.ZERO
+		66:
+			# A Snake bot's brain sets each player's sticks: see SnakeBotPilot.
+			for ship in players:
+				if not _brains.has(ship):
+					var made := SnakeBotPilot.new()
+					made.targets = _world.game.ships
+					made.skill = 0.75
+					_brains[ship] = made
+				var brain: SnakeBotPilot = _brains[ship]
+				brain.read(ship)
+				var pilot: StickPilot = ship.pilot
+				pilot.move = _as_stick(brain._way)
+				pilot.boost = brain._burn
 
 
 ## Option 70: a bot sits ahead of player 1, a little off the nose, and player 1 locks on it. The lock turns player

@@ -994,8 +994,10 @@ func _show_menu_items(view: PlayerView) -> void:
 		"bots": str(Setup.bots),
 		"difficulty": Setup.DIFFICULTIES[Setup.difficulty],
 		"bots_fight": "Everyone" if Setup.bots_fight else "Players",
-		"drones": Setup.drones_text(),
+		# Snake has no drones, whatever the setting says. The row is grey there.
+		"drones": "None in Snake" if Snake.active() else Setup.drones_text(),
 		"win": Setup.win_text(),
+		"mode": Snake.mode_name(_picked_snake(view)),
 		"level": Levels.ALL[_picked_level(view)]["name"],
 	}
 	# The keys have a page of their own, for the keyboard player.
@@ -1007,6 +1009,11 @@ func _show_menu_items(view: PlayerView) -> void:
 	var locked := []
 	if machine != null:
 		locked = _NOT_ONLINE.filter(func(item: String) -> bool: return not (item in _HOST_ONLINE and machine.is_host()))
+	# Snake plays only in the top-down levels, and it has no drones.
+	if not Levels.is_top_down():
+		locked.append("mode")
+	if Snake.active():
+		locked.append("drones")
 	view.menu.show_items(view.viewer + 1, values, _help_text(seat), locked, game.paused)
 	view.menu.set_seat(seat)
 
@@ -1023,7 +1030,7 @@ func _help_text(seat: Seat) -> String:
 
 ## Online, these menu items do nothing: each would change only this machine's game. Bots online come later. A match,
 ## a new level, and each player's colour and handicap need the host to send them.
-const _NOT_ONLINE := ["bots", "difficulty", "bots_fight", "drones", "win", "level"]
+const _NOT_ONLINE := ["mode", "bots", "difficulty", "bots_fight", "drones", "win", "level"]
 ## Online, the host may use these anyway: the host's game decides them, and the joiners follow it. The settings are the
 ## host's alone.
 const _HOST_ONLINE := ["drones", "win", "level"]
@@ -1092,6 +1099,16 @@ func _on_menu_chosen(item: String, direction: int, view: PlayerView) -> void:
 			for ship in game.ships:
 				ship.may_come_back()
 			_show_all_menu_items()
+		"mode":
+			# Left and right pick a mode, and A starts the level again in the mode that the player picked, as for Level.
+			# A on the mode in play picks the other one.
+			var snake := _picked_snake(view)
+			if direction != 0 or snake == Setup.snake:
+				view.menu.picked_mode = 0 if snake else 1
+				_show_menu_items(view)
+			else:
+				Setup.snake = snake
+				_go_to_level.call_deferred(Levels.current)  # after the button press is fully handled, as for "quit"
 		"level":
 			# Left and right pick a level, and A goes to the level that the player picked, as F2 goes to the next level.
 			# A on the level in play picks the next one, so A alone never starts the level in play again.
@@ -1145,6 +1162,12 @@ func _go_to_level(level: int) -> void:
 func _picked_level(view: PlayerView) -> int:
 	var picked := view.menu.picked_level
 	return picked if picked >= 0 and picked < Levels.ALL.size() else Levels.current
+
+
+## The mode that a player picked on their menu's Mode: true for Snake. The mode in play until they pick another.
+func _picked_snake(view: PlayerView) -> bool:
+	var picked := view.menu.picked_mode
+	return picked == 1 if picked >= 0 else Setup.snake
 
 
 ## The level after another, one way (-1 or 1), in the order of Levels.ALL, round from the last to the first. Online,

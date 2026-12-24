@@ -107,14 +107,18 @@ func show_slow(slow: bool) -> void:
 
 ## Shows the player's health, kills, and status, and how to open their menu.
 ## rule_text is the player's count toward the win, such as "Lives 2 of 3". See Match.status().
+## In Snake, a ship has no health to lose: any hit destroys it. So the bar shows its afterburner's power, which no
+## shield shows there, and the counts leave out drones, as Snake has none.
 func show_status(player: Ship, seat: Seat, where: String, rule_text := "") -> void:
 	var colour := player.colour
+	var snake := Snake.active()
+	var bar := player.power if snake else player.health
 	_health_fill.color = colour
-	_health_fill.size = Vector2(HEALTH_SIZE.x * clampf(player.health, 0.0, 1.0) if player.alive else 0.0, HEALTH_SIZE.y)
+	_health_fill.size = Vector2(HEALTH_SIZE.x * clampf(bar, 0.0, 1.0) if player.alive else 0.0, HEALTH_SIZE.y)
 	reticle.show_ship(player)
 	reticle.visible = player.alive and not _shared
 	_counts.add_theme_color_override("font_color", colour)
-	_counts.text = "Kills %d    Drones %d" % [seat.kills, seat.drones]
+	_counts.text = "Kills %d" % seat.kills if snake else "Kills %d    Drones %d" % [seat.kills, seat.drones]
 	if rule_text != "":
 		_counts.text += "    " + rule_text
 	var lines: Array[String] = []

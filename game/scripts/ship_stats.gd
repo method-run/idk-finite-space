@@ -74,7 +74,7 @@ func with_handicap(steps: int) -> ShipStats:
 	return stats
 
 
-## Gives these stats to a ship, all but its size.
+## Gives these stats to a ship, all but its size. In Snake, every ship then takes Snake's own speed and turns.
 func apply(ship: Ship) -> void:
 	ship.max_speed = max_speed
 	ship.max_turn_rate = max_turn_rate
@@ -82,3 +82,5 @@ func apply(ship: Ship) -> void:
 	ship.toughness = toughness
 	if Levels.is_top_down():
 		TopDown.fit_turns(ship)
+	if Snake.active():
+		Snake.fit(ship)
