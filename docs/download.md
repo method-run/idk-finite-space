@@ -21,6 +21,8 @@ There is no iPad download, but you can [build the game for your own iPad](./ipad
 
 These links always get the newest release. Older builds and the notes for each release are on the [releases page](https://github.com/method-run/idk-finite-space/releases).
 
+These builds have no Steam in them, so they play online by address: see [Play online](#play-online).
+
 ## Start the game
 
 **Linux:** unzip the file, then run `finite-space.x86_64`.
@@ -35,10 +37,27 @@ These links always get the newest release. Older builds and the notes for each r
 
 **macOS:** unzip the file, and move **Finite Space** to Applications. The app is not notarized by Apple, so the first time, macOS refuses to open it. Open **System Settings**, then **Privacy & Security**, and choose **Open Anyway** next to the message about Finite Space.
 
+## Play online
+
+One player hosts, and the others join the host at its address. Every player needs the same release.
+
+1. On the start screen, the host chooses **Host** on the **Host online** card. The card then shows the host's addresses on its network.
+2. Each other player chooses **Type an address** on the **Join online** card, types the host's address, and presses Enter.
+3. Every player chooses **Ready**, and then the host chooses **Start**.
+
+Over the internet, the host's router must forward UDP port 41960 to the host's computer. The other players then type the router's address on the internet.
+
+<details>
+<summary>Make a Steam build, for developers</summary>
+
+A Steam build has Steam in it, so it can host and join over Steam. It is for tests over Steam, and it reaches players only through Steam. See [Steam builds](./steam-builds.md "steam-builds").
+
+</details>
+
 <details>
 <summary>Copy test builds to your own Steam Deck</summary>
 
-For developers: one command on your computer builds the game and copies it to your Deck over Wi-Fi.
+For developers: one command on your computer makes the Steam build for Linux and copies it to your Deck over Wi-Fi. It is for your own Deck only: see [Steam builds](./steam-builds.md "steam-builds").
 
 Once, on the Deck, in Desktop Mode, in **Konsole**:
 
@@ -51,7 +70,7 @@ Once, on your computer:
 1. Run `ssh-copy-id deck@<address>`, so that copies need no password.
 2. Put the address in a file named `.deck-address` in the repository root. Git ignores it.
 
-Each time: run `npm run deck`. It builds the Linux version and copies it to `~/Games/finite-space` on the Deck. Add `finite-space.x86_64` there to Steam once, as in the steps above. After that, the same shortcut runs each new copy.
+Each time: run `npm run deck`. It makes the Steam build for Linux and copies it to `~/Games/finite-space` on the Deck. Add `finite-space.x86_64` there to Steam once, as in the steps above. After that, the same shortcut runs each new copy.
 
 The Deck must be awake and on the same network. To turn SSH off, run `sudo systemctl disable --now sshd` on the Deck.
 
@@ -60,7 +79,7 @@ The Deck must be awake and on the same network. To turn SSH off, run `sudo syste
 <details>
 <summary>How a release is made</summary>
 
-A pull request that raises `config/version` in `game/project.godot` makes a release when it lands on `main`. The workflow in `.github/workflows/release.yml` runs the tests, builds the game for the three systems, tags the commit, and makes a GitHub release with the three builds. To build the game on your own computer, install Godot's export templates, then run `npm run build`. The builds are in `build/`.
+A pull request that raises `config/version` in `game/project.godot` makes a release when it lands on `main`. The workflow in `.github/workflows/release.yml` runs the tests, builds the game for the three systems with no Steam, tags the commit, and makes a GitHub release with the three builds. To build the game on your own computer, install Godot's export templates, then run `npm run build`. The builds are in `build/`.
 
 </details>
 
