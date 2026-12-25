@@ -6,14 +6,15 @@ extends RefCounted
 ## - steam: with host, the host makes a Steam lobby for its friends, in place of listening on a port. See SteamConnection.
 ## - join=steam:LOBBY: this machine joins the Steam lobby with that number, which the host's screen shows.
 ##   Only a Steam build has Steam: see SteamApp.
-## - port=N: listen or join on port N.
+## - port=N: listen or join on port N. The start screen's Host online listens on it too.
 ## - bind=ADDRESS: on the host, listen only on the network of this address, such as 127.0.0.1 for tests on one
 ##   computer.
 ## - delay=N: on the host, the thrust delay in steps, from 0 to Machine.MOST_THRUST_DELAY.
 ## - players=N: this machine has N players, from 1 to 4, with split screen. Each player takes the next device that is
 ##   pressed, in order: a controller, or the keyboard and mouse.
 ## - lag=, shake=, and lost=: add lag to this machine's messages. See Lag.
-## - upnp=off: on the host, do not ask the router to open the port. See PortOpener.
+## - upnp=off: on the host, do not ask the router to open the port. The start screen's Host online asks no router
+##   either. See PortOpener.
 ## With host or join, the game skips the start screen and starts the world at once.
 
 

@@ -49,6 +49,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Over Steam, link joiners to each other directly, so that their lags do not add
 - [x] Join over the internet by address, with UPnP to open the host's port
 - [x] Keep Steam out of the builds on GitHub, make Steam builds for tests over Steam, and join by a typed address in a build without Steam
+- [x] Ask the router to open the port when Host online hosts by address, and show its answer on the card
 - [x] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
 - [ ] Play it over the internet, and tune it
 
@@ -735,7 +736,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The address stays only while the game runs. The game never saves it.
 - A Steam build's credits now show GodotSteam's licence before Godot's. Before, it sat between Godot's heading of its libraries and the list.
 - A test plays the start screen of a build without Steam: its cards have no word of Steam, Host online never starts Steam, and a typed address joins a host over ENet on this computer.
-- Not yet: the start screen's host does not ask the router to open the port, as a host from the command line does. Over the internet, the host forwards the port by hand.
+- Host online asks the router to open the port, as a host from the command line does: see "Joining over the internet, as built".
 
 ### The next level online, as built
 
@@ -772,6 +773,15 @@ The game warns every player about a slow connection, and keeps out a connection 
 - `upnp=off` asks no router. A host on this computer alone, as in the tests, asks none either.
 - The tests use fake routers. No test has asked a real router yet. The internet play test does.
 - A joiner behind its own router needs nothing: it links out to the host.
+- The game asks only the router, on this network. It sends nothing to the internet to learn its address: no STUN, and no web request. See [Privacy](../privacy.md "privacy").
+- Host online on the start screen asks the router too, when it hosts by address. Over Steam it asks none: Steam's relays need no open port. Under the players, its card says "Checking the router…", and then one of these:
+  - "Friends on the internet join at:" and the router's address, with the port after a colon when it is not 41960.
+  - "The router kept the port shut." or "Could not check the router.", and "For the internet, forward UDP port 41960 to this computer." A router that answers but opens no port kept it shut. Could not check means that no router answered in 2 s.
+  - "Friends on the internet can not join: a provider or a second router shares this address." The router's own address is private, such as 100.64.0.0/10, which internet providers share. Then the card says "Another friend can host instead.", or in a Steam build, "Play over Steam instead."
+- The router's answer comes after the players, because it changes while the host waits. The lines above it stay put.
+- The port stays open through the match, and the router closes it when the host stops hosting, when the match ends, or when the game quits. Stop hosting does not wait for a router that has not answered: the port closes once it answers.
+- `port=N` and `upnp=off` on the command line work for Host online too.
+- Host online is now the tallest card of its column, and the online cards draw as many lines as fit. Every answer fits at 1280 by 720 and at 1280 by 800. In a Steam build whose Steam did not start, at 720, the last line about a shared address does not fit.
 
 ### The online start screen, as built
 
