@@ -48,6 +48,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays (lobbies and friends' games are done; invites are not)
 - [x] Over Steam, link joiners to each other directly, so that their lags do not add
 - [x] Join over the internet by address, with UPnP to open the host's port
+- [x] Keep Steam out of the builds on GitHub, make Steam builds for tests over Steam, and join by a typed address in a build without Steam
 - [x] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
 - [ ] Play it over the internet, and tune it
 
@@ -709,7 +710,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 
 ### GodotSteam in the game, as built
 
-- GodotSteam 4.24, built for Godot 4.4 and later, loads in Godot 4.8. Its files are not in git, because they are large: `scripts/godotsteam.sh` downloads one exact version, checks it, and puts in only the libraries for macOS, Linux, and Windows. The desktop export runs it first.
+- GodotSteam 4.24, built for Godot 4.4 and later, loads in Godot 4.8. Its files are not in git, because they are large: `scripts/godotsteam.sh` downloads one exact version, checks it, and puts in only the libraries for macOS, Linux, and Windows. The export of the Steam builds runs it first: see "Builds with and without Steam, as built".
 - The script leaves out GodotSteam's editor updater, which asks the internet for new versions and could change the version that the game uses.
 - Without those files, as in the tests, the game runs as before, with no Steam.
 - The game starts Steam only when a player hosts or joins over Steam. So offline play and play over ENet never need Steam.
@@ -718,9 +719,23 @@ The game warns every player about a slow connection, and keeps out a connection 
   - `host steam` makes a Steam lobby for the host's friends. The host's screen shows the lobby's number until a friend joins.
   - A friend should be able to join from the Steam friends list with Join game: Steam then starts the game with the lobby's number, and the game joins it. No one has tried it yet.
   - `join=steam:LOBBY` joins a lobby by its number.
-- The desktop builds have GodotSteam's library, Steam's own library, and GodotSteam's licence. The iPad build leaves GodotSteam out: it has no Steam.
+- The Steam builds have GodotSteam's library, Steam's own library, and GodotSteam's licence. The builds on GitHub and the iPad build leave GodotSteam out: they have no Steam.
 - On macOS, Godot gives its signed app the right to load these libraries.
 - Not yet: a game over Steam between two computers with Steam. That needs two Steam accounts, one on each computer. Then Host and Join over Steam on the start screen.
+
+### Builds with and without Steam, as built
+
+- Valve has rules for games that use Steamworks. So a build with Steam reaches players only through Steam, and the builds on GitHub have none. See [Steam builds](../steam-builds.md "steam-builds").
+- `npm run build` makes the builds for GitHub Releases, with the same zip names as before. Their presets leave out `addons/godotsteam/`, so Godot copies none of GodotSteam's files or libraries, even when GodotSteam is in the project. The script then checks that no file is named for Steam, and that the game's program and pack never name GodotSteam or Steam's library.
+- `npm run build:steam` makes the Steam builds, in `build/steam/linux/`, `build/steam/windows/`, and `build/steam/macos/`. They are folders, not zips. The script checks that each one has GodotSteam's library and Steam's. `npm run deck` makes the Steam build for Linux, for the developer's own Deck.
+- On a pull request that changes how the game is built, CI exports the Steam builds after it uploads the builds for GitHub, and then deletes them. So no Steam build is ever an artifact of a run. A release does not wait for this check.
+- The game finds out as it runs whether it has Steam. Without Steam, the online cards say nothing of Steam. Host online hosts on this computer's address, and shows it. Join online takes a typed address, with a port after a colon when the host uses another port.
+- A on Join online opens the address for typing. Every key then types into it, the menu's letters too, but up, down, and Tab, which stop the typing and move. Enter joins, Esc stops the typing, and Ctrl+V or Cmd+V pastes. A key on a keyboard that no player has types too, and joins no player.
+- A join by address that no host answers in 10 s ends, and the card says so. Before, it waited until the player chose Leave.
+- The address stays only while the game runs. The game never saves it.
+- A Steam build's credits now show GodotSteam's licence before Godot's. Before, it sat between Godot's heading of its libraries and the list.
+- A test plays the start screen of a build without Steam: its cards have no word of Steam, Host online never starts Steam, and a typed address joins a host over ENet on this computer.
+- Not yet: the start screen's host does not ask the router to open the port, as a host from the command line does. Over the internet, the host forwards the port by hand.
 
 ### The next level online, as built
 
@@ -766,7 +781,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Join online asks Steam for the games that the player's Steam friends host. Left and right pick one, and A joins it. Steam starts only then, so offline play never starts it. While the game uses Steam's test app, a friend who plays Steam's own test game shows too, and a join of that game fails and says why.
 - While a machine joins, its players reach their own card, Join online to leave, and the bottom row. The host's Start starts every machine, and a joiner's Start says that the host starts.
 - Each card of a player whose connection is slow shows the slow flag.
-- Not yet: a typed address and the games on this network, for players without Steam, and Steam invites.
+- Not yet: the games on this network, and Steam invites. A build without Steam joins by a typed address: see "Builds with and without Steam, as built".
 - A joiner's hello carries its build, a name for its machine, and its players. The host adds them to its lobby, gives each one an id, and sends the whole lobby to every joiner. Each joiner takes it, with its own players' ids from the host.
 - The name is never the computer's or the user's own name, which other players should not see. With no name, the cards say "Host" or "Machine 2".
 - A joiner's players choose on their own screen as on one machine. The link sends each change of their ship, colour, handicap, vote, and ready to the host. The host applies it with every check of a change on its own machine. So a refused change, such as a colour that another player has, comes back corrected.

@@ -7,6 +7,7 @@ Fly far enough along one direction and you return to where you started. Some dir
 - **The project** is on GitHub at [github.com/method-run/idk-finite-space](https://github.com/method-run/idk-finite-space): the code, the releases, and the issues.
 - **Play it:** see [Download](./docs/download.md "download") for Linux and Steam Deck, Windows, and macOS.
 - **The game** is a [Godot](https://godotengine.org/) project in [game/](./game/README.md "game").
+- **Steam builds** are for contributors who test online play over Steam: see [Steam builds](./docs/steam-builds.md "steam-builds"). The builds on GitHub have no Steam, and play online by address.
 - **The plan** is on these pages. Read it as a site at [method-run.github.io/idk-finite-space](https://method-run.github.io/idk-finite-space/), or run `npm install`, then `npm run plans`, to see it at http://127.0.0.1:4747/.
 - **Licence:** the code is free under the GNU AGPL 3.0 or later, and the art and docs under CC BY-SA 4.0. Both require credit and share-alike. See [Licensing](./LICENSING.md "licensing").
 
