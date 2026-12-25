@@ -1,4 +1,5 @@
-# Build the game for Linux, Windows, and macOS, and release it on GitHub.
+# Build the game for Linux, Windows, and macOS, and release it on GitHub. These builds have no
+# Steam in them, because a build with Steam goes out only through Steam: see docs/steam-builds.md.
 #
 # To release: in a pull request, raise config/version in game/project.godot. When the pull
 # request lands on main, this workflow sees a version that has no tag yet. It builds the game,
@@ -19,6 +20,7 @@ on:
       - game/project.godot
       - scripts/export.sh
       - scripts/godot.sh
+      - scripts/godotsteam.sh
       - .github/workflows/release.yml
   workflow_dispatch:
 
@@ -100,6 +102,13 @@ jobs:
           name: finite-space-${{ needs.version.outputs.version }}
           path: build/*.zip
           if-no-files-found: error
+      # On a pull request or a run by hand, check that the Steam builds still export. A build with
+      # Steam goes out only through Steam, so it must never be an artifact of a run: this step comes
+      # after the upload, and deletes the Steam builds. A push to main skips it, so a release does
+      # not depend on the download of GodotSteam.
+      - name: Check the Steam builds
+        if: github.event_name != 'push'
+        run: sh scripts/export.sh steam && rm -rf build/steam
 
   release:
     name: Release
