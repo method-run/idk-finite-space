@@ -45,7 +45,7 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Handle players who leave, lose their connection, or join during play
 - [x] Let only the host's build join: refuse another build, and tell the player both builds
 - [ ] Set up the game's Steam page and app ID (the user does this)
-- [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays (lobbies and friends' games are done; invites are not)
+- [ ] Find and join games through Steam: lobbies, friends, and invites, with Steam's relays (lobbies, friends' games, and invites are built; invites are not yet tried between two computers)
 - [x] Over Steam, link joiners to each other directly, so that their lags do not add
 - [x] Join over the internet by address, with UPnP to open the host's port
 - [x] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
@@ -780,7 +780,10 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Join online lists the games on this network, then the games that the player's Steam friends host, and last a typed address. Left and right pick one, and A joins it. Steam starts only then, so offline play never starts it. Without Steam, the other games still show. While the game uses Steam's test app, a friend who plays Steam's own test game shows too, and a join of that game fails and says why.
 - While a machine joins, its players reach their own card, Join online to leave, and the bottom row. The host's Start starts every machine, and a joiner's Start says that the host starts.
 - Each card of a player whose connection is slow shows the slow flag.
-- Not yet: Steam invites.
+- While a machine hosts over Steam, Join online becomes Invite friends. A opens Steam's list of friends to invite.
+- A player who accepts an invite, or chooses Join game in the Steam friends list, while the game runs, joins the friend's lobby from the start screen. Steam tells the game only after Steam started, so before a player pressed Host online or Join online, they find the friend's game in Join online instead.
+- When the game does not run, Steam starts it with "+connect_lobby LOBBY". The game then opens the start screen, and joins that lobby. Before, it skipped to a match, which can not join a host that is still on its start screen.
+- Steam's overlay shows the list. The overlay may not show in a game that Steam did not start, such as one started from a terminal. The play test checks it.
 - A joiner's hello carries its build, a name for its machine, and its players. The host adds them to its lobby, gives each one an id, and sends the whole lobby to every joiner. Each joiner takes it, with its own players' ids from the host.
 - The name is never the computer's or the user's own name, which other players should not see. With no name, the cards say "Host" or "Machine 2".
 - A joiner's players choose on their own screen as on one machine. The link sends each change of their ship, colour, handicap, vote, and ready to the host. The host applies it with every check of a change on its own machine. So a refused change, such as a colour that another player has, comes back corrected.
