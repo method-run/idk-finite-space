@@ -787,6 +787,18 @@ The game warns every player about a slow connection, and keeps out a connection 
 - `port=N` and `upnp=off` on the command line work for Host online too.
 - Host online is now the tallest card of its column, and the online cards draw as many lines as fit. Every answer fits at 1280 by 720 and at 1280 by 800. In a Steam build whose Steam did not start, at 720, the last line about a shared address does not fit.
 
+### Games on this network, as built
+
+- A host by address announces its game once a second, to every machine on the network: its port, its count of players, its build, and a random number that is the same for each announcement. The announcement has no name. A host over Steam does not announce.
+- Join online starts to listen when a player first reaches it, and stops when the machine hosts or joins. So the computer's firewall can ask about the game only then. A game that it did not hear for 3.5 s leaves the list. A host that each network hears twice shows once, by its random number.
+- Only one program can listen on a port. So Join online listens on the first free one of UDP ports 41961 to 41964, and a host announces to all 4. So up to 4 copies of the game on one computer each find the games.
+- A host announces to 255.255.255.255, and to the .255 address of each of its networks, since some computers send the first on one network only.
+- The host stops announcing when the match starts. A player can not find a match that has started.
+- The picks of Join online are the games on this network, then the games of Steam friends once a player looked for them, and in a build without Steam, the typed address last. Left and right pick, and A joins. The pick stays on the same game while the list changes. An empty typed address that no one types gives way to a game that comes.
+- A game of another build shows, and says that the host must have this build.
+- This works without Steam, so the builds without Steam play on this network too. Steam play is for the Steam build alone.
+- The tests send on this computer alone, on ports of their own, so they never hear a real game on the network. No test has tried two computers on one network yet.
+
 ### The online start screen, as built
 
 - The start screen keeps one lobby on each machine: the players, what each chose, and the settings for everyone. Online, the host's lobby is the truth.
@@ -795,7 +807,8 @@ The game warns every player about a slow connection, and keeps out a connection 
 - Join online asks Steam for the games that the player's Steam friends host. Left and right pick one, and A joins it. Steam starts only then, so offline play never starts it. While the game uses Steam's test app, a friend who plays Steam's own test game shows too, and a join of that game fails and says why.
 - While a machine joins, its players reach their own card, Join online to leave, and the bottom row. The host's Start starts every machine, and a joiner's Start says that the host starts.
 - Each card of a player whose connection is slow shows the slow flag.
-- Not yet: the games on this network, and Steam invites. A build without Steam joins by a typed address: see "Builds with and without Steam, as built".
+- Join online lists the games on this network, in every build: see "Games on this network, as built". A build without Steam also joins by a typed address: see "Builds with and without Steam, as built".
+- Not yet: Steam invites.
 - A joiner's hello carries its build, a name for its machine, and its players. The host adds them to its lobby, gives each one an id, and sends the whole lobby to every joiner. Each joiner takes it, with its own players' ids from the host.
 - The name is never the computer's or the user's own name, which other players should not see. With no name, the cards say "Host" or "Machine 2".
 - A joiner's players choose on their own screen as on one machine. The link sends each change of their ship, colour, handicap, vote, and ready to the host. The host applies it with every check of a change on its own machine. So a refused change, such as a colour that another player has, comes back corrected.

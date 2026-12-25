@@ -41,7 +41,7 @@ var notes := {}
 ## What the Join locally card says.
 var join_hint := ""
 ## What the online cards show. The start screen sets it: see Intro.online_view(). "host_button" and "join_button" name
-## each card's button, and "host_lines" and "join_lines" are the lines under it. "join_pick" is the friend's game that
+## each card's button, and "host_lines" and "join_lines" are the lines under it. "join_pick" is the game that
 ## A on Join online joins, which left and right change, or "".
 var online := {"host_button": "Host", "host_lines": [], "join_button": "Find friends' games", "join_lines": [], "join_pick": ""}
 ## The place that each player's cursor is over, by player id. The cursor shows the player there, in their colour, so
