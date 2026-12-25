@@ -36,6 +36,7 @@ One ship, seen from outside. It has a shield in front. The shield shrinks while 
 
 <!-- idk-plans:children:start (generated) -->
 - [Download](./docs/download.md "download"): Download the newest build of the game for Linux and Steam Deck, Windows, or macOS. The game is in early development.
+- [Privacy](./docs/privacy.md "privacy"): What the game collects about you: nothing. What other players see while you play online, and the rules for any future telemetry.
 - [The game](./game/README.md "game"): The Godot project. It holds the ship, the weapons, the pilots, and the levels.
 - [Milestones](./docs/milestones/README.md "milestones"): The steps that we build the game in. Each milestone ends with something that you can fly and test.
 - [Why Godot](./docs/engine-choice.md "engine-choice"): The game uses Godot 4 with GDScript. Godot is open source, it exports to every target platform, and custom shaders are easy to write.
