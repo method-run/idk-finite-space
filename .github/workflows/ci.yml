@@ -24,18 +24,18 @@ jobs:
     name: Game tests
     runs-on: ubuntu-latest
     env:
-      # Keep this the same as the Godot version in game/project.godot.
+      # Keep this the same as the Godot version in game/project.godot, and in scripts/godot-sums.txt.
       GODOT_VERSION: 4.8-stable
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install Godot
         working-directory: ${{ runner.temp }}
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
           file="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           curl -sSfLO "$base/$file"
-          curl -sSfLO "$base/SHA512-SUMS.txt"
-          grep " $file\$" SHA512-SUMS.txt | sha512sum -c -
+          # Check the file against the checksum in the repository, not one from the same download site.
+          grep " $file\$" "$GITHUB_WORKSPACE/scripts/godot-sums.txt" | sha512sum -c -
           unzip -q "$file"
           echo "GODOT=$PWD/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
       - run: sh scripts/test-game.sh
@@ -44,8 +44,8 @@ jobs:
     name: Plans
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
           cache: npm
