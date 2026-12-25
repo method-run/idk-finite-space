@@ -152,8 +152,11 @@ func _check_hosting() -> void:
 			"another machine on this network hears the game (%s)" % str(finder.games))
 	finder.close()
 	SteamApp.error = "Steam did not start. Is Steam running, with a player logged in?\n(details)"
-	_check(_intro.online_view()["host_lines"][0] == "Steam did not start. Is Steam running, with a player logged in?",
-			"and says why Steam did not start (%s)" % _intro.online_view()["host_lines"][0])
+	# A build without Steam does not speak of Steam.
+	var first_line := "Steam did not start. Is Steam running, with a player logged in?" if SteamApp.in_build() \
+			else "Join online finds this game on this network."
+	_check(_intro.online_view()["host_lines"][0] == first_line,
+			"and says why Steam did not start, or, without Steam, how players find it (%s)" % _intro.online_view()["host_lines"][0])
 	SteamApp.error = ""
 	_intro.act(first.id, "host", 0)
 	_check(_intro.link == null, "and stops")
