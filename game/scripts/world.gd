@@ -52,6 +52,14 @@ var machine: Machine
 var online_words := Online.command_line()
 ## Online: true once the host has welcomed this machine, and the world is set up.
 var _online_ready := false
+## At the start of each level, the game stands still until the frames are steady. See GettingReady. Null when the
+## level does not wait.
+var _getting_ready: GettingReady
+var _ready_screen: CanvasLayer
+var _ready_label: Label
+## Whether a level waits to get ready. Null: it waits when the game runs as itself, and not when a test or a tool runs
+## it, since they count their frames from the start.
+static var waits_to_get_ready: Variant = null
 ## Online: the place of each player's ship in the machine's game, while the views draw it at now.
 var _true_places: Array[Transform3D] = []
 var _true_mirrors: Array[bool] = []
@@ -300,6 +308,7 @@ static func _now_msec() -> float:
 ## Offline, the views show the game's last step: see _show_steps().
 func _process(delta: float) -> void:
 	if machine == null:
+		_watch_getting_ready()
 		_show_steps()
 		return
 	_put_ships_back()
@@ -320,6 +329,7 @@ func _process(delta: float) -> void:
 		_online_ready = true
 		_online_note.queue_free()
 		_set_up()
+	_watch_getting_ready()
 	_draw_ships_at_now()
 	var open: Array[bool] = []
 	for view in views:
@@ -443,6 +453,7 @@ func _set_up() -> void:
 	if game.portals != null:
 		_draw(game.portals, 0.0, 1)
 	_add_light()
+	_start_getting_ready()
 	# A top-down level has its own floor, with specks far below the plane, and a disc draws its own wall and hole. See
 	# TopDownView and WellView.
 	if _top_down == null:
@@ -746,7 +757,8 @@ func _physics_process(delta: float) -> void:
 	if machine != null:
 		return
 	var was_paused := game.paused
-	game.paused = should_pause(menus_open(), game.players.size(), not views.is_empty() and views[0].menu.is_open)
+	game.paused = should_pause(menus_open(), game.players.size(), not views.is_empty() and views[0].menu.is_open) \
+			or is_getting_ready()
 	if game.paused and not was_paused:
 		Sounds.stop_engines()
 	game.step(delta)
@@ -844,6 +856,69 @@ func _circle_while_paused(view: PlayerView, delta: float) -> void:
 		var turn := view.ship.pilot.read(view.ship).turn
 		view.circle_turn += Vector2(turn.x, turn.y) * CIRCLE_SPEED * delta
 		view.circle_turn.x = clampf(view.circle_turn.x, -1.4, 1.4)
+
+
+## Starts the wait to get ready: the level shows behind a dark screen, and nothing moves. Online, the host waits for
+## every machine. See Machine.wait_until_ready().
+func _start_getting_ready() -> void:
+	var waits: bool = waits_to_get_ready if waits_to_get_ready != null else get_tree().get_script() == null
+	if not waits:
+		return
+	_getting_ready = GettingReady.new(_now_msec())
+	if machine != null and machine.is_host():
+		machine.wait_until_ready(_machines_to_wait_for(), _now_msec())
+	_ready_screen = CanvasLayer.new()
+	_ready_screen.layer = 6
+	var shade := ColorRect.new()
+	shade.color = Color(0.0, 0.0, 0.0, 0.55)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ready_screen.add_child(shade)
+	_ready_label = Label.new()
+	_ready_label.text = "Getting ready …"
+	_ready_label.add_theme_font_size_override("font_size", 32)
+	_ready_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_ready_label.add_theme_constant_override("outline_size", 6)
+	_ready_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_ready_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_ready_label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_ready_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ready_screen.add_child(_ready_label)
+	add_child(_ready_screen)
+
+
+## On the host: the machines that played in the lobby or the level before. The host waits for each of them to get
+## ready, and for any that joins meanwhile.
+func _machines_to_wait_for() -> Array[int]:
+	var machines: Array[int] = []
+	if _from_lobby and lobby_link != null:
+		for player in lobby_link.lobby.players:
+			if player.machine_number != Connection.HOST and not player.machine_number in machines:
+				machines.append(player.machine_number)
+	return machines
+
+
+## True while the level waits to get ready. Online, until every machine is ready.
+func is_getting_ready() -> bool:
+	if _getting_ready == null:
+		return false
+	if machine != null:
+		return machine.is_getting_ready() or not _getting_ready.ready
+	return not _getting_ready.ready
+
+
+## Each frame: counts the frame, and takes the dark screen away when the level is ready.
+func _watch_getting_ready() -> void:
+	if _getting_ready == null or _ready_screen == null:
+		return
+	if _getting_ready.frame(_now_msec()) and machine != null:
+		machine.settled = true
+	if is_getting_ready():
+		if _getting_ready.ready:
+			_ready_label.text = "Waiting for the other players …"
+		return
+	_ready_screen.queue_free()
+	_ready_screen = null
 
 
 ## A line for the HUD about the pause, when any player has their menu open.
