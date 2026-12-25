@@ -12,6 +12,7 @@
     "test": "sh scripts/test-game.sh",
     "game": "sh scripts/godot.sh --path game",
     "build": "sh scripts/export.sh",
+    "build:steam": "sh scripts/export.sh steam",
     "ipad": "sh scripts/export-ipad.sh",
     "deck": "sh scripts/deck.sh"
   },

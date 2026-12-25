@@ -6,7 +6,8 @@
 # the libraries for macOS, Linux on x86_64, and Windows on x86_64 in the game. It leaves out GodotSteam's editor
 # updater, which asks the internet for new versions and could change the version that the game uses.
 #
-# Without these files, the game runs as before, but with no Steam. The tests do not need them.
+# Without these files, the game runs as before, but with no Steam. The tests do not need them. The Steam builds do:
+# `npm run build:steam` runs this script first. The builds for GitHub leave GodotSteam out, even when it is here.
 # Run it again to change nothing; delete game/addons/godotsteam/ to get the files again.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
@@ -36,7 +37,7 @@ rm -rf "$addon"
 mkdir -p "$addon"
 cp -R "$work/zip/addons/godotsteam/osx" "$work/zip/addons/godotsteam/linux64" "$work/zip/addons/godotsteam/win64" "$addon/"
 cp "$work/zip/addons/godotsteam/license.md" "$addon/"
-# Only the three systems that the game exports to with Steam. The iPad build has no Steam.
+# Only the three systems of the Steam builds. The iPad build has no Steam.
 cat > "$addon/godotsteam.gdextension" <<'EOF'
 [configuration]
 entry_symbol = "godotsteam_init"

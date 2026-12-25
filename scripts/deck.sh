@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds the game for Linux and copies it to a Steam Deck over SSH, to ~/Games/finite-space.
-# The Steam shortcut on the Deck then runs the new copy.
+# Makes the Steam build of the game for Linux, and copies it to your own Steam Deck over SSH, to ~/Games/finite-space.
+# The Steam shortcut on the Deck then runs the new copy. The build has Steam in it, so it is for your own Deck only:
+# see docs/steam-builds.md.
 #
 # The Deck's address comes from DECK, or from the file .deck-address, which git ignores.
 # The Deck needs SSH turned on: see docs/download.md.
@@ -17,17 +18,17 @@ target="deck@$deck"
 folder="Games/finite-space"
 ssh_options="-o BatchMode=yes -o ConnectTimeout=10"
 
-out="$root/build/linux"
+out="$root/build/steam/linux"
 rm -rf "$out"
 mkdir -p "$out"
-echo "== Building for Linux"
+echo "== Building for Linux, with Steam"
 # The game knows its build, so that online play can check that every machine runs the host's build.
 sh "$here/build-id.sh"
 # GodotSteam, so that the Deck can host and join over Steam.
 sh "$here/godotsteam.sh"
 trap 'rm -f "$root/game/scripts/build_id.gd" "$root/game/scripts/build_id.gd.uid"' EXIT
 sh "$here/godot.sh" --headless --path "$root/game" --import >/dev/null 2>&1 || true
-sh "$here/godot.sh" --headless --path "$root/game" --export-release Linux "$out/finite-space.x86_64" 2>&1 \
+sh "$here/godot.sh" --headless --path "$root/game" --export-release "Linux Steam" "$out/finite-space.x86_64" 2>&1 \
 	| grep -E "ERROR" || true
 [ -x "$out/finite-space.x86_64" ] || { echo "The Linux export made no game file." >&2; exit 1; }
 cp "$root/LICENSE" "$root/LICENSING.md" "$out/"
