@@ -10,6 +10,9 @@ const SteamTest := preload("res://tests/test_steam_connection.gd")
 const PortTest := preload("res://tests/test_port_opener.gd")
 ## Words of Steam that a build without Steam must not show.
 const STEAM_WORDS: Array[String] = ["steam", "friends' games"]
+## The ports that the start screen finds the games on this network on, in place of the game's own, so that the test
+## hears no real game, and announces to no real network.
+const FIND_PORTS: Array[int] = [41993, 41994]
 
 var _failures := 0
 var _frame := 0
@@ -45,6 +48,7 @@ func _process(_delta: float) -> bool:
 		_open_screen(false)
 	elif _frame == 9:
 		_check_without_steam()
+		_check_network()
 		_check_router()
 		_screen.queue_free()
 		_screen_steam.free()
@@ -82,6 +86,9 @@ func _open_screen(steam := true) -> void:
 	_intro.start_steam = func() -> Object: return _screen_steam
 	_router = PortTest.FakeGateway.new()
 	_intro.router = _router
+	_intro.find_network_games = func() -> NetworkGames.Finder: return NetworkGames.Finder.new("127.0.0.1", FIND_PORTS)
+	_intro.announce_game = func(port: int) -> NetworkGames.Announcer: return NetworkGames.Announcer.new(port, ["127.0.0.1"], FIND_PORTS)
+	_intro.finder_clock = func() -> float: return _now
 	_screen.add_child(_intro)
 	_seats["screen"] = Seat.all.duplicate()
 
@@ -291,6 +298,72 @@ func _check_without_steam() -> void:
 	_intro._poll_link()
 	_check(_intro.link == null and _intro.online_view()["join_lines"] == ["No game answered at 127.0.0.1:%d." % port],
 			"and ends after a while, and says so (%s)" % str(_intro.online_view()["join_lines"]))
+
+
+## Join online lists a game that a host on this network announces, before the typed address, and joins it. A host by
+## address announces its game, until it stops.
+func _check_network() -> void:
+	_now = 0.0
+	var lobby := _intro.lobby
+	var first := lobby.players[0]
+	_intro.stop_typing()
+	_intro.address.text = ""
+	_intro._focus[first.id] = "join"
+	var port := _free_port()
+	var host := LobbyLink.host(_other_lobby(), port, "127.0.0.1")
+	host.clock = func() -> float: return _now
+	host.announcer = NetworkGames.Announcer.new(port, ["127.0.0.1"], FIND_PORTS)
+	_seats[host] = Seat.all.duplicate()
+	Seat.all.assign(_seats["screen"])
+	_intro._fail("", "")
+	_hear_announcements(host)
+	var view := _intro.online_view()
+	_check(view["join_pick"] == "Game at 127.0.0.1" and view["join_button"] == "Join" \
+			and view["join_lines"] == ["1 game. On this network, 1 of 4 players."],
+			"Join online picks the game that a host on this network announces (%s)" % str(view))
+	_intro.act(first.id, "join", 1)
+	view = _intro.online_view()
+	_check(view["join_pick"] == "" and view["join_button"] == "Type an address" \
+			and view["join_lines"].has("Left and right pick a game on this network."),
+			"right picks the typed address, after the games (%s)" % str(view))
+	_intro.steam_in_build = true
+	var picks := _intro.join_picks()
+	_check(picks.size() == 1 and picks[0]["kind"] == "network", "a Steam build lists the games on this network too, with no address")
+	_intro.steam_in_build = false
+	_intro.act(first.id, "join", 1)
+	_intro.act(first.id, "join", 0)
+	_check(_intro.link != null and not _intro.link.is_host and _intro.link.connection is EnetConnection and not _intro.is_typing(),
+			"A joins the game on this network")
+	_run(host, _now + 3000.0, 2)
+	_intro._find_network_games()
+	_check(lobby.players.size() == 2 and _intro._finder == null \
+			and _intro.online_view()["join_lines"][0] == "In the game at 127.0.0.1:%d. The host starts the match." % port,
+			"and is in the host's lobby, and stops listening for games (%s)" % str(_intro.online_view()["join_lines"]))
+	_intro.act(first.id, "join", 0)
+	host.close()
+
+	_intro.act(first.id, "host", 0)
+	_check(_intro.link != null and _intro.link.announcer != null, "Host online by address announces its game on this network")
+	var finder := NetworkGames.Finder.new("127.0.0.1", FIND_PORTS)
+	_intro.link.poll()
+	OS.delay_msec(30)
+	finder.poll(_now)
+	_check(finder.games.size() == 1 and finder.games[0]["port"] == _intro.host_port, "another machine hears it (%s)" % str(finder.games))
+	var announcer := _intro.link.announcer
+	_intro.act(first.id, "host", 0)
+	_check(_intro.link == null and announcer._udp.is_bound() == false, "Stop hosting stops the announcing")
+	finder.close()
+	_intro._focus[first.id] = "host"
+	_intro._stop_finding()
+
+
+## Lets the host announce, and the start screen listen, a few times.
+func _hear_announcements(host: LobbyLink) -> void:
+	for i in 5:
+		host.poll()
+		OS.delay_msec(20)
+		_intro._find_network_games()
+		_now += 1100.0
 
 
 ## A host by address asks the router to open the port, and the card says how that went, under the addresses for this
