@@ -136,6 +136,7 @@ func _process(_delta: float) -> bool:
 	_test_a_joiner_joins_through_the_lag_tool()
 	_test_lost_messages_ask_again_and_add_one_player()
 	_test_a_joiner_joins_when_the_first_messages_wait_for_the_link()
+	_test_every_machine_waits_to_get_ready()
 	_test_long_frames_at_the_start_do_not_look_slow()
 	_test_slow_frames_do_not_make_the_network_look_slow()
 	_test_each_machine_steps_its_own_game()
@@ -301,6 +302,43 @@ func _test_a_joiner_joins_when_the_first_messages_wait_for_the_link() -> void:
 	_check(joiner.clock.longest_trip_msec < Machine.SLOW_TRIP_MSEC,
 			"its longest time there and back leaves out the wait for the link (%.0f ms)" % joiner.clock.longest_trip_msec)
 	_check(host.game.players.size() == 2, "the host has 2 players (%d)" % host.game.players.size())
+	_leave(machines)
+
+
+## At the start of a level, the game stands still at step 0 until every machine draws steadily. The host waits for a
+## joiner that joins meanwhile, and for one it expects, but not past Machine.GETTING_READY_MSEC.
+func _test_every_machine_waits_to_get_ready() -> void:
+	_now = 0.0
+	var network := LocalNetwork.new()
+	var host := Machine.host(root, network.join(), Pilot.new(), 0.0)
+	var joiner_link := network.join()
+	host.wait_until_ready([joiner_link.machine()], 0.0)
+	var joiner := Machine.join(root, joiner_link, AheadPilot.new())
+	var machines: Array[Machine] = [host, joiner]
+	host.settled = true
+	_run_on(machines, 3000.0)
+	_check(joiner.is_playing() and host.step_now == 0 and joiner.step_now == 0 and host.game.step_number <= 0,
+			"while the joiner is not ready, the game stands still at step 0 (%d, %d)" % [host.step_now, joiner.step_now])
+	_check(host.is_getting_ready() and joiner.is_getting_ready() and joiner.is_paused(),
+			"and both machines show that they get ready")
+	joiner.settled = true
+	_run_on(machines, 4000.0)
+	_check(not host.is_getting_ready() and not joiner.is_getting_ready(), "when the joiner is ready, the wait ends")
+	_check(host.step_now > 30 and joiner.step_now > 30 and joiner.ended == Machine.Ended.NONE,
+			"and the game goes on (%d, %d)" % [host.step_now, joiner.step_now])
+	_leave(machines)
+
+	# A machine that the host expects, but that never comes, holds the game only until the wait's time is over.
+	_now = 0.0
+	network = LocalNetwork.new()
+	host = Machine.host(root, network.join(), Pilot.new(), 0.0)
+	host.wait_until_ready([5], 0.0)
+	host.settled = true
+	machines = [host]
+	_run_on(machines, Machine.GETTING_READY_MSEC - 100.0)
+	_check(host.step_now == 0 and host.is_getting_ready(), "the host waits for a machine that it expects")
+	_run_on(machines, Machine.GETTING_READY_MSEC + 1000.0)
+	_check(not host.is_getting_ready() and host.step_now > 30, "but only for %.0f s" % (Machine.GETTING_READY_MSEC / 1000.0))
 	_leave(machines)
 
 

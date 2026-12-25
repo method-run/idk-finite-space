@@ -90,6 +90,8 @@ const VERSION := 21
 ## - DROPPED: why the host dropped this machine. See Ended.
 ## - SEAT: a joiner's player number and the seat they now ask for, as in a hello. A player changes their colour or
 ##   handicap in the menu. The host settles the seat, and its pictures carry it to every machine.
+## - READY: nothing more. A joiner sends it again and again while the game stands still at the start of a level, once
+##   its frames are steady. See wait_until_ready().
 ## - NEXT_LEVEL: the level, as its place in Levels.ALL. The host sends it to each joiner when it goes to the next level,
 ##   and again while a joiner still sends commands of the level before.
 ## - WHAT_TIME: the joiner's time, then the longest time there and back that it measured, and the network's time there
@@ -118,7 +120,8 @@ const VERSION := 21
 ##   that the bolt hit, and the step of the hit as 4 bytes.
 ## Each time is in milliseconds, as a 64-bit float.
 enum Kind { HELLO = 1, WELCOME = 2, WHAT_TIME = 3, TIME = 4, COMMANDS = 5, PICTURE = 6, HIT = 7, DRONES = 8, RIBBONS = 9,
-		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13, MATCH = 14, NEXT_LEVEL = 15, SEAT = 16, WRONG_BUILD = 200 }
+		MENUS = 10, PAUSE = 11, LEAVE = 12, DROPPED = 13, MATCH = 14, NEXT_LEVEL = 15, SEAT = 16, READY = 17,
+		WRONG_BUILD = 200 }
 const HELLO_SIZE := 11
 const WELCOME_SIZE := 49
 const WHAT_TIME_SIZE := 17
@@ -255,6 +258,18 @@ var _playing := 0
 ## The host counts this up at each change of the pause, so that a joiner ignores an older PAUSE message.
 var _pause_mark := 0
 var _pause_sent_msec := -INF
+## Online, at the start of each level, the game stands still at step 0 until the frames of every machine are steady.
+## See GettingReady. The host waits for its own world, and for each machine that it expects or that joined, or
+## GETTING_READY_MSEC at most.
+const GETTING_READY_MSEC := 10000.0
+## On the host: true while the game waits for the machines to get ready.
+var getting_ready := false
+## True once this machine's world draws steadily. The world sets it.
+var settled := false
+var _ready_machines := {}
+var _expected_machines: Array[int] = []
+var _ready_until_msec := 0.0
+var _ready_sent_msec := -INF
 ## The host's time at this machine's last tick.
 var _host_now := 0.0
 ## Whether each of this machine's players has their menu open, in the order of players. The world sets it.
@@ -467,7 +482,9 @@ func tick(now_msec: float) -> void:
 	_host_now = host_time(now_msec)
 	_send_menus(now_msec)
 	_send_seats(now_msec)
+	_send_ready(now_msec)
 	if is_host():
+		_check_ready()
 		_decide_pause()
 		_send_pause(now_msec)
 		_send_match(now_msec)
@@ -553,6 +570,55 @@ func _on_menus(from: int, bytes: PackedByteArray) -> void:
 	_menus[int(bytes[1])] = bytes[2] == 1
 
 
+## On the host, at the start of a level: the game stands still at step 0 until this machine and every machine in
+## machines, and every machine that joins meanwhile, is ready, or GETTING_READY_MSEC passes.
+func wait_until_ready(machines: Array[int], now_msec: float) -> void:
+	getting_ready = true
+	_expected_machines = machines.duplicate()
+	# The joiners of the level before come to this level too.
+	for machine: int in _moving:
+		if not machine in _expected_machines:
+			_expected_machines.append(machine)
+	_ready_until_msec = host_time(now_msec) + GETTING_READY_MSEC
+	pause_step = 0
+	resume_at_msec = INF
+	_pause_mark = (_pause_mark + 1) % 65536
+	_pause_sent_msec = -INF
+
+
+## True while the game stands still for the machines to get ready. A joiner knows it from the pause: a pause with no
+## menu open, that has no time to go on yet, is the wait to get ready.
+func is_getting_ready() -> bool:
+	if is_host():
+		return getting_ready
+	return is_paused() and resume_at_msec == INF and _open_menus == 0
+
+
+## On the host: the wait ends when every machine is ready, or at its time.
+func _check_ready() -> void:
+	if not getting_ready:
+		return
+	var waiting := not settled
+	for machine in _expected_machines + _players_of_machine.keys():
+		if not _ready_machines.has(machine):
+			waiting = true
+	if not waiting or _host_now >= _ready_until_msec:
+		getting_ready = false
+
+
+## On a joiner: says that it is ready, again and again while the game waits.
+func _send_ready(now_msec: float) -> void:
+	if is_host() or not settled or not is_getting_ready() or now_msec - _ready_sent_msec < PAUSE_AGAIN_MSEC:
+		return
+	_ready_sent_msec = now_msec
+	connection.send(Connection.HOST, PackedByteArray([Kind.READY]))
+
+
+func _on_ready(from: int) -> void:
+	if is_host() and (_players_of_machine.has(from) or from in _expected_machines):
+		_ready_machines[from] = true
+
+
 ## On the host: pauses or goes on, by the rule of one machine: half or more of the players, or the host's player 1,
 ## have their menu open. The pause starts at a step a little ahead, and the game goes on at a time a little ahead, so
 ## that every machine hears of it before it reaches it.
@@ -570,7 +636,7 @@ func _decide_pause() -> void:
 		_open_menus = open
 		_playing = playing
 		_pause_sent_msec = -INF
-	var wanted := World.should_pause(open, playing, _menus.get(0, false))
+	var wanted := getting_ready or World.should_pause(open, playing, _menus.get(0, false))
 	var pausing := pause_step >= 0 and resume_at_msec == INF
 	var ahead := behind + HOST_EXTRA_STEPS
 	if wanted and not pausing:
@@ -759,6 +825,8 @@ func _read_messages(now_msec: float) -> void:
 				_on_dropped(message.from, bytes)
 			Kind.SEAT:
 				_on_seat(message.from, bytes)
+			Kind.READY:
+				_on_ready(message.from)
 
 
 ## Reads the command of the step now of each of this machine's players, and keeps it. Each pilot reads its player's
@@ -1438,8 +1506,9 @@ func _drop(machine: int, why: Ended) -> void:
 		_free_players.append(number)
 	_free_players.sort()
 	for each in [_players_of_machine, _heard_msec, _welcomed_msec, _slow_since_msec, _trip_of_machine,
-			_network_trip_of_machine]:
+			_network_trip_of_machine, _ready_machines]:
 		each.erase(machine)
+	_expected_machines.erase(machine)
 	if game.match_state.note_left(game.ships):
 		game.match_over.emit(game.match_state.winner)
 
@@ -1462,6 +1531,8 @@ func _on_leave(from: int) -> void:
 	if not is_playing():
 		return
 	if is_host():
+		# A machine that leaves before it joined is not waited for.
+		_expected_machines.erase(from)
 		_drop(from, Ended.LOST)
 	elif from == Connection.HOST:
 		ended = Ended.HOST_LEFT
