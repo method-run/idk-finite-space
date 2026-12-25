@@ -5,6 +5,7 @@ extends RefCounted
 ## - join=ADDRESS: this machine joins the host at ADDRESS, such as 192.168.1.20 or localhost.
 ## - steam: with host, the host makes a Steam lobby for its friends, in place of listening on a port. See SteamConnection.
 ## - join=steam:LOBBY: this machine joins the Steam lobby with that number, which the host's screen shows.
+##   Only a Steam build has Steam: see SteamApp.
 ## - port=N: listen or join on port N.
 ## - bind=ADDRESS: on the host, listen only on the network of this address, such as 127.0.0.1 for tests on one
 ##   computer.

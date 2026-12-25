@@ -38,6 +38,10 @@ extends Control
 ## Online: Host online hosts over Steam, or on this network when Steam does not start. A again stops hosting. Join
 ## online finds the games that the player's Steam friends host. Left and right pick one, and A joins it. A again
 ## leaves. The host's Start starts every machine. See LobbyLink, which links the lobbies of every machine.
+##
+## A build without Steam, such as a build from GitHub, plays by address: Host online hosts on this computer's address,
+## and shows it. On Join online, A opens the address for typing. Every key then types into it, but up, down, and Tab,
+## which stop the typing and move. Enter or A joins the host at that address, and Esc or B stops the typing.
 
 ## How long a note shows, and how long a press of Quit or Drop out waits for the second press, in seconds.
 const NOTE_TIME := 3.0
@@ -46,6 +50,10 @@ const QUIT_TIME := 3.0
 ## in seconds.
 const FIND_AGAIN := 2.0
 const SHOW_LINK_AGAIN := 0.25
+## How long a join by address waits for the host to answer, in seconds. A wrong address gets no answer at all.
+const ANSWER_TIME := 10.0
+## The most characters of an address that the button of Join online shows.
+const ADDRESS_SHOWN := 24
 
 ## The lobby of this machine. It lasts while the game runs: see Lobby.this_machine().
 var lobby: Lobby
@@ -68,8 +76,16 @@ var link: LobbyLink
 ## False in a test: the screen then only notes that the world would open.
 var opens_world := true
 var opened_world := false
+## True when this build has Steam. Without Steam, Host online and Join online go by address, and the online cards say
+## nothing of Steam. A test sets it.
+var steam_in_build := SteamApp.in_build()
 ## Starts Steam, and returns it, or null when Steam does not start. A test gives a fake Steam.
 var start_steam: Callable = func() -> Object: return SteamApp.steam()
+## Without Steam: the host's address that Join online joins, and the player who types it, or 0 while no one types.
+var address := AddressField.new()
+var _typist := 0
+## When this machine started to join by address, by the clock of _now().
+var _joined_at := -INF
 ## Steam, once a player hosted or looked for friends' games. Null until then, and while Steam does not start.
 var _steam: Object
 ## The games that the player's Steam friends host, and the one that A on Join online joins. See SteamFriends.
@@ -79,7 +95,7 @@ var _pick := 0
 var _finding := false
 var _found_at := -INF
 var _link_shown_at := -INF
-## The friend whose game this machine joins.
+## The game that this machine joins, for the Join online card: a friend's game, or the game at an address.
 var _joining := ""
 ## Why the last try to host or join failed, and on which online card: "host" or "join".
 var _online_error := ""
@@ -153,6 +169,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		_point_mouse(event)
+		return
+	if _typist != 0 and event is InputEventKey and type_key(event):
+		get_viewport().set_input_as_handled()
+		refresh()
 		return
 	var player := _player_of_event(event)
 	if player == null:
@@ -310,9 +330,14 @@ func _on_controller_connection(device: int, connected: bool) -> void:
 
 
 ## Handles one input of a player on the main screen: moving, changing values, and choosing. Select, or Tab on the
-## keyboard, moves down, and Start chooses, as A does. B, Backspace, and Esc do nothing here.
+## keyboard, moves down, and Start chooses, as A does. B, Backspace, and Esc do nothing here, but B stops the typing of
+## an address.
 func handle(id: int, event: InputEvent) -> void:
 	if lobby.find(id) == null:
+		return
+	if id == _typist and event.is_action_pressed("menu_back"):
+		stop_typing()
+		Sounds.play("click")
 		return
 	var at := StartFocus.fix(lobby, id, _focus.get(id, ""))
 	_focus[id] = at
@@ -390,7 +415,7 @@ func act(id: int, at: String, direction: int) -> void:
 		"host":
 			used = direction == 0 and _press_host()
 		"join":
-			used = _press_join(direction)
+			used = _press_join(id, direction)
 		"bots_add", "bots_remove":
 			used = direction == 0 and _change_bots(id, at == "bots_add")
 		"hazards":
@@ -523,11 +548,16 @@ func can_start() -> bool:
 
 
 ## Each frame: the link reads and sends. When the host starts, a joiner starts too. When the link ends, the card
-## that hosted or joined says why.
+## that hosted or joined says why. A join by address that no host answers in ANSWER_TIME ends.
 func _poll_link() -> void:
 	if link == null:
 		return
 	link.poll()
+	if not link.is_host and link.connection is EnetConnection and link.state == LobbyLink.State.LINKING \
+			and _now() - _joined_at >= ANSWER_TIME:
+		_leave_online()
+		_fail("join", "No game answered at %s." % address.text)
+		return
 	if link.state == LobbyLink.State.ENDED:
 		_fail(_error_place if _error_place != "" else ("host" if link.is_host else "join"), link.error_text)
 		if LobbyLink.current == link:
@@ -541,8 +571,8 @@ func _poll_link() -> void:
 		_dirty = true
 
 
-## Host online: hosts over Steam, or on this network when Steam does not start. While hosting, stops. Returns true
-## when it did something.
+## Host online: hosts over Steam, or on this network when Steam does not start or the build has no Steam. While
+## hosting, stops. Returns true when it did something.
 func _press_host() -> bool:
 	if link != null:
 		if not link.is_host:
@@ -551,7 +581,7 @@ func _press_host() -> bool:
 		_leave_online()
 		return true
 	_fail("", "")
-	var steam := _start_steam()
+	var steam := _start_steam() if steam_in_build else null
 	link = LobbyLink.host_steam(lobby, steam) if steam != null else LobbyLink.host(lobby)
 	if link == null:
 		_fail("host", "Can not host: another program may use port %d." % EnetConnection.PORT)
@@ -561,10 +591,11 @@ func _press_host() -> bool:
 
 
 ## Join online: A looks for friends' games, then joins the one picked, and while joined, leaves. Left and right pick
-## a game. Returns true when it did something.
-func _press_join(direction: int) -> bool:
+## a game. Without Steam, A types the host's address, and joins it: see _press_address(). Returns true when it did
+## something.
+func _press_join(id: int, direction: int) -> bool:
 	if direction != 0:
-		if link != null or friend_games.size() < 2:
+		if link != null or not steam_in_build or friend_games.size() < 2:
 			return false
 		_pick = posmod(_pick + direction, friend_games.size())
 		_dirty = true
@@ -576,6 +607,8 @@ func _press_join(direction: int) -> bool:
 		_leave_online()
 		return true
 	_fail("", "")
+	if not steam_in_build:
+		return _press_address(id)
 	if not _finding or friend_games.is_empty():
 		if _start_steam() == null:
 			_fail("join", SteamApp.error if SteamApp.error != "" else "Steam did not start.")
@@ -585,10 +618,73 @@ func _press_join(direction: int) -> bool:
 		return true
 	var game: Dictionary = friend_games[_pick]
 	link = LobbyLink.join_steam(lobby, game["lobby"], _steam)
-	_joining = game["name"]
+	_joining = "%s's game" % game["name"]
 	_error_place = "join"
 	_dirty = true
 	return link != null
+
+
+## Join online without Steam: the first press opens the address for typing, and the next joins the host there. Every
+## player on this machine types into the same address.
+func _press_address(id: int) -> bool:
+	if _typist == 0:
+		_typist = id
+		_dirty = true
+		return true
+	if not address.is_complete():
+		var why := "Type the host's address first."
+		if address.address() != "":
+			why = "The port after the colon must be a number from 1 to 65535."
+		_fail("join", why)
+		return false
+	stop_typing()
+	link = LobbyLink.join(lobby, address.address(), address.port())
+	if link == null:
+		_fail("join", "Can not join \"%s\"." % address.text)
+		return false
+	_joining = "the game at %s" % address.text
+	_joined_at = _now()
+	_error_place = "join"
+	return true
+
+
+## While a player types an address, every key types into it, but up, down, and Tab: they stop the typing, and then
+## the keyboard's player moves as always. On a keyboard that no player has, they do nothing more, so they join no
+## player. Enter joins, Esc stops the typing, Backspace deletes, and Ctrl+V or Cmd+V pastes. Returns true when the key
+## does nothing more.
+func type_key(event: InputEventKey) -> bool:
+	if not event.pressed:
+		return false
+	var key := event.keycode if event.keycode != KEY_NONE else event.physical_keycode
+	match key:
+		KEY_UP, KEY_DOWN, KEY_TAB:
+			stop_typing()
+			return keyboard_player() == null
+		KEY_ENTER, KEY_KP_ENTER:
+			if not event.echo and _press_join(_typist, 0):
+				Sounds.play("click")
+		KEY_ESCAPE:
+			stop_typing()
+			Sounds.play("click")
+		KEY_BACKSPACE:
+			address.delete()
+		KEY_V when event.is_command_or_control_pressed():
+			address.add(DisplayServer.clipboard_get())
+		_:
+			if event.unicode > 0:
+				address.add(char(event.unicode))
+	_dirty = true
+	return true
+
+
+## True while a player on this machine types an address.
+func is_typing() -> bool:
+	return _typist != 0
+
+
+func stop_typing() -> void:
+	_typist = 0
+	_dirty = true
 
 
 ## Stops hosting, or leaves the game that this machine joined. The players of other machines go.
@@ -623,10 +719,17 @@ func _fail(place: String, why: String) -> void:
 	_dirty = true
 
 
-## What the online cards show: see StartBoard.online.
+## What the online cards show: see StartBoard.online. Without Steam, the button of Join online shows the address, and
+## a mark at its end while a player types.
 func online_view() -> Dictionary:
 	var view := {"host_button": "Host", "host_lines": ["Friends join over Steam."], "join_button": "Find friends' games",
 			"join_lines": ["Join a game that a Steam friend hosts."], "join_pick": ""}
+	# A long address shows its end, so that it fits its button.
+	var shown := address.text if address.text.length() <= ADDRESS_SHOWN else "…" + address.text.right(ADDRESS_SHOWN - 1)
+	if not steam_in_build:
+		view["host_lines"] = ["Friends join at this computer's address."]
+		view["join_button"] = shown if shown != "" else "Type an address"
+		view["join_lines"] = ["Join a friend's game by its address."]
 	if link != null and link.is_host:
 		view["host_button"] = "Stop hosting"
 		var players := "Players: %d of %d" % [lobby.players.size(), Screens.MOST_PLAYERS]
@@ -634,15 +737,20 @@ func online_view() -> Dictionary:
 			view["host_lines"] = ["Hosting on Steam" if link.steam_lobby() != 0 else "Making a Steam lobby…",
 					"Friends join from Join online", players]
 		else:
-			# SteamApp says why Steam did not start, such as that it is not running, on its first line.
-			var why := SteamApp.error.get_slice("\n", 0) if SteamApp.error != "" else "Steam did not start."
-			view["host_lines"] = [why, "Friends on this network join at:", ", ".join(Online.local_addresses()), players]
+			view["host_lines"] = ["Friends on this network join at:", ", ".join(Online.local_addresses()), players]
+			if steam_in_build:
+				# SteamApp says why Steam did not start, such as that it is not running, on its first line.
+				var why := SteamApp.error.get_slice("\n", 0) if SteamApp.error != "" else "Steam did not start."
+				view["host_lines"].push_front(why)
 		view["join_lines"] = ["This machine hosts."]
 	elif link != null:
 		view["join_button"] = "Leave"
-		var whose := "%s's game" % _joining if _joining != "" else "the game"
+		var whose := _joining if _joining != "" else "the game"
 		view["join_lines"] = ["Joining %s…" % whose if link.state == LobbyLink.State.LINKING else "In %s. The host starts the match." % whose]
 		view["host_lines"] = ["This machine joined a game."]
+	elif is_typing():
+		view["join_button"] = shown + "_"
+		view["join_lines"] = ["Type the address that the host's card shows.", "Enter joins. Esc stops."]
 	elif _finding and not friend_games.is_empty():
 		view["join_pick"] = "%s's game" % friend_games[_pick]["name"]
 		view["join_button"] = "Join"
@@ -847,6 +955,9 @@ func refresh() -> void:
 	_dirty = false
 	if lobby == null:
 		return
+	# The typing of an address stops when its player leaves Join online, or drops out, or when this machine links.
+	if is_typing() and (link != null or lobby.find(_typist) == null or _focus.get(_typist, "") != "join"):
+		_typist = 0
 	for id: int in _cards.keys():
 		if lobby.find(id) == null:
 			_cards[id].queue_free()
@@ -950,18 +1061,14 @@ static func credits_text() -> String:
 		"",
 		"The sounds of shots, explosions, Begin, and the menu clicks are made in jsfxr. The game's own tools make the join sounds and the engine hums.",
 		"",
-		"This game uses Godot Engine, available under the following license:",
-		"",
-		Engine.get_license_text(),
-		"",
-		"Godot Engine includes these libraries, under these licenses:",
-		"",
 	]
 	if SteamApp.in_build():
-		# The desktop builds play over Steam with GodotSteam, under the MIT licence.
+		# A Steam build plays over Steam with GodotSteam, under the MIT licence. The builds from GitHub have no Steam.
 		lines.append_array(["This game uses GodotSteam, available under the following license:", "",
 				FileAccess.get_file_as_string("res://addons/godotsteam/license.md"),
 				"GodotSteam brings the Steamworks SDK's library, under Valve's Steamworks SDK license.", ""])
+	lines.append_array(["This game uses Godot Engine, available under the following license:", "",
+			Engine.get_license_text(), "", "Godot Engine includes these libraries, under these licenses:", ""])
 	for component: Dictionary in Engine.get_copyright_info():
 		for part: Dictionary in component["parts"]:
 			lines.append("%s: %s. %s" % [component["name"], part["license"], " ".join(part["copyright"])])
