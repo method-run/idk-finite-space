@@ -164,6 +164,9 @@ func _ready() -> void:
 	resized.connect(_on_lobby_changed)
 	Input.joy_connection_changed.connect(_on_controller_connection)
 	refresh()
+	if Online.invited_lobby() != 0:
+		# Steam started the game to join a friend's lobby.
+		join_steam_lobby.call_deferred(Online.invited_lobby())
 
 
 ## When the game quits while this machine hosts, the game asks the router to close the port. That waits for the
@@ -193,6 +196,9 @@ func _process(delta: float) -> void:
 		if _notes[place][1] < now:
 			_notes.erase(place)
 			_dirty = true
+	if _steam != null and (link == null or not link.connection is SteamConnection):
+		# Steam says here when the player accepts an invite. A Steam link runs these itself.
+		_steam.run_callbacks()
 	_poll_link()
 	_close_ports()
 	if _finding and link == null and now - _found_at >= FIND_AGAIN:
@@ -676,6 +682,8 @@ func _press_join(id: int, direction: int) -> bool:
 		_dirty = true
 		return true
 	if link != null:
+		if link.is_host and link.connection is SteamConnection:
+			return _invite()
 		if link.is_host:
 			_fail("join", "Stop hosting first.")
 			return false
@@ -849,6 +857,41 @@ func is_typing() -> bool:
 	return _typist != 0
 
 
+## While hosting over Steam: opens Steam's list of friends to invite to the lobby.
+func _invite() -> bool:
+	var lobby_id := link.steam_lobby()
+	if lobby_id == 0:
+		_fail("join", "Steam is still making the lobby.")
+		return false
+	_steam.activateGameOverlayInviteDialog(lobby_id)
+	return true
+
+
+## Joins the Steam lobby with that number: a friend's lobby that the player accepted an invite to, from Steam. Leaves
+## the game that this machine joined first. Does nothing while this machine hosts, or in a build without Steam.
+func join_steam_lobby(lobby_id: int) -> void:
+	if not steam_in_build:
+		return
+	if link != null and link.is_host:
+		_fail("join", "A friend invited you. Stop hosting to join them.")
+		return
+	if link != null:
+		_leave_online()
+	if _start_steam() == null:
+		_fail("join", SteamApp.error if SteamApp.error != "" else "Steam did not start.")
+		return
+	stop_typing()
+	_fail("", "")
+	link = LobbyLink.join_steam(lobby, lobby_id, _steam)
+	_joining = "your friend's game"
+	_error_place = "join"
+	_dirty = true
+
+
+func _on_join_requested(lobby_id: int, _friend_id: int) -> void:
+	join_steam_lobby(lobby_id)
+
+
 func stop_typing() -> void:
 	_typist = 0
 	_dirty = true
@@ -904,6 +947,8 @@ func _close_ports() -> void:
 func _start_steam() -> Object:
 	if _steam == null:
 		_steam = start_steam.call()
+		if _steam != null and _steam.has_signal("join_requested") and not _steam.is_connected("join_requested", _on_join_requested):
+			_steam.connect("join_requested", _on_join_requested)
 	return _steam
 
 
@@ -948,7 +993,11 @@ func online_view() -> Dictionary:
 				# SteamApp says why Steam did not start, such as that it is not running, on its first line.
 				var why := SteamApp.error.get_slice("\n", 0) if SteamApp.error != "" else "Steam did not start."
 				view["host_lines"].push_front(why)
-		view["join_lines"] = ["This machine hosts."]
+		if link.connection is SteamConnection:
+			view["join_button"] = "Invite friends"
+			view["join_lines"] = ["Steam shows your friends, to invite them." if link.steam_lobby() != 0 else "Making a Steam lobby…"]
+		else:
+			view["join_lines"] = ["This machine hosts."]
 	elif link != null:
 		view["join_button"] = "Leave"
 		var whose := _joining if _joining != "" else "the game"

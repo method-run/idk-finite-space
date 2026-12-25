@@ -18,16 +18,19 @@ extends RefCounted
 ## With host or join, the game skips the start screen and starts the world at once.
 
 
-## The words of the command line. When a player joins a friend's game from Steam, Steam starts the game with
-## "+connect_lobby LOBBY" before Godot's own words. That becomes join=steam:LOBBY.
-static func command_line(all := OS.get_cmdline_args(), user := OS.get_cmdline_user_args()) -> PackedStringArray:
-	var list := PackedStringArray(user)
+## The words of the command line.
+static func command_line(_all := OS.get_cmdline_args(), user := OS.get_cmdline_user_args()) -> PackedStringArray:
+	return PackedStringArray(user)
+
+
+## When a player accepts an invite, or joins a friend's game from Steam, while the game does not run, Steam starts the
+## game with "+connect_lobby LOBBY" before Godot's own words. The start screen then joins that lobby. Returns 0 when
+## Steam did not.
+static func invited_lobby(all := OS.get_cmdline_args()) -> int:
 	var at := Array(all).find("+connect_lobby")
 	if at >= 0 and at + 1 < all.size() and str(all[at + 1]).is_valid_int():
-		list.append("join=steam:%s" % all[at + 1])
-		if not "steam" in list:
-			list.append("steam")
-	return list
+		return int(all[at + 1])
+	return 0
 
 
 ## True when the command line asks to host or to join.
