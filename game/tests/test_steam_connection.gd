@@ -23,6 +23,8 @@ class FakeSteam extends Object:
 	signal lobby_data_update(success: bool, lobby_id: int, member_id: int)
 	signal network_messages_session_request(remote_steam_id: int)
 	signal network_messages_session_failed(reason: int, remote_steam_id: int, connection_state: int, debug_message: String)
+	## The player accepted an invite to a friend's lobby, or chose Join game in the friends list.
+	signal join_requested(lobby_id: int, steam_id: int)
 
 	var world: FakeSteamWorld
 	var id := 0
@@ -33,11 +35,16 @@ class FakeSteam extends Object:
 	var _held := {}
 	var _asked := {}
 	var sent := 0
+	## The lobbies whose invite list Steam showed.
+	var invites_shown: Array[int] = []
 
 	func _init(steam_world: FakeSteamWorld, steam_id: int) -> void:
 		world = steam_world
 		id = steam_id
 		world.users[id] = self
+
+	func activateGameOverlayInviteDialog(lobby_id: int) -> void:
+		invites_shown.append(lobby_id)
 
 	func get_current_steam_id() -> int:
 		return id

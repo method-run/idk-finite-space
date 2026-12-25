@@ -244,8 +244,11 @@ func _test_the_words() -> void:
 	_check(Online.over_steam(steam_host) and Online.hosting(steam_host) and not Online.over_steam(PackedStringArray(["host"])), "host steam asks to host over Steam, and host alone over ENet")
 	_check(not Online.upnp_wanted(steam_host) and Online.upnp_wanted(PackedStringArray(["host"])), "a host over Steam asks no router to open a port")
 	_check(Online.over_steam(steam_join) and Online.steam_lobby(steam_join) == 109775241021355620 and Online.steam_lobby(join) == 0, "join=steam:LOBBY asks to join that Steam lobby")
-	var launched := Online.command_line(PackedStringArray(["/game", "+connect_lobby", "109775241021355620", "--", "players=2"]), PackedStringArray(["players=2"]))
-	_check(Online.steam_lobby(launched) == 109775241021355620 and Online.players(launched) == 2, "a game that Steam starts to join a friend joins that friend's lobby")
+	var launched := PackedStringArray(["/game", "+connect_lobby", "109775241021355620", "--", "players=2"])
+	_check(Online.invited_lobby(launched) == 109775241021355620 and Online.invited_lobby(PackedStringArray(["/game"])) == 0,
+			"a game that Steam starts to join a friend knows the friend's lobby")
+	_check(not Online.wanted(Online.command_line(launched, PackedStringArray(["players=2"]))),
+			"and opens the start screen, which joins the lobby, not a match")
 	_check(Online.command_line(PackedStringArray(["/game"]), PackedStringArray(["host"])) == PackedStringArray(["host"]), "with no Steam lobby, the command line stays as it is")
 	_check(Online.failure_text(join).contains("192.168.1.20") and Online.failure_text(PackedStringArray(["host", "port=5000"])).contains("5000"), "a failed link says why")
 	var lagged := Online.link(PackedStringArray(["join=127.0.0.1", "port=1", "lag=100"]))

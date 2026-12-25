@@ -129,6 +129,9 @@ func _check_hosting() -> void:
 	_check(_intro.online_view()["host_button"] == "Stop hosting", "then its button stops hosting")
 	_run(null, 300.0)
 	_check(_intro.link.steam_lobby() != 0, "Steam makes the host's lobby")
+	_check(_intro.online_view()["join_button"] == "Invite friends", "while hosting over Steam, Join online invites friends")
+	_intro.act(first.id, "join", 0)
+	_check(_screen_steam.invites_shown == [_intro.link.steam_lobby()], "and A shows Steam's invite list for the lobby")
 
 	var other := LobbyLink.join_steam(_other_lobby(), _intro.link.steam_lobby(), _other_steam)
 	other.clock = func() -> float: return _now
@@ -202,6 +205,21 @@ func _check_joining() -> void:
 	_intro.act(first.id, "join", 0)
 	_check(_intro.friend_games.is_empty() and _intro.online_view()["join_button"] == "Look again",
 			"with no friend's game, Join online says so, and can look again")
+
+	# A friend invites the player. They accept in Steam, and the start screen joins the friend's lobby.
+	host = LobbyLink.host_steam(_other_lobby(), _other_steam)
+	host.clock = func() -> float: return _now
+	_seats[host] = Seat.all.duplicate()
+	Seat.all.assign(_seats["screen"])
+	_run(host, _now + 300.0)
+	_screen_steam.join_requested.emit(host.steam_lobby(), _other_steam.id)
+	_check(_intro.link != null and not _intro.link.is_host and _intro.link.connection is SteamConnection,
+			"accepting a friend's invite joins their lobby")
+	_run(host, _now + 2000.0)
+	_check(_intro.lobby.players.size() == 2 and "In your friend's game" in _intro.online_view()["join_lines"][0],
+			"and the player is in the friend's game (%s)" % str(_intro.online_view()["join_lines"]))
+	_intro.act(first.id, "join", 0)
+	host.close()
 
 
 ## The address that a player types: its characters, its port, and when it is complete.
