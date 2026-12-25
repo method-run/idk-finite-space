@@ -37,7 +37,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       new: ${{ steps.version.outputs.new }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - id: version
@@ -62,13 +62,13 @@ jobs:
     if: needs.version.outputs.new == 'true' || github.event_name != 'push'
     runs-on: ubuntu-latest
     env:
-      # Keep this the same as the Godot version in game/project.godot.
+      # Keep this the same as the Godot version in game/project.godot, and in scripts/godot-sums.txt.
       GODOT_VERSION: 4.8-stable
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Cache Godot and its export templates
         id: cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ runner.temp }}/godot
           key: godot-${{ env.GODOT_VERSION }}-linux-templates
@@ -81,8 +81,8 @@ jobs:
           templates="Godot_v${GODOT_VERSION}_export_templates.tpz"
           curl -sSfLO "$base/$editor"
           curl -sSfLO "$base/$templates"
-          curl -sSfLO "$base/SHA512-SUMS.txt"
-          grep -E " ($editor|$templates)\$" SHA512-SUMS.txt | sha512sum -c -
+          # Check the files against the checksums in the repository, not ones from the same download site.
+          grep -E " ($editor|$templates)\$" "$GITHUB_WORKSPACE/scripts/godot-sums.txt" | sha512sum -c -
           mkdir -p godot
           unzip -q "$editor" -d godot
           unzip -q "$templates" -d godot
@@ -95,7 +95,7 @@ jobs:
           echo "GODOT=$godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
       - run: sh scripts/test-game.sh
       - run: sh scripts/export.sh
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: finite-space-${{ needs.version.outputs.version }}
           path: build/*.zip
@@ -109,7 +109,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: finite-space-${{ needs.version.outputs.version }}
           path: build
