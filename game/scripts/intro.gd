@@ -36,8 +36,9 @@ extends Control
 ## arrow keys, and Tab hide the cursor, and then they move from the focus as always. See MenuCursor.
 ##
 ## Online: Host online hosts over Steam, or on this network when Steam does not start. A again stops hosting. Join
-## online finds the games that the player's Steam friends host. Left and right pick one, and A joins it. A again
-## leaves. The host's Start starts every machine. See LobbyLink, which links the lobbies of every machine.
+## online finds the games on this network and the games that the player's Steam friends host, and last it offers a
+## typed address. Left and right pick one, and A joins it. A again leaves. The host's Start starts every machine. See
+## LobbyLink, which links the lobbies of every machine, and NetworkGames.
 
 ## How long a note shows, and how long a press of Quit or Drop out waits for the second press, in seconds.
 const NOTE_TIME := 3.0
@@ -72,14 +73,30 @@ var opened_world := false
 var start_steam: Callable = func() -> Object: return SteamApp.steam()
 ## Steam, once a player hosted or looked for friends' games. Null until then, and while Steam does not start.
 var _steam: Object
-## The games that the player's Steam friends host, and the one that A on Join online joins. See SteamFriends.
+## The games that the player's Steam friends host. See SteamFriends.
 var friend_games: Array[Dictionary] = []
+## Makes the finder of the games on this network, and a host's announcer. A test gives its own, on this computer alone.
+## See NetworkGames.
+var find_network_games: Callable = func() -> NetworkGames.Finder: return NetworkGames.Finder.new()
+var announce_game: Callable = func(port: int) -> NetworkGames.Announcer: return NetworkGames.Announcer.new(port)
+## False in a test: a host on this network then asks no router to open its port.
+var opens_ports := true
+var _finder: NetworkGames.Finder
+## The time for the finder, in milliseconds. A test sets its own clock.
+var finder_clock: Callable = func() -> float: return Time.get_ticks_usec() / 1000.0
+## What Join online lists: the games on this network, the Steam friends' games, and last, a typed address. Each is
+## {"kind": "network", "address", "port", "players", "build", "id"}, {"kind": "steam", "lobby", "name"}, or
+## {"kind": "address"}. The one that A joins is _pick.
+var join_games: Array[Dictionary] = [{"kind": "address"}]
 var _pick := 0
-## True after a player looked for friends' games: Join online then asks Steam again now and then.
+## The address that the player with the keyboard types on Join online, such as "192.168.1.20" or "192.168.1.20:41970".
+var typed_address := ""
+## True after a player pressed Join online: it then listens for games on this network, and asks Steam again now and
+## then.
 var _finding := false
 var _found_at := -INF
 var _link_shown_at := -INF
-## The friend whose game this machine joins.
+## The game that this machine joins, for the card: "Friend 8's game" or "the game at 192.168.1.20".
 var _joining := ""
 ## Why the last try to host or join failed, and on which online card: "host" or "join".
 var _online_error := ""
@@ -136,7 +153,7 @@ func _process(delta: float) -> void:
 			_notes.erase(place)
 			_dirty = true
 	_poll_link()
-	if _finding and link == null and now - _found_at >= FIND_AGAIN:
+	if _finding and link == null and (now - _found_at >= FIND_AGAIN or _finder.poll(finder_clock.call())):
 		_find_games()
 	take_presses()
 	steer_cursors(delta)
@@ -158,6 +175,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if player == null:
 		return
 	get_viewport().set_input_as_handled()
+	if _type_address(player, event):
+		refresh()
+		return
 	var card: StartCard = _cards.get(player.id)
 	if not (card != null and card.is_picking()) and _cursor_event(player.id, event):
 		return
@@ -555,18 +575,25 @@ func _press_host() -> bool:
 	link = LobbyLink.host_steam(lobby, steam) if steam != null else LobbyLink.host(lobby)
 	if link == null:
 		_fail("host", "Can not host: another program may use port %d." % EnetConnection.PORT)
+	elif steam == null:
+		# On this network: Join online on the other machines finds the game, and players on the internet join at the
+		# router's address once it opens the port.
+		link.announcer = announce_game.call(EnetConnection.PORT)
+		if opens_ports:
+			link.port_opener = PortOpener.new(EnetConnection.PORT)
+			link.port_opener.start()
 	_error_place = "host"
 	_dirty = true
 	return link != null
 
 
-## Join online: A looks for friends' games, then joins the one picked, and while joined, leaves. Left and right pick
-## a game. Returns true when it did something.
+## Join online: A looks for games, then joins the one picked, and while joined, leaves. Left and right pick a game.
+## Returns true when it did something.
 func _press_join(direction: int) -> bool:
 	if direction != 0:
-		if link != null or friend_games.size() < 2:
+		if link != null or not _finding or join_games.size() < 2:
 			return false
-		_pick = posmod(_pick + direction, friend_games.size())
+		_pick = posmod(_pick + direction, join_games.size())
 		_dirty = true
 		return true
 	if link != null:
@@ -576,19 +603,75 @@ func _press_join(direction: int) -> bool:
 		_leave_online()
 		return true
 	_fail("", "")
-	if not _finding or friend_games.is_empty():
-		if _start_steam() == null:
-			_fail("join", SteamApp.error if SteamApp.error != "" else "Steam did not start.")
-			return false
+	if not _finding:
 		_finding = true
+		_finder = find_network_games.call()
+		# Steam starts only now, so offline play never starts it. Without Steam, the other games still show.
+		_start_steam()
+		# A new list starts at its first game, and asks Steam at once.
+		join_games.clear()
+		_found_at = -INF
 		_find_games()
 		return true
-	var game: Dictionary = friend_games[_pick]
-	link = LobbyLink.join_steam(lobby, game["lobby"], _steam)
-	_joining = game["name"]
+	var game: Dictionary = join_games[_pick]
+	match game["kind"]:
+		"network":
+			link = LobbyLink.join(lobby, game["address"], game["port"])
+			_joining = "the game at %s" % game["address"]
+		"steam":
+			link = LobbyLink.join_steam(lobby, game["lobby"], _steam)
+			_joining = "%s's game" % game["name"]
+		_:
+			var address := NetworkGames.parse_address(typed_address)
+			if address.is_empty():
+				_fail("join", "Type the host's address, such as 192.168.1.20." if typed_address == ""
+						else "%s is not an address. Type one such as 192.168.1.20." % typed_address)
+				return false
+			link = LobbyLink.join(lobby, address[0], address[1])
+			_joining = "the game at %s" % typed_address
+	if link == null:
+		_fail("join", "Could not join %s." % _joining)
+		return false
+	_stop_finding()
 	_error_place = "join"
 	_dirty = true
-	return link != null
+	return true
+
+
+## The player with the keyboard types the address on Join online: digits, dots, and a colon before a port. Backspace
+## takes the last character away, and Ctrl+V or Command+V pastes. Returns true when the key typed.
+func _type_address(player: LobbyPlayer, event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or player != keyboard_player() or link != null or not _finding:
+		return false
+	if _focus.get(player.id, "") != "join" or join_games[_pick]["kind"] != "address":
+		return false
+	var typed := typed_address
+	if key.keycode == KEY_BACKSPACE:
+		if typed == "":
+			# Backspace goes back, as always.
+			return false
+		typed = typed.left(-1)
+	elif key.keycode == KEY_V and (key.ctrl_pressed or key.meta_pressed):
+		typed += DisplayServer.clipboard_get().strip_edges()
+	elif key.unicode > 0 and char(key.unicode) in "0123456789.:":
+		typed += char(key.unicode)
+	else:
+		return false
+	var kept := ""
+	for each in typed:
+		if each in "0123456789.:":
+			kept += each
+	typed_address = kept.left(21)
+	_fail("", "")
+	return true
+
+
+func _stop_finding() -> void:
+	_finding = false
+	if _finder != null:
+		_finder.close()
+		_finder = null
 
 
 ## Stops hosting, or leaves the game that this machine joined. The players of other machines go.
@@ -605,16 +688,43 @@ func _start_steam() -> Object:
 	return _steam
 
 
-## Asks Steam for the friends' games, and keeps the pick on the same game when it is still there.
+## Lists the games on this network and the Steam friends' games, and keeps the pick on the same game when it is still
+## there. Asks Steam again only every FIND_AGAIN seconds.
 func _find_games() -> void:
-	_found_at = _now()
-	var picked: int = friend_games[_pick]["lobby"] if _pick < friend_games.size() else 0
-	friend_games = SteamFriends.games(_steam)
+	var picked := _game_key(join_games[_pick]) if _pick < join_games.size() else ""
+	if picked == "address" and typed_address == "":
+		# Nothing is typed yet, so a game that shows takes the pick.
+		picked = ""
+	if _now() - _found_at >= FIND_AGAIN:
+		_found_at = _now()
+		friend_games.clear()
+		if _steam != null:
+			friend_games = SteamFriends.games(_steam)
+	join_games.clear()
+	if _finder != null:
+		for game in _finder.games:
+			var each := game.duplicate()
+			each["kind"] = "network"
+			join_games.append(each)
+	for game in friend_games:
+		var each := game.duplicate()
+		each["kind"] = "steam"
+		join_games.append(each)
+	join_games.append({"kind": "address"})
 	_pick = 0
-	for i in friend_games.size():
-		if friend_games[i]["lobby"] == picked:
+	for i in join_games.size():
+		if _game_key(join_games[i]) == picked:
 			_pick = i
 	_dirty = true
+
+
+static func _game_key(game: Dictionary) -> String:
+	match game["kind"]:
+		"network":
+			return "network %d" % game["id"]
+		"steam":
+			return "steam %d" % game["lobby"]
+	return "address"
 
 
 func _fail(place: String, why: String) -> void:
@@ -625,8 +735,10 @@ func _fail(place: String, why: String) -> void:
 
 ## What the online cards show: see StartBoard.online.
 func online_view() -> Dictionary:
-	var view := {"host_button": "Host", "host_lines": ["Friends join over Steam."], "join_button": "Find friends' games",
-			"join_lines": ["Join a game that a Steam friend hosts."], "join_pick": ""}
+	var on_steam := SteamApp.in_build() or _steam != null
+	var view := {"host_button": "Host", "host_lines": ["Friends join over Steam." if on_steam else "Players on this network, or at your address, join."],
+			"join_button": "Find games", "join_lines": ["Join a game on this network%s, or type an address." % (", or a Steam friend's" if on_steam else "")],
+			"join_pick": ""}
 	if link != null and link.is_host:
 		view["host_button"] = "Stop hosting"
 		var players := "Players: %d of %d" % [lobby.players.size(), Screens.MOST_PLAYERS]
@@ -636,23 +748,56 @@ func online_view() -> Dictionary:
 		else:
 			# SteamApp says why Steam did not start, such as that it is not running, on its first line.
 			var why := SteamApp.error.get_slice("\n", 0) if SteamApp.error != "" else "Steam did not start."
-			view["host_lines"] = [why, "Friends on this network join at:", ", ".join(Online.local_addresses()), players]
+			if not on_steam:
+				why = "Join online finds this game on this network."
+			var lines: Array[String] = [why, "Or join at: " + ", ".join(Online.local_addresses()), _internet_line(), players]
+			view["host_lines"] = lines.filter(func(line: String) -> bool: return line != "")
 		view["join_lines"] = ["This machine hosts."]
 	elif link != null:
 		view["join_button"] = "Leave"
-		var whose := "%s's game" % _joining if _joining != "" else "the game"
+		var whose := _joining if _joining != "" else "the game"
 		view["join_lines"] = ["Joining %s…" % whose if link.state == LobbyLink.State.LINKING else "In %s. The host starts the match." % whose]
 		view["host_lines"] = ["This machine joined a game."]
-	elif _finding and not friend_games.is_empty():
-		view["join_pick"] = "%s's game" % friend_games[_pick]["name"]
-		view["join_button"] = "Join"
-		view["join_lines"] = ["%d games" % friend_games.size() if friend_games.size() > 1 else "1 game"]
 	elif _finding:
-		view["join_button"] = "Look again"
-		view["join_lines"] = ["No Steam friend hosts a game now."]
+		_view_pick(view, on_steam)
 	if _online_error != "" and _error_place != "":
 		view[_error_place + "_lines"] = [_online_error]
 	return view
+
+
+## Join online's pick, while it lists the games.
+func _view_pick(view: Dictionary, on_steam: bool) -> void:
+	var game: Dictionary = join_games[_pick]
+	var count := "Game %d of %d. " % [_pick + 1, join_games.size() - 1] if join_games.size() > 1 else ""
+	view["join_button"] = "Join"
+	match game["kind"]:
+		"network":
+			view["join_pick"] = "Game at %s" % game["address"]
+			var other := "" if game["build"] == Build.id() else " Another build: it can not join."
+			view["join_lines"] = ["%sOn this network, %d of %d players.%s" % [count, game["players"], Screens.MOST_PLAYERS, other]]
+		"steam":
+			view["join_pick"] = "%s's game" % game["name"]
+			view["join_lines"] = ["%sA Steam friend's game." % count]
+		_:
+			view["join_pick"] = "Address: %s_" % typed_address
+			var none := "No game on this network%s now. " % (" or of a Steam friend" if on_steam and _steam != null else "")
+			view["join_lines"] = [("" if join_games.size() > 1 else none) + "Type the host's address on the keyboard."]
+			if on_steam and _steam == null and SteamApp.error != "":
+				view["join_lines"].append(SteamApp.error.get_slice("\n", 0))
+
+
+## On a host on this network: where players on the internet join, once the router answers.
+func _internet_line() -> String:
+	var opener := link.port_opener if link != null else null
+	if opener == null:
+		return ""
+	opener.poll()
+	match opener.state:
+		PortOpener.State.OPEN:
+			return "On the internet: %s" % opener.external if opener.external != "" else "The router opened the port."
+		PortOpener.State.FAILED:
+			return "For the internet, forward UDP port %d here." % EnetConnection.PORT
+	return "Asking the router to open the port…"
 
 
 ## The place that a player is on.

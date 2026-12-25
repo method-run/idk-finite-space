@@ -758,15 +758,29 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The tests use fake routers. No test has asked a real router yet. The internet play test does.
 - A joiner behind its own router needs nothing: it links out to the host.
 
+### Games on this network and typed addresses, as built
+
+- A host on this network announces its game once a second, to every machine on the network: its port, its count of players, its build, and a random number that is the same for each announcement. The announcement has no name.
+- Join online listens while it lists the games. A game that it did not hear for 3.5 s leaves the list. A host that each network hears twice shows once, by its random number.
+- Only one program can listen on a port. So Join online listens on the first free one of UDP ports 41961 to 41964, and a host announces to all 4. So up to 4 copies of the game on one computer each find the games.
+- A host announces to 255.255.255.255, and to the .255 address of each of its networks, since some computers send the first on one network only.
+- The host stops announcing when the match starts. A player can not find a match that has started.
+- A game of another build shows, and says that it can not join.
+- The player with the keyboard types an address on the typed address's place: digits, dots, and a colon before a port. Backspace takes a character away, and Ctrl+V or Command+V pastes. A controller can not type yet.
+- When nothing is typed, a game that shows takes the pick from the typed address.
+- A host on this network asks its router to open the game's port, as a host from the command line does. Host online shows the address on the internet once the router answers, or says to forward the port by hand. The match takes the open port, and closes it at the end.
+- This works without Steam, so the builds without Steam play online on this network and by address. Steam play is for the Steam build alone.
+- The tests send on this computer alone, on ports of their own, so they never hear a real game on the network. No test has tried two computers on one network yet.
+
 ### The online start screen, as built
 
 - The start screen keeps one lobby on each machine: the players, what each chose, and the settings for everyone. Online, the host's lobby is the truth.
 - A link joins the start screens of every machine before the match.
 - Host online hosts over Steam. When Steam does not start, it hosts on this network, and shows the addresses to join at. A again stops hosting, and the players of other machines go.
-- Join online asks Steam for the games that the player's Steam friends host. Left and right pick one, and A joins it. Steam starts only then, so offline play never starts it. While the game uses Steam's test app, a friend who plays Steam's own test game shows too, and a join of that game fails and says why.
+- Join online lists the games on this network, then the games that the player's Steam friends host, and last a typed address. Left and right pick one, and A joins it. Steam starts only then, so offline play never starts it. Without Steam, the other games still show. While the game uses Steam's test app, a friend who plays Steam's own test game shows too, and a join of that game fails and says why.
 - While a machine joins, its players reach their own card, Join online to leave, and the bottom row. The host's Start starts every machine, and a joiner's Start says that the host starts.
 - Each card of a player whose connection is slow shows the slow flag.
-- Not yet: a typed address and the games on this network, for players without Steam, and Steam invites.
+- Not yet: Steam invites.
 - A joiner's hello carries its build, a name for its machine, and its players. The host adds them to its lobby, gives each one an id, and sends the whole lobby to every joiner. Each joiner takes it, with its own players' ids from the host.
 - The name is never the computer's or the user's own name, which other players should not see. With no name, the cards say "Host" or "Machine 2".
 - A joiner's players choose on their own screen as on one machine. The link sends each change of their ship, colour, handicap, vote, and ready to the host. The host applies it with every check of a change on its own machine. So a refused change, such as a colour that another player has, comes back corrected.

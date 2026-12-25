@@ -158,7 +158,9 @@ func _start_online() -> void:
 	if hosting:
 		machine = Machine.host(self, link, pilot, _now_msec(), carried.get("thrust_delay", Online.thrust_delay(words)), _hear)
 		machine.took_over(carried.get("host", {}))
-		_show_host_addresses(words, carried.get("port_opener"))
+		# The start screen's link asked the router to open the port, so the match takes its opener.
+		var opener: PortOpener = carried.get("port_opener", lobby_link.port_opener if from_lobby else null)
+		_show_host_addresses(words, opener)
 	else:
 		machine = Machine.join(self, link, pilot, _hear)
 		if not carried.is_empty():

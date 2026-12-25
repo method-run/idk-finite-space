@@ -54,6 +54,12 @@ var error_text := ""
 ## "Host" or "Machine N". It is never the computer's or the user's own name, which other players should not see.
 var name := ""
 var build := Build.id()
+## On a host on this network: announces the game to Join online on the other machines of the network, until the match
+## starts. Null over Steam, and in a test. See NetworkGames.
+var announcer: NetworkGames.Announcer
+## On a host on this network: asks the router to open the game's port, for players on the internet. The match takes it,
+## so that the port stays open. Null over Steam, and in a test. See PortOpener.
+var port_opener: PortOpener
 ## The time, in milliseconds. A test sets its own clock.
 var clock: Callable = func() -> float: return Time.get_ticks_usec() / 1000.0
 
@@ -150,6 +156,10 @@ func poll() -> void:
 	if is_host:
 		_check_joiners(now)
 		_send_lobby(now, false)
+		if announcer != null:
+			announcer.announce(now, lobby.players.size(), build)
+		if port_opener != null:
+			port_opener.poll()
 	else:
 		if connection.machine() > 0 and now - _heard_host >= QUIET_MSEC and state == State.IN_LOBBY:
 			_end("Lost the connection to the host.")
@@ -171,6 +181,7 @@ func start(random: RandomNumberGenerator) -> int:
 		return -1
 	_level = lobby.start_match(random)
 	state = State.STARTED
+	_stop_announcing()
 	_started_msec = clock.call()
 	_send_start(_started_msec)
 	state_changed.emit()
@@ -189,6 +200,8 @@ func close() -> void:
 	if state != State.STARTED:
 		connection.close()
 		_back_to_this_machine()
+		_close_port()
+	_stop_announcing()
 	state = State.ENDED
 	if current == self:
 		current = null
@@ -253,10 +266,24 @@ func end_match() -> void:
 func _end(why: String) -> void:
 	error_text = why
 	connection.close()
+	_stop_announcing()
+	_close_port()
 	state = State.ENDED
 	if not is_host:
 		_back_to_this_machine()
 	state_changed.emit()
+
+
+func _stop_announcing() -> void:
+	if announcer != null:
+		announcer.close()
+		announcer = null
+
+
+func _close_port() -> void:
+	if port_opener != null:
+		port_opener.close()
+		port_opener = null
 
 
 ## The players of other machines go. This machine's players stay, as on one machine.

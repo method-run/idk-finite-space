@@ -6,9 +6,11 @@ extends SceneTree
 ## Run from the repository root: npm test
 
 const SteamTest := preload("res://tests/test_steam_connection.gd")
+## The ports for the games on this network, of this test alone, and the port of the other machine's host.
+const FIND_PORTS: Array[int] = [41993, 41994]
+const HOST_PORT := 41982
 
 var _failures := 0
-var _frame := 0
 var _now := 0.0
 var _screen: SubViewport
 var _intro: Intro
@@ -26,25 +28,33 @@ func _init() -> void:
 	_screen.size = Vector2i(1280, 720)
 	root.add_child(_screen)
 	_open_screen()
+	_main()
 
 
-func _process(_delta: float) -> bool:
-	_frame += 1
-	if _frame == 3:
-		_check_hosting()
-		_open_screen()
-	elif _frame == 6:
-		_check_joining()
-		_screen.queue_free()
-		_screen_steam.free()
-		_other_steam.free()
-		Seat.all.clear()
-		Lobby.current = null
-		LobbyLink.current = null
-		Levels.current = 0
-		print("%d failed" % _failures if _failures > 0 else "all passed")
-		quit(1 if _failures > 0 else 0)
-	return false
+## Each check waits a few frames first, so that the start screen is ready.
+func _main() -> void:
+	await _frames(3)
+	await _check_hosting()
+	_open_screen()
+	await _frames(3)
+	_check_joining()
+	_open_screen()
+	await _frames(3)
+	await _check_network()
+	_screen.queue_free()
+	_screen_steam.free()
+	_other_steam.free()
+	Seat.all.clear()
+	Lobby.current = null
+	LobbyLink.current = null
+	Levels.current = 0
+	print("%d failed" % _failures if _failures > 0 else "all passed")
+	quit(1 if _failures > 0 else 0)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
 
 
 func _check(ok: bool, what: String) -> void:
@@ -67,6 +77,10 @@ func _open_screen() -> void:
 	_intro = load("res://intro.tscn").instantiate()
 	_intro.opens_world = false
 	_intro.start_steam = func() -> Object: return _screen_steam
+	_intro.find_network_games = func() -> NetworkGames.Finder: return NetworkGames.Finder.new("127.0.0.1", FIND_PORTS)
+	_intro.announce_game = func(port: int) -> NetworkGames.Announcer: return NetworkGames.Announcer.new(port, ["127.0.0.1"], FIND_PORTS)
+	_intro.opens_ports = false
+	_intro.finder_clock = func() -> float: return _now
 	_screen.add_child(_intro)
 	_seats["screen"] = Seat.all.duplicate()
 
@@ -92,6 +106,8 @@ func _run(other: LobbyLink, until_msec: float) -> void:
 			Seat.all.assign(_seats[other])
 			other.poll()
 			_seats[other] = Seat.all.duplicate()
+		if _intro._finder != null and _intro._finder.poll(_now):
+			_intro._find_games()
 	Seat.all.assign(_seats["screen"])
 
 
@@ -126,6 +142,15 @@ func _check_hosting() -> void:
 	_intro._steam = null
 	_intro.act(first.id, "host", 0)
 	_check(_intro.link != null and _intro.link.connection is EnetConnection, "with no Steam, Host online hosts on this network")
+	_check(_intro.link.announcer != null and _intro.link.port_opener == null,
+			"and announces the game on this network, and a test asks no router")
+	var finder := NetworkGames.Finder.new("127.0.0.1", FIND_PORTS)
+	_run(null, _now + 100.0)
+	await process_frame
+	finder.poll(0.0)
+	_check(finder.games.size() == 1 and finder.games[0]["port"] == EnetConnection.PORT and finder.games[0]["players"] == 1,
+			"another machine on this network hears the game (%s)" % str(finder.games))
+	finder.close()
 	SteamApp.error = "Steam did not start. Is Steam running, with a player logged in?\n(details)"
 	_check(_intro.online_view()["host_lines"][0] == "Steam did not start. Is Steam running, with a player logged in?",
 			"and says why Steam did not start (%s)" % _intro.online_view()["host_lines"][0])
@@ -175,8 +200,84 @@ func _check_joining() -> void:
 	_intro.opened_world = false
 	_intro._finding = false
 	_intro.act(first.id, "join", 0)
-	_check(_intro.friend_games.is_empty() and _intro.online_view()["join_button"] == "Look again",
-			"with no friend's game, Join online says so, and can look again")
+	var view := _intro.online_view()
+	_check(_intro.friend_games.is_empty() and _intro.join_games.size() == 1 and view["join_pick"] == "Address: _"
+			and "No game on this network or of a Steam friend now." in view["join_lines"][0],
+			"with no game, Join online says so, and offers a typed address (%s)" % str(view))
+
+
+## Join online finds a game on this network, and joins it, and joins a typed address.
+func _check_network() -> void:
+	_now = 0.0
+	var first := _intro.lobby.players[0]
+	_intro.start_steam = func() -> Object: return null
+	Seat.all.clear()
+	var host_lobby := _other_lobby()
+	var host := LobbyLink.host(host_lobby, HOST_PORT, "127.0.0.1")
+	host.announcer = NetworkGames.Announcer.new(HOST_PORT, ["127.0.0.1"], FIND_PORTS)
+	host.clock = func() -> float: return _now
+	_seats[host] = Seat.all.duplicate()
+	Seat.all.assign(_seats["screen"])
+
+	_intro.act(first.id, "join", 0)
+	_run(host, 1100.0)
+	await process_frame
+	_run(host, 1200.0)
+	var view := _intro.online_view()
+	_check(_intro.join_games.size() == 2 and _intro.join_games[0]["kind"] == "network" and view["join_pick"] == "Game at 127.0.0.1"
+			and view["join_button"] == "Join" and "1 of 4 players" in view["join_lines"][0],
+			"Join online lists the game on this network (%s)" % str(view))
+	_intro.act(first.id, "join", 0)
+	_check(_intro.link != null and _intro.link.connection is EnetConnection and _intro._finder == null,
+			"A joins it, and stops listening for games")
+	await _run_linked(host, _now + 2000.0)
+	_check(_intro.lobby.players.size() == 2 and host.lobby.players.size() == 2, "the host's lobby and the screen's have both players")
+	_check("In the game at 127.0.0.1" in _intro.online_view()["join_lines"][0], "Join online says which game this is")
+	_intro.act(first.id, "join", 0)
+	_run(host, _now + 500.0)
+
+	# A typed address. The player with the keyboard types on Join online.
+	_intro.act(first.id, "join", 0)
+	_intro.act(first.id, "join", -1)
+	_check(_intro.online_view()["join_pick"] == "Address: _", "left from the first game picks the typed address")
+	_intro.lobby.set_choice(first.id, "device", LobbyPlayer.KEYBOARD)
+	_intro._focus[first.id] = "join"
+	_type("127.0.0.x1:")
+	_check(_intro.typed_address == "127.0.0.1:", "digits, dots, and a colon type, and other keys do not (%s)" % _intro.typed_address)
+	_intro.act(first.id, "join", 0)
+	_check(_intro.link == null and "127.0.0.1: is not an address" in _intro.online_view()["join_lines"][0],
+			"a wrong address joins nothing, and says so (%s)" % str(_intro.online_view()["join_lines"]))
+	_press_key(KEY_BACKSPACE)
+	_check(_intro.typed_address == "127.0.0.1", "backspace takes a character away")
+	_type(":%d" % HOST_PORT)
+	_intro.act(first.id, "join", 0)
+	_check(_intro.link != null and not _intro.link.is_host, "A joins the typed address")
+	await _run_linked(host, _now + 2000.0)
+	_check(_intro.lobby.players.size() == 2, "the typed address's host takes the player")
+	_intro.act(first.id, "join", 0)
+	host.close()
+
+
+## Runs both links, with real frames between, since ENet sends on its own.
+func _run_linked(host: LobbyLink, until_msec: float) -> void:
+	while _now < until_msec:
+		_run(host, _now + 100.0)
+		await process_frame
+
+
+func _type(words: String) -> void:
+	for each in words:
+		var key := InputEventKey.new()
+		key.pressed = true
+		key.unicode = each.unicode_at(0)
+		_intro._type_address(_intro.lobby.players[0], key)
+
+
+func _press_key(code: Key) -> void:
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = code
+	_intro._type_address(_intro.lobby.players[0], key)
 
 
 ## Runs a function as one machine, with its own seats.
