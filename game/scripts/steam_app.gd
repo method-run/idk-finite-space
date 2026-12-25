@@ -3,8 +3,9 @@ extends RefCounted
 ## Starts Steam for the game, once, when a player hosts or joins over Steam. Offline play and play over ENet never
 ## start it, so the game runs the same without Steam.
 ##
-## Steam is in the game when scripts/godotsteam.sh put GodotSteam in game/addons/godotsteam/. The Steam client must run
-## on the computer, with a player logged in.
+## Steam is in the game when scripts/godotsteam.sh put GodotSteam in game/addons/godotsteam/, as `npm run build:steam`
+## does for a Steam build. The builds from GitHub have no Steam: see docs/steam-builds.md. The Steam client must run on
+## the computer, with a player logged in.
 
 ## The game's Steam app ID. 480 is Steam's own test app, Spacewar, until the game has its own. Steam shows players as
 ## playing Spacewar while it is 480.

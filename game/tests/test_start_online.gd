@@ -1,11 +1,13 @@
 extends SceneTree
-## Checks Host online and Join online on the start screen, over the fake Steam of the Steam connection's test. One
-## Godot holds one start screen, so the other machine is a lobby link alone, with a lobby of its own. Each machine has
-## its own players' seats, so the test gives Seat.all each machine's own seats while that machine works, as if each had
-## its own memory. The test moves the clock itself.
+## Checks Host online and Join online on the start screen, over the fake Steam of the Steam connection's test, and in a
+## build without Steam, by address over ENet on this computer. One Godot holds one start screen, so the other machine
+## is a lobby link alone, with a lobby of its own. Each machine has its own players' seats, so the test gives Seat.all
+## each machine's own seats while that machine works, as if each had its own memory. The test moves the clock itself.
 ## Run from the repository root: npm test
 
 const SteamTest := preload("res://tests/test_steam_connection.gd")
+## Words of Steam that a build without Steam must not show.
+const STEAM_WORDS: Array[String] = ["steam", "friends' games"]
 
 var _failures := 0
 var _frame := 0
@@ -22,6 +24,7 @@ var _seats := {}
 func _init() -> void:
 	Seat.all.clear()
 	Lobby.current = null
+	_check_address_field()
 	_screen = SubViewport.new()
 	_screen.size = Vector2i(1280, 720)
 	root.add_child(_screen)
@@ -35,6 +38,9 @@ func _process(_delta: float) -> bool:
 		_open_screen()
 	elif _frame == 6:
 		_check_joining()
+		_open_screen(false)
+	elif _frame == 9:
+		_check_without_steam()
 		_screen.queue_free()
 		_screen_steam.free()
 		_other_steam.free()
@@ -53,8 +59,9 @@ func _check(ok: bool, what: String) -> void:
 		print("FAILED: " + what)
 
 
-## A new start screen with one player, on a fake Steam of its own, and the other machine's fake Steam.
-func _open_screen() -> void:
+## A new start screen with one player, on a fake Steam of its own, and the other machine's fake Steam. With steam
+## false, the screen is of a build without Steam.
+func _open_screen(steam := true) -> void:
 	if _intro != null:
 		_intro.queue_free()
 		_screen_steam.free()
@@ -66,6 +73,7 @@ func _open_screen() -> void:
 	_other_steam = SteamTest.FakeSteam.new(_world, 76561198000000008)
 	_intro = load("res://intro.tscn").instantiate()
 	_intro.opens_world = false
+	_intro.steam_in_build = steam
 	_intro.start_steam = func() -> Object: return _screen_steam
 	_screen.add_child(_intro)
 	_seats["screen"] = Seat.all.duplicate()
@@ -79,10 +87,13 @@ func _other_lobby() -> Lobby:
 	return lobby
 
 
-## Runs the start screen's link and the other link, once a frame, until the time.
-func _run(other: LobbyLink, until_msec: float) -> void:
+## Runs the start screen's link and the other link, once a frame, until the time. Over ENet, each frame also waits
+## wait_msec, so that the messages between the machines have time to arrive.
+func _run(other: LobbyLink, until_msec: float, wait_msec := 0) -> void:
 	while _now < until_msec:
 		_now += 1000.0 / 60.0
+		if wait_msec > 0:
+			OS.delay_msec(wait_msec)
 		Seat.all.assign(_seats["screen"])
 		if _intro.link != null:
 			_intro.link.clock = func() -> float: return _now
@@ -177,6 +188,143 @@ func _check_joining() -> void:
 	_intro.act(first.id, "join", 0)
 	_check(_intro.friend_games.is_empty() and _intro.online_view()["join_button"] == "Look again",
 			"with no friend's game, Join online says so, and can look again")
+
+
+## The address that a player types: its characters, its port, and when it is complete.
+func _check_address_field() -> void:
+	var field := AddressField.new()
+	_check(field.add("192.168.1.20") and field.address() == "192.168.1.20" and field.port() == EnetConnection.PORT,
+			"an address with no port joins on the game's port")
+	field.text = ""
+	field.add("My-PC.local:5000")
+	_check(field.address() == "my-pc.local" and field.port() == 5000 and field.is_complete(),
+			"a name becomes small letters, and a port follows the colon (%s, %d)" % [field.address(), field.port()])
+	field.text = ""
+	_check(field.add(" 10 .0.0.7\n") and field.text == "10.0.0.7", "an address leaves out spaces and other characters")
+	_check(field.delete() and field.text == "10.0.0." and not AddressField.new().delete(), "a delete takes the last character")
+	for text: String in [":5000", "host:0", "host:65536", "host:", "a:1:2"]:
+		field.text = text
+		_check(not field.is_complete(), "\"%s\" is not an address to join" % text)
+	field.text = ""
+	field.add("1".repeat(AddressField.MOST + 5))
+	_check(field.text.length() == AddressField.MOST, "an address has at most %d characters" % AddressField.MOST)
+
+
+## A build without Steam: the online cards say nothing of Steam. Host online hosts on this computer's address, and Join
+## online takes a typed address and joins the host there, over ENet on this computer.
+func _check_without_steam() -> void:
+	_now = 0.0
+	var lobby := _intro.lobby
+	var first := lobby.players[0]
+	var view := _intro.online_view()
+	_check(_steam_words(view).is_empty() and view["join_button"] == "Type an address",
+			"without Steam, the online cards say nothing of Steam, and Join online asks for an address (%s)" % str(view))
+
+	var asked := [false]
+	_intro.start_steam = func() -> Object:
+		asked[0] = true
+		return _screen_steam
+	_intro.act(first.id, "host", 0)
+	_check(_intro.link != null and _intro.link.connection is EnetConnection and not asked[0],
+			"without Steam, Host online hosts on this network, and never starts Steam")
+	view = _intro.online_view()
+	_check(view["host_lines"][0] == "Friends on this network join at:" and _steam_words(view).is_empty(),
+			"and shows where to join, with no word of Steam (%s)" % str(view["host_lines"]))
+	_intro.act(first.id, "host", 0)
+	_check(_intro.link == null, "and stops")
+
+	# The keyboard is player 1's, so its letters move them, until Join online takes the keys.
+	lobby.set_choice(first.id, "device", LobbyPlayer.KEYBOARD)
+	_intro._focus[first.id] = "join"
+	_intro.act(first.id, "join", 0)
+	_check(_intro.is_typing() and _intro.online_view()["join_button"] == "_", "A on Join online opens the address for typing")
+	# W, A, S, and D are the menu's keys, and V without Ctrl or Cmd is only a letter.
+	_type("wasd-dev.local")
+	_check(_intro.address.text == "wasd-dev.local" and _intro.focus_of(first.id) == "join" and lobby.players.size() == 1,
+			"each key types into the address, the menu's letters too, and moves no one (%s)" % _intro.address.text)
+	for i in "wasd-dev.local".length():
+		_key(KEY_BACKSPACE)
+	_type("127.0.0.1:99999")
+	_key(KEY_ENTER)
+	var why: String = _intro.online_view()["join_lines"][0]
+	_check(_intro.link == null and _intro.is_typing() and why == "The port after the colon must be a number from 1 to 65535.",
+			"Enter does not join an address with a wrong port, and says why (%s)" % why)
+	_key(KEY_ESCAPE)
+	_check(not _intro.is_typing() and _intro.online_view()["join_button"] == "127.0.0.1:99999", "Esc stops the typing, and keeps the address")
+	_intro.act(first.id, "join", 0)
+	_key(KEY_DOWN)
+	_check(not _intro.is_typing() and _intro.focus_of(first.id) != "join", "down stops the typing, and moves as always")
+
+	var port := _free_port()
+	var host := LobbyLink.host(_other_lobby(), port, "127.0.0.1")
+	host.clock = func() -> float: return _now
+	_seats[host] = Seat.all.duplicate()
+	Seat.all.assign(_seats["screen"])
+	_intro._focus[first.id] = "join"
+	_intro.act(first.id, "join", 0)
+	for i in 5:
+		_key(KEY_BACKSPACE)
+	_type(str(port))
+	_key(KEY_ENTER)
+	_check(_intro.link != null and not _intro.link.is_host and _intro.link.connection is EnetConnection and not _intro.is_typing(),
+			"Enter joins the host at the address")
+	_run(host, 3000.0, 2)
+	_check(lobby.players.size() == 2 and host.lobby.players.size() == 2, "the host's lobby and the screen's have both players")
+	_check(_intro.online_view()["join_lines"][0] == "In the game at 127.0.0.1:%d. The host starts the match." % port,
+			"Join online says whose game this is (%s)" % str(_intro.online_view()["join_lines"]))
+	_intro.act(first.id, "join", 0)
+	_check(_intro.link == null and lobby.players.size() == 1, "A leaves the game, and the host's player goes")
+	host.close()
+
+	# No game listens there now, so the join gets no answer, and ends.
+	_intro.act(first.id, "join", 0)
+	_key(KEY_ENTER)
+	_check(_intro.link != null and _intro.link.state == LobbyLink.State.LINKING, "a join of an address with no game waits")
+	_intro._joined_at -= Intro.ANSWER_TIME
+	_intro._poll_link()
+	_check(_intro.link == null and _intro.online_view()["join_lines"] == ["No game answered at 127.0.0.1:%d." % port],
+			"and ends after a while, and says so (%s)" % str(_intro.online_view()["join_lines"]))
+
+
+## The words of Steam in the online cards.
+func _steam_words(view: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for key: String in view:
+		var words := str(view[key]).to_lower()
+		for word in STEAM_WORDS:
+			if word in words:
+				out.append(word)
+	return out
+
+
+## Types words on the keyboard, one key each.
+func _type(words: String) -> void:
+	for character in words:
+		var key := InputEventKey.new()
+		key.pressed = true
+		key.physical_keycode = OS.find_keycode_from_string(character.to_upper())
+		key.unicode = character.unicode_at(0)
+		_intro._unhandled_input(key)
+
+
+func _key(code: Key) -> void:
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.physical_keycode = code
+	_intro._unhandled_input(key)
+
+
+## A port that a host can listen on. Another program can hold any one port, so it tries a few.
+func _free_port() -> int:
+	var random := RandomNumberGenerator.new()
+	random.randomize()
+	for i in 20:
+		var port := random.randi_range(42000, 48000)
+		var host := EnetConnection.listen(port, "127.0.0.1")
+		if host != null:
+			host.close()
+			return port
+	return 0
 
 
 ## Runs a function as one machine, with its own seats.
