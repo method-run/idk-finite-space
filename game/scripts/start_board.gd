@@ -276,7 +276,7 @@ func _draw_host(rect: Rect2) -> void:
 	var line := _online_line(room)
 	var y := _online_button("host", room, room.position.y, line, online["host_button"])
 	_wrapped(Vector2(room.position.x, y), room.size.x, "\n".join(online["host_lines"]), 13, StartDraw.VALUE,
-			int((room.end.y - y) / (line * 0.75)))
+			_lines_below(room, y, 13))
 
 
 func _draw_join(rect: Rect2) -> void:
@@ -289,7 +289,12 @@ func _draw_join(rect: Rect2) -> void:
 		y += line
 	y = _online_button("join", room, y, line, online["join_button"])
 	_wrapped(Vector2(room.position.x, y), room.size.x, "\n".join(online["join_lines"]), 13, StartDraw.VALUE,
-			int((room.end.y - y) / (line * 0.75)))
+			_lines_below(room, y, 13))
+
+
+## How many lines of words of this size fit in the room under y. The card draws no more, so no line spills out.
+func _lines_below(room: Rect2, y: float, size: int) -> int:
+	return int((room.end.y - y) / StartDraw.font(self).get_height(size))
 
 
 ## The height of a row on an online card.

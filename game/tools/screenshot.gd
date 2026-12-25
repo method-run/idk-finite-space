@@ -55,6 +55,10 @@ extends SceneTree
 ## 48, on the start screen, has the last player in Customize, with their cursor on the Fire label. The seventh argument
 ## is how many players there are, as for 47.
 ## 70: player 1 locks on a bot that sits ahead, a little off the nose. See LockOn.
+## 71, on the start screen, has player 1 host online by address, and the Host online card shows the router's answer.
+## The seventh argument is the answer: 0 opens the port, 1 refuses, 2 opens it, but an internet provider shares the
+## router's address, 3 is no answer from any router, and 4 is a router that has not answered yet. The ninth argument, 1,
+## draws a Steam build whose Steam did not start. A router of this tool's own answers, so no real router hears of it.
 ## 49 opens every player's menu, with each player's cursor on an item: player 1's on the < of Bots, player 2's on
 ## Resume, player 3's on the > of Colour, and player 4's on Handicap.
 ## 57 is like 40, with player 2 waiting in Change device for a press on a new device. Player 3 is not ready, and on
@@ -147,6 +151,25 @@ var _burn_started := 0.0
 var _brains := {}
 ## The options for Snake. See the top of this file.
 const SNAKE_OPTIONS: Array[int] = [66, 67, 68]
+
+
+## The router of option 71. It answers as the seventh argument says.
+class ShownRouter:
+	extends PortOpener.Gateway
+
+	var answer := 0
+
+	func discover() -> bool:
+		return answer in [0, 1, 2]
+
+	func answered() -> bool:
+		return answer != 3
+
+	func open(_port: int) -> bool:
+		return answer != 1
+
+	func external_address() -> String:
+		return "100.64.12.34" if answer == 2 else "203.0.113.5"
 
 
 ## A player's two sticks in a top-down level, scripted: the screenshot sets where they push. See TwinStickPilot.
@@ -478,7 +501,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-## The start screen options: 3, 32, 33, 34, 37, 40 to 48, 57 to 59, and 68.
+## The start screen options: 3, 32, 33, 34, 37, 40 to 48, 57 to 59, 68, and 71.
 func _set_up_intro() -> void:
 	var args := OS.get_cmdline_user_args()
 	var lobby := _intro.lobby
@@ -538,6 +561,8 @@ func _set_up_intro() -> void:
 		for player in lobby.players:
 			_intro._focus[player.id] = "credits"
 		_intro._focus[lobby.players[0].id] = "start"
+	if _view_option == 71:
+		_show_router_answer(_burst_frame if args.size() > 6 else 0, args.size() > 8 and args[8] == "1")
 	if _view_option == 44:
 		var away := LobbyPlayer.new()
 		away.on_this_machine = false
@@ -573,6 +598,28 @@ func _set_up_intro() -> void:
 			lobby.set_choice(lobby.players[i].id, "ship_kind", ShipKinds.ORDER[i % ShipKinds.ORDER.size()])
 	if _view_option == 48:
 		_intro.open_customize(lobby.players[-1].id)
+	_intro.refresh()
+
+
+## Option 71: player 1 hosts by address, and the Host online card shows the answer of the tool's own router.
+func _show_router_answer(answer: int, steam_build: bool) -> void:
+	_intro.steam_in_build = steam_build
+	_intro.start_steam = func() -> Object: return null
+	# The words that SteamApp gives when Steam is not running. The card shows their first line.
+	SteamApp.error = "Steam did not start. Is Steam running, with a player logged in?" if steam_build else ""
+	_intro.asks_router = false
+	_intro.act(_intro.lobby.players[0].id, "host", 0)
+	if _intro.link == null:
+		return
+	var router := ShownRouter.new()
+	router.answer = answer
+	var opener := PortOpener.new(_intro.host_port, router)
+	_intro.link.port_opener = opener
+	if answer != 4:
+		opener.start()
+		var start := Time.get_ticks_msec()
+		while not opener.poll() and Time.get_ticks_msec() - start < 1000:
+			OS.delay_msec(5)
 	_intro.refresh()
 
 

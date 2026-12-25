@@ -21,7 +21,7 @@ The game saves your control layouts on your own computer, so that they are there
 
 Online play needs the machines in a game to find each other. So the other players in your game see some details while you play. The game keeps none of them after the game ends.
 
-- **When you play by address,** the machines in a game see each other's IP addresses. Every direct connection on the internet works this way. When you host, your screen shows your addresses on your own network, so that friends nearby can join.
+- **When you play by address,** the machines in a game see each other's IP addresses. Every direct connection on the internet works this way. When you host, your screen shows your addresses on your own network and on the internet, so that friends can join. For the address on the internet, the game asks your router to open the game's port and to tell the game that address, and this request stays on your own network.
 - **When you play over Steam,** the host writes each player's Steam ID into the game's Steam lobby, so that the machines can find each other. Only the players in that lobby can read it, and only your Steam friends can join it. The Join screen reads your friends' Steam names from Steam, to show which friends are hosting. It shows them on your screen only.
 
 Steam keeps its own records of your account and what you play, under Valve's privacy policy, not this one.

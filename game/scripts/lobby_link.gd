@@ -46,6 +46,10 @@ static var current: LobbyLink
 
 var lobby: Lobby
 var connection: Connection
+## On a host by address: asks the router to open the port, so that players on the internet can join. The start screen
+## gives it. It lasts as long as the link, through the match, and the link closes the port when hosting ends. See
+## PortOpener.
+var port_opener: PortOpener
 var is_host := false
 var state := State.LINKING
 ## Why the link ended, for the screen. Empty while it lasts.
@@ -188,6 +192,7 @@ func slow(player_id: int) -> bool:
 func close() -> void:
 	if state != State.STARTED:
 		connection.close()
+		_close_port()
 		_back_to_this_machine()
 	state = State.ENDED
 	if current == self:
@@ -244,6 +249,7 @@ func _on_closed(from: int) -> void:
 ## screen.
 func end_match() -> void:
 	state = State.ENDED
+	_close_port()
 	_back_to_this_machine()
 	if current == self:
 		current = null
@@ -253,10 +259,18 @@ func end_match() -> void:
 func _end(why: String) -> void:
 	error_text = why
 	connection.close()
+	_close_port()
 	state = State.ENDED
 	if not is_host:
 		_back_to_this_machine()
 	state_changed.emit()
+
+
+## Hosting ends: the port opener asks the router to close the port that it opened. See PortOpener.close().
+func _close_port() -> void:
+	if port_opener != null:
+		port_opener.close()
+		port_opener = null
 
 
 ## The players of other machines go. This machine's players stay, as on one machine.

@@ -1,11 +1,13 @@
 extends SceneTree
 ## Checks Host online and Join online on the start screen, over the fake Steam of the Steam connection's test, and in a
-## build without Steam, by address over ENet on this computer. One Godot holds one start screen, so the other machine
+## build without Steam, by address over ENet on this computer. A host by address asks a fake router to open the port,
+## so that no test asks a real router. One Godot holds one start screen, so the other machine
 ## is a lobby link alone, with a lobby of its own. Each machine has its own players' seats, so the test gives Seat.all
 ## each machine's own seats while that machine works, as if each had its own memory. The test moves the clock itself.
 ## Run from the repository root: npm test
 
 const SteamTest := preload("res://tests/test_steam_connection.gd")
+const PortTest := preload("res://tests/test_port_opener.gd")
 ## Words of Steam that a build without Steam must not show.
 const STEAM_WORDS: Array[String] = ["steam", "friends' games"]
 
@@ -17,6 +19,8 @@ var _intro: Intro
 var _world: SteamTest.FakeSteamWorld
 var _screen_steam: SteamTest.FakeSteam
 var _other_steam: SteamTest.FakeSteam
+## The fake router of the start screen.
+var _router: PortTest.FakeGateway
 ## Each machine's own seats: "screen" for the start screen's machine, and the other machine's link.
 var _seats := {}
 
@@ -41,6 +45,7 @@ func _process(_delta: float) -> bool:
 		_open_screen(false)
 	elif _frame == 9:
 		_check_without_steam()
+		_check_router()
 		_screen.queue_free()
 		_screen_steam.free()
 		_other_steam.free()
@@ -75,6 +80,8 @@ func _open_screen(steam := true) -> void:
 	_intro.opens_world = false
 	_intro.steam_in_build = steam
 	_intro.start_steam = func() -> Object: return _screen_steam
+	_router = PortTest.FakeGateway.new()
+	_intro.router = _router
 	_screen.add_child(_intro)
 	_seats["screen"] = Seat.all.duplicate()
 
@@ -284,6 +291,132 @@ func _check_without_steam() -> void:
 	_intro._poll_link()
 	_check(_intro.link == null and _intro.online_view()["join_lines"] == ["No game answered at 127.0.0.1:%d." % port],
 			"and ends after a while, and says so (%s)" % str(_intro.online_view()["join_lines"]))
+
+
+## A host by address asks the router to open the port, and the card says how that went, under the addresses for this
+## network, which stay in every case. When hosting ends, the router closes the port that it opened. The first host
+## listens on the game's port, and the others on a free one, so that the card shows that port too.
+func _check_router() -> void:
+	var first := _intro.lobby.players[0]
+	var opens := PortTest.FakeGateway.new()
+	_check(_host_with(opens) == ["Friends on the internet join at:", "203.0.113.5"],
+			"a router that opens the port gives the address for friends on the internet (%s)" % str(_internet_lines()))
+	_check(opens.opened == [41960] and opens.closed.is_empty(), "the router opens the game's port while the host hosts")
+	_intro.act(first.id, "host", 0)
+	_check(opens.closed == [41960], "Stop hosting closes the port")
+
+	var port := _free_port()
+	_intro.host_port = port
+	var forward := "For the internet, forward UDP port %d to this computer." % port
+	var refuses := PortTest.FakeGateway.new()
+	refuses.opens = false
+	_check(_host_with(refuses) == ["The router kept the port shut.", forward],
+			"a router that refuses: the card says how to open the port by hand (%s)" % str(_internet_lines()))
+	_intro.act(first.id, "host", 0)
+	var no_ports := PortTest.FakeGateway.new()
+	no_ports.found = false
+	_check(_host_with(no_ports) == ["The router kept the port shut.", forward],
+			"a router that can not open ports: the same (%s)" % str(_internet_lines()))
+	_intro.act(first.id, "host", 0)
+	_check(refuses.closed.is_empty() and no_ports.closed.is_empty(), "a router that opened nothing closes nothing")
+
+	var shared := PortTest.FakeGateway.new()
+	shared.address = "100.64.12.34"
+	var lines := _host_with(shared)
+	_check(lines == ["Friends on the internet can not join: a provider or a second router shares this address.",
+			"Another friend can host instead."] and _steam_words(_intro.online_view()).is_empty(),
+			"a router whose address is shared: friends on the internet can not join, and the card says no word of Steam (%s)" \
+			% str(lines))
+	_intro.steam_in_build = true
+	_check(_internet_lines().back() == "Play over Steam instead.",
+			"a Steam build that hosts by address says to play over Steam instead (%s)" % str(_internet_lines()))
+	_intro.steam_in_build = false
+	_intro.act(first.id, "host", 0)
+	_check(shared.closed == [port], "Stop hosting closes the port that it opened, even there")
+
+	var silent := PortTest.FakeGateway.new()
+	silent.found = false
+	silent.answers = false
+	_check(_host_with(silent) == ["Could not check the router.", forward],
+			"no router answers: the card says that the game could not check it (%s)" % str(_internet_lines()))
+	_intro.act(first.id, "host", 0)
+	var quiet := PortTest.FakeGateway.new()
+	quiet.address = "0.0.0.0"
+	_check(_host_with(quiet) == ["The router opened the port, but did not give its address."],
+			"a router that opens the port, but has no address on the internet, says so (%s)" % str(_internet_lines()))
+	_intro.act(first.id, "host", 0)
+
+	# The router thinks for a while. The screen goes on, and so does Stop hosting.
+	var slow := PortTest.FakeGateway.new()
+	slow.wait_msec = 300
+	_intro.router = slow
+	var start := Time.get_ticks_msec()
+	_intro.act(first.id, "host", 0)
+	_check(Time.get_ticks_msec() - start < 100 and _internet_lines() == ["Checking the router…"],
+			"while the router thinks, the screen goes on, and the card says that it checks the router (%s)" % str(_internet_lines()))
+	start = Time.get_ticks_msec()
+	_intro.act(first.id, "host", 0)
+	_check(_intro.link == null and Time.get_ticks_msec() - start < 100 and slow.closed.is_empty(),
+			"Stop hosting does not wait for the router either")
+	start = Time.get_ticks_msec()
+	while slow.closed != [port] and Time.get_ticks_msec() - start < 1000:
+		OS.delay_msec(5)
+		_intro._close_ports()
+	_check(slow.opened == [port] and slow.closed == [port], "once the router answers, it closes the port that it opened")
+
+	# The port stays open through the match, and closes when the match ends.
+	var match_router := PortTest.FakeGateway.new()
+	_check(_host_with(match_router) == ["Friends on the internet join at:", "203.0.113.5:%d" % port],
+			"on another port than the game's, the address for the internet has the port (%s)" % str(_internet_lines()))
+	var started := _intro.link
+	_intro.begin()
+	_check(_intro.link == null and started.state == LobbyLink.State.STARTED and started.port_opener != null
+			and match_router.closed.is_empty(), "when the match starts, the port stays open")
+	started.end_match()
+	started.connection.close()
+	_check(match_router.closed == [port], "when the match ends, the router closes the port")
+
+	_intro.asks_router = false
+	var unasked := PortTest.FakeGateway.new()
+	_intro.router = unasked
+	_intro.act(first.id, "host", 0)
+	_check(_intro.link != null and _intro.link.port_opener == null and unasked.opened.is_empty()
+			and _intro.online_view()["host_lines"].size() == 3, "with upnp=off, Host online asks no router, and the card says nothing of one")
+	_intro.act(first.id, "host", 0)
+	_intro.asks_router = true
+
+	# The game quits while the screen hosts: the router closes the port.
+	var last := PortTest.FakeGateway.new()
+	_host_with(last)
+	var hosting := _intro.link
+	_screen.remove_child(_intro)
+	_check(last.closed == [port], "when the game quits while it hosts, the router closes the port")
+	if hosting != null:
+		hosting.close()
+	_intro.free()
+	_intro = null
+
+
+## Hosts with the router, and waits for it to answer, up to a second. Returns the card's lines about the internet.
+func _host_with(router: PortTest.FakeGateway) -> Array:
+	_intro.router = router
+	_intro.act(_intro.lobby.players[0].id, "host", 0)
+	if _intro.link == null or _intro.link.port_opener == null:
+		return ["(no host that asks the router)"]
+	var start := Time.get_ticks_msec()
+	while not _intro.link.port_opener.poll() and Time.get_ticks_msec() - start < 1000:
+		OS.delay_msec(5)
+	return _internet_lines()
+
+
+## The lines of Host online about the internet: those after the addresses for this network and the players. The
+## lines for this network are there in every case.
+func _internet_lines() -> Array:
+	var lines: Array = _intro.online_view()["host_lines"]
+	var at := lines.find("Friends on this network join at:")
+	if at < 0 or lines.size() < at + 3 or not str(lines[at + 2]).begins_with("Players: "):
+		return ["(no lines for this network and the players)"] + lines
+	return lines.slice(at + 3)
 
 
 ## The words of Steam in the online cards.

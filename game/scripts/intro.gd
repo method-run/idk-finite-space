@@ -42,6 +42,9 @@ extends Control
 ## A build without Steam, such as a build from GitHub, plays by address: Host online hosts on this computer's address,
 ## and shows it. On Join online, A opens the address for typing. Every key then types into it, but up, down, and Tab,
 ## which stop the typing and move. Enter or A joins the host at that address, and Esc or B stops the typing.
+##
+## A host by address asks the router to open the game's port, so that friends on the internet can join, and the card
+## says how that went. The game asks the router on a thread of its own, so the screen goes on. See PortOpener.
 
 ## How long a note shows, and how long a press of Quit or Drop out waits for the second press, in seconds.
 const NOTE_TIME := 3.0
@@ -81,6 +84,16 @@ var opened_world := false
 var steam_in_build := SteamApp.in_build()
 ## Starts Steam, and returns it, or null when Steam does not start. A test gives a fake Steam.
 var start_steam: Callable = func() -> Object: return SteamApp.steam()
+## The port that a host by address listens on: port=N on the command line, or EnetConnection.PORT. A test gives its
+## own.
+var host_port := Online.port()
+## The router that a host by address asks to open the port. Null asks the real router, by UPnP. A test gives a fake
+## one, so that no test asks a real router. With upnp=off on the command line, Host online asks no router.
+var router: PortOpener.Gateway
+var asks_router := not "upnp=off" in Online.command_line()
+## The port openers of hosts that stopped before the router answered. Each one closes the port once the router answers,
+## so the screen does not wait for the router.
+var _closing_ports: Array[PortOpener] = []
 ## Without Steam: the host's address that Join online joins, and the player who types it, or 0 while no one types.
 var address := AddressField.new()
 var _typist := 0
@@ -134,9 +147,18 @@ func _ready() -> void:
 	refresh()
 
 
+## When the game quits while this machine hosts, the game asks the router to close the port. That waits for the
+## router's answer, as at the end of a game from the command line. When the match starts, link is already null here,
+## and the link keeps the port open through the match.
 func _exit_tree() -> void:
 	if lobby != null and lobby.changed.is_connected(_on_lobby_changed):
 		lobby.changed.disconnect(_on_lobby_changed)
+	if link != null and link.port_opener != null:
+		_closing_ports.append(link.port_opener)
+		link.port_opener = null
+	for opener in _closing_ports:
+		opener.close()
+	_closing_ports.clear()
 
 
 func _on_lobby_changed() -> void:
@@ -152,6 +174,7 @@ func _process(delta: float) -> void:
 			_notes.erase(place)
 			_dirty = true
 	_poll_link()
+	_close_ports()
 	if _finding and link == null and now - _found_at >= FIND_AGAIN:
 		_find_games()
 	take_presses()
@@ -582,9 +605,14 @@ func _press_host() -> bool:
 		return true
 	_fail("", "")
 	var steam := _start_steam() if steam_in_build else null
-	link = LobbyLink.host_steam(lobby, steam) if steam != null else LobbyLink.host(lobby)
+	link = LobbyLink.host_steam(lobby, steam) if steam != null else LobbyLink.host(lobby, host_port)
 	if link == null:
-		_fail("host", "Can not host: another program may use port %d." % EnetConnection.PORT)
+		_fail("host", "Can not host: another program may use port %d." % host_port)
+	elif steam == null and asks_router:
+		# Friends on the internet join at the router's address, so the router must let them through. Over Steam, Steam's
+		# relays need no open port.
+		link.port_opener = PortOpener.new(host_port, router)
+		link.port_opener.start()
 	_error_place = "host"
 	_dirty = true
 	return link != null
@@ -687,11 +715,50 @@ func stop_typing() -> void:
 	_dirty = true
 
 
-## Stops hosting, or leaves the game that this machine joined. The players of other machines go.
+## What Host online says about friends on the internet, while this machine hosts by address: what the router did with
+## the port. Friends on this network can join in every case. The lines are short, so that they fit the card.
+## See PortOpener.
+func _router_lines() -> Array[String]:
+	var opener := link.port_opener
+	if opener == null:
+		return []
+	opener.poll()
+	# Without an open port, friends on the internet can join only when the player opens it in the router's settings.
+	var forward := "For the internet, forward UDP port %d to this computer." % opener.port
+	match opener.state:
+		PortOpener.State.ASKING:
+			return ["Checking the router…"]
+		PortOpener.State.FAILED:
+			return ["The router kept the port shut.", forward]
+		PortOpener.State.NO_ROUTER:
+			return ["Could not check the router.", forward]
+	if opener.is_shared():
+		# No one on the internet can reach an address that an internet provider or another router shares.
+		return ["Friends on the internet can not join: a provider or a second router shares this address.",
+				"Play over Steam instead." if steam_in_build else "Another friend can host instead."]
+	if opener.external == "":
+		return ["The router opened the port, but did not give its address."]
+	var port := "" if opener.port == EnetConnection.PORT else ":%d" % opener.port
+	return ["Friends on the internet join at:", opener.external + port]
+
+
+## Stops hosting, or leaves the game that this machine joined. The players of other machines go. The link asks the
+## router to close the port. When the router has not answered yet, the screen does not wait: see _close_ports().
 func _leave_online() -> void:
+	if link.port_opener != null and not link.port_opener.poll():
+		_closing_ports.append(link.port_opener)
+		link.port_opener = null
 	link.close()
 	link = null
 	_dirty = true
+
+
+## Closes the port of each host that stopped before the router answered, once the router answers.
+func _close_ports() -> void:
+	for opener in _closing_ports.duplicate():
+		if opener.poll():
+			opener.close()
+			_closing_ports.erase(opener)
 
 
 ## Steam, started once. A press tries again while it does not start, so a player can start Steam and press again.
@@ -737,7 +804,9 @@ func online_view() -> Dictionary:
 			view["host_lines"] = ["Hosting on Steam" if link.steam_lobby() != 0 else "Making a Steam lobby…",
 					"Friends join from Join online", players]
 		else:
+			# The router's answer comes last: it changes while the host waits, and the lines above it stay put.
 			view["host_lines"] = ["Friends on this network join at:", ", ".join(Online.local_addresses()), players]
+			view["host_lines"].append_array(_router_lines())
 			if steam_in_build:
 				# SteamApp says why Steam did not start, such as that it is not running, on its first line.
 				var why := SteamApp.error.get_slice("\n", 0) if SteamApp.error != "" else "Steam did not start."

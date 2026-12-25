@@ -45,7 +45,13 @@ One player hosts, and the others join the host at its address. Every player need
 2. Each other player chooses **Type an address** on the **Join online** card, types the host's address, and presses Enter.
 3. Every player chooses **Ready**, and then the host chooses **Start**.
 
-Over the internet, the host's router must forward UDP port 41960 to the host's computer. The other players then type the router's address on the internet.
+For friends on the internet, Host also asks the host's router to open the game's port, UDP 41960. The card then says what the router did:
+
+- **Friends on the internet join at:** the other players type the address under it.
+- **The router kept the port shut**, or **Could not check the router:** open the port by hand. In the router's settings, forward UDP port 41960 to the host's computer. The other players then type the router's address on the internet, which the router's settings show.
+- **Friends on the internet can not join:** an internet provider or a second router shares the host's address, so no one on the internet can reach it. Another player can host instead.
+
+Players on the same network can join in every case.
 
 <details>
 <summary>Make a Steam build, for developers</summary>
