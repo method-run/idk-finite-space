@@ -8,6 +8,7 @@ extends SceneTree
 
 const SteamTest := preload("res://tests/test_steam_connection.gd")
 const PortTest := preload("res://tests/test_port_opener.gd")
+const StunTest := preload("res://tests/test_stun_check.gd")
 ## Words of Steam that a build without Steam must not show.
 const STEAM_WORDS: Array[String] = ["steam", "friends' games"]
 ## The ports that the start screen finds the games on this network on, in place of the game's own, so that the test
@@ -49,6 +50,7 @@ func _process(_delta: float) -> bool:
 	elif _frame == 9:
 		_check_without_steam()
 		_check_network()
+		_check_stun()
 		_check_router()
 		_screen.queue_free()
 		_screen_steam.free()
@@ -86,6 +88,8 @@ func _open_screen(steam := true) -> void:
 	_intro.start_steam = func() -> Object: return _screen_steam
 	_router = PortTest.FakeGateway.new()
 	_intro.router = _router
+	# No test asks a real STUN server. _check_stun() gives one of its own.
+	_intro.asks_internet = false
 	_intro.find_network_games = func() -> NetworkGames.Finder: return NetworkGames.Finder.new("127.0.0.1", FIND_PORTS)
 	_intro.announce_game = func(port: int) -> NetworkGames.Announcer: return NetworkGames.Announcer.new(port, ["127.0.0.1"], FIND_PORTS)
 	_intro.finder_clock = func() -> float: return _now
@@ -526,6 +530,65 @@ func _check_router() -> void:
 		hosting.close()
 	_intro.free()
 	_intro = null
+
+
+## A host by address asks a STUN server for its address on the internet, and the card puts it with the router's
+## answer. The test's own STUN server answers with the address that each check gives.
+func _check_stun() -> void:
+	var first := _intro.lobby.players[0]
+	_intro.host_port = EnetConnection.PORT
+	_intro.asks_internet = true
+	var server := PacketPeerUDP.new()
+	var port := 0
+	for i in 20:
+		port = randi_range(42000, 48000)
+		if server.bind(port, "127.0.0.1") == OK:
+			break
+	_intro.stun_servers = [["127.0.0.1", port]]
+	var forward := "Forward UDP port 41960 to this computer. Then friends join at:"
+	_check(_host_with_stun(PortTest.FakeGateway.new(), server, "203.0.113.5") == ["Friends on the internet join at:", "203.0.113.5"],
+			"the router and the internet give the same address: friends join at it (%s)" % str(_internet_lines()))
+	_intro.act(first.id, "host", 0)
+	var lines := _host_with_stun(PortTest.FakeGateway.new(), server, "198.51.100.9")
+	_check(lines.size() == 2 and str(lines[0]).begins_with("Friends on the internet can not join"),
+			"the internet sees another address than the router's: a second router or a provider shares it (%s)" % str(lines))
+	_intro.act(first.id, "host", 0)
+	var refuses := PortTest.FakeGateway.new()
+	refuses.opens = false
+	_check(_host_with_stun(refuses, server, "198.51.100.9") == ["The router kept the port shut.", forward, "198.51.100.9"],
+			"a router that refuses: the card says to forward the port, and the address that friends then join at (%s)" \
+			% str(_internet_lines()))
+	_intro.act(first.id, "host", 0)
+	var silent := PortTest.FakeGateway.new()
+	silent.found = false
+	silent.answers = false
+	_check(_host_with_stun(silent, server, "198.51.100.9") == ["Could not check the router.", forward, "198.51.100.9"],
+			"no router answers: the same, so that a player who can forward the port knows the address (%s)" % str(_internet_lines()))
+	_intro.act(first.id, "host", 0)
+	_intro.stun_servers = [["127.0.0.1", port + 1]]
+	_check(_host_with_stun(PortTest.FakeGateway.new(), null, "") == ["Friends on the internet join at:", "203.0.113.5"],
+			"no STUN server answers: the router's address alone (%s)" % str(_internet_lines()))
+	_intro.act(first.id, "host", 0)
+	_check(_intro._stun == null, "Stop hosting ends the check")
+	server.close()
+	_intro.asks_internet = false
+
+
+## Hosts with the router, and lets the test's STUN server answer that the host's address is seen, until both answer.
+func _host_with_stun(router: PortTest.FakeGateway, server: PacketPeerUDP, seen: String) -> Array:
+	_intro.router = router
+	_intro.act(_intro.lobby.players[0].id, "host", 0)
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < StunCheck.WAIT_MSEC + 500:
+		while server != null and server.get_available_packet_count() > 0:
+			var asked := server.get_packet()
+			server.set_dest_address(server.get_packet_ip(), server.get_packet_port())
+			server.put_packet(StunTest.answer(asked.slice(8, 20), seen, true))
+		var lines := _internet_lines()
+		if lines != ["Checking the router…"]:
+			return lines
+		OS.delay_msec(5)
+	return _internet_lines()
 
 
 ## Hosts with the router, and waits for it to answer, up to a second. Returns the card's lines about the internet.
