@@ -52,6 +52,51 @@ So every machine shows the same moment of the game, and each player's own machin
 - [x] Ask the router to open the port when Host online hosts by address, and show its answer on the card
 - [x] Measure the traffic, and the frame rate of a Steam Deck that hosts 4 ships
 - [ ] Play it over the internet, and tune it
+- [ ] Run the play tests on real machines: see "Play tests on real machines"
+
+## Play tests on real machines
+
+The online start screen is built and tested in one Godot, but no one has played these parts on separate machines yet. Each test below needs real machines. Write what each test finds in the "as built" section that it names.
+
+**Builds.** `npm run build` makes the builds without Steam, in `build/`. `npm run build:steam` makes the Steam builds, in `build/steam/`. On a Mac that did not build the game, macOS refuses the app at first: allow it in System Settings, Privacy & Security. Start the game with `-- netlog` to log the connection each second, so that a failed test leaves a record.
+
+### 1. Two computers on one network
+
+Needs two computers on the same network, with the builds without Steam. See "Games on this network, as built".
+
+1. Computer A: Host online. Check that the card shows this network's addresses, and "Not listed on this network".
+2. Computer B: Join online. Check that no game shows in the list.
+3. Computer B: type A's address, and join. Check that both players show on both screens, and that a match plays.
+4. Computer A: stop hosting, host again, and press right on the switch: "Listed on this network". Check that B's Join online lists "Game at" A's address within 2 s, and that A joins from the list.
+5. Computer A: press left on the switch. Check that the game leaves B's list within 4 s.
+6. If the computer's firewall asks about the game, write down when it asks, on which computer, and what happens after Allow and after Deny.
+
+### 2. Steam invites between two accounts
+
+Needs two computers, each with Steam and a different Steam account, the accounts friends, and the Steam builds. Start the game from Steam on both: a game started from a terminal may not show Steam's overlay. See "The online start screen, as built".
+
+1. Computer A: Host online over Steam. Join online shows Invite friends. Press A, and check that Steam's list of friends shows.
+2. Invite B. On B, with the game running, accept the invite. Check that B joins A's game from the start screen.
+3. Quit the game on B. Invite B again, and accept. Check that Steam starts the game, and that it opens the start screen and joins A.
+4. On B, choose Join game on A in the Steam friends list. Check that B joins.
+
+### 3. Typing an address on the Steam Deck
+
+Needs the Deck, in Game Mode, and a computer on the same network that hosts by address. See "Builds with and without Steam, as built".
+
+1. The Steam build on the Deck: on Join online, press A to look for friends' games, then pick the typed address, and press A. Check that Steam's floating keyboard shows beside Join online, that it types into the address, and that Enter joins. Check that B closes it.
+2. The build without Steam on the Deck, added to Steam as a game that is not from Steam: on Join online, press A, then Steam+X. Check that Steam's keyboard types into the address, and that Enter joins.
+
+### 4. Over the internet
+
+Needs a friend on another network, with a build without Steam. This is the task "Play it over the internet, and tune it". See "Joining over the internet, as built" and "The STUN check, as built".
+
+1. Host online by address. Write down the router's answer on the card.
+2. Choose Check from the internet on Join online. Write down the answer, and check that it agrees with the router's.
+3. If the router kept the port shut, forward UDP port 41960 to this computer in the router's settings.
+4. The friend types the address that the card shows, and joins. Check that a match plays, and write down the slow-connection flags, the round trip, and how the ships and hits feel at that lag.
+5. If the friend can not join, write down the card's lines on both machines, and keep both netlogs.
+6. Then the task in the list above, "Fly two machines on a LAN with added lag, and choose the thrust delay by feel", can use the same session.
 
 ## How it works
 
