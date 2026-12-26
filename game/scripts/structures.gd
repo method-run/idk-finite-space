@@ -81,8 +81,20 @@ func add_picture(mesh: Mesh, material: Material, place := Transform3D.IDENTITY) 
 ## be hollow, with rooms and tunnels inside. Its faces are solid from both sides.
 func add_faces(mesh: Mesh, material: Material) -> void:
 	add_picture(mesh, material)
+	_add_solid_faces(mesh.get_faces(), mesh.get_aabb())
+
+
+## Adds a solid made of faces, with no picture. Its faces are solid from both sides.
+func add_solid_faces(faces: PackedVector3Array) -> void:
+	var bounds := AABB(faces[0], Vector3.ZERO)
+	for point in faces:
+		bounds = bounds.expand(point)
+	_add_solid_faces(faces, bounds)
+
+
+func _add_solid_faces(faces: PackedVector3Array, bounds: AABB) -> void:
 	var shape := PhysicsServer3D.concave_polygon_shape_create()
-	PhysicsServer3D.shape_set_data(shape, {"faces": mesh.get_faces(), "backface_collision": true})
+	PhysicsServer3D.shape_set_data(shape, {"faces": faces, "backface_collision": true})
 	var body := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
 	PhysicsServer3D.body_add_shape(body, shape)
@@ -90,7 +102,6 @@ func add_faces(mesh: Mesh, material: Material) -> void:
 	_shapes.append(shape)
 	_bodies.append(body)
 	_has_faces = true
-	var bounds := mesh.get_aabb()
 	var middle := bounds.get_center()
 	_add_copies(shape, Transform3D.IDENTITY, middle, bounds.size.length() / 2.0)
 	balls.append(Vector4(middle.x, middle.y, middle.z, bounds.size.length() / 2.0))
@@ -99,7 +110,8 @@ func add_faces(mesh: Mesh, material: Material) -> void:
 
 ## True when a point is inside solid rock that is made of faces. A hull is solid all through, so is_clear() finds a
 ## point inside one, but faces are only a skin. So this counts the faces that a ray from the point crosses on its
-## way out: an odd number means the point is inside. The rock must be closed all round, as an interior's is.
+## way out: an odd number means the point is inside. The rock must be closed all round, as an interior's is: the
+## Mine's rock is a box, and the Pretzel's walls have a box of faces round them. See Pretzel.closing_box().
 func is_inside_faces(point: Vector3) -> bool:
 	if count == 0:
 		return false

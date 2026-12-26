@@ -27,6 +27,9 @@ extends SceneTree
 ## rock. The seventh argument is the tunnel: 0 or 1. 2 looks at the whole rock from 90 m instead, and 3 from its
 ## other side. Use level 2, Black hole.
 ## 30 holds the first player still in the Mine, level 1, at one of the places in MINE_LOOKS: the seventh argument.
+## 72 holds the first player still in the Pretzel, level 6, at one of the places of _pretzel_look(): the seventh
+## argument. 73 shows the Pretzel's tunnels from outside, as solid tubes in the walls' colours, from 340 m away. Its
+## seventh argument is the side: 0 along the axis that the ring winds round, 1 from +z, and 2 from above, to one side.
 ## 26 has the first player follow the bot from the side, 30 m off its way to the hole, looking at it. Run it with
 ## "divers", so that the bot dives into the hole again and again. With --write-movie, it makes a video.
 ## 6 keeps sounds going around each player, to show the aura: a laser to the right, an explosion above, and an engine
@@ -255,6 +258,9 @@ func _init() -> void:
 	if _view_option == 64:
 		# A ship that flies into a drone bursts it, and the slingshots cross much of the disc.
 		Setup.drones = 0
+	if _view_option in [72, 73]:
+		# The pictures show the Pretzel itself. A drone in a room bursts when the player is near.
+		Setup.drones = 0
 	if _view_option == 35 and args.size() > 7:
 		# The first player flies the kind that the eighth argument gives.
 		Seat.ensure_first()
@@ -384,6 +390,10 @@ func _process(_delta: float) -> bool:
 			_face_a_mover(_view_option - 28)
 		if _view_option == 30:
 			_look_in_the_mine()
+		if _view_option == 72:
+			_look_in_the_pretzel()
+		if _view_option == 73:
+			_look_at_the_pretzel()
 		if _view_option == 16 and _world.game.players.size() >= 4:
 			_demo()
 		if _view_option == 17:
@@ -1061,6 +1071,83 @@ func _look_in_the_mine() -> void:
 	var first: Ship = _world.game.players[0]
 	first.position = look[0]
 	first.basis = Basis.looking_at(look[1] - look[0], Vector3.UP)
+	first.velocity = Vector3.ZERO
+
+
+## A place to look from in the Pretzel: [where the player is, what they look at, which way is up].
+## 0: in the first leg of petal 0, along the tunnel, with the red strip overhead.
+## 1: before tip 0, looking round the bend, where the strip blends from red into yellow.
+## 2: in room 1, the yellow room, where petal 1 leaves it, looking across the room and down its spoke to the core.
+## 3: in the core, looking out of spoke 1 to room 1.
+func _pretzel_look(number: int) -> Array[Vector3]:
+	match number:
+		0, 1:
+			var t := 0.1 if number == 0 else 0.41
+			var ahead := 0.08 if number == 0 else 0.07
+			var on := Pretzel.ring_point(t)
+			var way := Pretzel.ring_way(t)
+			var out := (on - way * on.dot(way)).normalized()
+			return [on - out * 4.0, Pretzel.ring_point(t + ahead), out]
+		2:
+			var t := 1.0 + 17.0 / Pretzel.petal_length()
+			var on := Pretzel.ring_point(t)
+			var way := Pretzel.ring_way(t)
+			var out := (on - way * on.dot(way)).normalized()
+			return [on + out * 3.0, Pretzel.room_centre(1) * 0.7, out]
+		_:
+			var room := Pretzel.room_centre(1)
+			return [-room.normalized() * 12.0, room, Pretzel.ring_way(1.01).cross(Pretzel.ring_way(0.99)).normalized()]
+
+
+## Holds the first player still at one of the places of _pretzel_look(), chosen by the seventh argument. Use level 6,
+## Pretzel.
+func _look_in_the_pretzel() -> void:
+	var args := OS.get_cmdline_user_args()
+	var look := _pretzel_look(int(args[6]) if args.size() > 6 else 0)
+	var first: Ship = _world.game.players[0]
+	first.position = look[0]
+	first.basis = Basis.looking_at(look[1] - look[0], look[2])
+	first.velocity = Vector3.ZERO
+
+
+## The Pretzel's walls, drawn from outside for option 73.
+var _pretzel_outside: MeshInstance3D
+
+
+## Holds the first player still far outside the Pretzel, looking at its middle, and draws the outside of the walls:
+## the faces that look into the rock. Then the tunnels show as solid tubes. Use level 6, Pretzel.
+func _look_at_the_pretzel() -> void:
+	if _pretzel_outside == null:
+		# The strip goes into the points' own colours, which is good enough from far away.
+		var arrays := Pretzel.rock().surface_get_arrays(0)
+		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var strips: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM0]
+		for n in colours.size():
+			var added := Color(strips[4 * n], strips[4 * n + 1], strips[4 * n + 2], 0.0) / 255.0
+			colours[n] += added * Pretzel.strip_share(strips[4 * n + 3] / 255.0)
+		arrays[Mesh.ARRAY_COLOR] = colours
+		arrays[Mesh.ARRAY_CUSTOM0] = null
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_pretzel_outside = MeshInstance3D.new()
+		_pretzel_outside.mesh = mesh
+		var look := StandardMaterial3D.new()
+		look.vertex_color_use_as_albedo = true
+		look.cull_mode = BaseMaterial3D.CULL_FRONT
+		_pretzel_outside.material_override = look
+		_pretzel_outside.layers = 0xFFFFF
+		_world.add_child(_pretzel_outside)
+		var light := DirectionalLight3D.new()
+		light.layers = 0xFFFFF
+		light.rotation = Vector3(-0.8, 0.7, 0.0)
+		light.light_energy = 1.2
+		_world.add_child(light)
+	var args := OS.get_cmdline_user_args()
+	var sides: Array[Vector3] = [Vector3(1.0, -1.0, 1.0), Vector3(0.0, 0.0, 1.0), Vector3(0.8, 0.9, 0.35)]
+	var way := sides[int(args[6]) if args.size() > 6 else 0].normalized()
+	var first: Ship = _world.game.players[0]
+	first.position = way * 340.0
+	first.basis = Basis.looking_at(-way, Vector3.UP if absf(way.y) < 0.9 else Vector3.BACK)
 	first.velocity = Vector3.ZERO
 
 

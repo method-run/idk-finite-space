@@ -19,6 +19,14 @@ uniform vec3 grid_colour : source_color = vec3(0.6, 0.7, 0.9);
 uniform float rumble = 0.0;
 // How much the surface reflects the light around it. 0 keeps a black surface black, as a portal's middle.
 uniform float specular_amount = 0.5;
+// How much the surface lights itself, as a share of its own colour. The Pretzel has no lamps, so its walls light
+// themselves to show their colours. See Pretzel.
+uniform float self_light = 0.0;
+// A strip of colour along each of the Pretzel's tunnels. Each point of the walls has, in its CUSTOM0, the colour
+// that the strip adds there, and how near the wall faces straight away from the core. The strip shows from the first
+// edge, and fully from the second. Here, for each pixel, its edges are sharp. See Pretzel.wall_colour_parts().
+uniform bool has_strip = false;
+uniform vec2 strip_edges = vec2(0.83, 0.86);
 // How much of a body's colour the full shift covers. Some of the colour shows through, so that each player keeps it.
 const float SHIFT_TINT = 0.7;
 
@@ -27,8 +35,10 @@ varying float shift;
 varying float beaming;
 varying vec3 grid_place;
 varying vec3 grid_normal;
+varying vec4 strip;
 
 void vertex() {
+	strip = has_strip ? CUSTOM0 : vec4(0.0);
 	VERTEX = noodle_copy_step(VERTEX, INSTANCE_CUSTOM);
 	VERTEX = noodle_fall_stretch(VERTEX);
 	visibility = noodle_visibility(VERTEX) * noodle_distance_fade(VERTEX);
@@ -46,12 +56,17 @@ void fragment() {
 	}
 	// A mesh's vertex colour shades its body colour: the cubes ship darkens its slot and engines with it. A mesh with
 	// no vertex colours is white, so it keeps its body colour.
-	ALBEDO = noodle_shift_over(albedo * COLOR.rgb, shift, SHIFT_TINT) * beaming;
+	vec3 colour = COLOR.rgb;
+	if (has_strip) {
+		colour += strip.rgb * smoothstep(strip_edges.x, strip_edges.y, strip.a);
+	}
+	ALBEDO = noodle_shift_over(albedo * colour, shift, SHIFT_TINT) * beaming;
 	EMISSION = emission * emission_energy;
 	SPECULAR = specular_amount;
 	ALPHA = visibility * (1.0 - fall_fade);
 	// A lingering image of a ship that fell in reddens as it fades.
 	ALBEDO = mix(ALBEDO, vec3(0.5, 0.03, 0.0), fall_fade);
+	EMISSION += ALBEDO * self_light;
 	if (grid_spacing > 0.0) {
 		vec3 cells = grid_place / grid_spacing;
 		// How far from the nearest line along each axis, in pixels. A face does not show the lines of the axis that it

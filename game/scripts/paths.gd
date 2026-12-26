@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ## A bot that can not see its target asks for the point to fly to next. See next_point().
 
-## The points come from the level's scene: a few in each room, and one every TUNNEL_STEP metres along each tunnel.
+## The points come from the level: a few in each room, and one every TUNNEL_STEP metres along each tunnel. See
+## points_in() and Pretzel.path_points().
 const TUNNEL_STEP := 20.0
 ## A link is clear for a ball of this radius, so that a ship on it keeps off the rock.
 const CLEARANCE := 3.0
@@ -38,8 +39,8 @@ var _structures: Structures
 var _ways_to: Dictionary = {}
 
 
-## Picks the points from the scene's shapes and markers, keeps those in the open, and links them.
-func _init(carving: Node, mouths: Array, structures: Structures) -> void:
+## Keeps the points that the level gives that are in the open, and links them.
+func _init(found: Array[Vector3], mouths: Array, structures: Structures) -> void:
 	_structures = structures
 	_mouths = mouths
 	for mouth: Interior.Mouth in mouths:
@@ -47,12 +48,6 @@ func _init(carving: Node, mouths: Array, structures: Structures) -> void:
 		points.append(mouth.place.origin)
 		_out_of.append(points.size())
 		points.append(mouth.place.origin)
-	var found: Array[Vector3] = []
-	for child in carving.get_children():
-		if child is Marker3D:
-			found.append((child as Marker3D).position)
-		elif child is CSGShape3D and (child as CSGShape3D).operation == CSGShape3D.OPERATION_SUBTRACTION:
-			found.append_array(_points_in(child))
 	for point in found:
 		var open := structures.is_clear(point, CLEARANCE + 0.5) and not structures.is_inside_faces(point)
 		if _is_new(point) and open:
@@ -60,8 +55,19 @@ func _init(carving: Node, mouths: Array, structures: Structures) -> void:
 	_link()
 
 
+## The points of a level made of shapes, as the Mine is: its markers, and a few points inside each shape that carves.
+static func points_in(carving: Node) -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	for child in carving.get_children():
+		if child is Marker3D:
+			found.append((child as Marker3D).position)
+		elif child is CSGShape3D and (child as CSGShape3D).operation == CSGShape3D.OPERATION_SUBTRACTION:
+			found.append_array(_points_in_shape(child))
+	return found
+
+
 ## A few points inside a shape that carves: along a tunnel's middle, or around a room's centre.
-static func _points_in(shape: CSGShape3D) -> Array[Vector3]:
+static func _points_in_shape(shape: CSGShape3D) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var place := shape.transform
 	if shape is CSGCylinder3D:

@@ -27,6 +27,11 @@ Solid structures fill the levels: asteroids, mysterious temples, and space stati
 - [x] Choose how ships coast in the black hole level, so that a ship can keep pace with a big rock
 - [x] Measure the frame rate on the Steam Deck with 4 players
 - [x] Play it, and tune it
+- [x] Build the Pretzel's tunnels and wall colours: one ring of six petals round a core, with an entrance room and a spoke between each two petals
+- [ ] Put a small black hole in the Pretzel's core, which warps a ship that falls in out to a petal's tip
+- [ ] Add power-ups at the tips of the Pretzel's petals
+- [ ] Play the Pretzel with 2 to 4 players, and tune it
+- [ ] Take out the Mine, once the Pretzel plays well
 
 ## How it works
 
@@ -114,6 +119,74 @@ Questions for play tests:
 - Is 400 m the right size for 2 to 4 players? Fights may be too far apart, or too crowded.
 - Do the wormholes get used? Are their exits too dangerous, or too safe?
 - Can players find their way with the colours and the minimap? Should the minimap turn slowly, or turn with the player, so that its depth is easier to see?
+
+### The Pretzel
+
+The Pretzel is the next level inside rock. It is to take the Mine's place once it plays well. Until then, both levels are in the game. This first cut has the tunnels, the rooms, and the wall colours. It has no black hole and no power-ups yet, only markers for them.
+
+Layout, about 400 m across:
+
+- **The core**, in the middle: a round chamber, 60 m across. For now it is empty. A marker at its centre (group "black_hole") shows where the black hole goes.
+- **The ring**: one closed tunnel that winds round the core as six petals, one toward each face of a cube. It goes to the faces in this order: +x, +y, +z, −x, −y, −z, and back to +x. Each two faces in a row touch, so the ring weaves round the core and never crosses itself.
+- **The petals**: each petal leaves an entrance room, runs out to its tip at the middle of its face, and comes back in to the next entrance room. A petal is a straight leg out, a round end, and a straight leg back. The tip is the place of the ring that is furthest from the core.
+- **The entrance rooms**: six round rooms, 40 m across, near the core. Each is between two petals in a row: the room between the +x and +y petals is toward +x and +y together. One petal's last leg comes in, and the next petal's first leg goes out, at the middle of the room. So the room hides the corner.
+- **The spokes**: a short tunnel from each entrance room into the core.
+- So each room has three ways out: two petals and a spoke. The core has six. There are no dead ends. The spokes and the core are the short way across: from any room to any other is 160 m at most.
+- Each tip has a marker for a power-up (group "powerup"). Nothing uses it yet.
+
+The sizes, and why:
+
+- The tips are 190 m from the core's centre. With the tunnel, the level is 398 m across each way, as big as the Mine.
+- The ring's tunnel is 18 m across, 9 m in radius. A ship is about 3 m across, so two ships have room to pass, weave, and fight. The big rocks' tunnels are 14 m across, and the Pretzel's must be wider, as all the fights are in them. A ship at a third of top speed can turn round in the tunnel.
+- Each petal's round end has a radius of 50 m, along the tunnel's middle. A ship at top speed turns round a circle of 18 m in radius, and on the afterburner 36 m, so it takes the bend at full speed.
+- The ring is 2,021 m long: 337 m for each petal. At top speed, a petal takes about 7 s.
+- The rooms are 40 m across, so a ship at top speed can turn round in one. Their centres are 80 m from the core's centre.
+- The spokes are 14 m across, as the big rocks' tunnels are, and 30 m long, from the room's wall to the core's wall.
+- The core is 60 m across. That leaves room for the black hole and its disk.
+- Rooms, spokes, and the core blend into the tunnels with round joins, 6 m wide.
+- At least 10 m of rock lies between each two tunnels, outside the rooms and the core. A test checks it: the least distance between their middle lines, less their radii. The least is 16 m, where one petal comes into a room and the next leaves it. Between petals that share no room, it is 80 m or more.
+
+Wall colours, to find the way:
+
+- The walls are dark grey. Each entrance room has its own colour: red, yellow, green, cyan, blue, and magenta, in order round the colour wheel. Its spoke has the same colour.
+- A strip of colour, about 9 m wide, runs along the side of the tunnel that is furthest from the core. It leaves each room in that room's colour. Round the tip, over 40 m, it blends into the colour of the next room, and keeps it to that room. So the strip has the colour of the nearest room along the ring: the room behind on the way out, and the room ahead on the way in.
+- The strip is on the side away from the core, so it also shows which way the core is.
+- There are no lamps. The walls light themselves, so that each colour shows.
+- Faint lines, 8 m apart, cover the rock, as in the Mine, so that players see how fast they move and which way is which.
+
+How it is built:
+
+- Code shapes the Pretzel, in `game/scripts/pretzel.gd`. The Mine's CSG shapes can not make round tunnels with round joins.
+- The rock is a field, as each big rock is, and surface nets find its walls, in cubes of 2 m. The big rocks and the Pretzel share the surface nets code.
+- The rock is everywhere but the tunnels, the rooms, and the core. A full field over 400 m would have 8 million cubes. So the field is worked out only in blocks of 16 m that the walls pass through: 1,502 blocks of 17,576.
+- The walls have 108,000 triangles. Their colours are on their points. The game draws the strip itself, for each pixel, from a value on each point that says how far the wall faces away from the core. So the strip's edges are sharp, though the walls' faces are 2 m across.
+- Making the walls takes about 6 s on a Mac with an M1, and 100 MB of memory at most. That is too slow for the level to do as it opens. So `game/tools/pretzel_bake.gd` makes them ahead of time, and saves them in `game/levels/pretzel_rock.res`, 1.5 MB. Run it after a change to the Pretzel's shape or colours. A test fails when the saved walls are older than the code's numbers.
+- As the level opens, the game loads the walls, makes them solid, puts them on the minimap, and finds the bots' paths, in about 0.3 s on a Mac. The level takes about 20 MB more memory than the Mine.
+- The walls are only the skin of the tunnels, rooms, and core. So a box of faces far outside them closes the rock. It has no picture. With it, the game can tell a place in the rock from a place in a tunnel, as in the Mine.
+- The level's scene, `game/levels/pretzel.tscn`, is a Pretzel node, which adds its own markers.
+- Players start in the middle of each petal's first leg, facing the tip, with the strip overhead. The starts go to every other petal first. So 2 or 3 players start 180 m apart, and 4 players at least 120 m apart, with rock between every two starts.
+- The open places for drones and dust are in the rooms and the core only. A drone is 4 m in radius and sways up to 8.5 m from its home, so it needs 13 m of room round its home. A first try had open places in the tunnels too. Drones there ground along the walls, and each step of the game took about 5 ms in place of 0.3 ms.
+- Bots find their way along points every 20 m on the middle of the ring and the spokes, and at the middles of the rooms and the core. In a test, a bot in one room found a player at the tip of the petal on the far side of the core in 18 s.
+- Ships take no damage when they hit the rock, as in the Mine.
+- The minimap shows the tunnels as it shows the Mine's.
+- The screenshot tool shows places inside the Pretzel with option 72, and the whole ring from outside with option 73.
+
+Planned:
+
+- The core is to hold a small black hole, with an accretion disk. The disk destroys ships that touch it.
+- A ship that falls into the hole warps out at the petal tip that is most opposite the way it went in. It faces along the tunnel, whichever way is nearer its heading.
+- The level is not mirrored after a warp. Everyone shares one level, so a mirror for one player would break the minimap and the other ships.
+- Power-ups, at the petals' tips: a health boost or overshield, an extra gun for a time, an armour piercer, a heat seeker, and a ram. A power-up that a player takes may come back after a time.
+- The extra gun is a moon: an orb in the ship's colour that circles the ship, round the way that the ship points. It fires when the ship fires, in the same direction. Nothing can hit it.
+- The Pretzel takes the Mine's place once it plays well.
+
+Questions for play tests:
+
+- Is the ring too long for 2 to 4 players? The spokes and the core are short cuts.
+- Are the tunnels wide enough to fight in?
+- Do the strip's colours help players find their way?
+- The minimap looks from one fixed side, so it shows two petals end-on, as bars. Would a view along the axis that the ring winds round be easier to read?
+- A drone in a room bursts as ships pass through. Should the Pretzel have drones?
 
 ### Bots
 
