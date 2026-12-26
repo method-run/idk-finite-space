@@ -123,6 +123,11 @@ var _steam: Object
 var friend_games: Array[Dictionary] = []
 ## The pick of Join online, in join_picks().
 var _pick := 0
+## In a Steam build: true after a player pressed A on Join online with no game to pick. The typed address then comes
+## after the games, for a host whose Steam did not start.
+var _looked := false
+## True while Steam's own keyboard floats over the game. See _show_steam_keyboard().
+var _steam_keyboard := false
 ## True after a player looked for friends' games: Join online then asks Steam again now and then.
 var _finding := false
 var _found_at := -INF
@@ -174,6 +179,7 @@ func _ready() -> void:
 ## and the link keeps the port open through the match.
 func _exit_tree() -> void:
 	_stop_finding()
+	_hide_steam_keyboard()
 	if lobby != null and lobby.changed.is_connected(_on_lobby_changed):
 		lobby.changed.disconnect(_on_lobby_changed)
 	if link != null and link.port_opener != null:
@@ -697,6 +703,9 @@ func _press_join(id: int, direction: int) -> bool:
 		"address":
 			return _press_address(id)
 	if picked.is_empty():
+		# The typed address comes now, after any games that Steam finds.
+		_looked = true
+		_repick("")
 		if _start_steam() == null:
 			_fail("join", SteamApp.error if SteamApp.error != "" else "Steam did not start.")
 			return false
@@ -715,6 +724,7 @@ func _press_join(id: int, direction: int) -> bool:
 func _press_address(id: int) -> bool:
 	if _typist == 0:
 		_typist = id
+		_show_steam_keyboard(id)
 		_dirty = true
 		return true
 	if not address.is_complete():
@@ -765,7 +775,7 @@ func join_picks() -> Array[Dictionary]:
 			var pick := game.duplicate()
 			pick["kind"] = "steam"
 			picks.append(pick)
-	if not steam_in_build:
+	if not steam_in_build or _looked:
 		picks.append({"kind": "address"})
 	return picks
 
@@ -894,7 +904,27 @@ func _on_join_requested(lobby_id: int, _friend_id: int) -> void:
 
 func stop_typing() -> void:
 	_typist = 0
+	_hide_steam_keyboard()
 	_dirty = true
+
+
+## In a Steam build, a player with a controller types on Steam's own keyboard. It floats over the game, beside Join
+## online, and types as a keyboard does. Steam shows it only on a Steam Deck, or in Big Picture.
+func _show_steam_keyboard(id: int) -> void:
+	var player := lobby.find(id)
+	if not steam_in_build or player == null or player.device == LobbyPlayer.KEYBOARD or _start_steam() == null \
+			or not _steam.has_method("showFloatingGamepadTextInput"):
+		return
+	var card: Rect2 = _board.get_global_transform_with_canvas() * _board.layout.get("join", Rect2())
+	# 0 is Steam's mode for one line of text.
+	_steam_keyboard = _steam.showFloatingGamepadTextInput(0, int(card.position.x), int(card.position.y), int(card.size.x),
+			int(card.size.y))
+
+
+func _hide_steam_keyboard() -> void:
+	if _steam_keyboard and _steam != null:
+		_steam.dismissFloatingGamepadTextInput()
+	_steam_keyboard = false
 
 
 ## What Host online says about friends on the internet, while this machine hosts by address: what the router did with
@@ -973,8 +1003,7 @@ func online_view() -> Dictionary:
 			"join_lines": ["Join a game that a Steam friend hosts."], "join_pick": "", "host_pick": ""}
 	if _shows_list():
 		view["host_pick"] = "Listed on this network" if lists_game else "Not listed on this network"
-	# A long address shows its end, so that it fits its button.
-	var shown := address.text if address.text.length() <= ADDRESS_SHOWN else "…" + address.text.right(ADDRESS_SHOWN - 1)
+	var shown := _address_shown()
 	if not steam_in_build:
 		view["host_lines"] = ["Friends join at this computer's address."]
 		view["join_button"] = shown if shown != "" else "Type an address"
@@ -1006,12 +1035,19 @@ func online_view() -> Dictionary:
 	elif is_typing():
 		view["join_button"] = shown + "_"
 		view["join_lines"] = ["Type the address that the host's card shows.", "Enter joins. Esc stops."]
-	elif not _view_pick(view) and _finding:
-		view["join_button"] = "Look again"
-		view["join_lines"] = ["No Steam friend hosts a game now."]
+	elif not _view_pick(view) and _looked:
+		# A Steam build, with no game to pick: the typed address.
+		view["join_button"] = shown if shown != "" else "Type an address"
+		view["join_lines"] = ["No Steam friend hosts a game now." if _finding else "", "Or join a game by its address."]
+		view["join_lines"] = view["join_lines"].filter(func(line: String) -> bool: return line != "")
 	if _online_error != "" and _error_place != "":
 		view[_error_place + "_lines"] = [_online_error]
 	return view
+
+
+## The typed address, for the button of Join online. A long address shows its end, so that it fits.
+func _address_shown() -> String:
+	return address.text if address.text.length() <= ADDRESS_SHOWN else "…" + address.text.right(ADDRESS_SHOWN - 1)
 
 
 ## Shows the pick of Join online, when it is a game. Returns true when it showed one.
@@ -1034,8 +1070,10 @@ func _view_pick(view: Dictionary) -> bool:
 			view["join_button"] = "Join"
 			view["join_lines"] = [count]
 		_:
-			# The typed address, after the games on this network.
-			view["join_lines"].append("Left and right pick a game on this network.")
+			# The typed address, after the games.
+			var shown := _address_shown()
+			view["join_button"] = shown if shown != "" else "Type an address"
+			view["join_lines"] = ["Join a friend's game by its address.", "Left and right pick a game."]
 	return true
 
 
@@ -1234,6 +1272,7 @@ func refresh() -> void:
 	# The typing of an address stops when its player leaves Join online, or drops out, or when this machine links.
 	if is_typing() and (link != null or lobby.find(_typist) == null or _focus.get(_typist, "") != "join"):
 		_typist = 0
+		_hide_steam_keyboard()
 	for id: int in _cards.keys():
 		if lobby.find(id) == null:
 			_cards[id].queue_free()

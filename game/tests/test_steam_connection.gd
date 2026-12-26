@@ -37,6 +37,17 @@ class FakeSteam extends Object:
 	var sent := 0
 	## The lobbies whose invite list Steam showed.
 	var invites_shown: Array[int] = []
+	## Each rectangle that Steam's floating keyboard was asked to stay clear of, and how many times it closed.
+	var keyboards_shown: Array[Rect2i] = []
+	var keyboards_closed := 0
+
+	func showFloatingGamepadTextInput(_mode: int, x: int, y: int, width: int, height: int) -> bool:
+		keyboards_shown.append(Rect2i(x, y, width, height))
+		return true
+
+	func dismissFloatingGamepadTextInput() -> bool:
+		keyboards_closed += 1
+		return true
 
 	func _init(steam_world: FakeSteamWorld, steam_id: int) -> void:
 		world = steam_world

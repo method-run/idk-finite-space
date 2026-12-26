@@ -202,9 +202,29 @@ func _check_joining() -> void:
 	# The friend's lobby is gone: the screen says that Steam could not join it.
 	_intro.opened_world = false
 	_intro._finding = false
+	_intro._looked = false
 	_intro.act(first.id, "join", 0)
-	_check(_intro.friend_games.is_empty() and _intro.online_view()["join_button"] == "Look again",
-			"with no friend's game, Join online says so, and can look again")
+	var view := _intro.online_view()
+	_check(_intro.friend_games.is_empty() and view["join_button"] == "Type an address" \
+			and view["join_lines"] == ["No Steam friend hosts a game now.", "Or join a game by its address."],
+			"with no friend's game, Join online says so, and offers the typed address (%s)" % str(view))
+
+	# A player with a controller types on Steam's floating keyboard, beside Join online.
+	_intro.lobby.set_choice(first.id, "device", 0)
+	_intro._focus[first.id] = "join"
+	_intro.act(first.id, "join", 0)
+	var card: Rect2 = _intro._board.layout["join"]
+	_check(_intro.is_typing() and _screen_steam.keyboards_shown == [Rect2i(card)],
+			"A opens the address, and Steam's keyboard, clear of Join online (%s)" % str(_screen_steam.keyboards_shown))
+	_type("10.0.0.2")
+	_check(_intro.address.text == "10.0.0.2", "the keyboard types into the address")
+	_key(KEY_ESCAPE)
+	_check(not _intro.is_typing() and _screen_steam.keyboards_closed == 1, "Esc stops the typing, and closes Steam's keyboard")
+	_intro.lobby.set_choice(first.id, "device", LobbyPlayer.KEYBOARD)
+	_intro.act(first.id, "join", 0)
+	_check(_intro.is_typing() and _screen_steam.keyboards_shown.size() == 1, "the keyboard's player gets no Steam keyboard")
+	_intro.stop_typing()
+	_intro.address.text = ""
 
 	# A friend invites the player. They accept in Steam, and the start screen joins the friend's lobby.
 	host = LobbyLink.host_steam(_other_lobby(), _other_steam)
@@ -342,7 +362,7 @@ func _check_network() -> void:
 	_intro.act(first.id, "join", 1)
 	view = _intro.online_view()
 	_check(view["join_pick"] == "" and view["join_button"] == "Type an address" \
-			and view["join_lines"].has("Left and right pick a game on this network."),
+			and view["join_lines"].has("Left and right pick a game."),
 			"right picks the typed address, after the games (%s)" % str(view))
 	_intro.steam_in_build = true
 	var picks := _intro.join_picks()
