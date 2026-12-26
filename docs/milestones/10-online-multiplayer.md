@@ -777,7 +777,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - `upnp=off` asks no router. A host on this computer alone, as in the tests, asks none either.
 - The tests use fake routers. No test has asked a real router yet. The internet play test does.
 - A joiner behind its own router needs nothing: it links out to the host.
-- The game asks only the router, on this network. It sends nothing to the internet to learn its address: no STUN, and no web request. See [Privacy](../privacy.md "privacy").
+- To learn its address on the internet, the game asks only the router, on this network. It sends nothing to the internet for it: no STUN, and no web request. A host that lists its game on this network also announces it to the machines of this network: see "Games on this network, as built". See [Privacy](../privacy.md "privacy").
 - Host online on the start screen asks the router too, when it hosts by address. Over Steam it asks none: Steam's relays need no open port. Under the players, its card says "Checking the router…", and then one of these:
   - "Friends on the internet join at:" and the router's address, with the port after a colon when it is not 41960.
   - "The router kept the port shut." or "Could not check the router.", and "For the internet, forward UDP port 41960 to this computer." A router that answers but opens no port kept it shut. Could not check means that no router answered in 2 s.
@@ -789,7 +789,8 @@ The game warns every player about a slow connection, and keeps out a connection 
 
 ### Games on this network, as built
 
-- A host by address announces its game once a second, to every machine on the network: its port, its count of players, its build, and a random number that is the same for each announcement. The announcement has no name. A host over Steam does not announce.
+- A host by address lists its game on this network only when its player turns the list on: left and right on Host online. The list is off until then, and stays as the player left it while the game runs. Without the list, friends on this network type the address that Host online shows.
+- A host that lists its game announces it once a second, to every machine on the network: its port, its count of players, its build, and a random number that is the same for each announcement. The announcement has no name. A host over Steam does not announce, and shows no switch.
 - Join online starts to listen when a player first reaches it, and stops when the machine hosts or joins. So the computer's firewall can ask about the game only then. A game that it did not hear for 3.5 s leaves the list. A host that each network hears twice shows once, by its random number.
 - Only one program can listen on a port. So Join online listens on the first free one of UDP ports 41961 to 41964, and a host announces to all 4. So up to 4 copies of the game on one computer each find the games.
 - A host announces to 255.255.255.255, and to the .255 address of each of its networks, since some computers send the first on one network only.
@@ -797,6 +798,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - The picks of Join online are the games on this network, then the games of Steam friends once a player looked for them, and in a build without Steam, the typed address last. Left and right pick, and A joins. The pick stays on the same game while the list changes. An empty typed address that no one types gives way to a game that comes.
 - A game of another build shows, and says that the host must have this build.
 - This works without Steam, so the builds without Steam play on this network too. Steam play is for the Steam build alone.
+- Host online is now taller, so that the switch fits above its button with every answer of the router, in a build without Steam at 1280 by 720.
 - The tests send on this computer alone, on ports of their own, so they never hear a real game on the network. No test has tried two computers on one network yet.
 
 ### The online start screen, as built

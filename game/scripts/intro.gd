@@ -43,8 +43,10 @@ extends Control
 ## and shows it. On Join online, A opens the address for typing. Every key then types into it, but up, down, and Tab,
 ## which stop the typing and move. Enter or A joins the host at that address, and Esc or B stops the typing.
 ##
-## In every build, Join online lists the games that hosts on this network announce, once a player reaches it. Left and
-## right pick one, and A joins it. Without Steam, the typed address comes after them. See NetworkGames.
+## A host by address can list its game on this network: left and right on Host online turn it on and off. It is off
+## until a player turns it on. In every build, Join online lists the games that hosts on this network announce, once a
+## player reaches it. Left and right pick one, and A joins it. Without Steam, the typed address comes after them. See
+## NetworkGames.
 ##
 ## A host by address asks the router to open the game's port, so that friends on the internet can join, and the card
 ## says how that went. The game asks the router on a thread of its own, so the screen goes on. See PortOpener.
@@ -109,6 +111,9 @@ var find_network_games: Callable = func() -> NetworkGames.Finder: return Network
 var announce_game: Callable = func(port: int) -> NetworkGames.Announcer: return NetworkGames.Announcer.new(port)
 ## The time in milliseconds, for the games on this network. A test gives its own clock.
 var finder_clock: Callable = func() -> float: return Time.get_ticks_usec() / 1000.0
+## True when a host by address lists its game on this network. It is off until a player turns it on, and lasts while
+## the game runs.
+var lists_game := false
 ## Listens for the games on this network from when a player first reaches Join online, until this machine hosts or
 ## joins.
 var _finder: NetworkGames.Finder
@@ -452,7 +457,7 @@ func act(id: int, at: String, direction: int) -> void:
 			# The card only shows how to join.
 			used = false
 		"host":
-			used = direction == 0 and _press_host()
+			used = _press_host() if direction == 0 else _turn_list(not lists_game)
 		"join":
 			used = _press_join(id, direction)
 		"bots_add", "bots_remove":
@@ -629,11 +634,34 @@ func _press_host() -> bool:
 		# relays need no open port.
 		link.port_opener = PortOpener.new(host_port, router)
 		link.port_opener.start()
-	if link != null and steam == null:
+	if link != null and steam == null and lists_game:
 		link.announcer = announce_game.call(host_port)
 	_error_place = "host"
 	_dirty = true
 	return link != null
+
+
+## True when Host online shows whether it lists the game on this network: in a build without Steam, until this machine
+## joins a game, and in a Steam build, while it hosts by address.
+func _shows_list() -> bool:
+	if link != null:
+		return link.is_host and not link.connection is SteamConnection
+	return not steam_in_build
+
+
+## Turns the list of the game on this network on or off. While this machine hosts by address, it starts or stops
+## announcing at once. Returns true when it changed.
+func _turn_list(on: bool) -> bool:
+	if not _shows_list() or on == lists_game:
+		return false
+	lists_game = on
+	if link != null:
+		if on:
+			link.announcer = announce_game.call(host_port)
+		else:
+			link.stop_announcing()
+	_dirty = true
+	return true
 
 
 ## Join online: A joins the game picked, and while joined, leaves. Left and right pick a game. With no game to pick,
@@ -897,7 +925,9 @@ func _fail(place: String, why: String) -> void:
 ## a mark at its end while a player types.
 func online_view() -> Dictionary:
 	var view := {"host_button": "Host", "host_lines": ["Friends join over Steam."], "join_button": "Find friends' games",
-			"join_lines": ["Join a game that a Steam friend hosts."], "join_pick": ""}
+			"join_lines": ["Join a game that a Steam friend hosts."], "join_pick": "", "host_pick": ""}
+	if _shows_list():
+		view["host_pick"] = "Listed on this network" if lists_game else "Not listed on this network"
 	# A long address shows its end, so that it fits its button.
 	var shown := address.text if address.text.length() <= ADDRESS_SHOWN else "…" + address.text.right(ADDRESS_SHOWN - 1)
 	if not steam_in_build:
