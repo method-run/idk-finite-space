@@ -57,7 +57,8 @@ extends SceneTree
 ## 70: player 1 locks on a bot that sits ahead, a little off the nose. See LockOn.
 ## 71, on the start screen, has player 1 host online by address, and the Host online card shows the router's answer.
 ## The seventh argument is the answer: 0 opens the port, 1 refuses, 2 opens it, but an internet provider shares the
-## router's address, 3 is no answer from any router, and 4 is a router that has not answered yet. The ninth argument, 1,
+## router's address, 3 is no answer from any router, 4 is a router that has not answered yet, and 5 refuses, while
+## a STUN server saw the address. The ninth argument, 1,
 ## draws a Steam build whose Steam did not start. A router of this tool's own answers, so no real router hears of it.
 ## 49 opens every player's menu, with each player's cursor on an item: player 1's on the < of Bots, player 2's on
 ## Resume, player 3's on the > of Colour, and player 4's on Handicap.
@@ -160,13 +161,13 @@ class ShownRouter:
 	var answer := 0
 
 	func discover() -> bool:
-		return answer in [0, 1, 2]
+		return answer in [0, 1, 2, 5]
 
 	func answered() -> bool:
 		return answer != 3
 
 	func open(_port: int) -> bool:
-		return answer != 1
+		return answer != 1 and answer != 5
 
 	func external_address() -> String:
 		return "100.64.12.34" if answer == 2 else "203.0.113.5"
@@ -608,9 +609,15 @@ func _show_router_answer(answer: int, steam_build: bool) -> void:
 	# The words that SteamApp gives when Steam is not running. The card shows their first line.
 	SteamApp.error = "Steam did not start. Is Steam running, with a player logged in?" if steam_build else ""
 	_intro.asks_router = false
+	# The tool asks no real STUN server either.
+	_intro.asks_internet = false
 	_intro.act(_intro.lobby.players[0].id, "host", 0)
 	if _intro.link == null:
 		return
+	if answer == 5:
+		_intro._stun = StunCheck.new([])
+		_intro._stun.state = StunCheck.State.FOUND
+		_intro._stun.address = "198.51.100.9"
 	var router := ShownRouter.new()
 	router.answer = answer
 	var opener := PortOpener.new(_intro.host_port, router)

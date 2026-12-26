@@ -780,7 +780,7 @@ The game warns every player about a slow connection, and keeps out a connection 
 - `upnp=off` asks no router. A host on this computer alone, as in the tests, asks none either.
 - The tests use fake routers. No test has asked a real router yet. The internet play test does.
 - A joiner behind its own router needs nothing: it links out to the host.
-- To learn its address on the internet, the game asks only the router, on this network. It sends nothing to the internet for it: no STUN, and no web request. A host that lists its game on this network also announces it to the machines of this network: see "Games on this network, as built". See [Privacy](../privacy.md "privacy").
+- To learn its address on the internet, the game asks the router, on this network. Host online on the start screen also asks a STUN server: see "The STUN check, as built". A host that lists its game on this network also announces it to the machines of this network: see "Games on this network, as built". See [Privacy](../privacy.md "privacy").
 - Host online on the start screen asks the router too, when it hosts by address. Over Steam it asks none: Steam's relays need no open port. Under the players, its card says "Checking the router…", and then one of these:
   - "Friends on the internet join at:" and the router's address, with the port after a colon when it is not 41960.
   - "The router kept the port shut." or "Could not check the router.", and "For the internet, forward UDP port 41960 to this computer." A router that answers but opens no port kept it shut. Could not check means that no router answered in 2 s.
@@ -803,6 +803,19 @@ The game warns every player about a slow connection, and keeps out a connection 
 - This works without Steam, so the builds without Steam play on this network too. Steam play is for the Steam build alone.
 - Host online is now taller, so that the switch fits above its button with every answer of the router, in a build without Steam at 1280 by 720.
 - The tests send on this computer alone, on ports of their own, so they never hear a real game on the network. No test has tried two computers on one network yet.
+
+### The STUN check, as built
+
+- Host online, when it hosts by address, asks a STUN server which address this computer has on the internet: stun.cloudflare.com, then stun.l.google.com when the first does not answer in 2 s. It asks again every 0.5 s while it waits. The question is one UDP message of 20 bytes, with a random id and no name. The privacy page says so.
+- The card waits for both the router and the STUN server, up to 4 s, and says "Checking the router…" until then. Then it puts the two answers together:
+  - Both give the same address: "Friends on the internet join at:" and the address.
+  - The internet sees another address than the router's: a second router or an internet provider shares it. The card says that friends on the internet can not join, as for a private address of the router.
+  - The router kept the port shut, or no router answered, but the STUN server gave the address: the card says to forward the port, "Then friends join at:", and the address. Before, a player who forwarded the port by hand did not learn the address.
+  - No STUN server answers: the router's answer alone, as before.
+- The check does not prove that the port is open. A STUN server answers to another port of this computer, and no server here sends to the game's own port. Only a friend's join proves it.
+- `stun=off` on the command line asks no STUN server. The tests and the screenshot tool ask a STUN server of their own, on this computer, or none.
+- A host from the command line does not ask a STUN server: it asks only the router.
+- Once, by hand, the check asked both real servers, and each gave the address.
 
 ### The online start screen, as built
 

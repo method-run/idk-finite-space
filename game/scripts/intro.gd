@@ -96,6 +96,12 @@ var host_port := Online.port()
 ## one, so that no test asks a real router. With upnp=off on the command line, Host online asks no router.
 var router: PortOpener.Gateway
 var asks_router := not "upnp=off" in Online.command_line()
+## The STUN servers that a host by address asks for its address on the internet. A test gives a server of its own.
+## With stun=off on the command line, Host online asks none. See StunCheck.
+var stun_servers: Array = StunCheck.SERVERS
+var asks_internet := not "stun=off" in Online.command_line()
+## The STUN check of this machine's host by address, or null.
+var _stun: StunCheck
 ## The port openers of hosts that stopped before the router answered. Each one closes the port once the router answers,
 ## so the screen does not wait for the router.
 var _closing_ports: Array[PortOpener] = []
@@ -180,6 +186,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_stop_finding()
 	_hide_steam_keyboard()
+	_stop_stun()
 	if lobby != null and lobby.changed.is_connected(_on_lobby_changed):
 		lobby.changed.disconnect(_on_lobby_changed)
 	if link != null and link.port_opener != null:
@@ -619,6 +626,7 @@ func _poll_link() -> void:
 		if LobbyLink.current == link:
 			LobbyLink.current = null
 		link = null
+		_stop_stun()
 	elif link.state == LobbyLink.State.STARTED and not link.is_host:
 		_open_world()
 	elif _now() - _link_shown_at >= SHOW_LINK_AGAIN:
@@ -646,6 +654,10 @@ func _press_host() -> bool:
 		# relays need no open port.
 		link.port_opener = PortOpener.new(host_port, router)
 		link.port_opener.start()
+	if link != null and steam == null and asks_internet:
+		# The address that friends on the internet join at, as the internet sees it.
+		_stun = StunCheck.new(stun_servers)
+		_stun.start()
 	if link != null and steam == null and lists_game:
 		link.announcer = announce_game.call(host_port)
 	_error_place = "host"
@@ -928,30 +940,40 @@ func _hide_steam_keyboard() -> void:
 
 
 ## What Host online says about friends on the internet, while this machine hosts by address: what the router did with
-## the port. Friends on this network can join in every case. The lines are short, so that they fit the card.
-## See PortOpener.
+## the port, and the address that a STUN server saw. Friends on this network can join in every case. The lines are
+## short, so that they fit the card. See PortOpener and StunCheck.
 func _router_lines() -> Array[String]:
 	var opener := link.port_opener
-	if opener == null:
+	if opener == null and _stun == null:
 		return []
-	opener.poll()
+	if opener != null:
+		opener.poll()
+	if _stun != null:
+		_stun.poll()
+	if (opener != null and opener.state == PortOpener.State.ASKING) or (_stun != null and _stun.state == StunCheck.State.ASKING):
+		return ["Checking the router…" if opener != null else "Checking the internet…"]
+	var port_number := opener.port if opener != null else host_port
+	var port := "" if port_number == EnetConnection.PORT else ":%d" % port_number
+	var seen := _stun.address if _stun != null else ""
 	# Without an open port, friends on the internet can join only when the player opens it in the router's settings.
-	var forward := "For the internet, forward UDP port %d to this computer." % opener.port
+	var forward := "For the internet, forward UDP port %d to this computer." % port_number
+	var then := ["Forward UDP port %d to this computer. Then friends join at:" % port_number, seen + port]
+	if opener == null:
+		return then if seen != "" else []
 	match opener.state:
-		PortOpener.State.ASKING:
-			return ["Checking the router…"]
 		PortOpener.State.FAILED:
-			return ["The router kept the port shut.", forward]
+			return ["The router kept the port shut."] + (then if seen != "" else [forward])
 		PortOpener.State.NO_ROUTER:
-			return ["Could not check the router.", forward]
-	if opener.is_shared():
-		# No one on the internet can reach an address that an internet provider or another router shares.
+			return ["Could not check the router."] + (then if seen != "" else [forward])
+	# The router's address is private, or the internet sees another one: an internet provider or another router shares
+	# it, and no one on the internet can reach this computer by it.
+	if opener.is_shared() or (seen != "" and opener.external != "" and seen != opener.external):
 		return ["Friends on the internet can not join: a provider or a second router shares this address.",
 				"Play over Steam instead." if steam_in_build else "Another friend can host instead."]
-	if opener.external == "":
+	var where := opener.external if opener.external != "" else seen
+	if where == "":
 		return ["The router opened the port, but did not give its address."]
-	var port := "" if opener.port == EnetConnection.PORT else ":%d" % opener.port
-	return ["Friends on the internet join at:", opener.external + port]
+	return ["Friends on the internet join at:", where + port]
 
 
 ## Stops hosting, or leaves the game that this machine joined. The players of other machines go. The link asks the
@@ -960,9 +982,16 @@ func _leave_online() -> void:
 	if link.port_opener != null and not link.port_opener.poll():
 		_closing_ports.append(link.port_opener)
 		link.port_opener = null
+	_stop_stun()
 	link.close()
 	link = null
 	_dirty = true
+
+
+func _stop_stun() -> void:
+	if _stun != null:
+		_stun.close()
+		_stun = null
 
 
 ## Closes the port of each host that stopped before the router answered, once the router answers.
