@@ -96,11 +96,10 @@ var host_port := Online.port()
 ## one, so that no test asks a real router. With upnp=off on the command line, Host online asks no router.
 var router: PortOpener.Gateway
 var asks_router := not "upnp=off" in Online.command_line()
-## The STUN servers that a host by address asks for its address on the internet. A test gives a server of its own.
-## With stun=off on the command line, Host online asks none. See StunCheck.
+## The STUN servers that a host by address asks for its address on the internet, when its player chooses Check from
+## the internet. A test gives a server of its own. See StunCheck.
 var stun_servers: Array = StunCheck.SERVERS
-var asks_internet := not "stun=off" in Online.command_line()
-## The STUN check of this machine's host by address, or null.
+## The STUN check of this machine's host by address, or null while its player did not choose it.
 var _stun: StunCheck
 ## The port openers of hosts that stopped before the router answered. Each one closes the port once the router answers,
 ## so the screen does not wait for the router.
@@ -654,10 +653,6 @@ func _press_host() -> bool:
 		# relays need no open port.
 		link.port_opener = PortOpener.new(host_port, router)
 		link.port_opener.start()
-	if link != null and steam == null and asks_internet:
-		# The address that friends on the internet join at, as the internet sees it.
-		_stun = StunCheck.new(stun_servers)
-		_stun.start()
 	if link != null and steam == null and lists_game:
 		link.announcer = announce_game.call(host_port)
 	_error_place = "host"
@@ -702,6 +697,8 @@ func _press_join(id: int, direction: int) -> bool:
 	if link != null:
 		if link.is_host and link.connection is SteamConnection:
 			return _invite()
+		if link.is_host:
+			return _check_internet()
 		if link.is_host:
 			_fail("join", "Stop hosting first.")
 			return false
@@ -950,8 +947,10 @@ func _router_lines() -> Array[String]:
 		opener.poll()
 	if _stun != null:
 		_stun.poll()
-	if (opener != null and opener.state == PortOpener.State.ASKING) or (_stun != null and _stun.state == StunCheck.State.ASKING):
-		return ["Checking the router…" if opener != null else "Checking the internet…"]
+	if opener != null and opener.state == PortOpener.State.ASKING:
+		return ["Checking the router…"]
+	if _stun != null and _stun.state == StunCheck.State.ASKING:
+		return ["Checking the internet…"]
 	var port_number := opener.port if opener != null else host_port
 	var port := "" if port_number == EnetConnection.PORT else ":%d" % port_number
 	var seen := _stun.address if _stun != null else ""
@@ -986,6 +985,18 @@ func _leave_online() -> void:
 	link.close()
 	link = null
 	_dirty = true
+
+
+## While hosting by address: asks a STUN server which address this computer has on the internet. Only the player's
+## choice sends it, since the server sees the address. Host online shows the answer. See _router_lines().
+func _check_internet() -> bool:
+	if _stun != null and _stun.state == StunCheck.State.ASKING:
+		return false
+	_stop_stun()
+	_stun = StunCheck.new(stun_servers)
+	_stun.start()
+	_dirty = true
+	return true
 
 
 func _stop_stun() -> void:
@@ -1055,7 +1066,10 @@ func online_view() -> Dictionary:
 			view["join_button"] = "Invite friends"
 			view["join_lines"] = ["Steam shows your friends, to invite them." if link.steam_lobby() != 0 else "Making a Steam lobby…"]
 		else:
-			view["join_lines"] = ["This machine hosts."]
+			# The player chooses to ask a STUN server: it sees this computer's address.
+			view["join_button"] = "Check again" if _stun != null and _stun.state != StunCheck.State.ASKING else "Check from the internet"
+			view["join_lines"] = ["Checking…"] if _stun != null and _stun.state == StunCheck.State.ASKING \
+					else ["Sends this computer's address to Cloudflare or Google, to learn the address that friends on the internet join at."]
 	elif link != null:
 		view["join_button"] = "Leave"
 		var whose := _joining if _joining != "" else "the game"

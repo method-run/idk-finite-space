@@ -806,15 +806,16 @@ The game warns every player about a slow connection, and keeps out a connection 
 
 ### The STUN check, as built
 
-- Host online, when it hosts by address, asks a STUN server which address this computer has on the internet: stun.cloudflare.com, then stun.l.google.com when the first does not answer in 2 s. It asks again every 0.5 s while it waits. The question is one UDP message of 20 bytes, with a random id and no name. The privacy page says so.
-- The card waits for both the router and the STUN server, up to 4 s, and says "Checking the router…" until then. Then it puts the two answers together:
+- While a machine hosts by address, Join online becomes Check from the internet. Its line says that the check sends this computer's address to Cloudflare or Google. The game asks a STUN server only when the player chooses it, since the server sees the address. The router check stays automatic: it never leaves this network.
+- The check asks which address this computer has on the internet: stun.cloudflare.com, then stun.l.google.com when the first does not answer in 2 s. It asks again every 0.5 s while it waits. The question is one UDP message of 20 bytes, with a random id and no name. The privacy page says so.
+- While it waits, Join online says "Checking…", and Host online "Checking the internet…". Then Join online offers Check again, and Host online puts the two answers together:
   - Both give the same address: "Friends on the internet join at:" and the address.
   - The internet sees another address than the router's: a second router or an internet provider shares it. The card says that friends on the internet can not join, as for a private address of the router.
   - The router kept the port shut, or no router answered, but the STUN server gave the address: the card says to forward the port, "Then friends join at:", and the address. Before, a player who forwarded the port by hand did not learn the address.
   - No STUN server answers: the router's answer alone, as before.
 - The check does not prove that the port is open. A STUN server answers to another port of this computer, and no server here sends to the game's own port. Only a friend's join proves it.
-- `stun=off` on the command line asks no STUN server. The tests and the screenshot tool ask a STUN server of their own, on this computer, or none.
-- A host from the command line does not ask a STUN server: it asks only the router.
+- Every answer fits both cards at 1280 by 720 in a build without Steam. A Steam build whose Steam did not start cuts the last line of Host online, as for the shared address.
+- The tests and the screenshot tool ask a STUN server of their own, on this computer, or none. A host from the command line asks only the router.
 - Once, by hand, the check asked both real servers, and each gave the address.
 
 ### The online start screen, as built
