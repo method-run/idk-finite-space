@@ -89,7 +89,7 @@ func _open_screen(steam := true) -> void:
 	_router = PortTest.FakeGateway.new()
 	_intro.router = _router
 	# No test asks a real STUN server. _check_stun() gives one of its own.
-	_intro.asks_internet = false
+	_intro.stun_servers = []
 	_intro.find_network_games = func() -> NetworkGames.Finder: return NetworkGames.Finder.new("127.0.0.1", FIND_PORTS)
 	_intro.announce_game = func(port: int) -> NetworkGames.Announcer: return NetworkGames.Announcer.new(port, ["127.0.0.1"], FIND_PORTS)
 	_intro.finder_clock = func() -> float: return _now
@@ -537,7 +537,6 @@ func _check_router() -> void:
 func _check_stun() -> void:
 	var first := _intro.lobby.players[0]
 	_intro.host_port = EnetConnection.PORT
-	_intro.asks_internet = true
 	var server := PacketPeerUDP.new()
 	var port := 0
 	for i in 20:
@@ -546,8 +545,20 @@ func _check_stun() -> void:
 			break
 	_intro.stun_servers = [["127.0.0.1", port]]
 	var forward := "Forward UDP port 41960 to this computer. Then friends join at:"
+	# Hosting alone asks no STUN server: the player chooses to.
+	_host_with(PortTest.FakeGateway.new())
+	OS.delay_msec(30)
+	var view := _intro.online_view()
+	_check(_intro._stun == null and server.get_available_packet_count() == 0 and view["join_button"] == "Check from the internet" \
+			and str(view["join_lines"][0]).begins_with("Sends this computer's address to Cloudflare or Google"),
+			"a host by address asks no STUN server, and Join online offers the check, and says what it sends (%s)" % str(view))
+	_intro.act(first.id, "join", 0)
+	_check(_intro.online_view()["join_lines"] == ["Checking…"] and _internet_lines() == ["Checking the internet…"],
+			"Check from the internet asks, and both cards say so")
+	_intro.act(first.id, "host", 0)
 	_check(_host_with_stun(PortTest.FakeGateway.new(), server, "203.0.113.5") == ["Friends on the internet join at:", "203.0.113.5"],
 			"the router and the internet give the same address: friends join at it (%s)" % str(_internet_lines()))
+	_check(_intro.online_view()["join_button"] == "Check again", "then Join online can check again")
 	_intro.act(first.id, "host", 0)
 	var lines := _host_with_stun(PortTest.FakeGateway.new(), server, "198.51.100.9")
 	_check(lines.size() == 2 and str(lines[0]).begins_with("Friends on the internet can not join"),
@@ -571,13 +582,14 @@ func _check_stun() -> void:
 	_intro.act(first.id, "host", 0)
 	_check(_intro._stun == null, "Stop hosting ends the check")
 	server.close()
-	_intro.asks_internet = false
+	_intro.stun_servers = []
 
 
 ## Hosts with the router, and lets the test's STUN server answer that the host's address is seen, until both answer.
 func _host_with_stun(router: PortTest.FakeGateway, server: PacketPeerUDP, seen: String) -> Array:
 	_intro.router = router
 	_intro.act(_intro.lobby.players[0].id, "host", 0)
+	_intro.act(_intro.lobby.players[0].id, "join", 0)
 	var start := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - start < StunCheck.WAIT_MSEC + 500:
 		while server != null and server.get_available_packet_count() > 0:
@@ -585,7 +597,7 @@ func _host_with_stun(router: PortTest.FakeGateway, server: PacketPeerUDP, seen: 
 			server.set_dest_address(server.get_packet_ip(), server.get_packet_port())
 			server.put_packet(StunTest.answer(asked.slice(8, 20), seen, true))
 		var lines := _internet_lines()
-		if lines != ["Checking the router…"]:
+		if lines != ["Checking the router…"] and lines != ["Checking the internet…"]:
 			return lines
 		OS.delay_msec(5)
 	return _internet_lines()

@@ -609,8 +609,6 @@ func _show_router_answer(answer: int, steam_build: bool) -> void:
 	# The words that SteamApp gives when Steam is not running. The card shows their first line.
 	SteamApp.error = "Steam did not start. Is Steam running, with a player logged in?" if steam_build else ""
 	_intro.asks_router = false
-	# The tool asks no real STUN server either.
-	_intro.asks_internet = false
 	_intro.act(_intro.lobby.players[0].id, "host", 0)
 	if _intro.link == null:
 		return

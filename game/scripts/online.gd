@@ -13,7 +13,6 @@ extends RefCounted
 ## - players=N: this machine has N players, from 1 to 4, with split screen. Each player takes the next device that is
 ##   pressed, in order: a controller, or the keyboard and mouse.
 ## - lag=, shake=, and lost=: add lag to this machine's messages. See Lag.
-## - stun=off: the start screen's Host online asks no STUN server for its address on the internet. See StunCheck.
 ## - upnp=off: on the host, do not ask the router to open the port. The start screen's Host online asks no router
 ##   either. See PortOpener.
 ## With host or join, the game skips the start screen and starts the world at once.
