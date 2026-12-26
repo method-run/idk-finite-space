@@ -38,6 +38,8 @@ const ALL := [
 	# The hole is the Black hole level's own, so the disc is big enough for its accretion disk, a way around it, and
 	# room to fight. It has no rocks that orbit the hole.
 	{"name": "Gravity well", "size": Vector3.ZERO, "drones": 5, "top_down": true, "black_hole": true, "ball_radius": 90.0},
+	# A ring of tunnel that winds round a core as six petals. It is to take the Mine's place once it plays well.
+	{"name": "Pretzel", "size": Vector3.ZERO, "drones": 6, "interior": "res://levels/pretzel.tscn", "crash_damage": false},
 ]
 
 static var current := 0

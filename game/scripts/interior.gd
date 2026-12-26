@@ -1,9 +1,10 @@
 class_name Interior
 extends Node3D
-## A level inside solid rock: rooms and tunnels carved out of it, lit in each room's own colour, with wormholes that
-## link far rooms. Space is flat here: no noodle, and no curved view.
+## A level inside solid rock: rooms and tunnels carved out of it. Space is flat here: no noodle, and no curved view.
+## The Mine's rooms are lit in each room's own colour, with wormholes that link far rooms. The Pretzel's walls have
+## colours of their own.
 ##
-## The level is a Godot scene of CSG shapes, so it can be changed in Godot's editor. Its first shape is the solid
+## The Mine is a Godot scene of CSG shapes, so it can be changed in Godot's editor. Its first shape is the solid
 ## rock. Shapes that subtract carve the rooms and tunnels, and shapes that add put rock back, as pillars and cover.
 ## Marker3D nodes in the scene's groups say where things go:
 ## - "spawn": where players start and come back. The marker's facing is the ship's facing.
@@ -11,7 +12,9 @@ extends Node3D
 ## - "wormhole": one mouth of a wormhole. Two mouths with the same "pair" metadata are linked.
 ## OmniLight3D nodes in the scene light the rooms.
 ##
-## The game bakes the shapes into one mesh, which is both the picture and the solid. See bake().
+## The Pretzel's scene is a Pretzel node, which adds its own markers. Code shapes its walls, ahead of time. See Pretzel.
+##
+## The game makes the rock into one mesh, which is both the picture and the solid. See bake().
 
 ## The radius of a wormhole's mouth, in metres. A body whose centre goes into it comes out of the other mouth.
 const MOUTH_RADIUS := 7.0
@@ -87,6 +90,17 @@ func _ready() -> void:
 func bake(structures: Structures) -> bool:
 	if _carving == null:
 		return true
+	if _carving is Pretzel:
+		_add_pretzel(structures)
+	elif not _bake_shapes(structures):
+		return false
+	_carving.queue_free()
+	_carving = null
+	return true
+
+
+## Bakes the CSG shapes of a level such as the Mine. Returns false while Godot has not yet worked them out.
+func _bake_shapes(structures: Structures) -> bool:
 	var mesh: ArrayMesh = (_carving as CSGShape3D).bake_static_mesh()
 	if mesh == null or mesh.get_surface_count() == 0:
 		return false
@@ -94,10 +108,23 @@ func bake(structures: Structures) -> bool:
 	rock.set_shader_parameter("grid_spacing", GRID)
 	structures.add_faces(mesh, rock)
 	cave_faces = _without_outside(mesh.get_faces(), (_carving.get_child(0) as CSGBox3D).size / 2.0)
-	paths = Paths.new(_carving, mouths, structures)
-	_carving.queue_free()
-	_carving = null
+	paths = Paths.new(Paths.points_in(_carving), mouths, structures)
 	return true
+
+
+## Adds the Pretzel's walls, which were made ahead of time, with their colours. They are the walls of the tunnels,
+## rooms, and core only, so a box of faces far outside them closes the rock.
+func _add_pretzel(structures: Structures) -> void:
+	var mesh := Pretzel.rock()
+	var rock := Looks.solid(Color.WHITE)
+	rock.set_shader_parameter("grid_spacing", GRID)
+	rock.set_shader_parameter("self_light", Pretzel.SELF_LIGHT)
+	rock.set_shader_parameter("has_strip", true)
+	rock.set_shader_parameter("strip_edges", Pretzel.strip_edges())
+	structures.add_faces(mesh, rock)
+	structures.add_solid_faces(Pretzel.closing_box())
+	cave_faces = mesh.get_faces()
+	paths = Paths.new(Pretzel.path_points(), mouths, structures)
 
 
 ## The triangles that are not on the outside of the rock's box, whose half size is half.

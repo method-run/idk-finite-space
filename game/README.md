@@ -58,6 +58,7 @@ The game is now a test range: your ship, a bot, and target drones, in a noodle o
 | `body.gd`, `drone.gd` | Anything that a beam can hit, and the target drone. |
 | `space.gd` | The shape of space: the edges of looping axes, distances, and beam hits. |
 | `levels.gd` | The levels, and the size of each looping axis. |
+| `pretzel.gd`, `surface_nets.gd` | The Pretzel, a level inside rock: a ring of tunnel round a core, its rooms, and its wall colours, shaped as a field. Surface nets find the walls of a field, for the Pretzel and the big rocks. The Pretzel's walls are in `levels/pretzel_rock.res`, made by `tools/pretzel_bake.gd`. Run it after a change to the Pretzel's shape or colours. |
 | `match.gd` | How a game is won: first to a number of kills, or lives with the last ship standing. |
 | `images.gd` | Draws copies of each thing in the neighbour copies of the noodle. A copy of a ship far from the camera shows the ship's far model, which costs less to draw. A part that shows nothing, such as a flame that does not burn, is hidden in every copy. |
 | `looks.gd` | The materials. Every visible thing uses one, so that it bends with the noodle. |
