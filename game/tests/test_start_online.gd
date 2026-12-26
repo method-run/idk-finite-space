@@ -342,16 +342,36 @@ func _check_network() -> void:
 	_intro.act(first.id, "join", 0)
 	host.close()
 
+	_check(not _intro.lists_game and _intro.online_view()["host_pick"] == "Not listed on this network",
+			"Host online does not list the game on this network until a player turns it on")
 	_intro.act(first.id, "host", 0)
-	_check(_intro.link != null and _intro.link.announcer != null, "Host online by address announces its game on this network")
 	var finder := NetworkGames.Finder.new("127.0.0.1", FIND_PORTS)
 	_intro.link.poll()
 	OS.delay_msec(30)
 	finder.poll(_now)
-	_check(finder.games.size() == 1 and finder.games[0]["port"] == _intro.host_port, "another machine hears it (%s)" % str(finder.games))
+	_check(_intro.link != null and _intro.link.announcer == null and finder.games.is_empty(),
+			"so a host by address announces nothing, and shows its addresses (%s)" % str(_intro.online_view()["host_lines"]))
+	_intro.act(first.id, "host", 1)
+	_intro.link.poll()
+	OS.delay_msec(30)
+	finder.poll(_now)
+	_check(_intro.lists_game and _intro.online_view()["host_pick"] == "Listed on this network" and finder.games.size() == 1 \
+			and finder.games[0]["port"] == _intro.host_port, "right lists it, and another machine hears it at once (%s)" % str(finder.games))
 	var announcer := _intro.link.announcer
+	_intro.act(first.id, "host", -1)
+	_check(not _intro.lists_game and _intro.link.announcer == null and not announcer._udp.is_bound(), "left stops the list")
+	_intro.act(first.id, "host", 1)
+	announcer = _intro.link.announcer
 	_intro.act(first.id, "host", 0)
-	_check(_intro.link == null and announcer._udp.is_bound() == false, "Stop hosting stops the announcing")
+	_check(_intro.link == null and not announcer._udp.is_bound(), "Stop hosting stops the announcing")
+	_intro.act(first.id, "host", 0)
+	_check(_intro.link.announcer != null, "the next host lists the game, since the player turned it on")
+	_intro.act(first.id, "host", 0)
+	_intro.act(first.id, "host", -1)
+	_intro.steam_in_build = true
+	_check(_intro.online_view()["host_pick"] == "" and not _intro._turn_list(true),
+			"a Steam build shows no list switch until it hosts by address")
+	_intro.steam_in_build = false
 	finder.close()
 	_intro._focus[first.id] = "host"
 	_intro._stop_finding()

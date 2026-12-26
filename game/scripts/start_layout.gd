@@ -27,8 +27,9 @@ const BOTTOM := 62.0
 ## How wide each column of side cards is.
 const SIDE_WIDTH := 232.0
 ## The side cards in each column, top to bottom, each with its share of the column's height. Host online is the
-## tallest: a host by address shows where friends on this network and on the internet join.
-const FIRST_COLUMN := [["join_here", 0.19], ["host", 0.42], ["join", 0.39]]
+## tallest: a host by address shows whether it lists the game on this network, and where friends on this network and on
+## the internet join.
+const FIRST_COLUMN := [["join_here", 0.19], ["host", 0.46], ["join", 0.35]]
 const SECOND_COLUMN := [["bots", 0.58], ["hazards", 0.42]]
 const BUTTON_HEIGHT := 40.0
 const QUIT_WIDTH := 130.0

@@ -42,8 +42,10 @@ var notes := {}
 var join_hint := ""
 ## What the online cards show. The start screen sets it: see Intro.online_view(). "host_button" and "join_button" name
 ## each card's button, and "host_lines" and "join_lines" are the lines under it. "join_pick" is the game that
-## A on Join online joins, which left and right change, or "".
-var online := {"host_button": "Host", "host_lines": [], "join_button": "Find friends' games", "join_lines": [], "join_pick": ""}
+## A on Join online joins, which left and right change, or "". "host_pick" is whether Host online lists the game on
+## this network, which left and right change, or "".
+var online := {"host_button": "Host", "host_lines": [], "join_button": "Find friends' games", "join_lines": [], "join_pick": "",
+		"host_pick": ""}
 ## The place that each player's cursor is over, by player id. The cursor shows the player there, in their colour, so
 ## it takes the place of their mote. See motes_on().
 var pointing := {}
@@ -274,7 +276,12 @@ func _draw_join_here(rect: Rect2) -> void:
 func _draw_host(rect: Rect2) -> void:
 	var room := _side_card("host", rect, "HOST ONLINE")
 	var line := _online_line(room)
-	var y := _online_button("host", room, room.position.y, line, online["host_button"])
+	var y := room.position.y
+	var pick: String = online.get("host_pick", "")
+	if pick != "":
+		StartDraw.choice(self, Vector2(room.position.x, y + line / 2.0), pick, 13, _colour_of("host", StartDraw.RAINBOW), true)
+		y += line
+	y = _online_button("host", room, y, line, online["host_button"])
 	_wrapped(Vector2(room.position.x, y), room.size.x, "\n".join(online["host_lines"]), 13, StartDraw.VALUE,
 			_lines_below(room, y, 13))
 

@@ -51,7 +51,8 @@ var connection: Connection
 ## PortOpener.
 var port_opener: PortOpener
 ## On a host on this network: announces the game to Join online on the other machines of the network, until the match
-## starts. Null over Steam, and in a test that gives none. See NetworkGames.
+## starts. Null over Steam, while the host's player has not turned it on, and in a test that gives none. See
+## NetworkGames.
 var announcer: NetworkGames.Announcer
 var is_host := false
 var state := State.LINKING
@@ -180,7 +181,7 @@ func start(random: RandomNumberGenerator) -> int:
 		return -1
 	_level = lobby.start_match(random)
 	state = State.STARTED
-	_stop_announcing()
+	stop_announcing()
 	_started_msec = clock.call()
 	_send_start(_started_msec)
 	state_changed.emit()
@@ -200,7 +201,7 @@ func close() -> void:
 		connection.close()
 		_close_port()
 		_back_to_this_machine()
-	_stop_announcing()
+	stop_announcing()
 	state = State.ENDED
 	if current == self:
 		current = null
@@ -267,15 +268,16 @@ func _end(why: String) -> void:
 	error_text = why
 	connection.close()
 	_close_port()
-	_stop_announcing()
+	stop_announcing()
 	state = State.ENDED
 	if not is_host:
 		_back_to_this_machine()
 	state_changed.emit()
 
 
-## The match starts, or hosting ends: the game stops announcing itself on this network.
-func _stop_announcing() -> void:
+## The match starts, hosting ends, or the host's player turns the list off: the game stops announcing itself on this
+## network.
+func stop_announcing() -> void:
 	if announcer != null:
 		announcer.close()
 		announcer = null
