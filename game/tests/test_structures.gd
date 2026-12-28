@@ -37,6 +37,7 @@ func _process(_delta: float) -> bool:
 	_test_the_aim_stops_where_a_shot_would()
 	_test_a_ship_cannot_fly_into_a_structure()
 	_test_a_ship_slides_along_a_structure()
+	_test_a_ship_skims_along_a_curved_wall()
 	_test_a_fast_ship_cannot_pass_through()
 	_test_asteroids_are_lumpy_rocks()
 	_test_a_hard_crash_hurts()
@@ -180,6 +181,78 @@ func _test_a_ship_slides_along_a_structure() -> void:
 	_check(ship.position.x > 0.5, "a ship that meets the rock at an angle slides along it")
 	_check(ship.velocity.x > 10.0, "it keeps its speed along the surface")
 	ship.free()
+
+
+## A ship skims along the inside of a round tunnel made of small flat faces, as a cave's walls are, with its nose a
+## little into the wall and full thrust. It goes on smoothly: it moves as far each step, and keeps its speed along
+## the wall. A new flat face meets it every few steps, and none stops it.
+func _test_a_ship_skims_along_a_curved_wall() -> void:
+	var noodle := Space.size
+	Space.size = Vector3.ZERO
+	var structures := Structures.new()
+	root.add_child(structures)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _tunnel_of_flat_faces(9.0, 200.0, 2.0)
+	var tunnel := ArrayMesh.new()
+	tunnel.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	structures.add_faces(tunnel, Looks.solid(Color.GRAY))
+	for degrees: float in [5.0, 10.0, 20.0]:
+		var angle := deg_to_rad(degrees)
+		var ship := _ship_at(Vector3(9.0 - 2.0 - 0.3, 0.0, -90.0))
+		var nose := Vector3(sin(angle), 0.0, cos(angle))
+		ship.velocity = Vector3(0.0, 0.0, ship.max_speed * cos(angle))
+		var slowest_move := INF
+		var slowest_along := INF
+		var touched := 0
+		for n in 150:
+			# Each step as the game takes it: out of any wall, then the move, then held out of the walls. The ship's
+			# thrust turns its velocity toward the nose, at full speed, as its flight does.
+			structures.push_out(ship)
+			ship.velocity = ship.velocity.move_toward(nose * ship.max_speed, ship.acceleration * STEP)
+			var before := ship.position
+			ship.position += ship.velocity * STEP
+			structures.hold_out(ship, before)
+			if n >= 10:
+				slowest_move = minf(slowest_move, (ship.position.z - before.z) / STEP)
+				slowest_along = minf(slowest_along, ship.velocity.z)
+				if Vector2(ship.position.x, ship.position.y).length() > 9.0 - ship.radius - 0.3:
+					touched += 1
+		var steady := 0.9 * ship.max_speed * cos(angle)
+		_check(touched > 120, "a ship skims along a round wall of flat faces, nose %.0f deg in (it was at the wall on %d of 140 steps)" % [degrees, touched])
+		_check(slowest_move >= steady and slowest_along >= steady,
+				"a ship that skims along a round wall of flat faces, nose %.0f deg in, goes on smoothly: slowest move %.1f m/s, slowest speed along the wall %.1f m/s (want at least %.1f)" % [
+				degrees, slowest_move, slowest_along, steady])
+		_check(Vector2(ship.position.x, ship.position.y).length() < 9.0, "the ship stays inside the tunnel")
+		ship.free()
+	structures.free()
+	Space.size = noodle
+
+
+## The faces of a round tunnel along z, of this radius and length, made of flat faces about cell across. Each ring of
+## corners turns by half a face from the last, and each corner is a little off the circle, as a surface net's are.
+static func _tunnel_of_flat_faces(radius: float, length: float, cell: float) -> PackedVector3Array:
+	var random := RandomNumberGenerator.new()
+	random.seed = 9
+	var around := roundi(TAU * radius / cell)
+	var rings := roundi(length / cell)
+	var corners: Array[PackedVector3Array] = []
+	for k in rings + 1:
+		var ring := PackedVector3Array()
+		for i in around:
+			var turn := TAU * (i + 0.5 * (k % 2)) / around
+			var r := radius + random.randf_range(-0.05, 0.05)
+			ring.append(Vector3(cos(turn) * r, sin(turn) * r, -length / 2.0 + k * cell))
+		corners.append(ring)
+	var faces := PackedVector3Array()
+	for k in rings:
+		for i in around:
+			var a := corners[k][i]
+			var b := corners[k][(i + 1) % around]
+			var c := corners[k + 1][i]
+			var d := corners[k + 1][(i + 1) % around]
+			faces.append_array([a, b, c, b, d, c])
+	return faces
 
 
 func _test_a_fast_ship_cannot_pass_through() -> void:

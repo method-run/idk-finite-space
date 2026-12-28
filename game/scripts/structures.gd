@@ -41,6 +41,22 @@ var _has_faces := false
 const EDGE_REACH := 12.0
 ## A ray goes on across at most this many edges. A shot's range crosses a thin noodle's edges a few times.
 const MOST_EDGES := 16
+## How many times one step's move can meet a structure and slide on. A curved wall of small flat faces can meet a
+## ship a few times in one step.
+const TRIES := 4
+## A ship that meets a structure at up to this angle keeps all its speed, turned along the surface: it skims. One that
+## meets it at HARD_ANGLE or more loses the speed that took it in. Between the two, it keeps a share of that speed.
+## The angles are in radians: 20 and 45 degrees.
+const SKIM_ANGLE := PI / 9.0
+const HARD_ANGLE := PI / 4.0
+## How much larger than a body the ball is that finds where the body touches a structure, in metres. A sweep stops
+## the body just short of the structure, so a ball of the body's own size can miss it. If that ball finds nothing, a
+## ball NEAR larger looks again from where the body stopped.
+const TOUCH := 0.02
+const NEAR := 0.1
+## How far a body stays off a surface that it slides along, in metres. A body that rests right on a surface meets it at
+## once when it moves along it, and goes nowhere.
+const SKIN := 0.01
 
 
 func _init() -> void:
@@ -215,7 +231,8 @@ var last_normal := Vector3.ZERO
 
 
 ## Moves a body that went from before to its position now, so that it does not go into a structure. It stops at
-## the structure, slides along it for the rest of the move, and loses the speed that took it into the structure.
+## the structure and slides along it for the rest of the move. A ship that meets it at a shallow angle keeps its speed,
+## turned along the surface; a hard hit takes the speed that took it in. See _lose_speed_into().
 ## Returns how fast the body went straight into the structure, or 0 when it touched none.
 ## body is a Body, or a ShipState that a machine steps by itself.
 func hold_out(body: Object, before: Vector3) -> float:
@@ -226,25 +243,39 @@ func hold_out(body: Object, before: Vector3) -> float:
 	var hardest := 0.0
 	var start := before
 	var move := Space.offset(before, body.position)
-	# Two tries: up to the first wall, then along it. A corner can need the second.
-	for i in 2:
+	# Up to the first wall, then along it, and on along the next. A curved wall of flat faces, or a corner, can meet a
+	# body more than once in one step.
+	for i in TRIES:
 		if move.length_squared() < 0.000001:
 			break
-		var safe := _sweep(start, move, body.radius)
-		if safe >= 1.0:
+		var shares := _sweep(start, move, body.radius)
+		if shares[0] >= 1.0:
 			start += move
 			move = Vector3.ZERO
 			break
 		touched = true
-		start += move * safe
-		var info := _rest_info(start + move * minf(safe + 0.02, 1.0), body.radius)
-		var normal := _normal_from(info, move)
-		move = (move * (1.0 - safe)).slide(normal)
-		var into := _lose_speed_into(body, normal, _velocity_of(info.get("rid", RID())))
+		# Where the sweep first meets the structure, the ball touches it. The way out runs from that touch to the
+		# ball's centre.
+		var centre := start + move * shares[1]
+		var info := _rest_info(centre, body.radius + TOUCH)
+		start += move * shares[0]
+		if info.is_empty():
+			centre = start
+			info = _rest_info(centre, body.radius + NEAR)
+		if info.is_empty():
+			# The sweep met nothing that is really there: the rest of the move goes on.
+			move *= 1.0 - shares[0]
+			continue
+		var normal := _way_out(info, centre, move)
+		start += normal * SKIN
+		move = (move * (1.0 - shares[0])).slide(normal)
+		var into := _lose_speed_into(body, normal, _velocity_of(info["rid"]))
 		if into >= hardest:
 			hardest = into
 			last_normal = normal
-	start += move
+	if move.length_squared() >= 0.000001:
+		# A move that is left after the last try goes on only as far as it is clear.
+		start += move * _sweep(start, move, body.radius)[0]
 	if touched:
 		body.position = Space.wrap(start)
 	return hardest
@@ -334,15 +365,15 @@ static func _to_edge(from: Vector3, direction: Vector3) -> float:
 	return maxf(nearest, 0.0)
 
 
-## The share of the move, from 0 to 1, that a ball of this radius can make from start before it meets a structure.
-func _sweep(start: Vector3, move: Vector3, radius: float) -> float:
+## How far along the move, from 0 to 1, a ball of this radius goes from start before it meets a structure: the
+## share it can safely make, and the share at which it touches. Both are 1 when it meets none.
+func _sweep(start: Vector3, move: Vector3, radius: float) -> PackedFloat32Array:
 	PhysicsServer3D.shape_set_data(_ball, radius)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape_rid = _ball
 	query.transform = Transform3D(Basis.IDENTITY, start)
 	query.motion = move
-	var result := _state().cast_motion(query)
-	return result[0]
+	return _state().cast_motion(query)
 
 
 ## What the physics space knows about the structure that a ball of this radius touches at point.
@@ -354,10 +385,12 @@ func _rest_info(point: Vector3, radius: float) -> Dictionary:
 	return _state().get_rest_info(query)
 
 
-## The way out of the structure that _rest_info() found, from a move that met it. If it found none, the way back.
-func _normal_from(info: Dictionary, move: Vector3) -> Vector3:
-	if info.is_empty():
-		return -move.normalized()
+## The way out of the structure that _rest_info() found for a ball at centre, from a move that met it: from where
+## the ball touches the structure to its centre. That is exact for a ball, on a face, an edge, or a corner.
+func _way_out(info: Dictionary, centre: Vector3, move: Vector3) -> Vector3:
+	var away: Vector3 = centre - info["point"]
+	if away.length() > 0.001:
+		return away.normalized()
 	# The way out faces against the move, whichever way the physics space gives it.
 	var normal: Vector3 = info["normal"]
 	return -normal if normal.dot(move) > 0.0 else normal
@@ -369,14 +402,26 @@ func _velocity_of(body: RID) -> Vector3:
 	return _mover_velocities[i] if i >= 0 else Vector3.ZERO
 
 
-## Returns the speed the body lost: how fast it was going straight into the surface, against the structure's own
-## velocity. The body is a Ship or a ShipState.
+## A ship that meets a surface stops going into it. At a shallow angle, up to SKIM_ANGLE, it keeps all its speed,
+## turned along the surface, so that it skims along a wall without a stutter. A hard hit, at HARD_ANGLE or more, takes
+## the speed that took it in. Both are against the structure's own velocity.
+## Returns how fast the ship was going straight into the surface. The body is a Ship or a ShipState.
 static func _lose_speed_into(body: Object, normal: Vector3, structure_velocity := Vector3.ZERO) -> float:
 	if not (body is Ship or body is ShipState):
 		return 0.0
 	var ship = body
 	var into := -minf((ship.velocity + ship.fall - structure_velocity).dot(normal), 0.0)
-	ship.velocity -= normal * minf((ship.velocity - structure_velocity).dot(normal), 0.0)
+	var relative: Vector3 = ship.velocity - structure_velocity
+	var closing := relative.dot(normal)
+	if closing < 0.0:
+		var along := relative - normal * closing
+		var speed := relative.length()
+		# The angle at which the ship meets the surface: 0 along it, a right angle head on.
+		var angle := asin(minf(-closing / speed, 1.0))
+		var keep := 1.0 - smoothstep(SKIM_ANGLE, HARD_ANGLE, angle)
+		if along.length() > 0.001:
+			along = along.normalized() * lerpf(along.length(), speed, keep)
+		ship.velocity = structure_velocity + along
 	ship.fall -= normal * minf(ship.fall.dot(normal), 0.0)
 	return into
 
